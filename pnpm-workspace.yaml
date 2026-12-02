@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependency install scripts run only when listed here with `true`.
+allowBuilds:
+  # Its postinstall only installs git hooks; the root `prepare` script does that.
+  lefthook: false

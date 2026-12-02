@@ -5,6 +5,12 @@ Content is written once, in git, and the app subscribes to it.
 
 This project is at an early stage. The vision, specs and architecture decisions arrive in `docs/` through pull requests.
 
-## Contributing
+## Development
 
-`main` is protected and deploys to production. All changes go through a pull request from a short-lived branch.
+```bash
+pnpm install   # dependencies and git hooks
+pnpm check     # lint, markdownlint and type-check
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the branching strategy, commit conventions and environments.
+Agents start at [AGENTS.md](AGENTS.md).
