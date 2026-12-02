@@ -1,0 +1,58 @@
+---
+type: Explanation
+title: Infrastructure
+description: "How notablia's infrastructure is managed: Amplify Gen 3 config and CLI settings, plus a CDK stack."
+status: stable
+tags: [aws, amplify, cdk, infrastructure]
+---
+
+# Infrastructure
+
+notablia runs on AWS Amplify Gen 3 plus an AWS CDK stack, both in eu-west-1 (Ireland). [Technology stack](./stack.md) explains why.
+
+## Three kinds of infrastructure
+
+Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to CloudFormation, so there is no stack to inspect and nothing to bootstrap.
+
+| Kind | Covers | Defined in |
+| --- | --- | --- |
+| Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `migrations/*.sql`, applied by every deploy |
+| Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in an idempotent setup script in the repository |
+| Everything Amplify doesn't provide | Lambda functions, EventBridge schedules, the S3 bucket, the GitHub OIDC role, the AWS Budgets alarm | The AWS CDK stack (CloudFormation underneath), deployed from `main` by GitHub Actions |
+
+Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
+
+## Amplify Gen 3 model
+
+```text
+Account (plan: Basic $0 / Pro $20 / Pro Plus $45)
+└── App "notablia"                      amplify.jsonc
+    ├── Environments: production, preview (custom ones on Pro)
+    │   ├── branch tracking             main → production, other branches → preview
+    │   ├── deployments                 each deploy is a new deployment, which can be promoted or rolled back
+    │   ├── variables and secrets       aws amplifygen3 var set NAME [--secret]
+    │   ├── domain, access control, firewall (AWS WAF, on by default)
+    │   └── integrations                existing S3, DSQL, Bedrock or custom resources
+    └── Backend (one per app)
+        └── Branches                    one database and user base per git branch
+            ├── PostgreSQL 17 (Aurora)  schema from migrations/, applied in order
+            ├── Sign-in (Better Auth)   /auth endpoints, configured in amplify.jsonc backend.auth
+            └── Data API (PostgREST)    /rest endpoints, protected by row-level security
+```
+
+## Security in the database
+
+- The browser gets a publishable key and the user's session.
+- Every request runs as one of three PostgreSQL roles: `anon`, `authenticated` or `service_role`.
+- A table is only reachable when its migration grants access, enables row-level security and adds policies, such as `owner_id = (select auth.uid())`.
+- `service_role` bypasses row-level security. Only server-side code in the CDK stack uses it, and its key is kept in AWS Secrets Manager.
+
+## What Amplify Gen 3 doesn't provide
+
+- **Functions and scheduled jobs:** provided by the CDK stack.
+- **File storage:** an S3 bucket from the CDK stack, connected as an integration.
+- **Realtime and WebSockets:** devices poll for changes.
+- **HTTP headers for a static site:** the Content Security Policy goes into a `<meta>` tag.
+- **Email beyond sign-in:** none is needed yet.
+
+See [Environments](../development/environments.md) for how branches map to environments and how to run the backend locally.

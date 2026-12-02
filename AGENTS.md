@@ -11,7 +11,7 @@ It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres
 
 ## How we work
 
-- **Docs first.** Docs describe the desired state in the present tense; code catches up. A behavior change starts as a change to the vision, a spec or an ADR, which the owner reviews.
+- **Docs first.** `docs/` is an OKF v0.3 bundle (see below); `docs/vision.md` is the base document and `docs/architecture/` describes the current stack. Docs describe the desired state in the present tense; code catches up. A behavior change starts as a change to the vision, a spec or the architecture docs, which the owner reviews.
 - **Trunk-based.** `main` is protected and deploys to production. Work happens on short-lived branches and lands through squash-merged pull requests. See `CONTRIBUTING.md`.
 - **Conventional Commits.** Every commit message and every PR title follows `type(scope): summary`, for example `feat(app): add flip exercise`. A commitlint hook and a CI check enforce it.
 - **Portable domain logic.** The feed format, comparison, schedulers and sync protocol live in plain TypeScript packages under `packages/` with no AWS imports.
@@ -40,6 +40,17 @@ pnpm lint:fix     # Format and fix with Biome
 - Ask the owner before anything that touches production, deletes data or creates billable AWS resources.
 - Schema changes are new files in `migrations/`; never edit an applied migration.
 - Every table gets grants, row-level security and policies in its own migration.
+
+## Documentation
+
+`docs/` is an [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) v0.3 bundle.
+Start at `docs/index.md` and follow the `index.md` files.
+
+- Every document has YAML frontmatter with at least `type`, `title`, `description`, `status` and `tags`.
+- A new document goes into its directory's `index.md` as `* [Title](./path) - description`.
+- Links use explicit relative paths (`./` or `../`).
+- Docs describe only the current state. A decision updates the affected docs, with the reason written there; history lives in git.
+- Details: `docs/development/documentation.md`.
 
 ## Skills
 

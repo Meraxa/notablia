@@ -2,7 +2,11 @@
   "config": {
     "default": true,
     // Prose is written one sentence per line; no line-length limit.
-    "MD013": false
+    "MD013": false,
+    // OKF concepts carry a frontmatter `title` and still start with a `#` heading,
+    // and OKF index files use several `#` sections.
+    "MD025": false,
+    "MD041": { "front_matter_title": "" }
   },
   "globs": ["**/*.md"],
   // CLAUDE.md is an import shim and the PR template has no title: neither has a heading.

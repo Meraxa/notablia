@@ -1,0 +1,58 @@
+---
+type: Guide
+title: Tooling
+description: The pnpm workspace, linters, git hooks, CI and the harness-independent agent setup.
+status: stable
+tags: [tooling, ci, agents]
+---
+
+# Tooling
+
+## Workspace
+
+- **Node.js 24 or later**, pinned in `.nvmrc`.
+- **pnpm workspaces:** deployable apps in `apps/`, shared packages in `packages/`. The pnpm version is pinned in `package.json`.
+- **TypeScript:** every package extends `tsconfig.base.json` (strict mode).
+- **Dependency install scripts** run only for packages listed with `true` under `allowBuilds` in `pnpm-workspace.yaml`.
+
+```bash
+pnpm install    # dependencies and git hooks
+pnpm check      # everything CI runs, except the spell checker and the OKF validator
+pnpm lint:fix   # format and fix with Biome
+```
+
+## Code quality
+
+| Tool | Checks | Where |
+| --- | --- | --- |
+| Biome | Lint and format TypeScript, JavaScript and JSON | Pre-commit hook, CI |
+| markdownlint | Markdown style. Biome stays off Markdown so the two don't conflict | Pre-commit hook, CI |
+| typos | Spelling | CI |
+| OKF validator | The `docs/` bundle follows OKF v0.3 | CI |
+| commitlint | [Commit messages](./commit-messages.md) | `commit-msg` hook |
+| PR title check | Pull request titles follow the commit message rules | CI |
+
+Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm install`.
+
+## CI
+
+GitHub Actions runs on every pull request and on pushes to `main`:
+
+- `check`: Biome, markdownlint, type-check, typos and the OKF validator.
+- `semantic-title`: the pull request title.
+
+Dependabot proposes weekly updates for npm packages and GitHub Actions.
+
+## Agents
+
+The setup works with any coding agent harness, such as opencode, Claude Code or Codex:
+
+- **`AGENTS.md`** at the repository root is the single source of instructions. opencode and Codex read it directly. `CLAUDE.md` only imports it.
+- **Project skills** live in `.agents/skills/<name>/SKILL.md`, the cross-harness location.
+- **The AWS Amplify skill** installs once per machine:
+
+  ```bash
+  aws agent-toolkit add-skill --skill-name aws-amplify --agent universal --region us-east-1
+  ```
+
+- **Docs are an OKF bundle**, so agents can navigate them through the `index.md` files and the frontmatter (see [Documentation](./documentation.md)).
