@@ -18,9 +18,17 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | --- | --- | --- |
 | Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `migrations/*.sql`, applied by every deploy |
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
-| Everything Amplify doesn't provide | Lambda functions, EventBridge schedules, the S3 bucket, the GitHub OIDC role, the AWS Budgets alarm | The AWS CDK stack (CloudFormation underneath), deployed from `main` by GitHub Actions |
+| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles; later Lambda functions, EventBridge schedules, the S3 bucket and the AWS Budgets alarm | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
+
+## CDK stacks
+
+| Stack | Contains |
+| --- | --- |
+| `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches of the preview environment. |
+
+The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_ARN`, so the public workflow files hold no account ID.
 
 Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
 

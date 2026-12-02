@@ -1,0 +1,57 @@
+name: Preview cleanup
+
+# Deletes the Amplify preview backend branch (its database and users) when its
+# git branch is deleted. Amplify keeps them otherwise, and the plan limits how
+# many branches an account may have.
+on:
+  delete:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Git branch whose preview backend to delete
+        required: true
+
+permissions:
+  id-token: write # GitHub's OIDC token, exchanged for the cleanup role
+  contents: read
+
+concurrency:
+  group: preview-cleanup-${{ github.event.ref || inputs.branch }}
+
+jobs:
+  cleanup:
+    name: cleanup
+    if: github.event_name == 'workflow_dispatch' || github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    env:
+      GIT_BRANCH: ${{ github.event.ref || inputs.branch }}
+      AWS_AMPLIFY_TELEMETRY: "0"
+      CI: "true"
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          # Created by infra/ (NotabliaGitHubAccess); trusted only for main of this repository.
+          role-to-assume: ${{ vars.AWS_PREVIEW_CLEANUP_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Install the latest AWS CLI v2
+        # The runner's preinstalled CLI can predate `aws amplifygen3`.
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o awscliv2.zip
+          unzip -q awscliv2.zip
+          sudo ./aws/install --update
+          aws --version
+
+      - name: Delete the preview backend branch
+        run: |
+          name=$(aws amplifygen3 branch list --app notablia --env preview --output json \
+            | jq -r --arg git "$GIT_BRANCH" '.branches[] | select(.GitBranch == $git) | .BranchName')
+          if [ -z "$name" ]; then
+            echo "No preview backend branch for git branch '$GIT_BRANCH'."
+            exit 0
+          fi
+          # The git branch is gone, so its backend goes too, even when the
+          # preview environment's active deployment still uses it.
+          aws amplifygen3 branch delete --app notablia --env preview --name "$name" \
+            --yes --allow-deployed-branch

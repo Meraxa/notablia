@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - infra
 
 # Dependency install scripts run only when listed here with `true`.
 allowBuilds:
