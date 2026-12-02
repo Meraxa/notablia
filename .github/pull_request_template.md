@@ -4,7 +4,7 @@
 
 ## Docs first
 
-- [ ] The vision, specs or ADRs that describe this change are updated, or none are affected
+- [ ] The docs that describe this change (vision, specs, architecture) are updated, or none are affected
 - [ ] Tests name the requirement IDs they verify, if any
 
 ## Checks

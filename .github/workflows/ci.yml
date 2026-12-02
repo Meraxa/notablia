@@ -32,3 +32,12 @@ jobs:
         run: pnpm run typecheck
       - name: Spell-check
         uses: crate-ci/typos@v1.53.0
+      - name: Validate docs (OKF v0.3)
+        env:
+          # Pinned commit of open-knowledge-format/open-knowledge-format.
+          OKF_REF: 527e81aff55992be21507e97004286789126f88c
+        run: |
+          pip install --quiet pyyaml
+          curl -fsSL -o "$RUNNER_TEMP/okf-validate.py" \
+            "https://raw.githubusercontent.com/open-knowledge-format/open-knowledge-format/$OKF_REF/skills/okf-generate/scripts/validate.py"
+          python3 -I "$RUNNER_TEMP/okf-validate.py" docs --strict
