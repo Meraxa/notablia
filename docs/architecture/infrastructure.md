@@ -20,6 +20,8 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
 | Everything Amplify doesn't provide | Lambda functions, EventBridge schedules, the S3 bucket, the GitHub OIDC role, the AWS Budgets alarm | The AWS CDK stack (CloudFormation underneath), deployed from `main` by GitHub Actions |
 
+**Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
+
 Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
 
 ## Amplify Gen 3 model

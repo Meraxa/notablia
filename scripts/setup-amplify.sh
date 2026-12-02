@@ -4,7 +4,7 @@
 # first, so running the script again is safe.
 #
 # Usage: scripts/setup-amplify.sh [step...]
-#   steps: app git backend access-control domain   (default: all, in that order)
+#   steps: app git backend auth access-control domain   (default: all, in that order)
 #
 # Requires an AWS CLI profile for the target account (default: notablia),
 # for example set up with `aws configure sso --profile notablia`.
@@ -56,6 +56,26 @@ setup_backend() {
   fi
 }
 
+setup_auth() {
+  step "Auth config from apps/web/amplify.jsonc stored on production and preview"
+  # Deployments from git use the settings stored on the environment, not the
+  # repository's amplify.jsonc, so store backend.auth on each environment.
+  # It takes effect with the environment's next deployment.
+  local file
+  file=$(mktemp --suffix=.json)
+  python3 - "$ROOT/apps/web/amplify.jsonc" "$file" <<'PY'
+import json, re, sys
+text = open(sys.argv[1]).read()
+# Drop // comments outside strings; amplify.jsonc has no trailing commas.
+text = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m.group(1) or "", text)
+json.dump(json.loads(text)["backend"]["auth"], open(sys.argv[2], "w"))
+PY
+  for env in production preview; do
+    amp env edit --app "$APP" --env "$env" --auth-config "$file"
+  done
+  rm -f "$file"
+}
+
 setup_access_control() {
   step "Access control: preview gated with IAM Identity Center group '$PREVIEW_GROUP'"
   # Amplify's automatic instance lookup can miss an account instance, so pass
@@ -94,12 +114,13 @@ setup_domain() {
 }
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(app git backend access-control domain)
+[ ${#steps[@]} -eq 0 ] && steps=(app git backend auth access-control domain)
 for s in "${steps[@]}"; do
   case "$s" in
     app) setup_app ;;
     git) setup_git ;;
     backend) setup_backend ;;
+    auth) setup_auth ;;
     access-control) setup_access_control ;;
     domain) setup_domain ;;
     *) echo "unknown step: $s" >&2; exit 2 ;;
