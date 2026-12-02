@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.amplify/
+*.tsbuildinfo
+coverage/
+
+# Local env and Amplify Gen 3 secrets: never commit
+.env
+.env.*
+!.env.example
+.secrets/
+
+# Editors and OS
+.DS_Store
+.idea/
+*.log

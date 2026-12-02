@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository.
+This file is the single source of truth for every harness (opencode, Claude Code, Codex and others).
+Harness-specific files only point here.
+
+## Project
+
+notablia is a learning app that brings Markdown notes back at the right time and in the right form.
+It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres, Better Auth, the Data API) in eu-west-1 (Ireland).
+
+## How we work
+
+- **Docs first.** Docs describe the desired state in the present tense; code catches up. A behavior change starts as a change to the vision, a spec or an ADR, which the owner reviews.
+- **Trunk-based.** `main` is protected and deploys to production. Work happens on short-lived branches and lands through squash-merged pull requests. See `CONTRIBUTING.md`.
+- **Conventional Commits.** Every commit message and every PR title follows `type(scope): summary`, for example `feat(app): add flip exercise`. A commitlint hook and a CI check enforce it.
+- **Portable domain logic.** The feed format, comparison, schedulers and sync protocol live in plain TypeScript packages under `packages/` with no AWS imports.
+
+## Repository layout
+
+```text
+apps/       Deployable apps (the PWA; its amplify.jsonc and migrations/ live in its folder)
+packages/   Shared TypeScript packages with no AWS code
+```
+
+## Commands
+
+Run from the repository root. Node 24+ and pnpm (version pinned in `package.json`).
+
+```bash
+pnpm install      # Install dependencies and git hooks
+pnpm check        # Everything CI runs: Biome, markdownlint, type-check
+pnpm lint:fix     # Format and fix with Biome
+```
+
+## Rules
+
+- Never commit secrets, `.env*` files or `.secrets/`.
+- Never push to `main` directly or rewrite its history.
+- Ask the owner before anything that touches production, deletes data or creates billable AWS resources.
+- Schema changes are new files in `migrations/`; never edit an applied migration.
+- Every table gets grants, row-level security and policies in its own migration.
+
+## Skills
+
+Project skills live in `.agents/skills/<name>/SKILL.md`, the cross-harness location.
+For Amplify work, install the official AWS skill once per machine:
+
+```bash
+aws agent-toolkit add-skill --skill-name aws-amplify --agent universal --region us-east-1
+```

@@ -1,0 +1,16 @@
+{
+  "config": {
+    "default": true,
+    // Prose is written one sentence per line; no line-length limit.
+    "MD013": false
+  },
+  "globs": ["**/*.md"],
+  // CLAUDE.md is an import shim and the PR template has no title: neither has a heading.
+  "ignores": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "CHANGELOG.md",
+    "CLAUDE.md",
+    ".github/pull_request_template.md"
+  ]
+}
