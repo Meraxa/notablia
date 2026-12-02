@@ -16,6 +16,7 @@ PROFILE="${AWS_PROFILE:-notablia}"
 REPO_URL=https://github.com/Meraxa/notablia
 PRODUCTION_BRANCH=main
 DOMAIN=notablia.dev
+PREVIEW_GROUP=notablia-preview
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -44,8 +45,21 @@ setup_git() {
 }
 
 setup_access_control() {
-  step "Access control: preview gated with IAM Identity Center"
-  amp access-control edit --app "$APP" --type team
+  step "Access control: preview gated with IAM Identity Center group '$PREVIEW_GROUP'"
+  # Amplify's automatic instance lookup can miss an account instance, so pass
+  # the instance and the group explicitly (both are needed to skip the lookup).
+  local instance store group
+  read -r instance store < <(aws sso-admin list-instances --profile "$PROFILE" --region "$REGION" \
+    --query 'Instances[0].[InstanceArn,IdentityStoreId]' --output text)
+  group=$(aws identitystore list-groups --profile "$PROFILE" --region "$REGION" \
+    --identity-store-id "$store" \
+    --filters "AttributePath=DisplayName,AttributeValue=$PREVIEW_GROUP" \
+    --query 'Groups[0].GroupId' --output text)
+  if [ "$group" = "None" ]; then
+    echo "Create the Identity Center group '$PREVIEW_GROUP' and add yourself to it first." >&2
+    exit 1
+  fi
+  amp access-control edit --app "$APP" --type team --instance-arn "$instance" --group-id "$group"
   if amp access-control get --app "$APP" --env preview --output json | grep -q '"enabled": *true'; then
     echo "preview already gated"
   else
