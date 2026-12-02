@@ -46,7 +46,7 @@ jobs:
       - name: Delete the preview backend branch
         run: |
           name=$(aws amplifygen3 branch list --app notablia --env preview --output json \
-            | jq -r --arg git "$GIT_BRANCH" '.branches[] | select(.GitBranch == $git) | .BranchName')
+            | jq -r --arg git "$GIT_BRANCH" '.branches[] | select(.GitBranchName == $git) | .BranchName')
           if [ -z "$name" ]; then
             echo "No preview backend branch for git branch '$GIT_BRANCH'."
             exit 0
