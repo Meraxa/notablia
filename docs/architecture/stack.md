@@ -37,6 +37,15 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - The local stack works offline and without AWS credentials, so several agents can work in parallel.
 - Flat plans with hard spending limits make costs predictable. The personal phase fits the free Basic plan.
 
+## App: React + Vite PWA
+
+- **React + Vite + TypeScript** in `apps/web`, built as a static single-page app.
+- **vite-plugin-pwa** makes it installable and caches the app shell, so it opens offline.
+- **`@aws-amplifygen3/backend-client-js`** handles sign-in and data. The backend URL and publishable key are inlined at build time from the variables Amplify sets.
+- **Vitest** runs the unit tests.
+
+**Why:** a static single-page app is the simplest fit for offline first, needs no server code on Amplify, and can later be wrapped with Capacitor for app stores.
+
 ## Everything Amplify doesn't provide: AWS CDK in TypeScript
 
 Amplify Gen 3 has no functions, scheduled jobs or file storage.
@@ -77,5 +86,5 @@ A CDK stack in the same account and region adds them:
 
 ## Proposed, not yet settled
 
-The [vision](../vision.md) lists the remaining choices, such as React + Vite, Dexie and ts-fsrs, as proposals.
+The [vision](../vision.md) lists the remaining choices, such as Dexie and ts-fsrs, as proposals.
 They move into this document once they are settled.

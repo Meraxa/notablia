@@ -29,11 +29,11 @@ Amplify deploys straight from git.
 
 ## Local backend
 
-The local stack needs Docker and no AWS account.
+The local stack needs Docker and no AWS account. Run the commands in `apps/web`.
 
 ```bash
-aws amplifygen3 local init --type fullstack   # once: writes amplify.jsonc and migrations/
-aws amplifygen3 local run                     # starts PostgreSQL, sign-in, the Data API, a console and Mailpit
+aws amplifygen3 local run                     # starts PostgreSQL, sign-in, the Data API, a console, Mailpit and the app on :5173
+aws amplifygen3 local backend user create --email you@example.com   # sign-up is off, so create a user
 aws amplifygen3 local migration create --description "create review_events"
 aws amplifygen3 local gen-types               # TypeScript types from the schema
 aws amplifygen3 local stop                    # stops and keeps the data

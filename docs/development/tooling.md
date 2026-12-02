@@ -17,7 +17,9 @@ tags: [tooling, ci, agents]
 
 ```bash
 pnpm install    # dependencies and git hooks
-pnpm check      # everything CI runs, except the spell checker and the OKF validator
+pnpm check      # Biome, markdownlint and type-check
+pnpm test       # unit tests (Vitest)
+pnpm build      # build every app and package
 pnpm lint:fix   # format and fix with Biome
 ```
 
@@ -38,7 +40,7 @@ Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm instal
 
 GitHub Actions runs on every pull request and on pushes to `main`:
 
-- `check`: Biome, markdownlint, type-check, typos and the OKF validator.
+- `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator.
 - `semantic-title`: the pull request title.
 
 Dependabot proposes weekly updates for npm packages and GitHub Actions.

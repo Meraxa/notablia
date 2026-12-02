@@ -1,0 +1,24 @@
+// AWS Amplify Gen 3 app configuration: docs/architecture/infrastructure.md
+{
+  "name": "notablia",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    // The pnpm workspace root holds the lock file; pnpm finds it from here.
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm run build",
+    "output_directory": "dist"
+  },
+  // Client-side routes are served by the single-page app.
+  "spa_fallback": "/index.html",
+  "backend": {
+    "auth": {
+      "appName": "notablia",
+      // Personal phase: no self-registration. Accounts are created with
+      // `aws amplifygen3 backend user create`.
+      "emailAndPassword": { "enabled": true, "disableSignUp": true }
+    }
+  }
+}

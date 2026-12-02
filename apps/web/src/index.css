@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light dark;
+  --accent: #1f6f5c;
+  --paper: #f4f1ea;
+  --ink: #1d1d1b;
+  font-family: system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161816;
+    --ink: #ecebe6;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.brand {
+  color: var(--accent);
+  font-size: 2rem;
+  margin: 0 0 2rem;
+}
+
+.card {
+  display: grid;
+  gap: 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+.muted {
+  opacity: 0.7;
+}

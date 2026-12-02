@@ -1,0 +1,4 @@
+# Amplify Gen 3 local state and secrets: never commit
+.secrets/
+/amplify.local.json
+*.local
