@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="notablia">
+  <title>notablia</title>
+  <rect width="512" height="512" rx="112" fill="#1f6f5c"/>
+  <path d="M160 384V128h44l108 170V128h40v256h-44L200 214v170z" fill="#f4f1ea"/>
+</svg>

@@ -30,6 +30,10 @@ jobs:
         run: pnpm run lint:md
       - name: Type-check
         run: pnpm run typecheck
+      - name: Test
+        run: pnpm run test
+      - name: Build
+        run: pnpm run build
       - name: Spell-check
         uses: crate-ci/typos@v1.53.0
       - name: Validate docs (OKF v0.3)

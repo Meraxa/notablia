@@ -254,12 +254,12 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Functions, schedules, media, CI access, cost alarm | AWS CDK in TypeScript: Lambda, EventBridge Scheduler, S3, a GitHub OIDC role, AWS Budgets | Decided |
 | Repo layout | TypeScript monorepo with pnpm workspaces | Decided (in place) |
 | Code quality | Biome, markdownlint, typos, Conventional Commits | Decided (in place) |
-| App | React + Vite as a PWA, with a Capacitor wrapper later | Proposed |
+| App | React + Vite + TypeScript as a PWA (vite-plugin-pwa), with a Capacitor wrapper later | Decided |
 | Storage on the device | IndexedDB through Dexie | Proposed |
 | Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Proposed |
 | Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Proposed |
 | Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
-| Tests | Vitest for packages, Playwright for the app | Proposed |
+| Tests | Vitest for unit tests; Playwright for end-to-end tests later | Decided |
 | Text-to-speech | Amazon Polly, run in the source's build | Proposed |
 | Website | Astro, in the tim-gross repo | Proposed |
 

@@ -19,7 +19,8 @@ It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres
 ## Repository layout
 
 ```text
-apps/       Deployable apps (the PWA; its amplify.jsonc and migrations/ live in its folder)
+apps/web/   The PWA (React + Vite); its amplify.jsonc and migrations/ live here
+scripts/    setup-amplify.sh records the Amplify settings outside amplify.jsonc
 packages/   Shared TypeScript packages with no AWS code
 ```
 
@@ -29,7 +30,9 @@ Run from the repository root. Node 24+ and pnpm (version pinned in `package.json
 
 ```bash
 pnpm install      # Install dependencies and git hooks
-pnpm check        # Everything CI runs: Biome, markdownlint, type-check
+pnpm check        # Biome, markdownlint, type-check
+pnpm test         # Unit tests (Vitest)
+pnpm build        # Build every app and package
 pnpm lint:fix     # Format and fix with Biome
 ```
 
