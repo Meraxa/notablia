@@ -25,6 +25,7 @@ Amplify deploys straight from git.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.
+- **Auth settings changes need the setup script.** After editing `backend.auth` in `apps/web/amplify.jsonc`, run `scripts/setup-amplify.sh auth`: deployments from git apply only the auth config stored on the environment.
 - **Schema changes reach production only after a checked preview deploy.** A rollback of the website doesn't roll back the database.
 
 ## Local backend
