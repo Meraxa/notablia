@@ -30,6 +30,11 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 
 The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_ARN`, so the public workflow files hold no account ID.
 
+The role trusts tokens whose `sub` claim is `<prefix>:ref:refs/heads/main`.
+The repository uses GitHub's immutable subjects, so the prefix holds the owner and repository IDs (`repo:Meraxa@60232880/notablia@1467863961`) instead of their names.
+A renamed or transferred repository therefore keeps its access, and a new repository with the old name gets none.
+A self-hoster sets their own prefix in `infra/bin/notablia.ts`, looked up with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`.
+
 Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
 
 ## Amplify Gen 3 model
