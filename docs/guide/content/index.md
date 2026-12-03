@@ -1,0 +1,11 @@
+# What you learn
+
+* [Learning policies](./learning-policies.md) - Memorize, resurface and reference: what each policy means for when and how items come back.
+* [Notes and concepts](./notes-and-concepts.md) - Concepts from your notes are memorized with flip cards, typing the term and multiple choice.
+* [Lists and comparisons](./lists-and-comparisons.md) - Lists are practised by putting items in order, comparisons by matching statements to sides.
+* [Commands](./commands.md) - Commands are practised by typing them.
+* [Book quotes](./book-quotes.md) - Book quotes resurface now and then; guess the book, fill in the key phrase, ask for more or less.
+* [Podcast quotes](./podcast-quotes.md) - Podcast quotes resurface like book quotes, and can play the original clip.
+* [Vocabulary](./vocabulary.md) - Words are practised in both directions, by reading, listening and typing, with example sentences.
+* [Images, sounds and diagrams](./images-sounds-diagrams.md) - Items with pictures, audio and diagrams, including diagrams with hidden labels.
+* [Reference items](./reference-items.md) - Reference items are never scheduled; you find them by search.

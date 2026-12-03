@@ -1,0 +1,12 @@
+# For source authors
+
+* [How notes become learning items](./how-notes-become-items.md) - Item kinds, learning policies, item IDs and revisions: how a Markdown page turns into learning items.
+* [Write notes and concepts](./write-notes-and-concepts.md) - Structure technical notes so each concept becomes a good item.
+* [Write book notes](./write-book-notes.md) - Write book notes with quotes that resurface well.
+* [Write podcast notes](./write-podcast-notes.md) - Write podcast notes with quotes and the timestamps of their clips.
+* [Write lists, comparisons and commands](./write-lists-comparisons-commands.md) - Mark up lists, comparisons and commands so they get the right exercises.
+* [Add images, sounds and diagrams](./add-images-and-sounds.md) - Attach pictures, audio and diagrams to items, and hide labels in a diagram.
+* [Build a vocabulary list](./build-a-vocabulary-list.md) - Create a vocabulary repository, import word lists and add words with an agent.
+* [The feed format](./feed-format.md) - The versioned learn.json format every source publishes.
+* [Publish a feed from an Astro site](./publish-from-astro.md) - Add the notablia integration to an Astro site so its build publishes learn.json.
+* [Upload a private source with the CLI](./upload-with-cli.md) - Build a feed from a private repository and upload it with the learn CLI.
