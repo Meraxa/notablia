@@ -20,7 +20,7 @@ tags: [architecture, aws, amplify, cdk, postgres]
 
 | Concern | Building block |
 | --- | --- |
-| Web app hosting | Amplify Hosting, serving the PWA as a static single-page app at `notablia.dev` and the docs site at `notablia.dev/docs` |
+| Web app hosting | Amplify Hosting, serving the PWA as a static single-page app at `notablia.dev` |
 | Accounts and login | Amplify's managed sign-in (Better Auth) with Google as the only sign-in method; in the personal phase only Google accounts on an allowlist can create an account |
 | Per-user data: sources, accepted copies, item revisions, review events | Managed PostgreSQL 17, with grants, row-level security and owner policies in every table's migration |
 | Data access from the app | The Data API (PostgREST) through `@aws-amplifygen3/backend-client-js` |
@@ -45,6 +45,19 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - **Vitest** runs the unit tests.
 
 **Why:** a static single-page app is the simplest fit for offline first, needs no server code on Amplify, and can later be wrapped with Capacitor for app stores.
+
+## Docs site: Astro Starlight
+
+- **Astro Starlight** in `apps/docs` builds the `docs/` bundle into a static site.
+- **GitHub Pages** hosts it at `docs.notablia.dev`, deployed by a GitHub Actions workflow from `main`.
+- It reads `docs/` where it is, so the bundle stays plain OKF. [Docs site](./docs-site.md) describes the rules the site follows.
+
+**Why:** Starlight brings search, navigation and theming out of the box.
+It is Astro, the framework proposed for the tim-gross website and the integration that publishes `learn.json`, so what the docs site teaches is reused there.
+The cost is some glue for OKF's conventions: index pages without frontmatter, `.md` links and the sidebar order.
+
+**Why GitHub Pages:** the docs deploy without touching the app's production build, sit out of reach of the app's service worker, and cost nothing.
+The cost is a second hosting platform and no gated previews of the docs per pull request.
 
 ## Everything Amplify doesn't provide: AWS CDK in TypeScript
 
@@ -83,6 +96,7 @@ A CDK stack in the same account and region adds them:
 | Node, PostgreSQL and Docker Compose on a virtual server | The owner would carry all operations work, which makes open registration hard. |
 | Supabase | Comparable features, but AWS offers the bigger learning opportunity. |
 | AWS SAM for functions | Fine for Lambda alone, awkward for IAM roles, budgets and buckets. |
+| VitePress for the docs site | Less glue for OKF, but Vue-based, and nothing it teaches carries over to the Astro website. |
 
 ## Proposed, not yet settled
 
