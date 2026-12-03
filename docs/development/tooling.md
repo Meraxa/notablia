@@ -42,6 +42,7 @@ GitHub Actions runs on every pull request and on pushes to `main`:
 
 - `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator.
 - `semantic-title`: the pull request title.
+- `Preview cleanup`: deletes a deleted branch's preview database (see [Environments](./environments.md)).
 
 Dependabot proposes weekly updates for npm packages and GitHub Actions.
 

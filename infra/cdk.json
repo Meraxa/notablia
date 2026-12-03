@@ -1,0 +1,5 @@
+{
+  "app": "node bin/notablia.ts",
+  "watch": { "include": ["bin/**", "lib/**"] },
+  "context": {}
+}

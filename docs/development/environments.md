@@ -21,7 +21,7 @@ Amplify deploys straight from git.
 
 - **A new branch starts empty.** Its database has every migration applied but no users and no data. An account from production doesn't sign in to a preview.
 - **Pull requests share their branch's database.** There is no separate backend per pull request.
-- **Branch databases stay after a merge.** Remove one with `aws amplifygen3 branch delete --name <branch> --env preview`. The Basic plan allows 10 branches per account.
+- **Branch databases are deleted with their git branch.** The `Preview cleanup` workflow runs when a branch is deleted, which GitHub does after every merge. To clean up by hand, run it with the branch name, or `aws amplifygen3 branch delete --name <backend-branch> --env preview`. The Basic plan allows 10 branches per account.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.
@@ -44,5 +44,13 @@ aws amplifygen3 local stop                    # stops and keeps the data
 
 ## The CDK stack
 
-The resources Amplify doesn't provide (see [Infrastructure](../architecture/infrastructure.md)) have one deployment per account, made from `main` by GitHub Actions.
-Pull requests run `cdk synth` and `cdk diff` only.
+The resources Amplify doesn't provide live in `infra/` (see [Infrastructure](../architecture/infrastructure.md)).
+Until a deployment pipeline exists, the owner deploys them from a machine:
+
+```bash
+cd infra
+AWS_PROFILE=notablia pnpm exec cdk diff     # what would change
+AWS_PROFILE=notablia pnpm exec cdk deploy   # apply
+```
+
+The first deployment into an account and region needs a one-time `cdk bootstrap`.
