@@ -9,6 +9,7 @@ tags: [aws, amplify, cdk, infrastructure]
 # Infrastructure
 
 notablia runs on AWS Amplify Gen 3 plus an AWS CDK stack, both in eu-west-1 (Ireland). [Technology stack](./stack.md) explains why.
+The docs site is the exception: it runs on GitHub Pages, as described in [Docs site](./docs-site.md).
 
 ## Three kinds of infrastructure
 

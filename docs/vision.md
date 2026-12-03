@@ -217,7 +217,7 @@ flowchart TD
 ## Platforms, hosting and growth
 
 - **Platforms:** the app is an installable web app (PWA) for browser, Android and iOS, and works offline first. A Capacitor wrapper adds app-store builds and native features later.
-- **Domain:** the app lives at `notablia.dev`.
+- **Domain:** the app lives at `notablia.dev`, and the docs at `docs.notablia.dev` on GitHub Pages.
 - **Backend and hosting:** both run on AWS Amplify Gen 3 in the Ireland region, eu-west-1 (see [Technology stack](./architecture/stack.md)):
   - Amplify Hosting serves the app as a static single-page app.
   - Amplify's managed sign-in (Better Auth) handles accounts and login. Users sign in with their Google account; there are no notablia passwords.
@@ -251,7 +251,7 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Authentication | Amplify's managed sign-in (Better Auth) with Google as the only sign-in method | Decided |
 | Database and API | Managed PostgreSQL with row-level security; the Data API through `@aws-amplifygen3/backend-client-js`; schema in SQL migrations | Decided |
 | App hosting and environments | Amplify Hosting: `main` to production, other branches to preview, previews gated | Decided |
-| Docs site | Public, at `notablia.dev/docs`, built from `docs/` | Decided (tool proposed: Astro Starlight) |
+| Docs site | Astro Starlight on GitHub Pages, public at `docs.notablia.dev`, built from `docs/` | Decided |
 | Functions, schedules, media, CI access, cost alarm | AWS CDK in TypeScript: Lambda, EventBridge Scheduler, S3, a GitHub OIDC role, AWS Budgets | Decided |
 | Repo layout | TypeScript monorepo with pnpm workspaces | Decided (in place) |
 | Code quality | Biome, markdownlint, typos, Conventional Commits | Decided (in place) |
@@ -267,7 +267,7 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 ## How we work: documentation-driven design
 
 The docs describe the desired state of the app, and the code's job is to catch up with them.
-They are published at `notablia.dev/docs`.
+They are published at `docs.notablia.dev`.
 
 - The user guide in `docs/guide/` describes what a user does and sees. Its table of contents, written before any milestone starts, is the long-term goal in detail.
 - The architecture docs in `docs/architecture/` describe what users don't see: behavior rules and edge cases, data model, protocols and the stack. Rules that tests check have stable IDs.

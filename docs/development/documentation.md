@@ -10,7 +10,7 @@ tags: [docs, okf, process, milestones]
 
 notablia is developed docs first.
 The docs describe the desired state in the present tense, and the code catches up.
-The docs are published at `notablia.dev/docs`, so users, source authors and agents read the same pages.
+The docs are published at `docs.notablia.dev`, so users, source authors and agents read the same pages.
 
 ## Layers
 
@@ -62,6 +62,7 @@ The docs describe features before they exist, and the public site must say so.
 - A guide page for a feature that doesn't exist yet carries `x-notablia-planned: M<n>` in its frontmatter, naming its milestone.
 - The docs site shows such pages with a "Planned" notice.
 - The milestone's last pull request removes the key.
+- A page that explains notablia as a whole, such as [What notablia is](../guide/getting-started/what-is-notablia.md), is true once it describes the product's idea correctly. It loses its key with its milestone, even though features it mentions arrive later; the pages it links to carry their own keys.
 
 ## Prototypes
 
