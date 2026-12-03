@@ -3,8 +3,14 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
 
 export interface GitHubAccessStackProps extends StackProps {
-  /** GitHub repository in `owner/name` form. */
-  readonly repository: string;
+  /**
+   * Prefix of the `sub` claim in the repository's GitHub OIDC tokens. With
+   * GitHub's immutable subjects it contains the owner and repository IDs, for
+   * example `repo:owner@123/name@456`. Look it up with
+   * `gh api repos/<owner>/<name>/actions/oidc/customization/sub`
+   * (`sub_claim_prefix`).
+   */
+  readonly subjectPrefix: string;
   /** Name of the Amplify Gen 3 app. */
   readonly amplifyApp: string;
 }
@@ -30,7 +36,7 @@ export class GitHubAccessStack extends Stack {
       assumedBy: new iam.OpenIdConnectPrincipal(provider, {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": `repo:${props.repository}:ref:refs/heads/main`,
+          "token.actions.githubusercontent.com:sub": `${props.subjectPrefix}:ref:refs/heads/main`,
         },
       }),
     });
