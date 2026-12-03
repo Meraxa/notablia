@@ -11,7 +11,8 @@ const env = { account, region: "eu-west-1" };
 
 new GitHubAccessStack(app, "NotabliaGitHubAccess", {
   env,
-  repository: "Meraxa/notablia",
+  // Meraxa/notablia, with GitHub's immutable owner and repository IDs.
+  subjectPrefix: "repo:Meraxa@60232880/notablia@1467863961",
   amplifyApp: "notablia",
   description: "notablia: GitHub Actions access to AWS through OpenID Connect",
 });
