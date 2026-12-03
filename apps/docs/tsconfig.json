@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [".astro/types.d.ts", "astro.config.ts", "src/**/*", "test/**/*"],
+  "exclude": ["dist"]
+}
