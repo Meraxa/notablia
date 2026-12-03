@@ -13,7 +13,6 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - **Multi-user from day one:** every record belongs to a user. Open registration comes in a later phase.
 - **Little operations work:** one person runs the service, so AWS takes care of servers, patching, HTTPS, scaling and backups.
 - **Quality and learning over minimal cost:** a small monthly bill is fine for a managed platform that teaches something.
-- **Self-hosting:** anyone can deploy their own instance into their own AWS account.
 - **Offline first:** scheduling runs in the app. The backend stores and distributes; it doesn't schedule.
 - **EU hosting** keeps GDPR simple.
 
@@ -21,8 +20,8 @@ tags: [architecture, aws, amplify, cdk, postgres]
 
 | Concern | Building block |
 | --- | --- |
-| Web app hosting | Amplify Hosting, serving the PWA as a static single-page app at `notablia.dev` |
-| Accounts and login | Amplify's managed sign-in (Better Auth), email and password; sign-up turned off in the personal phase |
+| Web app hosting | Amplify Hosting, serving the PWA as a static single-page app at `notablia.dev` and the docs site at `notablia.dev/docs` |
+| Accounts and login | Amplify's managed sign-in (Better Auth) with Google as the only sign-in method; in the personal phase only Google accounts on an allowlist can create an account |
 | Per-user data: sources, accepted copies, item revisions, review events | Managed PostgreSQL 17, with grants, row-level security and owner policies in every table's migration |
 | Data access from the app | The Data API (PostgREST) through `@aws-amplifygen3/backend-client-js` |
 | Schema | SQL files in `migrations/`, never edited once applied |
@@ -36,6 +35,7 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - Row-level security keeps the multi-user rules in one place: the database.
 - The local stack works offline and without AWS credentials, so several agents can work in parallel.
 - Flat plans with hard spending limits make costs predictable. The personal phase fits the free Basic plan.
+- **Google sign-in only:** notablia stores no passwords, so there is no password reset, no email verification and no credential leak to handle. Everyone the app targets has a Google account or can create one. The cost is a dependency on Google; more sign-in providers can be added later without changing the data model.
 
 ## App: React + Vite PWA
 
@@ -72,7 +72,7 @@ A CDK stack in the same account and region adds them:
 - **No backend per pull request.** Pull requests share their branch's database. Branch databases stay after a merge and are deleted separately. The Basic plan allows 10 per account.
 - **Some settings live outside files.** The git connection, environment settings, variables, secrets, the domain and access control are set by CLI commands. A setup script in the repository records them.
 - **No HTTP headers for a static site.** The Content Security Policy goes into a `<meta>` tag. How the CDN caches the service worker still needs checking.
-- **Self-hosting needs an AWS account** and some AWS knowledge.
+- **Google sign-in through Amplify's managed auth is not yet verified.** Milestone M2 checks that the managed Better Auth accepts Google as a provider.
 
 ## Not chosen
 

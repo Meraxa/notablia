@@ -12,7 +12,7 @@ Status: draft · Last updated: 2026-12-02
 
 This document describes why notablia exists, what it does, and how it fits together with the content that feeds it.
 It is written in the present tense and describes the desired state, not the current one.
-It is the base for `MILESTONES.md`, the specs in `docs/specs/`, and the architecture documents in `docs/architecture/`.
+It is the base for the [milestones](./milestones.md), the user guide in `docs/guide/`, and the architecture documents in `docs/architecture/`.
 Where this document and the code disagree, this document is right until someone changes it on purpose.
 
 ## Why
@@ -40,7 +40,7 @@ This project also serves as hands-on practice in agentic software development, i
 4. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
 5. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
 6. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
-7. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance, and anyone can deploy their own instance into their own AWS account.
+7. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
 
 ## Non-goals for now
 
@@ -50,13 +50,13 @@ This project also serves as hands-on practice in agentic software development, i
 - Social features such as shared progress or leaderboards.
 - AI generating exercises while the user is reviewing. AI help happens when content is written or built.
 - Open self-registration in the first phase.
+- Self-hosting. The code is open source, but deploying your own instance is neither documented nor supported. The owner's instance is the only one.
 
 ## Users and contexts
 
 | Who | What they need | From when |
 | --- | --- | --- |
 | The owner (Tim) | Learn from their own notes and vocabulary | The start |
-| Self-hosters | Run their own instance in their own AWS account | The start (the owner's instance is the first) |
 | Invited users | The same, with their own sources | Phase 2 |
 | The public | Register themselves | Phase 3 |
 
@@ -118,10 +118,11 @@ Each content type has a default policy, which can be overridden per page or per 
 ## Exercises
 
 Exercises are generated from the item kind and are never written one by one.
+Any item can carry images, sounds and diagrams; a diagram can hide its labels for the user to recall, as in image occlusion.
 
 | Item kind | Example | Exercises |
 | --- | --- | --- |
-| Quote | Book or podcast notes | Resurface card; "which book is this from?" with wrong answers taken from other sources; fill in the key phrase; listen to the podcast clip |
+| Quote | Book or podcast notes (each with its own guide page) | Resurface card; "which book is this from?" with wrong answers taken from other sources; fill in the key phrase; listen to the podcast clip |
 | Concept | A `##` section in a notes page | Flip card; type the term; multiple choice |
 | List or table | OWASP Top 10 | Put in order; match pairs |
 | Comparison | Complex vs. complicated | Match each statement to the right side |
@@ -219,7 +220,7 @@ flowchart TD
 - **Domain:** the app lives at `notablia.dev`.
 - **Backend and hosting:** both run on AWS Amplify Gen 3 in the Ireland region, eu-west-1 (see [Technology stack](./architecture/stack.md)):
   - Amplify Hosting serves the app as a static single-page app.
-  - Amplify's managed sign-in (Better Auth) handles accounts and login.
+  - Amplify's managed sign-in (Better Auth) handles accounts and login. Users sign in with their Google account; there are no notablia passwords.
   - Managed PostgreSQL stores per-user data. Row-level security makes sure every user sees only their own rows.
   - The Data API is how the app reads and writes that data.
 - **Beyond Amplify:** Amplify has no functions, scheduled jobs or file storage of its own. A separate stack, defined with AWS CDK in TypeScript, adds them in the same account and region:
@@ -232,7 +233,6 @@ flowchart TD
   - Every other branch and its pull requests deploy to the preview environment, each with its own database.
   - Preview URLs are gated, so only the owner can open them.
   - Each developer or agent runs the whole backend locally in Docker.
-- **Self-hosting:** anyone can deploy the same app and CDK stack into their own AWS account. The owner's instance is deployed the same way, so that path is always tested.
 - **Portability:** the feed format, the comparison step, the schedulers and the sync protocol are plain TypeScript packages with no AWS code. The data lives in standard PostgreSQL. The backend could be replaced without touching them.
 - **Multi-user from day one:** every record belongs to a user, and registration is a setting.
 - **Open source:** the code is published under the MIT license.
@@ -248,9 +248,10 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Area | Choice | Status |
 | --- | --- | --- |
 | Backend and hosting | AWS Amplify Gen 3 in eu-west-1 (Ireland) | Decided |
-| Authentication | Amplify's managed sign-in (Better Auth), email and password | Decided |
+| Authentication | Amplify's managed sign-in (Better Auth) with Google as the only sign-in method | Decided |
 | Database and API | Managed PostgreSQL with row-level security; the Data API through `@aws-amplifygen3/backend-client-js`; schema in SQL migrations | Decided |
 | App hosting and environments | Amplify Hosting: `main` to production, other branches to preview, previews gated | Decided |
+| Docs site | Public, at `notablia.dev/docs`, built from `docs/` | Decided (tool proposed: Astro Starlight) |
 | Functions, schedules, media, CI access, cost alarm | AWS CDK in TypeScript: Lambda, EventBridge Scheduler, S3, a GitHub OIDC role, AWS Budgets | Decided |
 | Repo layout | TypeScript monorepo with pnpm workspaces | Decided (in place) |
 | Code quality | Biome, markdownlint, typos, Conventional Commits | Decided (in place) |
@@ -266,43 +267,21 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 ## How we work: documentation-driven design
 
 The docs describe the desired state of the app, and the code's job is to catch up with them.
+They are published at `notablia.dev/docs`.
 
-| Document | Role | Changes |
-| --- | --- | --- |
-| `docs/vision.md` | Why and what | Rarely |
-| `MILESTONES.md` | Ordered outcomes, each listing the specs it delivers; the only place that tracks status | Each milestone |
-| `docs/glossary.md` | Shared vocabulary, starting from the core concepts above | When a term changes |
-| `docs/specs/*.md` | One spec per capability, describing desired behavior in the present tense, with stable requirement IDs and acceptance criteria | Before any behavior changes |
-| `docs/architecture/` | The current stack and infrastructure, with the reasons behind them | When a structural decision is made |
+- The user guide in `docs/guide/` describes what a user does and sees. Its table of contents, written before any milestone starts, is the long-term goal in detail.
+- The architecture docs in `docs/architecture/` describe what users don't see: behavior rules and edge cases, data model, protocols and the stack. Rules that tests check have stable IDs.
+- [Milestones](./milestones.md) cut the user guide into slices the owner can use, and track what is done.
+- New screens start as clickable HTML prototypes with mocked data.
+- Every change starts as a documentation change, which the owner reviews. Implementation, mostly by agents, follows the reviewed docs.
 
-Ground rules:
-
-- Every change starts as a documentation change, which the owner reviews. Implementation, mostly by agents, follows the reviewed doc.
-- Requirements use EARS-style sentences with stable IDs, for example: "`UPD-001`: When a new version of a subscribed feed is available, the app shows the update popup the next time the start screen opens."
-- Specs contain no status and no TODOs. Progress is tracked in `MILESTONES.md`.
-- Tests name the requirement IDs they verify, so any gap between docs and code is visible.
-
-## Proposed milestones
-
-This is a rough order; `MILESTONES.md` refines it.
-The app comes first. Until the website publishes a real feed, the app works against a hand-written sample feed that follows the feed format spec.
-
-| Milestone | Outcome |
-| --- | --- |
-| M0 – Foundation | Vision, glossary, feed format spec, the architecture overview, and repository tooling |
-| M1 – App core | A single-user offline PWA that reads a feed directly, with memorize and resurface policies and flip and type exercises |
-| M2 – Backend, sync and updates | The Amplify backend (accounts, data), the CDK stack (feed checks, uploads, media), accepted copies, the update popup, multi-device sync, and the owner's deployment at `notablia.dev` with a cost alarm |
-| M3 – Website and feed | The Astro site with migrated content, authoring skills, and a published `learn.json` |
-| M4 – Vocabulary | The vocab item kind, the vocabulary repo, `/add-words`, progress per direction, listening exercises and text-to-speech |
-| M5 – More exercises and sources | Fill-in-the-blank, multiple choice, ordering, podcast audio clips, and private source uploads |
-| M6 – Invite-only | Invitations, account management, data export and deletion |
-| M7 – Open registration | Legal pages, storage limits, monitoring, and a decision on billing |
+[Documentation](./development/documentation.md) describes the process and the format in detail.
 
 ## Open questions
 
 1. **Target users beyond the owner:** people who keep Markdown notes in git, or general learners? *Leaning:* Markdown-in-git people first.
 2. **Business model:** free, or billing before phase 3? The code is MIT-licensed either way.
 3. **Existing vocabulary lists:** their format is adjusted when the vocabulary milestone starts.
-4. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the content format spec.
+4. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
 5. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
 6. **Data model:** the PostgreSQL tables for sources, revisions, accepted copies and review events. It grows with the specs and is described in `docs/architecture/` once it settles.

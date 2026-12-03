@@ -8,6 +8,11 @@ license: MIT
 # Product
 
 * [notablia vision](./vision.md) - Why notablia exists, what it does, and how content flows from git into the app.
+* [Milestones](./milestones.md) - The order in which notablia comes true, the guide pages each milestone delivers, and what is done.
+
+# User guide
+
+* [User guide](./guide/) - What you do and see in notablia, from creating an account to publishing your own notes.
 
 # Architecture
 

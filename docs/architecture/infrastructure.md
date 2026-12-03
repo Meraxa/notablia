@@ -33,7 +33,7 @@ The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_AR
 The role trusts tokens whose `sub` claim is `<prefix>:ref:refs/heads/main`.
 The repository uses GitHub's immutable subjects, so the prefix holds the owner and repository IDs (`repo:Meraxa@60232880/notablia@1467863961`) instead of their names.
 A renamed or transferred repository therefore keeps its access, and a new repository with the old name gets none.
-A self-hoster sets their own prefix in `infra/bin/notablia.ts`, looked up with `gh api repos/<owner>/<name>/actions/oidc/customization/sub`.
+The prefix is set in `infra/bin/notablia.ts` and can be looked up with `gh api repos/Meraxa/notablia/actions/oidc/customization/sub`.
 
 Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
 

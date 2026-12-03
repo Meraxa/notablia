@@ -11,7 +11,7 @@ It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres
 
 ## How we work
 
-- **Docs first.** `docs/` is an OKF v0.3 bundle (see below); `docs/vision.md` is the base document and `docs/architecture/` describes the current stack. Docs describe the desired state in the present tense; code catches up. A behavior change starts as a change to the vision, a spec or the architecture docs, which the owner reviews.
+- **Docs first.** `docs/` is an OKF v0.3 bundle (see below), published at `notablia.dev/docs`. `docs/vision.md` is the base document, `docs/milestones.md` orders the work, `docs/guide/` describes what users do and see, and `docs/architecture/` describes behavior rules, data and the stack. Docs describe the desired state in the present tense; code catches up. A behavior change starts as a docs change, which the owner reviews. Work on one milestone at a time, following `docs/development/documentation.md`.
 - **Trunk-based.** `main` is protected and deploys to production. Work happens on short-lived branches and lands through squash-merged pull requests. See `CONTRIBUTING.md`.
 - **Conventional Commits.** Every commit message and every PR title follows `type(scope): summary`, for example `feat(app): add flip exercise`. A commitlint hook and a CI check enforce it.
 - **Portable domain logic.** The feed format, comparison, schedulers and sync protocol live in plain TypeScript packages under `packages/` with no AWS imports.
