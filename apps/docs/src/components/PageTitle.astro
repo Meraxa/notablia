@@ -1,0 +1,21 @@
+---
+// DOCS-6: a "Draft" badge next to the title of a page with `status: draft`.
+import { Badge } from "@astrojs/starlight/components";
+import Default from "@astrojs/starlight/components/PageTitle.astro";
+
+const { status } = Astro.locals.starlightRoute.entry.data as { status?: string };
+---
+
+<div class="page-title">
+  <Default />
+  {status === "draft" && <Badge class="okf-draft" text="Draft" variant="note" />}
+</div>
+
+<style>
+  .page-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+</style>

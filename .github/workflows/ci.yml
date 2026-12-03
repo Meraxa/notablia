@@ -34,6 +34,14 @@ jobs:
         run: pnpm run test
       - name: Build
         run: pnpm run build
+      # The docs site has no previews; reviewers download it from the run instead.
+      - name: Upload the docs site
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: apps/docs/dist
+          retention-days: 14
       - name: Spell-check
         uses: crate-ci/typos@v1.53.0
       - name: Validate docs (OKF v0.3)

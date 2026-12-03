@@ -21,6 +21,7 @@ pnpm check      # Biome, markdownlint and type-check
 pnpm test       # unit tests (Vitest)
 pnpm build      # build every app and package
 pnpm lint:fix   # format and fix with Biome
+pnpm --filter @notablia/docs dev   # the docs site with live reload
 ```
 
 ## Code quality
@@ -40,7 +41,7 @@ Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm instal
 
 GitHub Actions runs on every pull request and on pushes to `main`:
 
-- `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator.
+- `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator. On pull requests it uploads the built docs site as the `docs-site` artifact.
 - `semantic-title`: the pull request title.
 - `Preview cleanup`: deletes a deleted branch's preview database (see [Environments](./environments.md)).
 

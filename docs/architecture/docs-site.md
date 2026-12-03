@@ -29,7 +29,7 @@ Pages is free for a public repository, and the tim-gross website already runs th
 | --- | --- |
 | DOCS-1 | Every Markdown file in `docs/` is published. `docs/<path>.md` is served at `/<path>/`, and `docs/<dir>/index.md` at `/<dir>/`. Nothing outside `docs/` is published. |
 | DOCS-2 | A page's title and description come from its frontmatter. An `index.md` without frontmatter takes them from its entry in the parent directory's `index.md`. |
-| DOCS-3 | The sidebar follows the `index.md` files. Each `#` section of the root `index.md` is a group, a directory entry becomes a nested group, and entries keep the order their index lists them in. |
+| DOCS-3 | The sidebar follows the `index.md` files. Each `#` section of the root `index.md` is a group, a directory entry becomes a nested group, and entries keep the order their index lists them in. An index with a single section, or a section with a single directory, shows its entries directly, so no group repeats the name of the one above it. |
 | DOCS-4 | Relative links to `.md` files and to directories lead to the published page, anchors included. A link to a page or anchor that doesn't exist fails the build. |
 | DOCS-5 | A page with `x-notablia-planned: M<n>` shows a notice above its content saying that it describes a feature that arrives with milestone M\<n\>, with a link to [Milestones](../milestones.md). Its sidebar entry carries a "Planned" badge. |
 | DOCS-6 | A page with `status: draft` shows a "Draft" badge next to its title. |
@@ -59,7 +59,9 @@ These settings live outside the repository, like Amplify's (see [Infrastructure]
 
 ## How the rules are checked
 
-DOCS-1 to DOCS-9 are checked by Vitest tests against the built site in `apps/docs/dist`, plus Starlight's link validation for DOCS-4.
+- `pnpm test` in `apps/docs` builds the site and checks DOCS-1 to DOCS-9 with Vitest. The tests name the rule they check.
+- Unit tests check the helpers against a small bundle in `apps/docs/test/fixtures/docs`.
+- DOCS-4 also runs at the end of every build: a check of the built HTML fails the build when a link or anchor leads nowhere. It checks the HTML rather than the Markdown, so it sees every link as readers click it, including the sidebar's.
 
 ## Trade-offs
 
@@ -77,3 +79,4 @@ DOCS-1 to DOCS-9 are checked by Vitest tests against the built site in `apps/doc
 | An own renderer on unified and remark | Search, navigation and theming would all be built by hand. |
 | Moving the docs into `apps/docs/src/content/docs` | The bundle would lose its place at the repository root, where agents and the OKF validator expect it. |
 | Rendering Mermaid at build time | It needs a headless browser in the build. |
+| `starlight-links-validator` for DOCS-4 | It expects pages in `src/content/docs` and can't resolve pages loaded from `docs/`. |
