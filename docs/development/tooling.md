@@ -44,6 +44,7 @@ GitHub Actions runs on every pull request and on pushes to `main`:
 - `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator. On pull requests it uploads the built docs site as the `docs-site` artifact.
 - `semantic-title`: the pull request title.
 - `Preview cleanup`: deletes a deleted branch's preview database (see [Environments](./environments.md)).
+- `Docs`: deploys the docs site to GitHub Pages on every push to `main` (see [Docs site](../architecture/docs-site.md)).
 
 Dependabot proposes weekly updates for npm packages and GitHub Actions.
 
