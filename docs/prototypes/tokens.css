@@ -37,6 +37,13 @@
   --warning: light-dark(#9a6412, #f0c35a);
   --danger: light-dark(#b42318, #ff8a96);
 
+  /* Google's sign-in button, in Google's colors, not notablia's (owner
+     exception to DS-1, docs/architecture/design-system.md): Google's light
+     button in Sunrise, its dark button in Midnight. */
+  --google-surface: light-dark(#ffffff, #131314);
+  --google-border: light-dark(#747775, #8e918f);
+  --google-text: light-dark(#1f1f1f, #e3e3e3);
+
   /* Depth */
   --shadow-color: light-dark(rgb(43 36 32 / 0.1), rgb(0 0 0 / 0.5));
   --shadow-sm: 0 1px 3px var(--shadow-color);
@@ -45,6 +52,7 @@
   /* Type */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-content: "Source Serif 4", Georgia, serif;
+  --font-google: "Google Sans", var(--font-ui);
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -53,6 +61,7 @@
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
   --font-weight-normal: 400;
+  --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --leading-tight: 1.25;
   --leading-normal: 1.5;

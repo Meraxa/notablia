@@ -65,7 +65,8 @@ Components use **roles**, which say what a value is for. They never use palette 
 | Lines | `border`, `border-strong`, `focus-ring` |
 | Accents | `accent`, `accent-strong` (hover and pressed), `accent-soft` (tinted backgrounds), `accent-2`, `accent-2-soft` |
 | States | `success`, `warning`, `danger`: text, icon and border colors on surfaces |
-| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), a size scale from `text-xs` to `text-3xl`, the weights `font-weight-normal` and `font-weight-semibold`, and the line heights `leading-tight`, `leading-normal` and `leading-relaxed` |
+| Google sign-in | `google-surface`, `google-border`, `google-text`: Google's colors for its sign-in button, used by nothing else (see [The Google sign-in button](#the-google-sign-in-button)) |
+| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), `font-google` (Google Sans, for the Google sign-in button only), a size scale from `text-xs` to `text-3xl`, the weights `font-weight-normal`, `font-weight-medium` (the Google sign-in button only) and `font-weight-semibold`, and the line heights `leading-tight`, `leading-normal` and `leading-relaxed` |
 | Shape and depth | `radius-sm`, `radius-md`, `radius-lg`, `radius-full`; `shadow-sm`, `shadow-md`, both drawn in `shadow-color` |
 | Motion | `duration-fast`, `duration-normal`, `ease-standard` |
 
@@ -103,6 +104,19 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 - **Mobile first.** Phones get a bottom tab bar with three or four destinations; wide screens get a narrow side rail instead. Sessions run full-screen without either.
 - **Reading width:** learning content is at most about 65 characters wide.
 
+### The Google sign-in button
+
+The sign-in button looks the way people know it from other websites, following [Google's branding guidelines](https://developers.google.com/identity/branding-guidelines).
+People recognize it at once, and Google requires it for an app to pass its verification.
+It is the one place where the app shows another brand's look, as an exception the owner permitted on 2026-12-04:
+
+- **Colors:** Google's light button in Sunrise (fill `#FFFFFF`, border `#747775`, text `#1F1F1F`) and its dark button in Midnight (fill `#131314`, border `#8E918F`, text `#E3E3E3`), as the token roles `google-surface`, `google-border` and `google-text`.
+- **Logo:** Google's standard "G" in `apps/web/src/assets/google-g.svg`, cut from Google's [sign-in assets](https://developers.google.com/static/identity/images/signin-assets.zip) (the light button without text) by removing the button's fill and border. The "G" itself is unchanged, so its colors stay in that file rather than in `tokens.css`.
+- **Type:** Google Sans Medium, self-hosted through Fontsource like the content serif.
+- **Shape:** the pill shape, scaled to the 44-pixel touch target (Google allows scaling) and as wide as the sign-in card. The text is "Continue with Google", one of the texts Google allows.
+
+The `Button` primitive's `google` variant draws it; only `GoogleSignInButton` uses that variant.
+
 ## Text
 
 - The interface is in English.
@@ -131,7 +145,7 @@ A component joins it in the pull request that adds it.
 
 | Component | Use for | Not for | Since |
 | --- | --- | --- | --- |
-| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
+| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest, `google` only inside `GoogleSignInButton`; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
 | `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label` | Longer text | UI foundations |
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
@@ -139,7 +153,7 @@ A component joins it in the pull request that adds it.
 | `Card` (`card.tsx`) | Grouping a screen's content on the surface color; `centered` for short screens such as sign-in | Dialogs, list rows | M2 |
 | `Text` (`text.tsx`) | A paragraph of UI text: `muted` for secondary text, `sm` for fine print, `semibold` for a value to notice. Long words such as email addresses wrap. | Headings, learning content | M2 |
 | `Notice` (`notice.tsx`) | A short note about something that just happened, such as a cancelled sign-in; screen readers announce it | Errors in a form field, decisions (use `AlertDialog`) | M2 |
-| `GoogleSignInButton` (`google-sign-in-button.tsx`) | The sign-in screen's one action, Continue with Google | Any other action | M2 |
+| `GoogleSignInButton` (`google-sign-in-button.tsx`) | The sign-in screen's one action, Continue with Google, in Google's look (see [The Google sign-in button](#the-google-sign-in-button)) | Any other action | M2 |
 
 ## Rules
 
@@ -147,7 +161,7 @@ A component joins it in the pull request that adds it.
 
 | ID | Rule |
 | --- | --- |
-| DS-1 | Components use only token roles. Palette names and color literals (`#…`, `rgb()`, `oklch()`, …) appear only in `tokens.css`. |
+| DS-1 | Components use only token roles. Palette names and color literals (`#…`, `rgb()`, `oklch()`, …) appear only in `tokens.css`. The one exception is Google's "G" logo in `assets/google-g.svg` (see [The Google sign-in button](#the-google-sign-in-button)). |
 | DS-2 | Tailwind's default palette, spacing, radius and shadow scales are switched off. Only notablia's tokens produce classes. |
 | DS-3 | Class names contain no arbitrary values (`bg-[#123456]`, `p-[13px]`), and components set no inline `style`. |
 | DS-4 | Every token role has a value in both themes. |

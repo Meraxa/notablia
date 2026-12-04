@@ -26,6 +26,9 @@ const COLOR_ROLES = [
   "success",
   "warning",
   "danger",
+  "google-surface",
+  "google-border",
+  "google-text",
   "shadow-color",
 ];
 
@@ -52,6 +55,8 @@ const PAIRS: [string, string, number][] = [
   ["success", "surface", 4.5],
   ["warning", "surface", 4.5],
   ["danger", "surface", 4.5],
+  ["google-text", "google-surface", 4.5],
+  ["google-border", "surface", 3],
 ];
 
 /** Splits `light-dark(a, b)` at its top-level comma. */
