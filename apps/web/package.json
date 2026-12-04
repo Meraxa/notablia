@@ -14,7 +14,8 @@
     "ladle:build": "ladle build --outDir dist-ladle",
     "test:stories": "pnpm ladle:build && docker run --rm --ipc=host --user $(id -u):$(id -g) -e HOME=/tmp -v \"$PWD/../..:/repo\" -w /repo/apps/web mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/playwright test",
     "test:stories:update": "pnpm ladle:build && docker run --rm --ipc=host --user $(id -u):$(id -g) -e HOME=/tmp -v \"$PWD/../..:/repo\" -w /repo/apps/web mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/playwright test --update-snapshots",
-    "test:e2e": "playwright test -c playwright.e2e.config.ts"
+    "test:e2e": "playwright test -c playwright.e2e.config.ts",
+    "guide:screenshots": "playwright test -c playwright.guide.config.ts"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "^1.0.0",

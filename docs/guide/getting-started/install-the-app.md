@@ -4,7 +4,6 @@ title: Install the app
 description: Install notablia on your Android phone or your desktop so it opens like an app.
 status: draft
 tags: [guide, getting-started]
-x-notablia-planned: M2
 ---
 
 # Install the app
@@ -19,7 +18,10 @@ Other browsers are not covered yet.
 ## On an Android phone
 
 1. Open [notablia.dev](https://notablia.dev) in Chrome.
-2. Select **Install** in notablia ([prototype](../../prototypes/M2/signed-in.html)).
+2. Select **Install** in notablia. It appears below **Continue with Google**, or below **Sign out** once you are signed in:
+
+   ![The sign-in screen with the Install button below Continue with Google](./images/install.png)
+
    If you don't see the button, open Chrome's menu (**⋮**) and select **Install app** instead.
 3. Confirm with **Install**.
 
@@ -45,7 +47,10 @@ It never interrupts you while you learn.
 
 ## Without a connection
 
-The installed app opens without a connection, but shows "You're offline" until you are back online ([prototype](../../prototypes/M2/offline.html)).
+The installed app opens without a connection, but shows "You're offline" until you are back online:
+
+![The offline page: "You're offline. notablia needs a connection for now." and the Try again button](./images/offline.png)
+
 It then continues by itself, or when you select **Try again**.
 
 ## Uninstall

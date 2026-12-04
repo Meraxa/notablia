@@ -10,6 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
 //   backend address is made up: the tests answer its requests themselves
 //   (e2e/build/backend.ts).
 const BUILD_TESTS = /e2e\/build\/.*\.spec\.ts/;
+// e2e/guide/ writes the user guide's screenshots: `pnpm guide:screenshots`
+// (playwright.guide.config.ts), not part of the test run.
+const GUIDE = /e2e\/guide\//;
 
 export default defineConfig({
   testDir: "e2e",
@@ -20,12 +23,13 @@ export default defineConfig({
   projects: [
     {
       name: "stack",
-      testIgnore: BUILD_TESTS,
+      testIgnore: [BUILD_TESTS, GUIDE],
       use: { baseURL: "http://localhost:5173", ...devices["Desktop Chrome"] },
     },
     {
       name: "build",
       testMatch: BUILD_TESTS,
+      testIgnore: GUIDE,
       use: { baseURL: "http://localhost:4173", ...devices["Desktop Chrome"] },
     },
   ],

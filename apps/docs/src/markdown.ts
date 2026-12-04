@@ -7,6 +7,7 @@ import { DOCS_DIR, pageTitle, resolveLink } from "./okf";
 
 /**
  * - DOCS-4: relative links to `.md` files and directories lead to the published page.
+ * - DOCS-7: relative image paths lead to the published image.
  * - Starlight shows the title above the content, so the page's own first `#`
  *   heading, which repeats the title, is dropped. Further `#` headings, the
  *   sections of an index, become `##`.
@@ -23,6 +24,10 @@ export function okfMarkdown(docsDir: string = DOCS_DIR): MdastPluginEntry {
     return {
       name: "notablia-okf",
       link(node, ctx) {
+        const url = resolveLink(docsPath, node.url);
+        if (url !== undefined) ctx.setField(node, "url", url);
+      },
+      image(node, ctx) {
         const url = resolveLink(docsPath, node.url);
         if (url !== undefined) ctx.setField(node, "url", url);
       },

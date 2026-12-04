@@ -54,7 +54,7 @@ export function findBrokenLinks(outDir: string): BrokenLink[] {
       /index\.html$/,
       "",
     );
-    for (const match of html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)) {
+    for (const match of html.matchAll(/<(?:a\s[^>]*?href|img\s[^>]*?src)="([^"]*)"/g)) {
       const href = decode(match[1] ?? "");
       if (href === "" || SCHEME.test(href) || href.startsWith("//")) continue;
       const [rawPath = "", hash] = href.split("#", 2);
