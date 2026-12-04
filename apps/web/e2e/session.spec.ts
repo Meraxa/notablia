@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { listSessions, signIn, signOut, signUp } from "./client";
+import { listSessions, sessionId, signIn, signOut, signUp } from "./client";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -21,16 +21,15 @@ test("ACC-9: signing out ends this device's session only", async ({ browser }) =
     await device.goto("/");
     expect(await signIn(device)).toBeNull();
   }
-  const before = (await listSessions(laptop)) ?? [];
+  const phoneSession = await sessionId(phone);
+  const laptopSession = await sessionId(laptop);
 
   await signOut(phone);
 
   expect(await listSessions(phone), "the phone is signed out").toBeNull();
-  const after = (await listSessions(laptop)) ?? [];
-  expect(after, "the laptop is still signed in").not.toHaveLength(0);
-  // Other tests sign in meanwhile, so compare sessions by id, not by count.
-  const ended = before.filter((session) => !after.some((s) => s.id === session.id));
-  expect(ended, "exactly one session ended: the phone's").toHaveLength(1);
+  const ids = ((await listSessions(laptop)) ?? []).map((s) => s.id);
+  expect(ids, "the phone's session ended").not.toContain(phoneSession);
+  expect(ids, "the laptop's session goes on").toContain(laptopSession);
 });
 
 test("ACC-14: nobody can sign up with email and password", async ({ page }) => {

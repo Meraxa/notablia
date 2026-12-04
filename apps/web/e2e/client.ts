@@ -58,3 +58,19 @@ export function signUp(page: Page, email: string, password: string) {
     { email, password },
   );
 }
+
+/**
+ * The ID of the page's own session, from the `sid` claim of its access token.
+ * Tests share one test user, so they follow their own sessions by ID.
+ */
+export function sessionId(page: Page) {
+  return page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    const { data } = await backend().auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return null;
+    const claims = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof claims.sid === "string" ? claims.sid : null;
+  });
+}

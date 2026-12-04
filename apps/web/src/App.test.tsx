@@ -6,6 +6,7 @@ import { messages } from "./messages/en";
 
 vi.mock("./lib/auth", () => ({
   currentUser: vi.fn(),
+  finishPendingSignOut: vi.fn().mockResolvedValue(undefined),
   signInWithGoogle: vi.fn(),
   signOut: vi.fn(),
 }));
@@ -28,7 +29,7 @@ describe("App", () => {
   });
 
   it("shows the signed-in account's email address (ACC-6)", async () => {
-    vi.mocked(currentUser).mockResolvedValue({ name: "You", email: "you@gmail.com" });
+    vi.mocked(currentUser).mockResolvedValue({ id: "u1", name: "You", email: "you@gmail.com" });
     render(<App />);
     expect(await screen.findByText("you@gmail.com")).toBeDefined();
     expect(screen.getByRole("button", { name: messages.signedIn.signOut })).toBeDefined();

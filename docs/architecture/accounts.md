@@ -27,6 +27,18 @@ The backend client doesn't send `errorCallbackURL` itself; without it, a cancel 
 The app's client therefore adds it to the request that starts a social sign-in, through the client's `global.fetch` option (`apps/web/src/lib/backend.ts`).
 
 The backend lives on another host than the app, so the client keeps the session in `localStorage` and sends it with each request (token mode).
+The app sets `authMode: "token"` explicitly. Without it, the client would use the backend's cookie on the local stack, where app and backend share the host `localhost`, and the local stack and the end-to-end tests would run another mode than production.
+
+## How sign-out works
+
+1. If the device holds reviews that haven't reached the cloud, the app asks first (ACC-11). Until reviews exist (milestone M3), there are none.
+2. The client sends the sign-out to the backend and drops the session it keeps, even when the request fails.
+3. If the request can't reach the backend, the app keeps the session token in `localStorage` (`notablia.pending-sign-out`) and sends the sign-out again at each start and whenever the browser reports that it is back online, until the backend answers (ACC-12). The app's client notices the failed request through the client's `global.fetch` option.
+4. The app deletes the account's data from the device (ACC-10): every IndexedDB database, every Cache Storage cache except the service worker's app shell (`workbox-precache-*`), and every `localStorage` key that starts with `notablia.`, except the pending sign-out.
+5. The app shows the sign-in screen.
+
+`notablia.account` holds the ID of the account whose data is on the device.
+When a different account signs in, the app deletes that data first (ACC-8).
 
 ## Rules
 
@@ -86,6 +98,7 @@ The root block also keeps `"emailAndPassword": { "enabled": true, "disableSignUp
 The production block sets `"emailAndPassword": { "enabled": false }` (ACC-13).
 
 Deployments from git don't read `amplify.jsonc`, so `scripts/setup-amplify.sh auth` stores each environment's block on that environment: the `env.<env>.backend.auth` block where there is one, the root block otherwise (see [Infrastructure](./infrastructure.md)).
+A stored block takes effect with the environment's next deployment, so it is stored before the pull request that needs it is merged.
 
 The managed sign-in has no setting that stops a social provider from creating accounts: a provider takes only `clientId` and `clientSecret`, and there are no sign-up hooks.
 Migrations can't add triggers to `auth."user"` either.
@@ -108,7 +121,7 @@ These settings live outside the repository, like Amplify's:
 
 ## How the rules are checked
 
-- End-to-end tests run against the local stack, sign in as a CLI-created test user through the backend client (ACC-14) and check ACC-6 and ACC-8 to ACC-12.
+- End-to-end tests run against the local stack, sign in as a CLI-created test user through the backend client (ACC-14) and check ACC-6 and ACC-8 to ACC-12. ACC-12 runs with the sign-out request cut off, as if offline. ACC-11 is checked with the warning's Ladle story and a unit test until reviews exist.
 - ACC-4 and ACC-5 are checked with the Google redirect replaced by a stub that returns an error.
 - ACC-2, ACC-3 and ACC-13 depend on Google and the deployed config. The owner checks them by hand after each change to the auth config: a sign-in with a test user works, and one with another Google account is refused.
 

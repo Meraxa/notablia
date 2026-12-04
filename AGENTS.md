@@ -46,6 +46,7 @@ pnpm lint:fix     # Format and fix with Biome
 - Never push to `main` directly or rewrite its history.
 - Ask the owner before anything that touches production, deletes data or creates billable AWS resources.
 - Schema changes are new files in `migrations/`; never edit an applied migration.
+- An auth config change (`backend.auth` in `amplify.jsonc`) is stored with `scripts/setup-amplify.sh auth` before the pull request that needs it is merged: it takes effect with the next deployment, not at once.
 - Every table gets grants, row-level security and policies in its own migration.
 - **Never work around a quality check.** Don't disable, suppress or weaken a lint rule, type check, test, accessibility check, contrast check or screenshot baseline to make a change pass. That includes `biome-ignore`, skipped or loosened tests, and new tokens or baselines that only hide a deviation. If a check seems wrong, stop and ask the owner. Only an exception the owner permits for that case is allowed, with the reason in a comment next to it.
 - **UI work follows the design system.** Before building or changing anything users see, load the `ui` skill and read `docs/architecture/design-system.md`. Review UI pull requests with the `ui-review` skill.

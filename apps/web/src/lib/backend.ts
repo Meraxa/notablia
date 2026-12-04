@@ -1,4 +1,5 @@
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { isSignOutRequest, rememberSignOut } from "./pending-sign-out";
 
 type BackendClient = ReturnType<typeof createClient>;
 
@@ -25,6 +26,19 @@ export function withErrorCallback(
   return { ...init, body: JSON.stringify(body) };
 }
 
+/**
+ * The client's transport: adds the error callback to a social sign-in, and
+ * keeps a sign-out that can't reach the backend for later (ACC-12).
+ */
+async function transport(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await globalThis.fetch(input, withErrorCallback(input, init, window.location.origin));
+  } catch (error) {
+    if (isSignOutRequest(input, init)) rememberSignOut(input, init);
+    throw error;
+  }
+}
+
 let client: BackendClient | undefined;
 
 /** The one Amplify backend client for the page, created on first use. */
@@ -34,10 +48,10 @@ export function backend(): BackendClient {
       import.meta.env.AMPLIFY_BACKEND_URL,
       import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY,
       {
-        global: {
-          fetch: (input, init) =>
-            globalThis.fetch(input, withErrorCallback(input, init, window.location.origin)),
-        },
+        // Token mode everywhere, so the local stack behaves like production,
+        // where the backend is on another host (docs/architecture/accounts.md).
+        auth: { authMode: "token" },
+        global: { fetch: transport },
       },
     );
   }

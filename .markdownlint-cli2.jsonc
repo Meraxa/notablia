@@ -9,6 +9,8 @@
     "MD041": { "front_matter_title": "" }
   },
   "globs": ["**/*.md"],
+  // Skip what git ignores, such as Playwright's generated test-results/.
+  "gitignore": true,
   // CLAUDE.md is an import shim and the PR template has no title: neither has a heading.
   "ignores": [
     "**/node_modules/**",

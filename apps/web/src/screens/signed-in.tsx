@@ -1,24 +1,38 @@
-import { Card } from "@/components/card";
+import { useState } from "react";
+import { AccountCard } from "@/components/account-card";
+import { SignOutWarning } from "@/components/sign-out-warning";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import { Wordmark } from "@/components/wordmark";
 import { messages } from "@/messages/en";
 
 type SignedInProps = {
   email: string;
+  /** Reviews on this device that haven't reached the account yet (ACC-11). */
+  unsavedReviews: number;
   onSignOut: () => void;
 };
 
-/** The signed-in page: the account's email address and a sign-out button (ACC-6). */
-export function SignedIn({ email, onSignOut }: SignedInProps) {
+/**
+ * The signed-in page: the account's email address and a sign-out button
+ * (ACC-6), which asks first when unsaved reviews would be lost (ACC-11).
+ */
+export function SignedIn({ email, unsavedReviews, onSignOut }: SignedInProps) {
+  const [warning, setWarning] = useState(false);
   return (
-    <Card centered className="mx-auto w-full max-w-sm">
-      <Wordmark />
+    <AccountCard>
       <div className="grid gap-1">
         <Text tone="muted">{messages.signedIn.signedInAs}</Text>
         <Text weight="semibold">{email}</Text>
       </div>
-      <Button onClick={onSignOut}>{messages.signedIn.signOut}</Button>
-    </Card>
+      <Button onClick={() => (unsavedReviews > 0 ? setWarning(true) : onSignOut())}>
+        {messages.signedIn.signOut}
+      </Button>
+      <SignOutWarning
+        open={warning}
+        onOpenChange={setWarning}
+        unsavedReviews={unsavedReviews}
+        onConfirm={onSignOut}
+      />
+    </AccountCard>
   );
 }

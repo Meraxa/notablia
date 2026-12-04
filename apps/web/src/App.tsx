@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Text } from "@/components/text";
-import { currentUser, type SignInFailure, signInWithGoogle, signOut, type User } from "@/lib/auth";
-import { messages } from "@/messages/en";
+import {
+  currentUser,
+  finishPendingSignOut,
+  type SignInFailure,
+  signInWithGoogle,
+  signOut,
+  type User,
+} from "@/lib/auth";
+import { claimDeviceFor, unsavedReviewCount } from "@/lib/device-data";
+import { Checking } from "@/screens/checking";
 import { SignIn } from "@/screens/sign-in";
 import { SignedIn } from "@/screens/signed-in";
 
@@ -21,9 +28,21 @@ export default function App({ initialFailure = null }: AppProps) {
   useEffect(() => {
     const signedOut: State = { kind: "signedOut", failure: initialFailure, busy: false };
     currentUser()
-      .then((user) => setState(user ? { kind: "signedIn", user } : signedOut))
+      .then(async (user) => {
+        if (!user) return setState(signedOut);
+        await claimDeviceFor(user.id); // ACC-8
+        setState({ kind: "signedIn", user });
+      })
       .catch(() => setState(signedOut));
   }, [initialFailure]);
+
+  // A sign-out that couldn't reach the backend goes out again at start and once back online (ACC-12).
+  useEffect(() => {
+    const finish = () => void finishPendingSignOut();
+    finish();
+    window.addEventListener("online", finish);
+    return () => window.removeEventListener("online", finish);
+  }, []);
 
   async function continueWithGoogle() {
     setState({ kind: "signedOut", failure: null, busy: true });
@@ -33,13 +52,14 @@ export default function App({ initialFailure = null }: AppProps) {
 
   return (
     <main className="grid min-h-dvh content-center px-4 py-12">
-      {state.kind === "checking" && <Text tone="muted">{messages.app.checkingSession}</Text>}
+      {state.kind === "checking" && <Checking />}
       {state.kind === "signedOut" && (
         <SignIn failure={state.failure} busy={state.busy} onContinue={continueWithGoogle} />
       )}
       {state.kind === "signedIn" && (
         <SignedIn
           email={state.user.email}
+          unsavedReviews={unsavedReviewCount()}
           onSignOut={() => {
             void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
           }}

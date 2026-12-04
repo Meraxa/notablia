@@ -6,6 +6,8 @@
 # Usage: scripts/setup-amplify.sh [step...]
 #   steps: app git backend auth access-control domain   (default: all, in that order)
 #   AUTH_ENVS="preview" scripts/setup-amplify.sh auth  stores the auth config on preview only
+#   The auth config takes effect with the next deployment: store it before
+#   merging the pull request that needs it.
 #
 # Requires an AWS CLI profile for the target account (default: notablia),
 # for example set up with `aws configure sso --profile notablia`.
@@ -79,7 +81,13 @@ PY
     echo "$env: $(python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("google" if "socialProviders" in a else "no google", "+ password" if a.get("emailAndPassword",{}).get("enabled") else "")' "$file")"
     amp env edit --app "$APP" --env "$env" --auth-config "$file"
     rm -f "$file"
+    # The stored config applies from the next deployment; a running one keeps its old config.
+    if amp deployment list --app "$APP" --env "$env" --output json 2>/dev/null |
+      python3 -c 'import json,sys; d=json.load(sys.stdin)["deployments"]; sys.exit(0 if d and d[0]["Status"] in ("PENDING","QUEUED","IN_PROGRESS") else 1)'; then
+      echo "$env: a deployment is running and keeps the old auth config; the next one applies this one." >&2
+    fi
   done
+  echo "The auth config takes effect with each environment's next deployment. Store it before merging the pull request that needs it."
 }
 
 setup_access_control() {
