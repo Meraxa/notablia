@@ -1,0 +1,25 @@
+// DS-9: UI text comes from the message catalogue (apps/web/src/messages/en.ts).
+language js
+
+or {
+  JsxText() as $text where {
+    $text <: r"(?s).*\p{L}.*",
+    register_diagnostic(span=$text, message="DS-9: no text in JSX; put it in the message catalogue.")
+  },
+  JsxExpressionChild(expression=$expression) where {
+    $expression <: JsStringLiteralExpression() as $string,
+    $string <: r"(?s).*\p{L}.*",
+    register_diagnostic(span=$string, message="DS-9: no text in JSX; put it in the message catalogue.")
+  },
+  JsxAttribute(name=$name, initializer=$value) where {
+    $name <: or {
+      `aria-label`,
+      `placeholder`,
+      `title`,
+      `alt`,
+      `label`
+    },
+    $value <: contains JsxString() as $string where { $string <: r"(?s).*\p{L}.*" },
+    register_diagnostic(span=$value, message="DS-9: no text in JSX attributes; put it in the message catalogue.")
+  }
+}

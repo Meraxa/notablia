@@ -1,10 +1,13 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
@@ -12,15 +15,16 @@ export default defineConfig({
         name: "notablia",
         short_name: "notablia",
         description: "Brings your Markdown notes back at the right time and in the right form.",
-        theme_color: "#1f6f5c",
-        background_color: "#f4f1ea",
+        // The Sunrise background; index.html sets each theme's own color for the browser bar.
+        theme_color: "#f5ede0",
+        background_color: "#f5ede0",
         display: "standalone",
         start_url: "/",
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
       workbox: {
         // Cache the app shell so the app opens offline.
-        globPatterns: ["**/*.{js,css,html,svg}"],
+        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
         navigateFallback: "/index.html",
       },
     }),
@@ -35,5 +39,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // tests/ holds the Playwright story checks.
+    exclude: ["tests/**", "node_modules/**"],
   },
 });

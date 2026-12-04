@@ -1,0 +1,105 @@
+/*
+ * The app's Tailwind entry (docs/architecture/design-system.md).
+ * Values live only in tokens.css. This file turns the token roles into
+ * classes and switches Tailwind's default palette and scales off (DS-2).
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Scan the sources explicitly: Ladle runs Vite from its own folder. */
+@source "..";
+@source "../../.ladle";
+
+@theme {
+  --*: initial;
+  --spacing: 0.25rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 40rem;
+}
+
+/* Colors: bg-surface, text-muted, border-line, outline-focus, … */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-overlay: var(--overlay);
+  --color-foreground: var(--text);
+  --color-muted: var(--text-muted);
+  --color-on-accent: var(--text-on-accent);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-focus: var(--focus-ring);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-2: var(--accent-2);
+  --color-accent-2-soft: var(--accent-2-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+/* Tokens whose names match Tailwind's: the classes read them from tokens.css. */
+@theme reference {
+  --font-ui: var(--font-ui);
+  --font-content: var(--font-content);
+  --font-weight-normal: var(--font-weight-normal);
+  --font-weight-semibold: var(--font-weight-semibold);
+  --text-xs: var(--text-xs);
+  --text-sm: var(--text-sm);
+  --text-base: var(--text-base);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+  --leading-tight: var(--leading-tight);
+  --leading-normal: var(--leading-normal);
+  --leading-relaxed: var(--leading-relaxed);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-full: var(--radius-full);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --ease-standard: var(--ease-standard);
+}
+
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+
+@utility duration-normal {
+  transition-duration: var(--duration-normal);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-ui);
+    line-height: var(--leading-normal);
+    background: var(--background);
+    color: var(--text);
+  }
+
+  /* DS-12: every focusable element shows the focus ring. */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * DS-14: with reduced motion requested, animations and transitions stop.
+ * Unlayered, so it wins over every Tailwind class without !important.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}

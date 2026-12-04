@@ -1,0 +1,83 @@
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+// Every Ladle story, in both themes, at phone and desktop width (DS-10, DS-12, DS-13, DS-16).
+const meta = JSON.parse(
+  readFileSync(new URL("../dist-ladle/meta.json", import.meta.url), "utf8"),
+) as { stories: Record<string, unknown> };
+
+const THEMES = { sunrise: "light", midnight: "dark" } as const;
+const WIDTHS = [390, 1280];
+const MIN_TARGET = 44;
+
+async function openStory(page: Page, id: string, theme: string, width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto(`/?story=${id}&mode=preview&theme=${theme}`);
+  // The story root comes from .ladle/components.tsx. A story must render
+  // something, inside the root or, for dialogs, in a portal.
+  await expect(page.locator("[data-story-root]")).toHaveCount(1);
+  await expect(
+    page.locator("[data-story-root] > *, [role=dialog], [role=alertdialog]").first(),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const id of Object.keys(meta.stories)) {
+  for (const [themeName, ladleTheme] of Object.entries(THEMES)) {
+    for (const width of WIDTHS) {
+      test(`${id} · ${themeName} · ${width}`, async ({ page }) => {
+        await openStory(page, id, ladleTheme, width);
+
+        await expect(page).toHaveScreenshot(`${id}--${themeName}--${width}.png`, {
+          fullPage: true,
+        });
+
+        const axe = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(axe.violations).toEqual([]);
+      });
+    }
+  }
+
+  test(`${id} · keyboard`, async ({ page }) => {
+    await openStory(page, id, "light", 390);
+    const focusable = page.locator(
+      "button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])",
+    );
+    const count = await focusable.count();
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press("Tab");
+      const focused = page.locator(":focus");
+      await expect(focused, "Tab reaches every control").toHaveCount(1);
+
+      const outline = await focused.evaluate((el) => getComputedStyle(el).outlineStyle);
+      expect(outline, "the focus ring is visible (DS-12)").not.toBe("none");
+
+      const box = await focused.boundingBox();
+      expect(box?.height ?? 0, "touch target height (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
+      expect(box?.width ?? 0, "touch target width (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
+    }
+  });
+}
+
+for (const id of Object.keys(meta.stories)) {
+  test(`${id} · reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openStory(page, id, "light", 390);
+    const moving = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-story-root] *, [role=dialog] *, [role=alertdialog]")]
+        .filter((el) => {
+          const style = getComputedStyle(el);
+          const longest = (list: string) =>
+            Math.max(...list.split(",").map((s) => Number.parseFloat(s)));
+          return (
+            longest(style.transitionDuration) > 0.01 || longest(style.animationDuration) > 0.01
+          );
+        })
+        .map((el) => el.outerHTML.slice(0, 80)),
+    );
+    expect(moving, "nothing moves with reduced motion (DS-14)").toEqual([]);
+  });
+}

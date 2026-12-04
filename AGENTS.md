@@ -34,6 +34,7 @@ Run from the repository root. Node 24+ and pnpm (version pinned in `package.json
 pnpm install      # Install dependencies and git hooks
 pnpm check        # Biome, markdownlint, type-check
 pnpm test         # Unit tests (Vitest)
+pnpm --filter @notablia/web test:stories  # Story screenshots, axe, keyboard (Docker)
 pnpm build        # Build every app and package
 pnpm lint:fix     # Format and fix with Biome
 ```

@@ -8,14 +8,28 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "ladle": "ladle serve",
+    "ladle:build": "ladle build --outDir dist-ladle",
+    "test:stories": "pnpm ladle:build && docker run --rm --ipc=host --user $(id -u):$(id -g) -e HOME=/tmp -v \"$PWD/../..:/repo\" -w /repo/apps/web mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/playwright test",
+    "test:stories:update": "pnpm ladle:build && docker run --rm --ipc=host --user $(id -u):$(id -g) -e HOME=/tmp -v \"$PWD/../..:/repo\" -w /repo/apps/web mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/playwright test --update-snapshots"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@fontsource/source-serif-4": "^5.3.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.87.0",
+    "radix-ui": "^1.8.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@ladle/react": "^5.1.1",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",
@@ -23,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",

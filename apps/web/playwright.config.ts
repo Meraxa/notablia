@@ -1,0 +1,19 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Story checks run against the built Ladle catalogue (`pnpm ladle:build`).
+// Screenshots are compared only in the Playwright container, the same one CI
+// uses, because font rendering differs between machines (`pnpm test:stories`).
+export default defineConfig({
+  testDir: "tests",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
+  expect: { toHaveScreenshot: { maxDiffPixels: 0 } },
+  use: { baseURL: "http://localhost:61000", ...devices["Desktop Chrome"] },
+  webServer: {
+    command: "node_modules/.bin/ladle preview --outDir dist-ladle --port 61000",
+    url: "http://localhost:61000",
+    reuseExistingServer: !process.env.CI,
+  },
+});
