@@ -120,8 +120,24 @@ jobs:
       - name: Install Chromium
         working-directory: apps/web
         run: node_modules/.bin/playwright install --with-deps chromium
+      # The stack runs in its own step, so the tests don't have to stop it: the
+      # dev server that `local run` starts outlives it and would keep the step
+      # open. GitHub stops what's left when the job ends.
+      - name: Start the local stack
+        working-directory: apps/web
+        run: |
+          nohup aws amplifygen3 local run > "$RUNNER_TEMP/local-run.log" 2>&1 &
+          for i in $(seq 1 100); do
+            curl -sf -o /dev/null http://localhost:5173 && exit 0
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/local-run.log"
+          exit 1
       - name: End-to-end tests
         run: pnpm --filter @notablia/web test:e2e
+      - name: Show the local stack's output
+        if: failure()
+        run: cat "$RUNNER_TEMP/local-run.log"
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@v7
