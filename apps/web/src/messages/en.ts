@@ -10,6 +10,7 @@ export const en = {
   account: {
     tagline: "Your notes, back at the right time and in the right form.",
     inviteOnly: "notablia is invite-only for now.",
+    install: "Install",
   },
   signIn: {
     continueWithGoogle: "Continue with Google",

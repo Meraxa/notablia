@@ -8,6 +8,7 @@ import {
   type User,
 } from "@/lib/auth";
 import { claimDeviceFor, unsavedReviewCount } from "@/lib/device-data";
+import { useInstall } from "@/lib/install";
 import { Checking } from "@/screens/checking";
 import { SignIn } from "@/screens/sign-in";
 import { SignedIn } from "@/screens/signed-in";
@@ -44,6 +45,8 @@ export default function App({ initialFailure = null }: AppProps) {
     return () => window.removeEventListener("online", finish);
   }, []);
 
+  const install = useInstall();
+
   async function continueWithGoogle() {
     setState({ kind: "signedOut", failure: null, busy: true });
     const failure = await signInWithGoogle();
@@ -54,12 +57,18 @@ export default function App({ initialFailure = null }: AppProps) {
     <main className="grid min-h-dvh content-center px-4 py-12">
       {state.kind === "checking" && <Checking />}
       {state.kind === "signedOut" && (
-        <SignIn failure={state.failure} busy={state.busy} onContinue={continueWithGoogle} />
+        <SignIn
+          failure={state.failure}
+          busy={state.busy}
+          onContinue={continueWithGoogle}
+          onInstall={install}
+        />
       )}
       {state.kind === "signedIn" && (
         <SignedIn
           email={state.user.email}
           unsavedReviews={unsavedReviewCount()}
+          onInstall={install}
           onSignOut={() => {
             void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
           }}

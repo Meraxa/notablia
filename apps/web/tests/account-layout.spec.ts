@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 // The account screens share one frame (components/account-card.tsx): moving
-// between them, or a note appearing, must not move the header or the footer.
+// between them, a note appearing, or the Install button appearing must not
+// move the header or the footer.
 const STATES = [
   "screens--checking--default",
   "screens--sign-in--default",
@@ -9,6 +10,10 @@ const STATES = [
   "screens--sign-in--opening",
   "screens--signed-in--default",
   "screens--signed-in--long-address",
+  "screens--sign-in--installable",
+  "screens--sign-in--cancelled-installable",
+  "screens--signed-in--installable",
+  "screens--signed-in--long-address-installable",
 ];
 
 async function frame(page: Page, id: string) {

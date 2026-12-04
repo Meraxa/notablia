@@ -37,7 +37,7 @@ body {
 }
 /* The account screens share one frame: only .body changes between them. */
 .body {
-  min-height: 9rem;
+  min-height: 13rem;
 }
 .brand {
   font-family: var(--font-content);
@@ -98,7 +98,7 @@ button:focus-visible,
   margin-top: 1rem;
 }
 .install {
-  margin-top: 1.5rem;
+  margin-top: 1rem;
 }
 button[hidden],
 .button[hidden],
