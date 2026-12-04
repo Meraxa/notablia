@@ -45,6 +45,8 @@ pnpm lint:fix     # Format and fix with Biome
 - Ask the owner before anything that touches production, deletes data or creates billable AWS resources.
 - Schema changes are new files in `migrations/`; never edit an applied migration.
 - Every table gets grants, row-level security and policies in its own migration.
+- **Never work around a quality check.** Don't disable, suppress or weaken a lint rule, type check, test, accessibility check, contrast check or screenshot baseline to make a change pass. That includes `biome-ignore`, skipped or loosened tests, and new tokens or baselines that only hide a deviation. If a check seems wrong, stop and ask the owner. Only an exception the owner permits for that case is allowed, with the reason in a comment next to it.
+- **UI work follows the design system.** Before building or changing anything users see, load the `ui` skill and read `docs/architecture/design-system.md`. Review UI pull requests with the `ui-review` skill.
 
 ## Documentation
 
@@ -60,6 +62,10 @@ Start at `docs/index.md` and follow the `index.md` files.
 ## Skills
 
 Project skills live in `.agents/skills/<name>/SKILL.md`, the cross-harness location.
+`.claude/skills` links there, so Claude Code finds them too.
+
+- `ui`: building or changing the UI
+- `ui-review`: reviewing UI changes against the design system
 For Amplify work, install the official AWS skill once per machine:
 
 ```bash

@@ -1,20 +1,17 @@
-/* M2 prototype: flows and content, not final styling. */
+/* M2 prototype: real tokens (../tokens.css), not the app's final components. */
 :root {
-  --ink: #1d1b18;
-  --muted: #5e5a52;
-  --paper: #f4f1ea;
-  --card: #ffffff;
-  --accent: #1f6f5c;
-  --line: #d9d4c8;
-  font-family: system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--paper);
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--background);
 }
 body {
   margin: 0;
 }
+/* The prototype bar is not part of the design: always light. */
 .proto {
-  border-bottom: 2px dashed var(--line);
+  color-scheme: light;
+  color: #3d3320;
+  border-bottom: 2px dashed var(--border);
   background: #fffbe6;
   font-size: 0.85rem;
   padding: 0.5rem 1rem;
@@ -33,47 +30,54 @@ body {
   max-width: 24rem;
   margin: 3rem auto;
   padding: 2rem 1.5rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   text-align: center;
 }
 .brand {
-  font-size: 1.6rem;
+  font-family: var(--font-content);
+  font-weight: 600;
+  font-size: 1.75rem;
   margin: 0 0 0.5rem;
   letter-spacing: 0.02em;
 }
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .small {
   font-size: 0.85rem;
 }
 button,
 .button {
+  box-sizing: border-box;
   font: inherit;
   display: inline-block;
   padding: 0.6rem 1.1rem;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
   cursor: pointer;
   text-decoration: none;
 }
 .primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
+}
+button:focus-visible,
+.button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .google {
   width: 100%;
   margin: 1.25rem 0 0.75rem;
 }
 .note {
-  background: #fdf0ee;
-  border: 1px solid #f0c9c2;
-  border-radius: 8px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
   padding: 0.5rem;
   margin-top: 1rem;
 }
@@ -86,12 +90,15 @@ button[hidden],
   display: none;
 }
 dialog {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
   max-width: 22rem;
 }
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.35);
+  background: var(--overlay);
 }
 .actions {
   display: flex;
@@ -99,17 +106,22 @@ dialog::backdrop {
   justify-content: flex-end;
   margin-top: 1rem;
 }
+/* Google's own page: always light, in Google's colors. */
 .mock-google {
+  min-height: 100vh;
   background: #f1f3f4;
 }
 .mock-google .screen {
   text-align: left;
   border-radius: 8px;
+  background: #ffffff;
+  color: #1f1f1f;
+  border-color: #dadce0;
 }
 .mock-label {
   font-size: 0.75rem;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .account {
   display: block;

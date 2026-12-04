@@ -71,7 +71,7 @@ New screens are designed as clickable HTML prototypes with mocked data before th
 - A prototype is plain HTML, CSS and JavaScript in `docs/prototypes/<milestone>/`, with no build step, and the docs site serves it as is.
 - Mocked data is hard-coded in the prototype. A prototype never calls the backend.
 - Guide pages link to the prototype screens they describe.
-- Prototypes show flows and content, not final styling.
+- Prototypes use the design tokens from `docs/prototypes/tokens.css`, a copy of the app's tokens, and `docs/prototypes/fonts.css` for the content serif, so they show the real colors and type. They don't need the app's final components. See [Design system](../architecture/design-system.md).
 - Once the feature exists, screenshots from the end-to-end tests replace the prototype, and the prototype is deleted.
 
 ## Current state only

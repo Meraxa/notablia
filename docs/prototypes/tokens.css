@@ -1,0 +1,74 @@
+/*
+ * notablia's design tokens: docs/architecture/design-system.md.
+ * apps/web/src/styles/tokens.css is the source; `pnpm tokens:sync` copies it
+ * to docs/prototypes/tokens.css, and CI fails when the two differ.
+ *
+ * Each color role holds both themes: light-dark(Sunrise, Midnight).
+ * The device's setting picks the theme; data-theme on an element overrides it.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --background: light-dark(#f5ede0, #0a0912);
+  --surface: light-dark(#fffaf2, #13112a);
+  --surface-raised: light-dark(#ffffff, #1b1838);
+  --overlay: light-dark(rgb(43 36 32 / 0.45), rgb(0 0 0 / 0.65));
+
+  /* Text */
+  --text: light-dark(#2b2420, #ece8f7);
+  --text-muted: light-dark(#6a5e52, #a9a3c9);
+  --text-on-accent: light-dark(#ffffff, #140f2e);
+
+  /* Lines */
+  --border: light-dark(#e3d5c0, #2b2752);
+  --border-strong: light-dark(#8c785d, #6b64a6);
+  --focus-ring: light-dark(#1f6e8c, #c3aeff);
+
+  /* Accents: sunrise orange and sea blue; violet and blue at night */
+  --accent: light-dark(#b4471a, #a98bff);
+  --accent-strong: light-dark(#923812, #c3aeff);
+  --accent-soft: light-dark(#fbe1cf, #2a2154);
+  --accent-2: light-dark(#1f6e8c, #74a7ff);
+  --accent-2-soft: light-dark(#d5edf4, #16264d);
+
+  /* States: text, icon and border colors on surfaces */
+  --success: light-dark(#2f7a57, #5fd3a2);
+  --warning: light-dark(#9a6412, #f0c35a);
+  --danger: light-dark(#b42318, #ff8a96);
+
+  /* Depth */
+  --shadow-color: light-dark(rgb(43 36 32 / 0.1), rgb(0 0 0 / 0.5));
+  --shadow-sm: 0 1px 3px var(--shadow-color);
+  --shadow-md: 0 2px 12px var(--shadow-color);
+
+  /* Type */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-content: "Source Serif 4", Georgia, serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme="sunrise"] {
+  color-scheme: light;
+}
+
+[data-theme="midnight"] {
+  color-scheme: dark;
+}
