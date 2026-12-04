@@ -9,8 +9,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
-      injectRegister: "auto",
+      // A new version waits until every window of the old one is closed: no
+      // skipWaiting, no clientsClaim and no reload (APP-7, APP-8). The app
+      // registers the service worker itself in src/main.tsx.
+      registerType: "prompt",
+      injectRegister: false,
       manifest: {
         name: "notablia",
         short_name: "notablia",
