@@ -7,17 +7,27 @@ export const en = {
     name: "notablia",
     checkingSession: "Checking sign-in…",
   },
-  signIn: {
+  account: {
     tagline: "Your notes, back at the right time and in the right form.",
+    inviteOnly: "notablia is invite-only for now.",
+  },
+  signIn: {
     continueWithGoogle: "Continue with Google",
     opening: "Opening Google…",
-    inviteOnly: "notablia is invite-only for now.",
     cancelled: "Sign-in was cancelled.",
     failed: "Signing in didn't work. Please try again.",
   },
   signedIn: {
     signedInAs: "Signed in as",
     signOut: "Sign out",
+  },
+  signOutWarning: {
+    title: "Sign out?",
+    body: (unsaved: number) =>
+      unsaved === 1
+        ? "1 review hasn't been saved to your account yet. If you sign out now, it is lost."
+        : `${unsaved} reviews haven't been saved to your account yet. If you sign out now, they are lost.`,
+    confirm: "Sign out anyway",
   },
   dialog: {
     cancel: "Cancel",

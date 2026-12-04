@@ -1,6 +1,9 @@
 import { backend, SIGN_IN_FAILED_PARAM } from "./backend";
+import { clearAccountData } from "./device-data";
+import { finishSignOut } from "./pending-sign-out";
 
 export interface User {
+  id: string;
   name: string;
   email: string;
 }
@@ -9,7 +12,7 @@ export interface User {
 export async function currentUser(): Promise<User | null> {
   const { data } = await backend().auth.getSession();
   const user = data?.session?.user;
-  return user ? { name: user.name ?? "", email: user.email ?? "" } : null;
+  return user ? { id: user.id, name: user.name ?? "", email: user.email ?? "" } : null;
 }
 
 /** Why the last sign-in at Google didn't finish: cancelled (ACC-4) or failed (ACC-5). */
@@ -48,6 +51,17 @@ export async function signInWithGoogle(): Promise<SignInFailure | null> {
   return null;
 }
 
+/**
+ * Signs this device out (ACC-9): ends its session on the backend, or later if
+ * the backend can't be reached (ACC-12), and deletes the account's data from
+ * the device (ACC-10).
+ */
 export async function signOut(): Promise<void> {
   await backend().auth.signOut();
+  await clearAccountData();
+}
+
+/** Sends a sign-out that couldn't reach the backend before (ACC-12). */
+export function finishPendingSignOut(): Promise<void> {
+  return finishSignOut(import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 }

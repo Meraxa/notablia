@@ -35,6 +35,10 @@ body {
   border-radius: var(--radius-lg);
   text-align: center;
 }
+/* The account screens share one frame: only .body changes between them. */
+.body {
+  min-height: 9rem;
+}
 .brand {
   font-family: var(--font-content);
   font-weight: 600;
@@ -74,7 +78,7 @@ button:focus-visible,
 /* Google's sign-in button: Google's colors, logo and pill shape (design-system.md). */
 .google {
   width: 100%;
-  margin: 1.25rem 0 0.75rem;
+  margin: 0.25rem 0 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;

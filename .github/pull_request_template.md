@@ -10,3 +10,4 @@
 ## Checks
 
 - [ ] `pnpm check` passes locally
+- [ ] A changed auth config (`backend.auth` in `amplify.jsonc`) is stored with `scripts/setup-amplify.sh auth` before merging, or none changed
