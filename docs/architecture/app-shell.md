@@ -55,8 +55,9 @@ An urgent fix reaches the user on the next start instead.
 ## How the rules are checked
 
 - Unit tests check the Install button's states (APP-2, APP-3) with a simulated `beforeinstallprompt` event, and the offline page's texts and its return (APP-5, APP-6) with a simulated connection.
-- End-to-end tests against a production build (the `build` project in `apps/web/playwright.e2e.config.ts`, served by `vite preview`) check that the manifest and the service worker are in place (APP-1), that the app starts offline and goes on by itself once back online (APP-4 to APP-6), and that a new build waits for the next start instead of reloading an open page (APP-7, APP-8). The build gets a made-up backend address, and the tests answer its health check themselves; the update test changes the built `sw.js` as a new deployment would.
-- The owner installs the app once on Android Chrome and on desktop Chrome, after each change to the manifest.
+- End-to-end tests against a production build (the `build` project in `apps/web/playwright.e2e.config.ts`, served by `vite preview`) check that the manifest and the service worker are in place and that Chrome reports no installability errors (APP-1), that Chrome installs the app and opens it in its own window, standalone and without the Install button (APP-1, APP-3), that the app starts offline and goes on by itself once back online (APP-4 to APP-6), and that a new build waits for the next start instead of reloading an open page (APP-7, APP-8). The build gets a made-up backend address, and the tests answer its health check themselves; the update test changes the built `sw.js` as a new deployment would.
+- The install test uses Chrome's automation interface (`PWA.install`, `PWA.launch`) in the full Chromium with a profile of its own. It sends no `appinstalled` event, so the unit tests check that the button goes away after an install.
+- The owner installs the app once on Android Chrome after each change to the manifest. The end-to-end tests can't reach Android Chrome; desktop Chrome they cover.
 
 ## Trade-offs
 
