@@ -35,6 +35,7 @@ pnpm install      # Install dependencies and git hooks
 pnpm check        # Biome, markdownlint, type-check
 pnpm test         # Unit tests (Vitest)
 pnpm --filter @notablia/web test:stories  # Story screenshots, axe, keyboard (Docker)
+pnpm --filter @notablia/web test:e2e      # End-to-end tests against the local stack
 pnpm build        # Build every app and package
 pnpm lint:fix     # Format and fix with Biome
 ```

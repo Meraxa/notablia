@@ -39,7 +39,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // tests/ holds the Playwright story checks.
-    exclude: ["tests/**", "node_modules/**"],
+    // tests/ and e2e/ hold the Playwright story checks and end-to-end tests.
+    exclude: ["tests/**", "e2e/**", "node_modules/**"],
   },
 });

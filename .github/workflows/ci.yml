@@ -90,3 +90,58 @@ jobs:
           name: stories-report
           path: apps/web/playwright-report
           retention-days: 14
+
+  # End-to-end tests against the local stack (`aws amplifygen3 local run`),
+  # which runs the backend in Docker and needs no AWS credentials.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the current AWS CLI (amplifygen3)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/awscli.zip" https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP"
+          sudo "$RUNNER_TEMP/aws/install" --update
+          aws --version
+      # `local run` needs a value for every secret backend.auth names. CI doesn't
+      # sign in with Google, so a placeholder stands in for the client secret.
+      - name: Placeholder Google client secret
+        run: |
+          mkdir -p apps/web/.secrets
+          echo "GOOGLE_CLIENT_SECRET=ci-placeholder" > apps/web/.secrets/client_secrets.env
+      - name: Install Chromium
+        working-directory: apps/web
+        run: node_modules/.bin/playwright install --with-deps chromium
+      # The stack runs in its own step, so the tests don't have to stop it: the
+      # dev server that `local run` starts outlives it and would keep the step
+      # open. GitHub stops what's left when the job ends.
+      - name: Start the local stack
+        working-directory: apps/web
+        run: |
+          nohup aws amplifygen3 local run > "$RUNNER_TEMP/local-run.log" 2>&1 &
+          for i in $(seq 1 100); do
+            curl -sf -o /dev/null http://localhost:5173 && exit 0
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/local-run.log"
+          exit 1
+      - name: End-to-end tests
+        run: pnpm --filter @notablia/web test:e2e
+      - name: Show the local stack's output
+        if: failure()
+        run: cat "$RUNNER_TEMP/local-run.log"
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: apps/web/playwright-report
+          retention-days: 14

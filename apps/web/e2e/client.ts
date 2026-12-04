@@ -1,0 +1,60 @@
+import type { Page } from "@playwright/test";
+
+// Tests sign in through the app's own backend client, not through its screens
+// (ACC-14). Each helper imports the client module from the dev server inside
+// the page, so it is the same instance the app uses.
+
+type BackendModule = typeof import("../src/lib/backend");
+
+export function testUser() {
+  const email = process.env.E2E_EMAIL;
+  const password = process.env.E2E_PASSWORD;
+  if (!email || !password) throw new Error("e2e/global-setup.ts didn't run");
+  return { email, password };
+}
+
+/** Signs the page in as the test user. Resolves to an error message, or null. */
+export function signIn(page: Page) {
+  return page.evaluate(async ({ email, password }) => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    const { error } = await backend().auth.signIn.email({ email, password });
+    return error ? error.message : null;
+  }, testUser());
+}
+
+export function signOut(page: Page) {
+  return page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    await backend().auth.signOut();
+  });
+}
+
+/** The sessions of the signed-in account, as the backend reports them; null when signed out. */
+export function listSessions(page: Page) {
+  return page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    const { data, error } = await backend().auth.listSessions();
+    if (error || !data) return null;
+    return data.sessions.map((s) => ({
+      id: s.id,
+      createdAt: String(s.createdAt),
+      expiresAt: String(s.expiresAt),
+    }));
+  });
+}
+
+/** Tries to create an account with email and password. Resolves to the error code, or null. */
+export function signUp(page: Page, email: string, password: string) {
+  return page.evaluate(
+    async ({ email, password }) => {
+      const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+      const { backend } = (await import(url)) as BackendModule;
+      const { error } = await backend().auth.signUp.email({ email, password, name: email });
+      return error ? (error.code ?? error.message) : null;
+    },
+    { email, password },
+  );
+}
