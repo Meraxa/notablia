@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>notablia – Offline (prototype)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label><input type="radio" name="state" value="offline" checked> No connection</label>
+    <label><input type="radio" name="state" value="unreachable"> Connected, backend unreachable</label>
+    <label><input type="radio" name="state" value="online"> Back online</label>
+  </div>
+  <main class="screen">
+    <h1 class="brand">notablia</h1>
+    <p id="message">You're offline. notablia needs a connection for now.</p>
+    <button id="retry" type="button">Try again</button>
+  </main>
+  <script>
+    const texts = {
+      offline: "You're offline. notablia needs a connection for now.",
+      unreachable: "notablia can't be reached right now.",
+    };
+    const state = () => document.querySelector("input[name=state]:checked").value;
+    for (const radio of document.querySelectorAll("input[name=state]")) {
+      radio.addEventListener("change", () => {
+        // Back online, the app checks again by itself (APP-6).
+        if (state() === "online") location.href = "signed-in.html";
+        else document.getElementById("message").textContent = texts[state()];
+      });
+    }
+    document.getElementById("retry").addEventListener("click", () => {
+      if (state() === "online") location.href = "signed-in.html";
+    });
+  </script>
+</body>
+</html>

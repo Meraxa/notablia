@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Google sign-in (mocked)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="mock-google">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <span>These are Google's pages, simplified. notablia doesn't control them.</span>
+  </div>
+  <main class="screen">
+    <p class="mock-label">Google (mocked)</p>
+
+    <section id="choose">
+      <h1>Choose an account</h1>
+      <p class="muted">to continue to notablia</p>
+      <button class="account" type="button" data-next="unverified">you@gmail.com <span class="muted small">(invited)</span></button>
+      <button class="account" type="button" data-next="blocked">someone.else@gmail.com <span class="muted small">(not invited)</span></button>
+      <div class="actions"><a class="button" href="sign-in.html?note=cancelled">Cancel</a></div>
+    </section>
+
+    <section id="unverified" hidden>
+      <h1>Google hasn't verified this app</h1>
+      <p class="muted">The app is requesting access to your Google Account. Only continue if you know and trust the developer.</p>
+      <div class="actions">
+        <a class="button" href="sign-in.html?note=cancelled">Back to safety</a>
+        <button class="primary" type="button" data-next="share">Continue</button>
+      </div>
+    </section>
+
+    <section id="share" hidden>
+      <h1>Sign in to notablia</h1>
+      <p class="muted">Google will share your name, email address and profile picture with notablia.</p>
+      <div class="actions">
+        <a class="button" href="sign-in.html?note=cancelled">Cancel</a>
+        <a class="button primary" href="signed-in.html">Continue</a>
+      </div>
+    </section>
+
+    <section id="blocked" hidden>
+      <h1>Access blocked: notablia has not completed the Google verification process</h1>
+      <p class="muted">notablia is being tested and can only be accessed by developer-approved testers.</p>
+      <p class="small muted">Error 403: access_denied. Google doesn't send the person back to notablia.</p>
+    </section>
+  </main>
+  <script>
+    for (const button of document.querySelectorAll("[data-next]")) {
+      button.addEventListener("click", () => {
+        for (const section of document.querySelectorAll("main section")) section.hidden = true;
+        document.getElementById(button.dataset.next).hidden = false;
+      });
+    }
+  </script>
+</body>
+</html>

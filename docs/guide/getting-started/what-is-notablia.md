@@ -59,7 +59,7 @@ See [What you learn](../content/) for each kind of content.
 
 - **Not a note editor.** You write and change content in your repository; the app only shows it.
 - **Not a card editor.** There are no cards to create by hand; every item comes from a note.
-- **Not open for registration yet.** notablia is in its personal phase, and only allowlisted Google accounts can sign up.
+- **Not open for registration yet.** notablia is in its personal phase, and only invited Google accounts can sign in.
 - **Not self-hostable.** The code is open source under the MIT license, but `notablia.dev` is the only instance, and running your own is not supported.
 
 ## Next steps

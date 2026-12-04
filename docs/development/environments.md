@@ -25,7 +25,8 @@ Amplify deploys straight from git.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.
-- **Auth settings changes need the setup script.** After editing `backend.auth` in `apps/web/amplify.jsonc`, run `scripts/setup-amplify.sh auth`: deployments from git apply only the auth config stored on the environment.
+- **Auth settings changes need the setup script.** After editing `backend.auth` or `env.production.backend.auth` in `apps/web/amplify.jsonc`, run `scripts/setup-amplify.sh auth`: deployments from git apply only the auth config stored on the environment.
+- **Sign-in differs per environment.** Production allows Google only. Preview and the local stack also allow CLI-created password users, for tests. Google sign-in on a preview works only after its backend's redirect URI is added to the `notablia local` Google client. See [Accounts](../architecture/accounts.md).
 - **Schema changes reach production only after a checked preview deploy.** A rollback of the website doesn't roll back the database.
 
 ## Local backend
@@ -41,6 +42,22 @@ aws amplifygen3 local stop                    # stops and keeps the data
 ```
 
 `local reset` and `local destroy` delete local data.
+
+### Google sign-in locally
+
+The local stack reads the Google client secret from `apps/web/.secrets/client_secrets.env`, which git ignores:
+
+```bash
+GOOGLE_CLIENT_SECRET=<secret of the notablia local client>
+```
+
+The `notablia local` client accepts the redirect URI `http://localhost:3001/auth/callback/google`, so keep the backend on port 3001.
+Without the file, `local run` refuses to start (`missing_client_secret`).
+A checkout without the real secret, such as an agent's worktree, uses any placeholder value: the stack starts, Google sign-in fails, and password test users still work.
+
+Open the app at the exact address `local run` prints, such as `http://localhost:5173`.
+The local backend trusts only that origin.
+An editor that forwards the port to another one, as VS Code can on WSL, makes every call to the backend fail with "Failed to fetch".
 
 ## The CDK stack
 

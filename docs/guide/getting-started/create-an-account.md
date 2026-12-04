@@ -1,7 +1,7 @@
 ---
 type: Tutorial
 title: Create an account
-description: Sign up with your Google account; in the personal phase only allowlisted accounts can.
+description: Sign in with your Google account to create your notablia account; in the personal phase only invited Google accounts can.
 status: draft
 tags: [guide, getting-started]
 x-notablia-planned: M2
@@ -9,6 +9,50 @@ x-notablia-planned: M2
 
 # Create an account
 
-Sign up with your Google account; in the personal phase only allowlisted accounts can.
+You sign in to notablia with your Google account.
+The first time you sign in, notablia creates your account.
+There is no separate notablia password.
 
-This page is planned for milestone M2 and is written when that milestone starts. See [Milestones](../../milestones.md).
+## Before you start
+
+You need a Google account that has been invited.
+notablia is in its personal phase, so Google lets only invited accounts sign in.
+If yours isn't invited, Google shows "Access blocked" when you try.
+
+## Sign in for the first time
+
+1. Open [notablia.dev](https://notablia.dev).
+   You see the sign-in screen ([prototype](../../prototypes/M2/sign-in.html)).
+2. Select **Continue with Google**.
+3. Choose your Google account, or sign in to it.
+4. Google warns that it hasn't verified the app.
+   That is expected while notablia is invite-only: select **Continue**.
+5. Google tells you that it shares your name, email address and profile picture with notablia.
+   Select **Continue**.
+
+You are back in notablia, and the page shows the email address you are signed in with ([prototype](../../prototypes/M2/signed-in.html)).
+Your account now exists.
+Signing in again later works the same way and opens the same account.
+
+If you cancel at Google, you are back on the sign-in screen with the note "Sign-in was cancelled."
+Select **Continue with Google** to try again.
+
+## Stay signed in
+
+notablia keeps you signed in on each device until you sign out.
+Only a device that hasn't opened notablia for a year is signed out.
+
+## Sign out
+
+Select **Sign out** on the page that shows your email address.
+
+- Only this device is signed out. Your other devices stay signed in.
+- notablia removes your data from this device, so nothing of yours stays on a shared device. Your account keeps it, and signing in again brings it back.
+- If you have reviews that haven't been saved to your account yet, notablia asks first ([prototype](../../prototypes/M2/signed-in.html#sign-out-warning)). If you sign out anyway, those reviews are lost.
+
+## Next steps
+
+- [Install the app](./install-the-app.md) so notablia opens like an app on your phone or desktop.
+- [Add your first source](./add-your-first-source.md) to get something to learn.
+
+How sign-in works inside is described in [Accounts](../../architecture/accounts.md).
