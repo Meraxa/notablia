@@ -5,6 +5,7 @@
 #
 # Usage: scripts/setup-amplify.sh [step...]
 #   steps: app git backend auth access-control domain   (default: all, in that order)
+#   AUTH_ENVS="preview" scripts/setup-amplify.sh auth  stores the auth config on preview only
 #
 # Requires an AWS CLI profile for the target account (default: notablia),
 # for example set up with `aws configure sso --profile notablia`.
@@ -57,23 +58,28 @@ setup_backend() {
 }
 
 setup_auth() {
-  step "Auth config from apps/web/amplify.jsonc stored on production and preview"
+  local envs="${AUTH_ENVS:-production preview}"
+  step "Auth config from apps/web/amplify.jsonc stored on: $envs"
   # Deployments from git use the settings stored on the environment, not the
-  # repository's amplify.jsonc, so store backend.auth on each environment.
+  # repository's amplify.jsonc, so store each environment's auth block on it:
+  # env.<env>.backend.auth where there is one, the root backend.auth otherwise.
   # It takes effect with the environment's next deployment.
-  local file
-  file=$(mktemp --suffix=.json)
-  python3 - "$ROOT/apps/web/amplify.jsonc" "$file" <<'PY'
+  local env file
+  for env in $envs; do
+    file=$(mktemp --suffix=.json)
+    python3 - "$ROOT/apps/web/amplify.jsonc" "$env" "$file" <<'PY'
 import json, re, sys
 text = open(sys.argv[1]).read()
 # Drop // comments outside strings; amplify.jsonc has no trailing commas.
 text = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m.group(1) or "", text)
-json.dump(json.loads(text)["backend"]["auth"], open(sys.argv[2], "w"))
+config = json.loads(text)
+own = config.get("env", {}).get(sys.argv[2], {}).get("backend", {}).get("auth")
+json.dump(own if own is not None else config["backend"]["auth"], open(sys.argv[3], "w"))
 PY
-  for env in production preview; do
+    echo "$env: $(python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("google" if "socialProviders" in a else "no google", "+ password" if a.get("emailAndPassword",{}).get("enabled") else "")' "$file")"
     amp env edit --app "$APP" --env "$env" --auth-config "$file"
+    rm -f "$file"
   done
-  rm -f "$file"
 }
 
 setup_access_control() {

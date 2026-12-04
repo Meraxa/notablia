@@ -2,7 +2,23 @@
 {
   "name": "notablia",
   "env": {
-    "production": {},
+    "production": {
+      "backend": {
+        // Replaces the root backend.auth in production: Google only (ACC-13).
+        "auth": {
+          "appName": "notablia",
+          "emailAndPassword": { "enabled": false },
+          "socialProviders": {
+            "google": {
+              // The `notablia production` client (ACC-15).
+              "clientId": "419854362919-6fmg22lq7kstddjj3mvbmsmktq74ftcg.apps.googleusercontent.com",
+              "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+            }
+          },
+          "session": { "expiresIn": 31536000, "updateAge": 86400 }
+        }
+      }
+    },
     "preview": {}
   },
   "deploy": {
@@ -13,12 +29,22 @@
   },
   // Client-side routes are served by the single-page app.
   "spa_fallback": "/index.html",
+  // The local stack and preview (accounts.md). Production replaces it with
+  // env.production.backend.auth; scripts/setup-amplify.sh auth stores each.
   "backend": {
     "auth": {
       "appName": "notablia",
-      // Personal phase: no self-registration. Accounts are created with
-      // `aws amplifygen3 backend user create`.
-      "emailAndPassword": { "enabled": true, "disableSignUp": true }
+      // Test users only, created with `aws amplifygen3 backend user create` (ACC-14).
+      "emailAndPassword": { "enabled": true, "disableSignUp": true },
+      "socialProviders": {
+        "google": {
+          // The `notablia local` client (ACC-15).
+          "clientId": "419854362919-lcnvogv65gb7c6ggoeqlesqgf5d8rvhl.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      },
+      // 365 days, extended at most once a day (ACC-7).
+      "session": { "expiresIn": 31536000, "updateAge": 86400 }
     }
   }
 }
