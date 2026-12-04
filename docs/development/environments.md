@@ -25,7 +25,7 @@ Amplify deploys straight from git.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.
-- **Auth settings changes need the setup script.** After editing `backend.auth` or `env.production.backend.auth` in `apps/web/amplify.jsonc`, run `scripts/setup-amplify.sh auth`: deployments from git apply only the auth config stored on the environment.
+- **Auth settings changes need the setup script.** After editing `backend.auth` or `env.production.backend.auth` in `apps/web/amplify.jsonc`, run `scripts/setup-amplify.sh auth`: deployments from git apply only the auth config stored on the environment. `AUTH_ENVS=preview scripts/setup-amplify.sh auth` stores it on preview only, for example to try a change before production gets it.
 - **Sign-in differs per environment.** Production allows Google only. Preview and the local stack also allow CLI-created password users, for tests. Google sign-in on a preview works only after its backend's redirect URI is added to the `notablia local` Google client. See [Accounts](../architecture/accounts.md).
 - **Schema changes reach production only after a checked preview deploy.** A rollback of the website doesn't roll back the database.
 
