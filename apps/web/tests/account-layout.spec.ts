@@ -14,6 +14,8 @@ const STATES = [
   "screens--sign-in--cancelled-installable",
   "screens--signed-in--installable",
   "screens--signed-in--long-address-installable",
+  "screens--offline--no-connection",
+  "screens--offline--unreachable",
 ];
 
 async function frame(page: Page, id: string) {

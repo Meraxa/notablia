@@ -12,6 +12,11 @@ export const en = {
     inviteOnly: "notablia is invite-only for now.",
     install: "Install",
   },
+  offline: {
+    offline: "You're offline. notablia needs a connection for now.",
+    unreachable: "notablia can't be reached right now.",
+    tryAgain: "Try again",
+  },
   signIn: {
     continueWithGoogle: "Continue with Google",
     opening: "Opening Google…",

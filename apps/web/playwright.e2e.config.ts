@@ -6,7 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 //   (docs/development/environments.md). A stack that is already running is
 //   used as it is; CI starts it in a step of its own.
 // - "build" runs against a production build on :4173, because only a build has
-//   the manifest's service worker (docs/architecture/app-shell.md).
+//   the manifest's service worker (docs/architecture/app-shell.md). Its
+//   backend address is made up: the tests answer its requests themselves
+//   (e2e/build/backend.ts).
 const BUILD_TESTS = /e2e\/build\/.*\.spec\.ts/;
 
 export default defineConfig({
@@ -36,6 +38,7 @@ export default defineConfig({
     },
     {
       command: "pnpm build && pnpm preview --port 4173 --strictPort",
+      env: { AMPLIFY_BACKEND_URL: "http://backend.test", AMPLIFY_BACKEND_PUBLISHABLE_KEY: "e2e" },
       url: "http://localhost:4173",
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,
