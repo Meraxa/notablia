@@ -9,7 +9,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixels: 0 } },
+  // Every pixel must match exactly. Playwright's default per-pixel threshold
+  // (0.2) treats close colors as equal, and the token roles are close: Sunrise's
+  // surface and background differ by less than that, so a card could change
+  // size without failing the check.
+  expect: { toHaveScreenshot: { maxDiffPixels: 0, threshold: 0 } },
   use: { baseURL: "http://localhost:61000", ...devices["Desktop Chrome"] },
   webServer: {
     command: "node_modules/.bin/ladle preview --outDir dist-ladle --port 61000",

@@ -116,7 +116,7 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 | --- | --- | --- |
 | Primitives | `apps/web/src/components/ui/` | shadcn/ui components, copied into the repository and restyled with the tokens: button, dialog, menu, input, toast and the like. Built on Radix primitives. |
 | App components | `apps/web/src/components/` | notablia's own building blocks, built from primitives: the Google sign-in button, card, flip card, rating buttons, list row, navigation, offline banner. |
-| Screens | `apps/web/src/screens/` | Pages, built only from components. |
+| Screens | `apps/web/src/screens/` | Pages, built only from components. A screen sets its own width, so its Ladle story shows it as the app does. |
 
 Every component has a [Ladle](https://ladle.dev) story, which shows it in both themes and every state.
 `pnpm --filter @notablia/web ladle` serves the catalogue locally. Its light and dark switch shows Sunrise and Midnight.
@@ -136,6 +136,10 @@ A component joins it in the pull request that adds it.
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
 | `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading | Other headings | UI foundations |
+| `Card` (`card.tsx`) | Grouping a screen's content on the surface color; `centered` for short screens such as sign-in | Dialogs, list rows | M2 |
+| `Text` (`text.tsx`) | A paragraph of UI text: `muted` for secondary text, `sm` for fine print, `semibold` for a value to notice. Long words such as email addresses wrap. | Headings, learning content | M2 |
+| `Notice` (`notice.tsx`) | A short note about something that just happened, such as a cancelled sign-in; screen readers announce it | Errors in a form field, decisions (use `AlertDialog`) | M2 |
+| `GoogleSignInButton` (`google-sign-in-button.tsx`) | The sign-in screen's one action, Continue with Google | Any other action | M2 |
 
 ## Rules
 

@@ -19,6 +19,13 @@ Sign-in runs on Amplify's managed sign-in (Better Auth), configured in `apps/web
 3. Google sends the browser back to the backend at `<backend URL>/auth/callback/google`. The backend creates the account on the first sign-in, starts a session and sends the browser to the app's root with a single-use code.
 4. The backend client on the app's root exchanges the code for the session. The app then shows the signed-in page.
 
+When the user cancels at Google, or Google or the backend reports an error, the backend sends the browser to the request's `errorCallbackURL` instead: `<app>/?sign-in-failed&error=<reason>`.
+Google reports a cancel as `access_denied` (ACC-4); every other reason counts as a failure (ACC-5).
+The app reads the markers once on load and removes them from the address, so a reload doesn't show the note again.
+
+The backend client doesn't send `errorCallbackURL` itself; without it, a cancel ends on the backend's own error page.
+The app's client therefore adds it to the request that starts a social sign-in, through the client's `global.fetch` option (`apps/web/src/lib/backend.ts`).
+
 The backend lives on another host than the app, so the client keeps the session in `localStorage` and sends it with each request (token mode).
 
 ## Rules
