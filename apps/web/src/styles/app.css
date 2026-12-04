@@ -40,13 +40,19 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  /* Google's sign-in button only: bg-google-surface, border-google-border, text-google-text */
+  --color-google-surface: var(--google-surface);
+  --color-google-border: var(--google-border);
+  --color-google-text: var(--google-text);
 }
 
 /* Tokens whose names match Tailwind's: the classes read them from tokens.css. */
 @theme reference {
   --font-ui: var(--font-ui);
   --font-content: var(--font-content);
+  --font-google: var(--font-google);
   --font-weight-normal: var(--font-weight-normal);
+  --font-weight-medium: var(--font-weight-medium);
   --font-weight-semibold: var(--font-weight-semibold);
   --text-xs: var(--text-xs);
   --text-sm: var(--text-sm);

@@ -11,6 +11,9 @@ export const buttonVariants = cva(
         primary:
           "border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong",
         secondary: "border-line-strong bg-surface-raised text-foreground hover:bg-accent-soft",
+        // Google's sign-in button (Google's branding guidelines): pill, Google Sans Medium, Google's colors.
+        google:
+          "gap-3 rounded-full border-google-border bg-google-surface px-3 font-google text-sm font-medium text-google-text hover:shadow-sm",
       },
     },
     defaultVariants: { variant: "secondary" },
@@ -23,7 +26,10 @@ export type ButtonProps = ComponentProps<"button"> &
     asChild?: boolean;
   };
 
-/** A button: `primary` for the one main action of a screen, `secondary` for everything else. */
+/**
+ * A button: `primary` for the one main action of a screen, `secondary` for
+ * everything else, `google` only for the Google sign-in button.
+ */
 export function Button({ className, variant, asChild = false, type, ...props }: ButtonProps) {
   if (asChild) {
     return <Slot.Root className={cn(buttonVariants({ variant }), className)} {...props} />;

@@ -71,9 +71,21 @@ button:focus-visible,
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* Google's sign-in button: Google's colors, logo and pill shape (design-system.md). */
 .google {
   width: 100%;
   margin: 1.25rem 0 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-full);
+  border-color: var(--google-border);
+  background: var(--google-surface);
+  color: var(--google-text);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 .note {
   background: var(--accent-soft);

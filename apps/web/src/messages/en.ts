@@ -8,16 +8,15 @@ export const en = {
     checkingSession: "Checking sign-in…",
   },
   signIn: {
-    email: "Email",
-    password: "Password",
-    submit: "Sign in",
-    submitting: "Signing in…",
-    wrongCredentials: "Email or password is wrong.",
+    tagline: "Your notes, back at the right time and in the right form.",
+    continueWithGoogle: "Continue with Google",
+    opening: "Opening Google…",
+    inviteOnly: "notablia is invite-only for now.",
+    cancelled: "Sign-in was cancelled.",
     failed: "Signing in didn't work. Please try again.",
   },
-  home: {
-    greeting: (name: string) => `Hello, ${name}.`,
-    placeholder: "Your learning sessions will appear here.",
+  signedIn: {
+    signedInAs: "Signed in as",
     signOut: "Sign out",
   },
   dialog: {
