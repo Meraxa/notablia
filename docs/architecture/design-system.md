@@ -150,7 +150,7 @@ A component joins it in the pull request that adds it.
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
 | `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading | Other headings | UI foundations |
-| `AccountCard` (`account-card.tsx`) | The frame of the account screens (checking, sign-in, signed-in): the same header (wordmark and tagline), footer (invite note) and body height on each, so moving between them changes only the body. `tests/account-layout.spec.ts` checks that nothing else moves. | Other screens (use `Card`) | M2 |
+| `AccountCard` (`account-card.tsx`) | The frame of the account screens (checking, sign-in, signed-in): the same header (wordmark and tagline), footer (invite note) and body height on each, so moving between them changes only the body. The Install button (APP-2) appears at the end of the body. `tests/account-layout.spec.ts` checks that nothing else moves. | Other screens (use `Card`) | M2 |
 | `Card` (`card.tsx`) | Grouping a screen's content on the surface color; `centered` for short screens such as sign-in | Dialogs, list rows | M2 |
 | `Text` (`text.tsx`) | A paragraph of UI text: `muted` for secondary text, `sm` for fine print, `semibold` for a value to notice. Long words such as email addresses wrap. | Headings, learning content | M2 |
 | `Notice` (`notice.tsx`) | A short note about something that just happened, such as a cancelled sign-in; screen readers announce it | Errors in a form field, decisions (use `AlertDialog`) | M2 |

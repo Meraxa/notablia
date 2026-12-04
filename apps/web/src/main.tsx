@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles/global";
 import App from "./App";
 import { signInFailure, withoutSignInFailure } from "./lib/auth";
+import { watchInstallOffer } from "./lib/install";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The #root element is missing from index.html.");
@@ -12,6 +13,9 @@ if (!root) throw new Error("The #root element is missing from index.html.");
 const landing = new URL(window.location.href);
 const failure = signInFailure(landing);
 if (failure) window.history.replaceState(null, "", withoutSignInFailure(landing));
+
+// The browser can offer installation right after loading (APP-2).
+watchInstallOffer();
 
 createRoot(root).render(
   <StrictMode>

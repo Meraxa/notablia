@@ -48,12 +48,13 @@ An urgent fix reaches the user on the next start instead.
 
 - `vite-plugin-pwa` in `apps/web/vite.config.ts` generates the manifest and the service worker.
 - The service worker waits after an update instead of taking over at once: no `skipWaiting` and no automatic reload (APP-7, APP-8). `registerType: "autoUpdate"` reloads open pages, so the app registers the service worker itself and leaves the waiting worker alone.
-- The icons are PNG files in `apps/web/public/`, generated from `icon.svg`.
+- The icons are PNG files in `apps/web/public/`, generated from `icon.svg` with `pnpm --filter @notablia/web icons` (`@vite-pwa/assets-generator`, configured in `apps/web/pwa-assets.config.ts`). The maskable icon fills its square with the icon's orange and keeps the letter inside the safe zone.
+- The Install button sits at the end of the account card's body, which has room for it, so its appearance a moment after loading moves nothing.
 
 ## How the rules are checked
 
 - Unit tests check the Install button's states (APP-2, APP-3) with a simulated `beforeinstallprompt` event, and the offline page's texts and its return (APP-5, APP-6) with a simulated connection.
-- End-to-end tests against a production build check that the manifest and the service worker are in place (APP-1), that the app starts offline (APP-4), and that a new build doesn't reload an open page (APP-7, APP-8).
+- End-to-end tests against a production build (the `build` project in `apps/web/playwright.e2e.config.ts`, served by `vite preview`) check that the manifest and the service worker are in place (APP-1), that the app starts offline (APP-4), and that a new build doesn't reload an open page (APP-7, APP-8).
 - The owner installs the app once on Android Chrome and on desktop Chrome, after each change to the manifest.
 
 ## Trade-offs
