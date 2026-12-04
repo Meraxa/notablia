@@ -234,7 +234,7 @@ flowchart TD
   - Preview URLs are gated, so only the owner can open them.
   - Each developer or agent runs the whole backend locally in Docker.
 - **Portability:** the feed format, the comparison step, the schedulers and the sync protocol are plain TypeScript packages with no AWS code. The data lives in standard PostgreSQL. The backend could be replaced without touching them.
-- **Multi-user from day one:** every record belongs to a user, and registration is a setting.
+- **Multi-user from day one:** every record belongs to a user, and registration is a setting: until open registration, the test-user list of notablia's Google sign-in decides who can sign in.
 - **Open source:** the code is published under the MIT license.
 - **Growth phases:**
   1. Personal: registration is closed and the owner is the only user.

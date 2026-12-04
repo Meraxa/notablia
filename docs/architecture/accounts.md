@@ -1,0 +1,124 @@
+---
+type: Explanation
+title: Accounts
+description: How people sign in with Google, how long a session lasts, what signing out removes, and how each environment's sign-in is set up.
+status: draft
+tags: [architecture, auth, google, better-auth, amplify]
+---
+
+# Accounts
+
+notablia has no passwords of its own: people sign in with their Google account.
+Sign-in runs on Amplify's managed sign-in (Better Auth), configured in `apps/web/amplify.jsonc` under `backend.auth` (see [Technology stack](./stack.md)).
+[Create an account](../guide/getting-started/create-an-account.md) describes what users see.
+
+## How sign-in works
+
+1. The signed-out app shows the sign-in screen with one button, **Continue with Google**.
+2. The button calls `auth.signIn.social({ provider: "google", callbackURL })` with the app's root as `callbackURL`. The backend answers with Google's authorize URL, and the browser goes there.
+3. Google sends the browser back to the backend at `<backend URL>/auth/callback/google`. The backend creates the account on the first sign-in, starts a session and sends the browser to the app's root with a single-use code.
+4. The backend client on the app's root exchanges the code for the session. The app then shows the signed-in page.
+
+The backend lives on another host than the app, so the client keeps the session in `localStorage` and sends it with each request (token mode).
+
+## Rules
+
+### Sign-in
+
+| ID | Rule |
+| --- | --- |
+| ACC-1 | Google is the only sign-in method users see. The app shows no password form in any environment. |
+| ACC-2 | Only Google accounts on the test-user list of the production Google client can sign in. The client stays in Google's Testing mode, so Google refuses every other account before notablia sees it. notablia keeps no allowlist of its own. |
+| ACC-3 | The first sign-in with a Google account creates the notablia account. Every later sign-in with the same Google account signs in to that account. |
+| ACC-4 | When the user cancels at Google, the app shows the sign-in screen with the note "Sign-in was cancelled." |
+| ACC-5 | When sign-in fails for any other reason, such as an error from Google or the backend, the app shows the sign-in screen with the note "Signing in didn't work. Please try again." |
+| ACC-6 | After a successful sign-in, the app shows the signed-in page: "Signed in as" with the account's email address, and a **Sign out** button. |
+
+### Session
+
+| ID | Rule |
+| --- | --- |
+| ACC-7 | A session lasts 365 days and is extended to 365 days again whenever the app uses it, at most once a day. A device stays signed in until the user signs out or doesn't open the app for a year. |
+| ACC-8 | When the backend no longer accepts the session, for example because it expired, the app shows the sign-in screen. Local data stays on the device. If a different account signs in next, the previous account's local data is deleted first. |
+
+### Sign-out
+
+| ID | Rule |
+| --- | --- |
+| ACC-9 | Signing out ends the session of this device only. Other devices stay signed in. |
+| ACC-10 | Signing out deletes the account's data from the device: the local database and any cached user content. The cached app shell stays, so the sign-in screen still opens offline. |
+| ACC-11 | If the device holds reviews that haven't reached the account in the cloud, signing out asks first: "N reviews haven't been saved to your account yet. If you sign out now, they are lost." with **Sign out anyway** and **Cancel**. Without unsaved reviews, signing out asks nothing. |
+| ACC-12 | Signing out without a connection signs the device out at once (ACC-10). The app keeps only what it needs to end the session on the backend, and ends it on the next connection. |
+
+**Why ACC-10:** a shared or lent device keeps nothing of the account.
+Local data mirrors the account in the cloud, so signing in again brings it back.
+Only reviews that never reached the cloud can be lost, and ACC-11 makes that a deliberate choice.
+
+**Until reviews sync** (milestone M5, [Several devices](../milestones.md)), no review reaches the cloud, so ACC-11 asks on every sign-out after a session, and signing out loses review history.
+This is accepted for the personal phase.
+
+### Environments
+
+| ID | Rule |
+| --- | --- |
+| ACC-13 | Production allows Google sign-in only. |
+| ACC-14 | The local stack and preview allow Google sign-in and email and password with sign-up turned off. Password accounts exist only as test users created with the CLI, and tests sign in through the backend client, not through the app's screens. |
+| ACC-15 | Production and the other environments use separate Google OAuth clients. A development secret can't be used to sign in to production. |
+
+## Configuration
+
+`backend.auth` at the root of `amplify.jsonc` is what the local stack and preview run.
+`env.production.backend.auth` replaces it for production.
+Both set:
+
+- `appName`: `notablia`, shown on Google's consent screen and in emails
+- `socialProviders.google`: the client ID and `clientSecret` as `${env:GOOGLE_CLIENT_SECRET}`
+- `session`: `expiresIn` 31536000 (365 days, the most the managed sign-in allows) and `updateAge` 86400 (one day) (ACC-7)
+
+The root block also keeps `"emailAndPassword": { "enabled": true, "disableSignUp": true }` (ACC-14).
+The production block sets `"emailAndPassword": { "enabled": false }` (ACC-13).
+
+Deployments from git don't read `amplify.jsonc`, so `scripts/setup-amplify.sh auth` stores each environment's block on that environment: the `env.<env>.backend.auth` block where there is one, the root block otherwise (see [Infrastructure](./infrastructure.md)).
+
+The managed sign-in has no setting that stops a social provider from creating accounts: a provider takes only `clientId` and `clientSecret`, and there are no sign-up hooks.
+Migrations can't add triggers to `auth."user"` either.
+That is why ACC-2 relies on Google's Testing mode.
+
+## Setup outside files
+
+These settings live outside the repository, like Amplify's:
+
+| Google OAuth client | Used by | Authorized redirect URIs |
+| --- | --- | --- |
+| `notablia local` | The local stack and preview | `http://localhost:3001/auth/callback/google`, plus `<backend URL>/auth/callback/google` for each preview branch that needs Google sign-in |
+| `notablia production` | Production | `<production backend URL>/auth/callback/google` |
+
+- Both clients are of type **Web application**, in the Google Cloud project `notablia`, and have no authorized JavaScript origins.
+- The consent screen (Google Auth Platform) has the audience **External** and the publishing status **Testing**. Its test-user list is the list of people who can use notablia (ACC-2). Google allows at most 100 test users.
+- Each preview branch has its own backend URL, and Google accepts only exact redirect URIs. Google sign-in on a preview therefore works only after that branch's URI is added by hand. Tests don't need it (ACC-14).
+- **Secrets:** each client's secret is stored as the backend secret `GOOGLE_CLIENT_SECRET` of its environment: `printf %s "$SECRET" | aws amplifygen3 var set GOOGLE_CLIENT_SECRET --secret --scope BACKEND --env <env>`. Locally it goes into `apps/web/.secrets/client_secrets.env`, which git ignores. Google shows a client secret in full only when it is created.
+- `aws amplifygen3 backend info -e <env>` prints a backend URL (`BackendUrl`).
+
+## How the rules are checked
+
+- End-to-end tests run against the local stack, sign in as a CLI-created test user through the backend client (ACC-14) and check ACC-6 and ACC-8 to ACC-12.
+- ACC-4 and ACC-5 are checked with the Google redirect replaced by a stub that returns an error.
+- ACC-2, ACC-3 and ACC-13 depend on Google and the deployed config. The owner checks them by hand after each change to the auth config: a sign-in with a test user works, and one with another Google account is refused.
+
+## Trade-offs
+
+- **Google's warning.** While the consent screen is in Testing mode, Google shows "Google hasn't verified this app" on every sign-in.
+- **Inviting someone happens in Google Cloud.** A new user is added to the test-user list in the Google Cloud console, not in notablia.
+- **Anyone on the test-user list gets an account.** There is no second gate in notablia.
+- **Open registration ends Google's gate.** Publishing the consent screen lets every Google account sign in, so ACC-2 no longer limits who gets an account.
+- **Review history isn't safe before M5.** Signing out deletes reviews that only exist on the device.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| An allowlist checked when the account is created | The managed sign-in can't refuse new accounts from a social provider, and migrations can't add triggers to `auth."user"`. |
+| An allowlist table checked by row-level security | It works, but accounts would still be created for anyone with a Google account. Testing mode refuses them at Google, at no cost. |
+| Amplify's Managed Sign-in Page | It has Amplify's look instead of notablia's, and adds a redirect. notablia's own screen needs one button. |
+| Sessions that end after a period without use | An offline phone or a break from learning would sign the user out. |
+| One Google OAuth client for every environment | A leaked development secret would reach production. |

@@ -1,0 +1,70 @@
+---
+type: Explanation
+title: App shell
+description: How the web app installs, opens without a connection, and updates itself.
+status: draft
+tags: [architecture, pwa, offline, service-worker]
+---
+
+# App shell
+
+notablia is an installable web app (PWA), built with `vite-plugin-pwa` (see [Technology stack](./stack.md)).
+The app shell is everything the app needs to start: its HTML, scripts, styles and icons.
+A service worker caches it, so the app opens without a connection.
+[Install the app](../guide/getting-started/install-the-app.md) describes what users see.
+
+## Rules
+
+### Install
+
+| ID | Rule |
+| --- | --- |
+| APP-1 | The app meets the install criteria of Chrome and Edge: a web app manifest with name, `start_url` `/`, `display` `standalone`, and PNG icons of 192 and 512 pixels, one of them maskable, plus a service worker that controls the page. |
+| APP-2 | Where the browser offers installation through the `beforeinstallprompt` event, the sign-in screen and the signed-in page show an **Install** button. It opens the browser's install dialog. |
+| APP-3 | The Install button is hidden when the browser doesn't offer installation, when the app already runs installed (`display-mode: standalone`), and after the user installs it. The app never opens the install dialog by itself. |
+
+### Offline
+
+| ID | Rule |
+| --- | --- |
+| APP-4 | The service worker caches the app shell, so the app starts without a connection. |
+| APP-5 | When the app can't reach the backend at start, it shows the offline page instead of the sign-in screen or the signed-in page. Without a connection the page says "You're offline. notablia needs a connection for now."; with a connection it says "notablia can't be reached right now." Both have a **Try again** button. |
+| APP-6 | The offline page goes away by itself: when the browser reports that it is back online, the app checks the backend again and shows the screen it would have shown at start. |
+
+APP-5 describes milestone M2, when the app has no content to show offline.
+With the first source (M3), the app opens its local data offline and the offline page goes away.
+
+### Updates
+
+| ID | Rule |
+| --- | --- |
+| APP-7 | A new version downloads in the background while the app runs. It takes effect the next time the app starts, once every window of the old version is closed. |
+| APP-8 | The app never reloads itself and never asks the user to reload for an update. |
+
+**Why APP-7 and APP-8:** an update never interrupts a session.
+An urgent fix reaches the user on the next start instead.
+
+## Configuration
+
+- `vite-plugin-pwa` in `apps/web/vite.config.ts` generates the manifest and the service worker.
+- The service worker waits after an update instead of taking over at once: no `skipWaiting` and no automatic reload (APP-7, APP-8). `registerType: "autoUpdate"` reloads open pages, so the app registers the service worker itself and leaves the waiting worker alone.
+- The icons are PNG files in `apps/web/public/`, generated from `icon.svg`.
+
+## How the rules are checked
+
+- Unit tests check the Install button's states (APP-2, APP-3) with a simulated `beforeinstallprompt` event, and the offline page's texts and its return (APP-5, APP-6) with a simulated connection.
+- End-to-end tests against a production build check that the manifest and the service worker are in place (APP-1), that the app starts offline (APP-4), and that a new build doesn't reload an open page (APP-7, APP-8).
+- The owner installs the app once on Android Chrome and on desktop Chrome, after each change to the manifest.
+
+## Trade-offs
+
+- **No install button on iPhone, iPad or Safari.** These browsers have no `beforeinstallprompt` event, and the guide covers only Android Chrome and desktop Chrome and Edge.
+- **Updates wait for a restart.** An installed app that stays open for days keeps running the old version.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| A "New version available, reload" prompt | It can interrupt a session, and updates are rarely urgent. |
+| Only a guide page, no Install button | Installing would be easy to miss. |
+| Showing the last signed-in page offline in M2 | There is nothing to do offline before M3, and M3 builds the real offline behavior. |
