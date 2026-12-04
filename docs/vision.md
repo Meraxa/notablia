@@ -260,7 +260,8 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Proposed |
 | Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Proposed |
 | Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
-| Tests | Vitest for unit tests; Playwright for end-to-end tests later | Decided |
+| UI | Tailwind CSS v4 with notablia's tokens, shadcn/ui on Radix, Lucide icons, Fontsource for the content serif; Ladle as the component catalogue | Decided |
+| Tests | Vitest for unit tests; Playwright for end-to-end, screenshot and accessibility (axe) tests | Decided |
 | Text-to-speech | Amazon Polly, run in the source's build | Proposed |
 | Website | Astro, in the tim-gross repo | Proposed |
 

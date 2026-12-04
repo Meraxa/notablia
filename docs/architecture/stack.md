@@ -42,9 +42,12 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - **React + Vite + TypeScript** in `apps/web`, built as a static single-page app.
 - **vite-plugin-pwa** makes it installable and caches the app shell, so it opens offline.
 - **`@aws-amplifygen3/backend-client-js`** handles sign-in and data. The backend URL and publishable key are inlined at build time from the variables Amplify sets.
-- **Vitest** runs the unit tests.
+- **Vitest** runs the unit tests. **Playwright** runs the end-to-end tests, screenshots of every component and axe accessibility checks.
+- **Tailwind CSS v4, shadcn/ui and Lucide** build the UI, styled only with notablia's design tokens, and **Ladle** shows every component. [Design system](./design-system.md) holds the look, the rules and the checks.
 
 **Why:** a static single-page app is the simplest fit for offline first, needs no server code on Amplify, and can later be wrapped with Capacitor for app stores.
+
+**Why Tailwind and shadcn/ui:** Tailwind turns the tokens into the only classes there are, so agents write consistent styles without inventing names. shadcn/ui puts accessible components into the repository, where they are restyled with the tokens and owned like any other code. Both are among the most widely used tools for React, which makes agents' output on them reliable.
 
 ## Docs site: Astro Starlight
 

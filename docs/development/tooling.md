@@ -22,15 +22,18 @@ pnpm test       # unit tests (Vitest)
 pnpm build      # build every app and package
 pnpm lint:fix   # format and fix with Biome
 pnpm --filter @notablia/docs dev   # the docs site with live reload
+pnpm --filter @notablia/web ladle  # the component catalogue
+pnpm tokens:sync                   # copy the design tokens to docs/prototypes/
 ```
 
 ## Code quality
 
 | Tool | Checks | Where |
 | --- | --- | --- |
-| Biome | Lint and format TypeScript, JavaScript and JSON | Pre-commit hook, CI |
+| Biome | Lint and format TypeScript, JavaScript, JSON and CSS. GritQL plugins in `biome/plugins/` enforce the [design system](../architecture/design-system.md)'s styling rules | Pre-commit hook, CI |
 | markdownlint | Markdown style. Biome stays off Markdown so the two don't conflict | Pre-commit hook, CI |
 | typos | Spelling | CI |
+| Playwright | End-to-end tests, screenshots of every Ladle story in both themes, and axe accessibility checks | CI |
 | OKF validator | The `docs/` bundle follows OKF v0.3 | CI |
 | commitlint | [Commit messages](./commit-messages.md) | `commit-msg` hook |
 | PR title check | Pull request titles follow the commit message rules | CI |
@@ -53,7 +56,8 @@ Dependabot proposes weekly updates for npm packages and GitHub Actions.
 The setup works with any coding agent harness, such as opencode, Claude Code or Codex:
 
 - **`AGENTS.md`** at the repository root is the single source of instructions. opencode and Codex read it directly. `CLAUDE.md` only imports it.
-- **Project skills** live in `.agents/skills/<name>/SKILL.md`, the cross-harness location.
+- **Project skills** live in `.agents/skills/<name>/SKILL.md`, the cross-harness location. `.claude/skills` is a symbolic link to it for Claude Code. `ui` and `ui-review` carry the [design system](../architecture/design-system.md) into UI work.
+- **No workarounds:** `AGENTS.md` forbids disabling, suppressing or weakening a check without the owner's permission for that case.
 - **The AWS Amplify skill** installs once per machine:
 
   ```bash
