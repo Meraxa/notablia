@@ -26,9 +26,13 @@ pnpm --filter @notablia/web ladle  # the component catalogue
 pnpm tokens:sync                   # copy the design tokens to docs/prototypes/
 pnpm --filter @notablia/web test:stories         # screenshot, axe and keyboard checks of every story
 pnpm --filter @notablia/web test:stories:update  # the same, writing new screenshot baselines
+pnpm --filter @notablia/web test:e2e             # end-to-end tests against the local stack
 ```
 
 The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.65.2-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
+
+The end-to-end tests start `aws amplifygen3 local run`, or reuse a running local stack, and need `.secrets/client_secrets.env` (see [Environments](./environments.md)) and Playwright's Chromium once per machine: `pnpm --filter @notablia/web exec playwright install chromium`.
+Before the tests, `e2e/global-setup.ts` creates the test user `e2e@example.com` with a new random password.
 
 ## Code quality
 
@@ -38,7 +42,7 @@ The story checks run in the Playwright container `mcr.microsoft.com/playwright:v
 | markdownlint | Markdown style. Biome stays off Markdown so the two don't conflict | Pre-commit hook, CI |
 | typos | Spelling | CI |
 | Vitest | Unit tests, the token tests (every role in both themes, contrast, the prototype copy) and that every component has a story | CI |
-| Playwright | Screenshots of every Ladle story in both themes at 390 and 1280 pixels, axe, keyboard, touch target and reduced-motion checks; later the end-to-end tests | CI |
+| Playwright | Screenshots of every Ladle story in both themes at 390 and 1280 pixels, axe, keyboard, touch target and reduced-motion checks; end-to-end tests against the local stack | CI |
 | OKF validator | The `docs/` bundle follows OKF v0.3 | CI |
 | commitlint | [Commit messages](./commit-messages.md) | `commit-msg` hook |
 | PR title check | Pull request titles follow the commit message rules | CI |
@@ -51,6 +55,7 @@ GitHub Actions runs on every pull request and on pushes to `main`:
 
 - `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator. On pull requests it uploads the built docs site as the `docs-site` artifact.
 - `stories`: builds the Ladle catalogue and runs the Playwright story checks in the Playwright container. On failure it uploads the report as the `stories-report` artifact.
+- `e2e`: starts the local stack and runs the end-to-end tests. CI doesn't sign in with Google, so a placeholder stands in for the client secret. On failure it uploads the report as the `e2e-report` artifact.
 - `semantic-title`: the pull request title.
 - `Preview cleanup`: deletes a deleted branch's preview database (see [Environments](./environments.md)).
 - `Docs`: deploys the docs site to GitHub Pages on every push to `main` (see [Docs site](../architecture/docs-site.md)).
