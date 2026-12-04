@@ -1,0 +1,38 @@
+import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/cn";
+
+export const buttonVariants = cva(
+  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-base font-semibold transition-colors duration-fast ease-standard disabled:cursor-not-allowed disabled:opacity-60",
+  {
+    variants: {
+      variant: {
+        primary:
+          "border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong",
+        secondary: "border-line-strong bg-surface-raised text-foreground hover:bg-accent-soft",
+      },
+    },
+    defaultVariants: { variant: "secondary" },
+  },
+);
+
+export type ButtonProps = ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    /** Renders the child element (for example a link) with the button's look. */
+    asChild?: boolean;
+  };
+
+/** A button: `primary` for the one main action of a screen, `secondary` for everything else. */
+export function Button({ className, variant, asChild = false, type, ...props }: ButtonProps) {
+  if (asChild) {
+    return <Slot.Root className={cn(buttonVariants({ variant }), className)} {...props} />;
+  }
+  return (
+    <button
+      type={type ?? "button"}
+      className={cn(buttonVariants({ variant }), className)}
+      {...props}
+    />
+  );
+}

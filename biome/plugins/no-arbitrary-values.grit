@@ -1,0 +1,11 @@
+// DS-3: no arbitrary Tailwind values such as bg-[#123456], p-[13px] or bg-(--x).
+language js
+
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsTemplateChunkElement()
+} as $text where {
+  $text <: r"(?s).*(?:\b[a-z][a-z0-9-]*-(?:\[|\(--)|(?:^|[\s\x22\x27`])\[[a-z-]+:).*",
+  register_diagnostic(span=$text, message="DS-3: no arbitrary values in classes; use the token classes. If a value is missing, propose a token to the owner.")
+}

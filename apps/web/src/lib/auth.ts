@@ -12,13 +12,13 @@ export async function currentUser(): Promise<User | null> {
   return user ? { name: user.name ?? "", email: user.email ?? "" } : null;
 }
 
-/** Signs in with email and password. Resolves to an error sentence, or `null` on success. */
-export async function signIn(email: string, password: string): Promise<string | null> {
+export type SignInError = "wrongCredentials" | "failed";
+
+/** Signs in with email and password. Resolves to the kind of error, or `null` on success. */
+export async function signIn(email: string, password: string): Promise<SignInError | null> {
   const { error } = await backend().auth.signIn.email({ email, password });
   if (!error) return null;
-  return error.status === 401 || error.status === 403
-    ? "Email or password is wrong."
-    : "Signing in didn't work. Please try again.";
+  return error.status === 401 || error.status === 403 ? "wrongCredentials" : "failed";
 }
 
 export async function signOut(): Promise<void> {

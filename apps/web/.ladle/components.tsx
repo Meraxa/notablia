@@ -1,0 +1,24 @@
+import { type ReactNode, useLayoutEffect } from "react";
+import "../src/styles/global";
+
+// Ladle's light and dark switch picks Sunrise or Midnight; "auto" follows the device.
+// The theme goes on <body>, so dialogs rendered in a portal get it too.
+const THEMES = { light: "sunrise", dark: "midnight" } as const;
+
+type ProviderProps = {
+  children: ReactNode;
+  globalState: { theme: "light" | "dark" | "auto" };
+};
+
+export const Provider = ({ children, globalState }: ProviderProps) => {
+  const theme = globalState.theme === "auto" ? undefined : THEMES[globalState.theme];
+  useLayoutEffect(() => {
+    if (theme) document.body.dataset.theme = theme;
+    else delete document.body.dataset.theme;
+  }, [theme]);
+  return (
+    <div data-story-root className="min-h-screen bg-background p-4 text-foreground">
+      {children}
+    </div>
+  );
+};

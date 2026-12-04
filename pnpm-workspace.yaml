@@ -7,3 +7,7 @@ packages:
 allowBuilds:
   # Its postinstall only installs git hooks; the root `prepare` script does that.
   lefthook: false
+  # Ladle's dependencies: these scripts only verify binaries or copy msw's worker.
+  "@swc/core": false
+  esbuild: false
+  msw: false

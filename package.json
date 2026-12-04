@@ -15,7 +15,8 @@
     "lint:md": "markdownlint-cli2",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "tokens:sync": "cp apps/web/src/styles/tokens.css docs/prototypes/tokens.css"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

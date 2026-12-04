@@ -1,0 +1,39 @@
+import { LogIn } from "lucide-react";
+import { Button } from "./button";
+
+export default { title: "UI / Button" };
+
+export const Variants = () => (
+  <div className="flex flex-wrap gap-2">
+    <Button variant="primary">Continue</Button>
+    <Button>Show answer</Button>
+  </div>
+);
+
+export const WithIcon = () => (
+  <Button variant="primary">
+    <LogIn aria-hidden="true" className="size-5" />
+    Continue with Google
+  </Button>
+);
+
+export const Disabled = () => (
+  <div className="flex flex-wrap gap-2">
+    <Button variant="primary" disabled>
+      Signing in…
+    </Button>
+    <Button disabled>Show answer</Button>
+  </div>
+);
+
+export const FullWidth = () => (
+  <Button variant="primary" className="w-full">
+    Continue with Google
+  </Button>
+);
+
+export const AsLink = () => (
+  <Button asChild>
+    <a href="#install">Install</a>
+  </Button>
+);

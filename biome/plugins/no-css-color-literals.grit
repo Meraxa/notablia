@@ -1,0 +1,13 @@
+// DS-1: color values appear only in tokens.css; other styles use the roles.
+language css
+
+or {
+  CssColor(),
+  CssFunction(name=$name)
+} as $color where {
+  or {
+    $color <: CssColor(),
+    $name <: r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark|color-mix)"
+  },
+  register_diagnostic(span=$color, message="DS-1: color values live only in tokens.css; use a token role.")
+}

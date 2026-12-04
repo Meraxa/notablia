@@ -53,3 +53,36 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/okf-validate.py" \
             "https://raw.githubusercontent.com/open-knowledge-format/open-knowledge-format/$OKF_REF/skills/okf-generate/scripts/validate.py"
           python3 -I "$RUNNER_TEMP/okf-validate.py" docs --strict
+
+  # Every Ladle story in both themes at 390 and 1280 px: screenshots, axe and
+  # keyboard checks (DS-10, DS-12, DS-13, DS-16). The image must match the
+  # pinned @playwright/test version, and locally `pnpm test:stories` uses it too.
+  stories:
+    name: stories
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check that Playwright matches the image
+        working-directory: apps/web
+        run: test "$(node_modules/.bin/playwright --version)" = "Version 1.65.2"
+      - name: Build the story catalogue
+        run: pnpm --filter @notablia/web ladle:build
+      - name: Check the stories
+        working-directory: apps/web
+        run: node_modules/.bin/playwright test
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stories-report
+          path: apps/web/playwright-report
+          retention-days: 14

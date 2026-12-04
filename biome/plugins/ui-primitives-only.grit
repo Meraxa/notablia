@@ -1,0 +1,23 @@
+// DS-6: buttons, fields and dialogs come from components/ui/. Raw elements and
+// Radix imports appear only there.
+language js
+
+or {
+  or {
+    JsxOpeningElement(name=$name),
+    JsxSelfClosingElement(name=$name)
+  } where {
+    $name <: or {
+      `button`,
+      `input`,
+      `select`,
+      `textarea`,
+      `dialog`
+    },
+    register_diagnostic(span=$name, message="DS-6: use the primitive from components/ui/ instead of a raw element.")
+  },
+  JsModuleSource() as $source where {
+    $source <: r"[\x22\x27](?:radix-ui|@radix-ui/.*)[\x22\x27]",
+    register_diagnostic(span=$source, message="DS-6: Radix is used only inside components/ui/.")
+  }
+}

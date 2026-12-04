@@ -10,7 +10,7 @@ You are a second pair of eyes: assume the author meant well and still missed som
 
 ## What to check
 
-1. **Workarounds (DS-15), first and always.** Search the diff for `biome-ignore`, skipped or loosened tests, disabled axe rules, changed thresholds, new tokens that exist for one use, and screenshot baselines updated without a matching intent in the description. Each is a blocking finding unless the owner permitted it in the pull request and a comment next to it gives the reason.
+1. **Workarounds (DS-15), first and always.** Search the diff for `biome-ignore`, skipped or loosened tests, disabled axe rules, changed thresholds, new tokens that exist for one use, and screenshot baselines updated without a matching intent in the description. Changes to `biome/plugins/`, `biome.json`, `tokens.test.ts`, `stories.test.ts`, `tests/stories.spec.ts` or `playwright.config.ts` that make a check accept less count as weakening. Each is a blocking finding unless the owner permitted it in the pull request and a comment next to it gives the reason.
 2. **Reuse (DS-7, DS-8).** Does a new component duplicate one in the inventory or in `apps/web/src/components/`? Is every new component in the inventory, with a story?
 3. **Tokens (DS-1 to DS-3).** Only roles, no look-alike values. A role used for the wrong meaning counts too, such as `danger` for decoration or `accent` for body text.
 4. **Layers (DS-6, DS-7).** Primitives in `components/ui/`, screens built from components only.

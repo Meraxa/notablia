@@ -1,0 +1,7 @@
+// DS-3: no inline style. Layout and look come from token classes.
+language js
+
+JsxAttribute(name=$name) as $attr where {
+  $name <: `style`,
+  register_diagnostic(span=$attr, message="DS-3: no inline style; use token classes. See docs/architecture/design-system.md.")
+}

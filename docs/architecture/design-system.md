@@ -44,11 +44,12 @@ The [style tile](../prototypes/design-system/index.html) shows both themes with 
 - Every role's full value pair is in the token file.
 
 **How the theme is chosen:** each color role holds both values as `light-dark(Sunrise, Midnight)`, and the page declares `color-scheme: light dark`, so the device's setting picks the theme.
-`data-theme="sunrise"` or `data-theme="midnight"` on an element fixes the theme for it and everything inside, which the manual setting and the Ladle stories use.
+`data-theme="sunrise"` or `data-theme="midnight"` fixes the theme for an element and everything inside it.
+The manual setting and the Ladle stories put it on `<body>` or higher, because dialogs and menus render in a portal at the end of `<body>` and would miss a theme set on a wrapper.
 
 **App icon and browser colors:**
 
-- The icon is the "n" in sand (`#F5EDE0`) on sunrise orange (`#B4471A`), on a rounded square.
+- The icon is an "N" in sand (`#F5EDE0`) on sunrise orange (`#B4471A`), on a rounded square.
 - The manifest's `theme_color` and `background_color` are the Sunrise background, `#F5EDE0`.
 - The page's `theme-color` meta tags give the background of each theme, with a `prefers-color-scheme` media query, so the browser bar matches the app.
 
@@ -64,18 +65,34 @@ Components use **roles**, which say what a value is for. They never use palette 
 | Lines | `border`, `border-strong`, `focus-ring` |
 | Accents | `accent`, `accent-strong` (hover and pressed), `accent-soft` (tinted backgrounds), `accent-2`, `accent-2-soft` |
 | States | `success`, `warning`, `danger`: text, icon and border colors on surfaces |
-| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), and a size scale from `text-xs` to `text-3xl` |
+| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), a size scale from `text-xs` to `text-3xl`, the weights `font-weight-normal` and `font-weight-semibold`, and the line heights `leading-tight`, `leading-normal` and `leading-relaxed` |
 | Shape and depth | `radius-sm`, `radius-md`, `radius-lg`, `radius-full`; `shadow-sm`, `shadow-md`, both drawn in `shadow-color` |
 | Motion | `duration-fast`, `duration-normal`, `ease-standard` |
 
 Spacing uses Tailwind's single spacing unit, so every gap is a multiple of 0.25rem.
+`min-h-11` is the 44-pixel height of a touch target.
+
+**Classes:** the color roles become Tailwind colors, so they work with every color utility (`bg-`, `text-`, `border-`, `outline-`, …).
+Three roles get shorter names, because `text-text` or `border-border` would read badly:
+
+| Role | Color name | Example classes |
+| --- | --- | --- |
+| `text` | `foreground` | `text-foreground` |
+| `text-muted` | `muted` | `text-muted` |
+| `text-on-accent` | `on-accent` | `text-on-accent` |
+| `border`, `border-strong` | `line`, `line-strong` | `border-line`, `border-line-strong` |
+| `focus-ring` | `focus` | `outline-focus` |
+| Every other color role | its own name | `bg-surface`, `bg-accent-soft`, `text-danger` |
+
+Type, shape and motion keep their names: `font-content`, `text-lg`, `font-semibold`, `leading-relaxed`, `rounded-md`, `shadow-md`, `duration-fast`, `ease-standard`.
+The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths `max-w-sm`, `max-w-md` and `max-w-lg` (24, 28 and 40rem).
 
 **Where tokens live:**
 
 - `apps/web/src/styles/tokens.css` is the only place where color values appear. It defines every role for both themes as CSS custom properties.
-- The app's Tailwind entry maps the roles into `@theme`, so `bg-surface` or `text-muted` become classes. Tailwind's default palette and scales are switched off.
-- `pnpm tokens:sync` copies the token file to `docs/prototypes/tokens.css`, so prototypes show the real look. CI fails when the copy differs.
-- Until the app has its token file, `docs/prototypes/tokens.css` holds the chosen values. The first UI foundations task copies it into the app, which is the source from then on.
+- The app's Tailwind entry `apps/web/src/styles/app.css` maps the roles into `@theme` without repeating their values. Tailwind's default palette and scales are switched off.
+- `pnpm tokens:sync` copies the token file to `docs/prototypes/tokens.css`, so prototypes show the real look. A test fails when the copy differs.
+- A new color role goes into `tokens.css` with both values, into the role list and contrast pairs of `tokens.test.ts`, and into `app.css`.
 
 ## Type, icons and layout
 
@@ -91,6 +108,7 @@ Spacing uses Tailwind's single spacing unit, so every gap is a multiple of 0.25r
 - The interface is in English.
 - Every UI text lives in the message catalogue `apps/web/src/messages/en.ts`, never inline in components, so another language can be added without touching them.
 - Texts are short, plain sentences. Buttons and headings use sentence case.
+- Ladle stories may use sample text, because they show states rather than the app's wording.
 
 ## Components
 
@@ -101,7 +119,10 @@ Spacing uses Tailwind's single spacing unit, so every gap is a multiple of 0.25r
 | Screens | `apps/web/src/screens/` | Pages, built only from components. |
 
 Every component has a [Ladle](https://ladle.dev) story, which shows it in both themes and every state.
-`pnpm --filter @notablia/web ladle` serves the catalogue locally.
+`pnpm --filter @notablia/web ladle` serves the catalogue locally. Its light and dark switch shows Sunrise and Midnight.
+
+A primitive can start from `pnpm dlx shadcn add <name>` in `apps/web` (configured in `components.json`).
+The copy is then restyled: its colors become token roles, and any CSS variables the command adds to `app.css` are removed again.
 
 ### Inventory
 
@@ -110,7 +131,11 @@ A component joins it in the pull request that adds it.
 
 | Component | Use for | Not for | Since |
 | --- | --- | --- | --- |
-| *(empty until the first components exist)* | | | |
+| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
+| `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label` | Longer text | UI foundations |
+| `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
+| `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
+| `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading | Other headings | UI foundations |
 
 ## Rules
 
@@ -128,10 +153,10 @@ A component joins it in the pull request that adds it.
 
 | ID | Rule |
 | --- | --- |
-| DS-6 | Buttons, links styled as buttons, form fields, dialogs, menus, popovers and toasts come from `components/ui/`. Raw `<button>`, `<input>`, `<select>`, `<textarea>` and `<dialog>` elements, and imports from `@radix-ui/*`, appear only there. |
+| DS-6 | Buttons, links styled as buttons, form fields, dialogs, menus, popovers and toasts come from `components/ui/`. Raw `<button>`, `<input>`, `<select>`, `<textarea>` and `<dialog>` elements, and imports from `radix-ui` or `@radix-ui/*`, appear only there. |
 | DS-7 | Screens are built from components. A screen defines no styled element of its own beyond layout. |
 | DS-8 | Before a new component is written, the inventory is checked for one that does the job. A new component joins the inventory and gets a Ladle story in the same pull request. |
-| DS-9 | UI text comes from the message catalogue. JSX contains no text literals. |
+| DS-9 | UI text comes from the message catalogue. JSX contains no text literals, except in Ladle stories. |
 
 ### Accessibility rules
 
@@ -157,14 +182,13 @@ The checks hold the line for people and agents alike, but only while nobody work
 
 | Check | Rules | Runs in |
 | --- | --- | --- |
-| Tailwind config without default scales | DS-2 | Build |
-| Biome lint rules written as GritQL plugins in `biome/plugins/`: color literals and palette names outside `tokens.css`, arbitrary values, inline `style`, raw interactive elements and Radix imports outside `components/ui/`, text literals in JSX | DS-1, DS-3, DS-6, DS-9 | Pre-commit hook, CI |
-| Unit tests over `tokens.css`: both themes define every role, and the contrast of every pairing | DS-4, DS-11 | CI |
-| A diff of the two token files | DS-5 | CI |
-| A test that every component in `components/` has a story | DS-8 | CI |
-| Playwright screenshots of every story in Sunrise and Midnight, 390 and 1280 pixels wide | DS-16 | CI |
-| axe on every story and every end-to-end screen, plus keyboard checks for interactive components | DS-10, DS-12, DS-13 | CI |
-| A story per component with reduced motion | DS-14 | CI |
+| `app.css` resets Tailwind's theme (`--*: initial`) and defines only token classes | DS-2 | Build |
+| Biome lint rules written as GritQL plugins in `biome/plugins/`, for `apps/web/src/`: `no-color-literals` and `no-css-color-literals` (outside `tokens.css`), `no-arbitrary-values`, `no-inline-style`, `ui-primitives-only` (outside `components/ui/`) and `no-jsx-text` (outside stories) | DS-1, DS-3, DS-6, DS-9 | Pre-commit hook, CI |
+| `tokens.test.ts`: both themes define every color role, the contrast of every pairing, the prototype copy is identical, and every role has a class | DS-4, DS-5, DS-11 | CI |
+| `stories.test.ts`: every component in `components/` has a story | DS-8 | CI |
+| `tests/stories.spec.ts` (Playwright, in the Playwright container): screenshots of every story in Sunrise and Midnight, 390 and 1280 pixels wide, compared pixel by pixel | DS-16 | CI |
+| The same spec: axe (WCAG 2.2 A and AA) on every screenshot, and for every story a keyboard pass that reaches each control and checks its focus ring and 44-pixel target size; later axe on every end-to-end screen | DS-10, DS-12, DS-13 | CI |
+| The same spec: with reduced motion, no element in a story has an animation or transition | DS-14 | CI |
 | The `ui-review` skill on each pull request that touches the UI | DS-7, DS-8, DS-15, DS-16, and what no tool can judge | Review |
 
 ## Skills
@@ -178,7 +202,7 @@ Two project skills carry this page into the agent's work:
 
 - **Busy markup.** Tailwind classes make components longer to read; the tokens keep them consistent.
 - **Owned components.** shadcn/ui components are copies in the repository. They don't update themselves, and fixes from upstream are applied by hand.
-- **Screenshot upkeep.** Every intended visual change updates baselines, and font rendering differs between machines, so screenshots are taken in CI's browser only.
+- **Screenshot upkeep.** Every intended visual change updates baselines. Font rendering differs between machines, so screenshots are taken only in the Playwright container, which needs Docker locally.
 
 ## Not chosen
 
