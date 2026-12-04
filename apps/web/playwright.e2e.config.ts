@@ -15,5 +15,8 @@ export default defineConfig({
     url: "http://localhost:5173",
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
+    // Show the local stack's output, so a stack that doesn't start says why.
+    stdout: "pipe",
+    stderr: "pipe",
   },
 });

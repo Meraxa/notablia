@@ -10,6 +10,8 @@ function user(args: string[], password?: string) {
   execFileSync("aws", ["amplifygen3", "local", "backend", "user", ...args], {
     input: password,
     stdio: [password === undefined ? "ignore" : "pipe", "ignore", "pipe"],
+    // A CLI that waits for input it never gets fails here instead of hanging.
+    timeout: 120_000,
   });
 }
 
