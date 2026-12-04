@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ import {
   REPO_URL,
   resolveLink,
 } from "../src/okf";
-import { copyPrototypes, prototypeFile } from "../src/prototypes";
+import { copyImages, copyPrototypes, imageFile, prototypeFile } from "../src/prototypes";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/docs/", import.meta.url));
 
@@ -125,6 +125,40 @@ describe("DOCS-7: prototypes", () => {
     expect(prototypeFile(source, "/M2/")).toBe(path.join(source, "M2/index.html"));
     expect(prototypeFile(source, "/M2/missing.html")).toBeUndefined();
     expect(prototypeFile(source, "/../vision.md")).toBeUndefined();
+  });
+});
+
+describe("DOCS-7: images", () => {
+  function docsWithImage() {
+    const docs = mkdtempSync(path.join(tmpdir(), "docs-"));
+    mkdirSync(path.join(docs, "guide/start/images"), { recursive: true });
+    writeFileSync(path.join(docs, "guide/start/images/screen.png"), "png");
+    writeFileSync(path.join(docs, "guide/start/page.md"), "# Page");
+    return docs;
+  }
+
+  it("copies every images/ folder unchanged to its path", () => {
+    const docs = docsWithImage();
+    const out = mkdtempSync(path.join(tmpdir(), "docs-site-"));
+    copyImages(docs, out);
+    expect(readFileSync(path.join(out, "guide/start/images/screen.png"), "utf8")).toBe("png");
+    expect(existsSync(path.join(out, "guide/start/page.md"))).toBe(false);
+  });
+
+  it("serves images in development, and nothing outside an images/ folder", () => {
+    const docs = docsWithImage();
+    expect(imageFile(docs, "/guide/start/images/screen.png")).toBe(
+      path.join(docs, "guide/start/images/screen.png"),
+    );
+    expect(imageFile(docs, "/guide/start/page.md")).toBeUndefined();
+    expect(imageFile(docs, "/guide/start/images/missing.png")).toBeUndefined();
+    expect(imageFile(docs, "/guide/start/images/../../../../etc/passwd")).toBeUndefined();
+  });
+
+  it("resolves a relative image path to the published image", () => {
+    expect(resolveLink("guide/start/page.md", "./images/screen.png")).toBe(
+      "/guide/start/images/screen.png",
+    );
   });
 });
 

@@ -4,7 +4,6 @@ title: Create an account
 description: Sign in with your Google account to create your notablia account; in the personal phase only invited Google accounts can.
 status: draft
 tags: [guide, getting-started]
-x-notablia-planned: M2
 ---
 
 # Create an account
@@ -22,7 +21,10 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 ## Sign in for the first time
 
 1. Open [notablia.dev](https://notablia.dev).
-   You see the sign-in screen ([prototype](../../prototypes/M2/sign-in.html)).
+   You see the sign-in screen:
+
+   ![The sign-in screen: notablia, its tagline, the Continue with Google button and the note that notablia is invite-only](./images/sign-in.png)
+
 2. Select **Continue with Google**.
 3. Choose your Google account, or sign in to it.
 4. Google warns that it hasn't verified the app.
@@ -30,7 +32,10 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 5. Google tells you that it shares your name, email address and profile picture with notablia.
    Select **Continue**.
 
-You are back in notablia, and the page shows the email address you are signed in with ([prototype](../../prototypes/M2/signed-in.html)).
+You are back in notablia, and the page shows the email address you are signed in with:
+
+![The signed-in page: "Signed in as" with the email address, and the Sign out button](./images/signed-in.png)
+
 Your account now exists.
 Signing in again later works the same way and opens the same account.
 
@@ -48,7 +53,7 @@ Select **Sign out** on the page that shows your email address.
 
 - Only this device is signed out. Your other devices stay signed in.
 - notablia removes your data from this device, so nothing of yours stays on a shared device. Your account keeps it, and signing in again brings it back.
-- If you have reviews that haven't been saved to your account yet, notablia asks first ([prototype](../../prototypes/M2/signed-in.html#sign-out-warning)). If you sign out anyway, those reviews are lost.
+- If you have reviews that haven't been saved to your account yet, notablia asks first. If you sign out anyway, those reviews are lost.
 
 ## Next steps
 

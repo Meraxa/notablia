@@ -30,10 +30,10 @@ Pages is free for a public repository, and the tim-gross website already runs th
 | DOCS-1 | Every Markdown file in `docs/` is published. `docs/<path>.md` is served at `/<path>/`, and `docs/<dir>/index.md` at `/<dir>/`. Nothing outside `docs/` is published. |
 | DOCS-2 | A page's title and description come from its frontmatter. An `index.md` without frontmatter takes them from its entry in the parent directory's `index.md`. |
 | DOCS-3 | The sidebar follows the `index.md` files. Each `#` section of the root `index.md` is a group, a directory entry becomes a nested group, and entries keep the order their index lists them in. An index with a single section, or a section with a single directory, shows its entries directly, so no group repeats the name of the one above it. |
-| DOCS-4 | Relative links to `.md` files and to directories lead to the published page, anchors included. A link to a page or anchor that doesn't exist fails the build. |
+| DOCS-4 | Relative links to `.md` files and to directories lead to the published page, anchors included. A link or image to a page, file or anchor that doesn't exist fails the build. |
 | DOCS-5 | A page with `x-notablia-planned: M<n>` shows a notice above its content saying that it describes a feature that arrives with milestone M\<n\>, with a link to [Milestones](../milestones.md). Its sidebar entry carries a "Planned" badge. |
 | DOCS-6 | A page with `status: draft` shows a "Draft" badge next to its title. |
-| DOCS-7 | Files in `docs/prototypes/` are served unchanged at `/prototypes/`. They are not part of the sidebar; guide pages link to them. |
+| DOCS-7 | Files in `docs/prototypes/` are served unchanged at `/prototypes/`, and files in every `images/` folder unchanged at their path, such as `docs/guide/getting-started/images/sign-in.png` at `/guide/getting-started/images/sign-in.png`. They are not part of the sidebar; guide pages link to prototypes and show images. |
 | DOCS-8 | Mermaid code blocks are shown as diagrams. |
 | DOCS-9 | Every page links to its source file on GitHub. |
 
