@@ -70,6 +70,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # The container runs as root on a checkout owned by the runner user, and git
+      # (which lefthook calls during install) refuses repositories it doesn't own.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: pnpm install --frozen-lockfile
       - name: Check that Playwright matches the image
         working-directory: apps/web
