@@ -1,0 +1,77 @@
+---
+type: Explanation
+title: Device data
+description: What the app keeps on the device so learning works offline, how it gets there, and how the app starts from it.
+status: draft
+tags: [architecture, offline, indexeddb, dexie]
+---
+
+# Device data
+
+notablia works offline first: everything needed to learn is on the device, and the app never waits for the backend while you learn.
+This page describes the local database, how items reach it, and how the app starts from it.
+The backend's tables are in [Data model](./data-model.md); signing out deletes everything on this page ([Accounts](./accounts.md), ACC-10).
+
+## The local database
+
+The app keeps its data in IndexedDB through [Dexie](https://dexie.org), in one database named `notablia`.
+Dexie's schema versions upgrade it when the app changes.
+
+| Table | Holds | Key |
+| --- | --- | --- |
+| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage and item count, and when it was added | feed ID |
+| `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, term, body and URL | feed ID and item ID |
+| `reviews` | The review log (SCH-15): every rating, never changed or deleted | review ID |
+| `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
+
+`localStorage` keeps only what the app needs before the database opens: the session (`authMode: "token"`), the account ID (`notablia.account`) and a pending sign-out ([Accounts](./accounts.md)).
+
+## Rules
+
+### Learning offline
+
+| ID | Rule |
+| --- | --- |
+| DEV-1 | Learning needs no connection. The start screen, a session and the done screen read and write only the local database. |
+| DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. |
+| DEV-3 | The `reviews` table only grows. No rating is changed or deleted, except by signing out (ACC-10). |
+| DEV-4 | Until review events sync (M5), every review counts as not saved to the account for the sign-out warning (ACC-11). |
+
+### Getting items onto the device
+
+| ID | Rule |
+| --- | --- |
+| DEV-5 | At every start with a connection, and when the browser reports that it is back online, the app reads the user's subscriptions and downloads the items of any accepted version it doesn't have yet. |
+| DEV-6 | A download replaces a source's items in one transaction, so a session never sees half a source. |
+| DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. |
+| DEV-8 | Once the first source is on the device, the app asks the browser to keep its storage (`navigator.storage.persist()`), so the browser doesn't delete it when space runs low. |
+
+### Starting
+
+| ID | Rule |
+| --- | --- |
+| DEV-9 | When the device holds a session and the data of the account it belongs to (`notablia.account`), the app shows the start screen from the local database at once, without waiting for the backend. It then checks the session and downloads (DEV-5) in the background. |
+| DEV-10 | When that background check finds that the backend no longer accepts the session, the app shows the sign-in screen (ACC-8). A check that fails for lack of a connection changes nothing. |
+| DEV-11 | Without a session or without local data, the app starts as before: it checks the backend first and shows the offline page when it can't reach it (APP-5). |
+
+**Why DEV-9:** learning on a train or a plane is the reason to work offline first.
+Waiting for the backend at every start would also make every start as slow as the network.
+
+## How the rules are checked
+
+- Unit tests with `fake-indexeddb` check the rating transaction (DEV-2), the review log (DEV-3), the unsaved count (DEV-4), the download (DEV-5 to DEV-7) and the start without a backend (DEV-9 to DEV-11).
+- End-to-end tests against a production build sign in, add the sample feed, go offline, restart the app and run a session (DEV-1, DEV-9), and check that a session goes on while a download arrives (DEV-7).
+- An end-to-end test checks that the browser was asked to keep the storage (DEV-8).
+
+## Trade-offs
+
+- **Reviews live only on the device until M5.** Signing out, clearing the browser's data or losing the device loses review history. This is accepted for the personal phase ([Accounts](./accounts.md)).
+- **A first start needs a connection.** A device that has never been signed in has nothing to show offline.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| `idb`, a thin wrapper around IndexedDB | Indexes, queries and schema versions would be left to notablia. Dexie is widely used, typed and easy to test with `fake-indexeddb`. |
+| Keeping items in Cache Storage | It holds responses, not records: no indexes and no transactions. |
+| Starting from the backend and caching for offline only | Every start would wait for the network, and offline would be a separate path that is rarely tested. |

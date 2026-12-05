@@ -32,11 +32,11 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 5. Google tells you that it shares your name, email address and profile picture with notablia.
    Select **Continue**.
 
-You are back in notablia, and the page shows the email address you are signed in with:
-
-![The signed-in page: "Signed in as" with the email address, and the Sign out button](./images/signed-in.png)
+You are back in notablia, on the start screen.
+As you have no sources yet, it offers to add one ([prototype](../../prototypes/M3/start-empty.html)).
 
 Your account now exists.
+The **Account** button at the top right of the start screen opens the Account screen, which shows the email address you are signed in with ([prototype](../../prototypes/M3/account.html)).
 Signing in again later works the same way and opens the same account.
 
 If you cancel at Google, you are back on the sign-in screen with the note "Sign-in was cancelled."
@@ -49,7 +49,7 @@ Only a device that hasn't opened notablia for a year is signed out.
 
 ## Sign out
 
-Select **Sign out** on the page that shows your email address.
+Select **Sign out** on the Account screen.
 
 - Only this device is signed out. Your other devices stay signed in.
 - notablia removes your data from this device, so nothing of yours stays on a shared device. Your account keeps it, and signing in again brings it back.

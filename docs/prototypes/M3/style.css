@@ -1,0 +1,342 @@
+/* M3 prototype: real tokens (../tokens.css), not the app's final components. */
+:root {
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--background);
+  line-height: var(--leading-normal);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+/* Layout */
+.page {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  box-sizing: border-box;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+}
+.header h1 {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+  flex: 1;
+}
+.wordmark {
+  font-family: var(--font-content);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-xl);
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+h2 {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 0.75rem;
+}
+.stack > * + * {
+  margin-top: 0.75rem;
+}
+.muted {
+  color: var(--text-muted);
+}
+.small {
+  font-size: var(--text-sm);
+}
+p {
+  margin: 0;
+}
+.counts {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+.count {
+  display: flex;
+  flex-direction: column;
+}
+.count strong {
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+}
+.list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.list li:first-child {
+  padding-top: 0;
+}
+
+/* Controls */
+a {
+  color: var(--accent-2);
+}
+button,
+.button {
+  box-sizing: border-box;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.wide {
+  width: 100%;
+}
+.icon-button {
+  width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.icon-button svg,
+.link svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.link svg {
+  width: 1rem;
+  height: 1rem;
+}
+button:focus-visible,
+.button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.actions > * {
+  flex: 1;
+}
+label {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: 0.25rem;
+}
+input[type="url"] {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field-error {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  margin-top: 0.5rem;
+}
+.note {
+  background: var(--accent-2-soft);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+}
+/* The app's display rules would otherwise show hidden elements. */
+:is(button, .button, .link, .note, .ratings, div, p)[hidden] {
+  display: none;
+}
+dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  max-width: 22rem;
+}
+dialog::backdrop {
+  background: var(--overlay);
+}
+dialog .actions {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+.mock-label {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Learning content */
+.content {
+  font-family: var(--font-content);
+  line-height: var(--leading-relaxed);
+  max-width: 65ch;
+}
+.source-title {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+/* Session: full screen, no navigation */
+.session {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1rem 1rem;
+  box-sizing: border-box;
+}
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+}
+.flip {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.term {
+  font-family: var(--font-content);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+  margin: 0;
+}
+.answer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.answer code {
+  font-size: 0.9em;
+}
+.session-actions {
+  margin-top: 1rem;
+}
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.ratings button {
+  flex-direction: column;
+  gap: 0;
+  padding: 0.5rem 0.25rem;
+  line-height: var(--leading-tight);
+}
+.ratings small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.centered {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+.centered h1 {
+  font-family: var(--font-content);
+  font-size: var(--text-2xl);
+  margin: 0;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The prototype bar is not part of the design: always light. */
+.proto {
+  color-scheme: light;
+  color: #3d3320;
+  border-bottom: 2px dashed #d8c9a8;
+  background: #fffbe6;
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+}
+.proto strong {
+  color: #7a5b00;
+}
+.proto a {
+  color: inherit;
+}
+.proto select,
+.proto input,
+.proto button {
+  font: inherit;
+  font-size: 0.85rem;
+}

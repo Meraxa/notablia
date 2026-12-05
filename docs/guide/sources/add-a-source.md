@@ -9,6 +9,50 @@ x-notablia-planned: M3
 
 # Add a source by URL
 
-Subscribe to a published feed by its URL.
+A source is a feed of learning items, a file usually called `learn.json`, published at a web address.
+Your notes can become one, as described in [Publish a feed from an Astro site](../authors/publish-from-astro.md), and other people can publish their own.
+You add a source by its address, and notablia keeps its items on your device.
 
-This page is planned for milestone M3 and is written when that milestone starts. See [Milestones](../../milestones.md).
+## Add a source
+
+1. On the start screen, select **Add a source**.
+   On the empty start screen, the button is called **Add a source by URL**.
+2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json` ([prototype](../../prototypes/M3/add-source.html)).
+3. Select **Check**.
+   notablia loads the feed and shows its title, its author and how many items it holds ([prototype](../../prototypes/M3/preview.html)).
+4. If it is the feed you want, select **Add**.
+   Otherwise select **Back** and correct the address.
+
+You are back on the start screen, and the new source appears under **Your sources**.
+Its items join your sessions in the order the author wrote them, at most 10 new items a day over all your sources.
+
+Adding a source needs a connection.
+Without one, notablia says "You're offline. Adding a source needs a connection."
+Once the source is added, you can learn it offline.
+
+## If notablia can't add the feed
+
+notablia shows what went wrong below the address and keeps what you entered.
+
+| Message | What it means | What to do |
+| --- | --- | --- |
+| Enter an address that starts with https://. | The address isn't a web address, or uses `http`. | Check the address. notablia only loads feeds over `https`. |
+| notablia couldn't load this address. | The server can't be found, didn't answer in time, or answered with an error such as 404. The message gives the reason. | Check the address, or try again later. |
+| This address doesn't serve a notablia feed. | The address answers, but not with a feed, for example with a web page. | Ask the author for the address of the feed itself, usually ending in `learn.json`. |
+| This feed has errors, so notablia can't add it. | The feed doesn't follow [the feed format](../authors/feed-format.md). The message names the first error. | If it is your feed, fix the error and publish again. Otherwise tell its author. |
+| This feed uses a newer format than notablia understands yet. | The feed was made for a newer notablia. | Try again after notablia has been updated. |
+| This feed is too big. | The feed is over 5 MB or has over 10,000 items. | Split it into several sources. |
+| You've checked many feeds in a short time. | notablia allows 30 checks an hour. | Wait a few minutes. |
+| notablia can't be reached right now. | notablia's servers didn't answer. | Try again later. |
+| You already have this source. | You added this address before. | Nothing to do: its items are already in your sessions. |
+
+Some feeds hold items that notablia can't learn yet, such as kinds of content that come with later versions.
+The preview then says how many: "2 of them can't be learned yet."
+You can still add the feed, and its other items work as usual.
+
+## Next steps
+
+- [Your first session](../getting-started/your-first-session.md) shows how learning works.
+- [Keep your content up to date](./content-updates.md) explains what happens when a source changes.
+
+How adding a source works inside is described in [Sources](../../architecture/sources.md).

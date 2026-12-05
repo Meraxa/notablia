@@ -102,6 +102,7 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 - **Icons** come from Lucide (`lucide-react`). An icon without visible text has an accessible name.
 - **Nothing loads from a third-party origin:** no font or icon CDN. That keeps the app working offline and keeps visitors' addresses away from other companies.
 - **Mobile first.** Phones get a bottom tab bar with three or four destinations; wide screens get a narrow side rail instead. Sessions run full-screen without either.
+- **Until there are three destinations** (M4), there is no tab bar: the start screen's header holds the wordmark and an **Account** button, and the other screens have a **Back** button in their header.
 - **Reading width:** learning content is at most about 65 characters wide.
 
 ### The Google sign-in button

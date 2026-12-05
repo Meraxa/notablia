@@ -42,6 +42,8 @@ tags: [architecture, aws, amplify, cdk, postgres]
 - **React + Vite + TypeScript** in `apps/web`, built as a static single-page app.
 - **vite-plugin-pwa** makes it installable and caches the app shell, so it opens offline.
 - **`@aws-amplifygen3/backend-client-js`** handles sign-in and data. The backend URL and publishable key are inlined at build time from the variables Amplify sets.
+- **Dexie** keeps the user's items, review log and card states in IndexedDB, so learning works offline ([Device data](./device-data.md)).
+- **`ts-fsrs`**, wrapped in `@notablia/scheduler`, schedules memorize items on the device ([Scheduling](./scheduling.md)).
 - **Vitest** runs the unit tests. **Playwright** runs the end-to-end tests, screenshots of every component and axe accessibility checks.
 - **Tailwind CSS v4, shadcn/ui and Lucide** build the UI, styled only with notablia's design tokens, and **Ladle** shows every component. [Design system](./design-system.md) holds the look, the rules and the checks.
 
@@ -67,7 +69,7 @@ The cost is a second hosting platform and no gated previews of the docs per pull
 Amplify Gen 3 has no functions, scheduled jobs or file storage.
 A CDK stack in the same account and region adds them:
 
-- Lambda functions (Node.js 24) check subscribed feeds on an EventBridge schedule and accept CLI uploads and CI notifications. They are thin adapters around the domain packages and use the Data API's `service_role` key from AWS Secrets Manager.
+- Lambda functions (Node.js 24) check subscribed feeds on an EventBridge schedule and accept CLI uploads and CI notifications. They are thin adapters around the domain packages and call the Data API as `service_role` with requests signed by their IAM role (SigV4), so no key is stored. The first is the source function, which fetches and checks a feed when a user adds a source ([Sources](./sources.md)).
 - An S3 bucket stores feed snapshots, audio and images. It is connected to the app as an Amplify integration.
 - An IAM role lets GitHub Actions deploy through OIDC, so CI holds no long-lived keys.
 - An AWS Budgets alarm watches the cost.
@@ -78,7 +80,7 @@ A CDK stack in the same account and region adds them:
 
 1. **Domain logic stays portable.** The feed schema, the comparison step, the schedulers and the sync protocol are plain TypeScript packages with no AWS imports.
 2. **Offline sync is ours.** The app syncs its review log over the Data API with its own protocol. Each event has a unique ID, so writing it twice is harmless. Devices poll for changes.
-3. **Only server-side code uses the `service_role` key.** It bypasses row-level security and never reaches the browser.
+3. **Only server-side code acts as `service_role`.** It bypasses row-level security. The backend grants it to requests signed with AWS credentials, which never reach the browser.
 
 ## Trade-offs
 

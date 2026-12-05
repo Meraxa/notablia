@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label><input id="had" type="checkbox"> You already have this source</label>
+    <label><input id="skipped" type="checkbox"> Some items can't be learned yet</label>
+  </div>
+  <div class="page">
+    <header class="header">
+      <a class="button icon-button" href="add-source.html" data-back>
+        <span class="visually-hidden">Back</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </a>
+      <h1>Add a source</h1>
+    </header>
+    <main class="card stack">
+      <p class="small muted" id="address"></p>
+      <h2 class="source-title" id="title">How notablia works</h2>
+      <p id="author">by notablia</p>
+      <p><strong id="count">12 items.</strong> <span id="skipped-note" hidden>2 of them can't be learned yet.</span></p>
+      <a class="link" id="homepage" href="https://docs.notablia.dev/" target="_blank" rel="noopener">
+        <span id="homepage-text">docs.notablia.dev</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3"/></svg>
+      </a>
+      <p id="had-note" class="note" role="status" hidden>You already have this source.</p>
+      <div class="actions">
+        <a class="button" id="back" href="add-source.html" data-back>Back</a>
+        <a class="button primary" id="add" href="start.html">Add</a>
+      </div>
+    </main>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const sample = params.has("sample");
+    const feed = sample
+      ? { url: "https://docs.notablia.dev/sample/learn.json", title: "How notablia works", author: "notablia", items: 12, homepage: "docs.notablia.dev" }
+      : { url: params.get("url") || "https://example.com/learn.json", title: "Security notes", author: "Tim Groß", items: 48, homepage: "example.com" };
+    document.getElementById("address").textContent = feed.url;
+    document.getElementById("title").textContent = feed.title;
+    document.getElementById("author").textContent = `by ${feed.author}`;
+    document.getElementById("count").textContent = `${feed.items} items.`;
+    document.getElementById("homepage-text").textContent = feed.homepage;
+    document.getElementById("homepage").href = `https://${feed.homepage}/`;
+    const had = document.getElementById("had");
+    const skipped = document.getElementById("skipped");
+    had.checked = params.has("had");
+    function update() {
+      document.getElementById("had-note").hidden = !had.checked;
+      document.getElementById("add").hidden = had.checked;
+      document.getElementById("skipped-note").hidden = !skipped.checked;
+      document.getElementById("count").textContent = `${feed.items + (skipped.checked ? 2 : 0)} items.`;
+    }
+    had.addEventListener("change", update);
+    skipped.addEventListener("change", update);
+    update();
+  </script>
+</body>
+</html>
