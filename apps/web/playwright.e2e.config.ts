@@ -41,6 +41,15 @@ export default defineConfig({
       timeout: 300_000,
     },
     {
+      // The source function as a local server (docs/architecture/sources.md);
+      // it may fetch feeds the tests serve on localhost.
+      command: "pnpm --filter @notablia/infra sources:local",
+      env: { SOURCES_ALLOW_LOCAL_FEEDS: "1" },
+      url: "http://localhost:3002/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
       command: "pnpm build && pnpm preview --port 4173 --strictPort",
       env: { AMPLIFY_BACKEND_URL: "http://backend.test", AMPLIFY_BACKEND_PUBLISHABLE_KEY: "e2e" },
       url: "http://localhost:4173",

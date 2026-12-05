@@ -280,6 +280,9 @@ importers:
       '@ladle/react':
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.6.11)(@types/react@19.3.3)(jiti@2.7.0)(lightningcss@1.33.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
+      '@notablia/feed':
+        specifier: workspace:*
+        version: link:../../packages/feed
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -328,6 +331,12 @@ importers:
 
   infra:
     dependencies:
+      '@aws-amplifygen3/backend-client-js':
+        specifier: 1.0.0
+        version: 1.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.4.0))(msw@2.15.0(@types/node@26.6.11)(typescript@7.0.2))(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@notablia/sources':
+        specifier: workspace:*
+        version: link:../packages/sources
       aws-cdk-lib:
         specifier: 2.278.0
         version: 2.278.0(constructs@10.8.1)
@@ -350,6 +359,25 @@ importers:
       ajv:
         specifier: 8.20.0
         version: 8.20.0
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@2.4.0))(msw@2.15.0(@types/node@26.6.11)(typescript@7.0.2))(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/sources:
+    dependencies:
+      '@notablia/feed':
+        specifier: workspace:*
+        version: link:../feed
+      jose:
+        specifier: 6.2.19
+        version: 6.2.19
     devDependencies:
       '@types/node':
         specifier: ^26.6.11

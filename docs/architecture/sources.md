@@ -50,6 +50,8 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
 - **CORS:** the function URL accepts requests from `https://notablia.dev`, the preview app hosts and `http://localhost:5173`.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+- **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
+- **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
 
 ## Rules
 
@@ -61,7 +63,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 | SRC-2 | A feed URL uses `https`, has no user name or password, and is at most 2,000 characters. |
 | SRC-3 | The function fetches only from public addresses. It refuses a host that resolves to a private, loopback, link-local or otherwise reserved address, and checks every redirect again. It follows at most 3 redirects. |
 | SRC-4 | A fetch gives up after 10 seconds, or when the body passes 5 MB (FEED-3). |
-| SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. |
+| SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. Previews are counted in the database (`source_previews`), so every instance of the function sees the same count. |
 
 **Why SRC-3:** the function runs inside AWS, so an unchecked URL could make it read internal addresses, such as the instance metadata service.
 
@@ -97,7 +99,8 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 ## How the rules are checked
 
 - Unit tests in `packages/sources` check the URL rules and the address checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server (SRC-4) and every error (SRC-12 to SRC-17).
-- Unit tests of the function's adapter check the JWT rules with keys made in the test (SRC-1) and the rate limit (SRC-5).
+- Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
+- End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
 - End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
 
 ## Trade-offs

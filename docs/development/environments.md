@@ -44,6 +44,18 @@ aws amplifygen3 local stop                    # stops and keeps the data
 
 `local reset` and `local destroy` delete local data.
 
+### The source function locally
+
+Adding a source needs the source function ([Sources](../architecture/sources.md)).
+Locally it is a Node server on port 3002, started from the repository root while the local stack runs:
+
+```bash
+pnpm --filter @notablia/infra sources:local   # accepts tokens from :3001 and the app on :5173 and :4173
+```
+
+It writes to the local Data API as `service_role` with placeholder credentials, which the local stack accepts.
+`SOURCES_ALLOW_LOCAL_FEEDS=1` also lets it fetch `http` feeds on `localhost`; the end-to-end tests start it that way to serve their own feeds.
+
 ### Google sign-in locally
 
 The local stack reads the Google client secret from `apps/web/.secrets/client_secrets.env`, which git ignores:

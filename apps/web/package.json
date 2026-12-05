@@ -32,6 +32,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@ladle/react": "^5.1.1",
+    "@notablia/feed": "workspace:*",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

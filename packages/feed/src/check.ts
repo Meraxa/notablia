@@ -7,6 +7,9 @@ import { contentHash, revision } from "./revision.ts";
 /** The highest feed format this package understands (FEED-4). */
 export const FORMAT = 1;
 
+/** The most items a feed may hold (FEED-3). */
+export const MAX_ITEMS = 10_000;
+
 export interface FeedSource {
   title: string;
   author?: string;
@@ -60,6 +63,8 @@ export type FeedProblem =
   | { kind: "not-a-feed" }
   /** A higher `format` than this package knows (FEED-4, SRC-16). */
   | { kind: "newer-format"; format: number }
+  /** More items than a feed may hold (FEED-3, SRC-17). */
+  | { kind: "too-big" }
   /** Fails the checks; `message` names the first error, such as "items[3].term is missing." (SRC-15). */
   | { kind: "invalid"; message: string };
 
@@ -141,6 +146,9 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
   const { format } = json;
   if (typeof format === "number" && Number.isInteger(format) && format > FORMAT) {
     return { ok: false, problem: { kind: "newer-format", format } };
+  }
+  if (Array.isArray(json.items) && json.items.length > MAX_ITEMS) {
+    return { ok: false, problem: { kind: "too-big" } };
   }
   if (!validate(json)) {
     // The `if` of an item only selects the concept schema; the error is the one below it.

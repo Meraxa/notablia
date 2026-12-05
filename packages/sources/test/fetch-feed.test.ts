@@ -1,0 +1,249 @@
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
+import { afterEach, describe, expect, it } from "vitest";
+import { type FetchOptions, fetchFeed, type Resolve } from "../src/index.ts";
+
+// Tests serve feeds on 127.0.0.1 under made-up host names. The stubbed
+// resolver maps the names, and only the test server's address is allowed,
+// so the rest of SRC-3 stays in force.
+const servers: Server[] = [];
+
+async function serve(handler: RequestListener): Promise<number> {
+  const server = createServer(handler);
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+afterEach(async () => {
+  await Promise.all(
+    servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))),
+  );
+});
+
+const HOSTS: Record<string, string> = {
+  "feed.test": "127.0.0.1",
+  "internal.test": "10.0.0.5",
+  "metadata.test": "169.254.169.254",
+  "mixed.test": "127.0.0.1",
+  localhost: "127.0.0.1",
+};
+
+const resolve: Resolve = async (hostname) => {
+  if (hostname === "mixed.test") {
+    return [
+      { address: "127.0.0.1", family: 4 },
+      { address: "10.0.0.5", family: 4 },
+    ];
+  }
+  const address = HOSTS[hostname];
+  if (!address) throw Object.assign(new Error("not found"), { code: "ENOTFOUND" });
+  return [{ address, family: 4 }];
+};
+
+const options: FetchOptions = {
+  resolve,
+  isAllowedAddress: (address) => address === "127.0.0.1",
+};
+
+const feedUrl = (port: number, path = "/learn.json", host = "feed.test") =>
+  new URL(`http://${host}:${port}${path}`);
+
+describe("fetching a feed", () => {
+  it("returns the body and the final URL", async () => {
+    const port = await serve((_req, res) => res.end('{"format":1}'));
+    const result = await fetchFeed(feedUrl(port), options);
+    expect(result).toEqual({ ok: true, body: '{"format":1}', url: feedUrl(port) });
+  });
+
+  it("asks for JSON and names itself", async () => {
+    let headers: Record<string, unknown> = {};
+    const port = await serve((req, res) => {
+      headers = req.headers;
+      res.end("{}");
+    });
+    await fetchFeed(feedUrl(port), options);
+    expect(headers.accept).toBe("application/json");
+    expect(String(headers["user-agent"])).toMatch(/^notablia-sources\//);
+  });
+
+  it("decompresses a gzipped body", async () => {
+    const port = await serve((_req, res) => {
+      res.setHeader("content-encoding", "gzip");
+      res.end(gzipSync('{"format":1}'));
+    });
+    const result = await fetchFeed(feedUrl(port), options);
+    expect(result.ok && result.body).toBe('{"format":1}');
+  });
+
+  it("SRC-13: reports an HTTP error with its status", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 404;
+      res.end("nope");
+    });
+    expect(await fetchFeed(feedUrl(port), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server answered 404 Not Found.",
+    });
+  });
+
+  it("SRC-13: reports a host that can't be found", async () => {
+    expect(await fetchFeed(new URL("https://unknown.test/learn.json"), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server can't be found.",
+    });
+  });
+
+  it("SRC-13: reports a refused connection", async () => {
+    const port = await serve(() => {});
+    await new Promise((done) => servers.pop()?.close(done));
+    const result = await fetchFeed(feedUrl(port), options);
+    expect(result).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server refused the connection.",
+    });
+  });
+});
+
+describe("SRC-3: only public addresses", () => {
+  it("refuses a host that resolves to a private or metadata address", async () => {
+    for (const host of ["internal.test", "metadata.test"]) {
+      expect(await fetchFeed(new URL(`https://${host}/learn.json`), options), host).toEqual({
+        ok: false,
+        kind: "not-reachable",
+        reason: "The address isn't public.",
+      });
+    }
+  });
+
+  it("refuses a host with any address that isn't public", async () => {
+    const port = await serve((_req, res) => res.end("{}"));
+    const result = await fetchFeed(feedUrl(port, "/learn.json", "mixed.test"), options);
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses an IP address in the URL without looking it up", async () => {
+    for (const url of ["https://169.254.169.254/latest", "https://[::1]/learn.json"]) {
+      expect(await fetchFeed(new URL(url), options), url).toEqual({
+        ok: false,
+        kind: "not-reachable",
+        reason: "The address isn't public.",
+      });
+    }
+  });
+
+  it("uses the real rules without a stub", async () => {
+    const port = await serve((_req, res) => res.end("{}"));
+    const result = await fetchFeed(new URL(`http://127.0.0.1:${port}/learn.json`));
+    expect(result).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The address isn't public.",
+    });
+  });
+
+  it("checks every redirect again", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 302;
+      res.setHeader("location", "https://metadata.test/latest/meta-data/");
+      res.end();
+    });
+    expect(await fetchFeed(feedUrl(port), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The address isn't public.",
+    });
+  });
+
+  it("follows at most 3 redirects", async () => {
+    let hits = 0;
+    const port = await serve((req, res) => {
+      hits++;
+      const step = Number(req.url?.slice(1)) || 0;
+      if (step < 10) {
+        res.statusCode = 301;
+        res.setHeader("location", `/${step + 1}`);
+        res.end();
+      } else res.end("{}");
+    });
+    const local = { ...options, policy: { allowLocalFeeds: true } };
+    const three = await serve((req, res) => {
+      const step = Number(req.url?.slice(1)) || 0;
+      if (step < 3) {
+        res.statusCode = 302;
+        res.setHeader("location", `/${step + 1}`);
+        res.end();
+      } else res.end('{"followed":3}');
+    });
+    const followed = await fetchFeed(new URL(`http://localhost:${three}/0`), local);
+    expect(followed.ok && followed.body).toBe('{"followed":3}');
+
+    expect(await fetchFeed(new URL(`http://localhost:${port}/0`), local)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The address redirects too often.",
+    });
+    expect(hits).toBe(4);
+  });
+
+  it("refuses a redirect away from https", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 302;
+      res.setHeader("location", "http://example.com/learn.json");
+      res.end();
+    });
+    expect(await fetchFeed(feedUrl(port), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The address redirects to one that isn't https.",
+    });
+  });
+});
+
+describe("SRC-4: limits", () => {
+  it("gives up when the server doesn't answer in time", async () => {
+    const port = await serve(() => {
+      // Never answers.
+    });
+    const result = await fetchFeed(feedUrl(port), { ...options, timeoutMs: 200 });
+    expect(result).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server didn't answer within 10 seconds.",
+    });
+  });
+
+  it("refuses a body over the limit, declared or streamed", async () => {
+    const declared = await serve((_req, res) => {
+      res.setHeader("content-length", "2000");
+      res.end("x".repeat(2000));
+    });
+    expect(await fetchFeed(feedUrl(declared), { ...options, maxBytes: 1000 })).toEqual({
+      ok: false,
+      kind: "too-big",
+    });
+    const streamed = await serve((_req, res) => {
+      res.write("x".repeat(800));
+      res.end("x".repeat(800));
+    });
+    expect(await fetchFeed(feedUrl(streamed), { ...options, maxBytes: 1000 })).toEqual({
+      ok: false,
+      kind: "too-big",
+    });
+  });
+
+  it("counts the decompressed size", async () => {
+    const port = await serve((_req, res) => {
+      res.setHeader("content-encoding", "gzip");
+      res.end(gzipSync("x".repeat(100_000)));
+    });
+    expect(await fetchFeed(feedUrl(port), { ...options, maxBytes: 10_000 })).toEqual({
+      ok: false,
+      kind: "too-big",
+    });
+  });
+});
