@@ -47,7 +47,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 
 - **Who calls it:** the app sends the user's JWT, which it gets from the backend client, as `Authorization: Bearer`. The function checks the signature against the issuing backend's key set at `<backend URL>/auth/jwks` (ES256), and checks `exp`, and that `iss` and `aud` are that backend's URL.
 - **Which backend:** the function serves the production backend and the preview branches' backends. The issuer must be one of them; the stack configures production's URL and the host pattern of preview backends. The function writes to the backend that issued the token.
-- **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`). No key is stored. On the local stack, placeholder credentials do the same.
+- **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
 - **CORS:** the function URL accepts requests from `https://notablia.dev`, the preview app hosts and `http://localhost:5173`.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
 
