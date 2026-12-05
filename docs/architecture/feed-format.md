@@ -114,8 +114,8 @@ Whitespace and key order in the file don't matter.
 
 The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts.
 
-- It is published at `https://docs.notablia.dev/sample/learn.json`, from `apps/docs/public/sample/learn.json`.
-- It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions <file>` fills in the revisions.
+- It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
+- It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
 - Its items link to the docs pages that explain them.
 - A test checks it against the schema and its revisions, so a broken sample feed fails CI.
 
