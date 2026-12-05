@@ -69,8 +69,8 @@ The order of `items` is the order in which new items are learned (SCH-6).
 | FEED-3 | A feed is at most 5 MB and holds at most 10,000 items. |
 | FEED-4 | A feed whose `format` is higher than the backend knows is refused as "newer format", not checked against an older schema. |
 | FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is kept in the feed's version but left out of learning. The preview counts such items. All other errors refuse the whole feed. |
-| FEED-6 | An item's `revision` is `sha256:` followed by the lowercase hex SHA-256 of its normalized learning content (see [Revisions](#revisions)). A feed with a wrong revision is refused. |
-| FEED-7 | Links in `source.homepage`, `items[].url` and in Markdown use `https`. |
+| FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
+| FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
 
 ### Markdown in a body
 
@@ -95,8 +95,10 @@ For a concept, the learning content is its `kind`, `term` and `body`, normalized
 
 1. Unicode NFC, and line endings as `\n`.
 2. In `term`: runs of whitespace become one space, and leading and trailing whitespace is removed.
-3. In `body`, outside code: runs of spaces and tabs become one space, three or more line breaks become two, and each line loses trailing whitespace. Code blocks and inline code keep their whitespace.
-4. The JSON of `[kind, term, body]`, without spaces, is hashed with SHA-256.
+3. In `body`: leading and trailing blank lines are removed, three or more line breaks become two, and each line loses its trailing whitespace. Outside fenced code blocks (lines between two fences of three or more backticks or tildes) and inline code (text between matching runs of backticks on one line), runs of spaces and tabs after a line's indentation become one space. Indentation stays, because it nests lists and marks code.
+4. The JSON of `[kind, term, body]`, as `JSON.stringify` writes it, is hashed with SHA-256.
+
+Re-wrapping a paragraph changes its line breaks, and so its revision. The backend doesn't parse Markdown, so it can't tell a soft line break from a meaningful one.
 
 `@notablia/feed` exports `revision(item)`.
 A source's build computes revisions with it, and the backend recomputes them to check FEED-6.
@@ -104,7 +106,7 @@ A source's build computes revisions with it, and the backend recomputes them to 
 
 ## Versions and the content hash
 
-Each time the backend reads a feed, it computes the SHA-256 of the list of item IDs and revisions, in feed order, together with the `source` fields.
+Each time the backend reads a feed, it computes the SHA-256 of its `format`, its `source` fields, and each item's ID, kind, policy, revision and URL, in feed order.
 Two reads with the same hash are the same version.
 Whitespace and key order in the file don't matter.
 
@@ -121,7 +123,7 @@ The sample feed teaches how notablia works: spaced repetition, FSRS, sources, it
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7) and the revisions, including that reformatting keeps a revision and a changed word doesn't (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.
 
