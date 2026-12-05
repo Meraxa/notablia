@@ -11,3 +11,6 @@ allowBuilds:
   "@swc/core": false
   esbuild: false
   msw: false
+
+minimumReleaseAgeExclude:
+  - jose@6.3.0

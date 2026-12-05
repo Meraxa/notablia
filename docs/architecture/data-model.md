@@ -89,11 +89,33 @@ A user's sources.
 | `accepted_version_id` | `uuid` | The accepted copy; `(accepted_version_id, feed_id)` references `feed_versions (id, feed_id)` |
 | `created_at` | `timestamptz` | |
 
+### `source_previews`
+
+One row per preview a user asked for, so the source function can limit them (SRC-5).
+Rows older than an hour are deleted with the user's next preview.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `bigint` | Primary key, generated |
+| `owner_id` | `text` | The user who asked; deleted with the user |
+| `requested_at` | `timestamptz` | |
+
+## Functions
+
+The source function calls two database functions, so that what belongs together is written in one transaction.
+
+| Function | Does |
+| --- | --- |
+| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new, the version, its item revisions and its items, in one transaction. Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
+| `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. |
+
+Only `service_role` can execute them.
+
 ## Rules
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions` and `feed_version_items`. |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions` and `feed_version_items`, and reads or writes `source_previews`. Only `service_role` executes the database functions. |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |

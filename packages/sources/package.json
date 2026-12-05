@@ -1,0 +1,24 @@
+{
+  "name": "@notablia/sources",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Adding a source by URL: checking the caller and the address, fetching and checking the feed, and the preview (docs/architecture/sources.md). No AWS code.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@notablia/feed": "workspace:*",
+    "jose": "6.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

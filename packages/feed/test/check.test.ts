@@ -121,10 +121,10 @@ describe("FEED-2: item IDs", () => {
 });
 
 describe("FEED-3: limits", () => {
-  it("refuses more than 10,000 items", async () => {
+  it("refuses more than 10,000 items as too big", async () => {
     const item = await concept("a");
     const many = await feed({ items: Array.from({ length: 10_001 }, () => item) });
-    expect(await invalid(many)).toBe("The feed has more than 10,000 items.");
+    expect(problem(await checkFeed(many))).toEqual({ kind: "too-big" });
   });
 });
 

@@ -10,6 +10,7 @@ export {
   type FeedSource,
   FORMAT,
   isConcept,
+  MAX_ITEMS,
   type OtherItem,
 } from "./check.ts";
 export {
