@@ -11,7 +11,8 @@ tags: [architecture, postgres, data-model, row-level-security]
 The backend stores what a user's devices need to agree on: which sources the user has, and which version of each the user accepted.
 Scheduling runs on the device ([Technology stack](./stack.md)), and review events stay on the device until milestone M5 ([Device data](./device-data.md)).
 
-Every table is created in its own migration in `apps/web/migrations/`, with its grants, row-level security and policies.
+The tables are created together in one migration in `apps/web/migrations/`, each followed by its grants, row-level security and policies: the shared tables' policies read `subscriptions`, and `subscriptions` references `feeds` and `feed_versions`, so no order of separate files would work.
+`service_role` gets every privilege on new tables through the platform's default privileges and bypasses row-level security, so the migration grants only `authenticated`.
 
 ```mermaid
 erDiagram
@@ -102,7 +103,9 @@ Review events get their table with M5.
 
 ## How the rules are checked
 
-- Tests against the local stack's database run as two users and as `anon`, and check that each one reads and writes exactly what DATA-1 to DATA-4 allow.
+- `apps/web/e2e/data/sources-access.spec.ts` runs against the local stack's Data API as `service_role`, as two users and signed out, and checks that each one reads and writes exactly what DATA-1 to DATA-4 allow. SQL can't stand in for a user: it bypasses row-level security.
+- The Data API answers every refused write with `WRITE_CONFLICT`, whatever the constraint or policy, so the tests pair each refused write with one that succeeds.
+- `aws amplifygen3 local db lint` reports no table without row-level security and no unindexed foreign key.
 
 ## Not chosen
 
