@@ -256,9 +256,9 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Repo layout | TypeScript monorepo with pnpm workspaces | Decided (in place) |
 | Code quality | Biome, markdownlint, typos, Conventional Commits | Decided (in place) |
 | App | React + Vite + TypeScript as a PWA (vite-plugin-pwa), with a Capacitor wrapper later | Decided |
-| Storage on the device | IndexedDB through Dexie | Proposed |
-| Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Proposed |
-| Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Proposed |
+| Storage on the device | IndexedDB through Dexie | Decided |
+| Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Decided |
+| Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Decided |
 | Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
 | UI | Tailwind CSS v4 with notablia's tokens, shadcn/ui on Radix, Lucide icons, Fontsource for the content serif; Ladle as the component catalogue | Decided |
 | Tests | Vitest for unit tests; Playwright for end-to-end, screenshot and accessibility (axe) tests | Decided |
@@ -285,4 +285,5 @@ They are published at `docs.notablia.dev`.
 3. **Existing vocabulary lists:** their format is adjusted when the vocabulary milestone starts.
 4. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
 5. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
-6. **Data model:** the PostgreSQL tables for sources, revisions, accepted copies and review events. It grows with the specs and is described in `docs/architecture/` once it settles.
+6. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are worked out with milestone M5.
+7. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M8), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.

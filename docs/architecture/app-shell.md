@@ -20,7 +20,7 @@ A service worker caches it, so the app opens without a connection.
 | ID | Rule |
 | --- | --- |
 | APP-1 | The app meets the install criteria of Chrome and Edge: a web app manifest with name, `start_url` `/`, `display` `standalone`, and PNG icons of 192 and 512 pixels, one of them maskable, plus a service worker that controls the page. |
-| APP-2 | Where the browser offers installation through the `beforeinstallprompt` event, the sign-in screen and the signed-in page show an **Install** button. It opens the browser's install dialog. |
+| APP-2 | Where the browser offers installation through the `beforeinstallprompt` event, the sign-in screen and the Account screen show an **Install** button. It opens the browser's install dialog. |
 | APP-3 | The Install button is hidden when the browser doesn't offer installation, when the app already runs installed (`display-mode: standalone`), and after the user installs it. The app never opens the install dialog by itself. |
 
 ### Offline
@@ -28,11 +28,11 @@ A service worker caches it, so the app opens without a connection.
 | ID | Rule |
 | --- | --- |
 | APP-4 | The service worker caches the app shell, so the app starts without a connection. |
-| APP-5 | When the app can't reach the backend at start, it shows the offline page instead of the sign-in screen or the signed-in page. Without a connection the page says "You're offline. notablia needs a connection for now."; with a connection it says "notablia can't be reached right now." Both have a **Try again** button. |
+| APP-5 | When the app has no local data to start from (DEV-11) and can't reach the backend at start, it shows the offline page instead of the sign-in screen or the start screen. Without a connection the page says "You're offline. notablia needs a connection to set up this device."; with a connection it says "notablia can't be reached right now." Both have a **Try again** button. |
 | APP-6 | The offline page goes away by itself: when the browser reports that it is back online, the app checks the backend again and shows the screen it would have shown at start. |
 
-APP-5 describes milestone M2, when the app has no content to show offline.
-With the first source (M3), the app opens its local data offline and the offline page goes away.
+A device that holds the signed-in account's data starts from it without asking the backend, so the offline page doesn't appear there ([Device data](./device-data.md), DEV-9).
+The offline page is for a device that has nothing to show yet: before the first sign-in, or before the first download.
 
 ### Updates
 
@@ -48,9 +48,9 @@ An urgent fix reaches the user on the next start instead.
 
 - `vite-plugin-pwa` in `apps/web/vite.config.ts` generates the manifest and the service worker.
 - The service worker waits after an update instead of taking over at once: no `skipWaiting` and no automatic reload (APP-7, APP-8). `registerType: "autoUpdate"` makes a new worker take over open pages, so the configuration uses `registerType: "prompt"` with `injectRegister: false`, and `src/main.tsx` registers `/sw.js` itself in production builds. The worker's only `skipWaiting` answers a `SKIP_WAITING` message, which the app never sends.
-- At start, the app asks the backend's `/health` (the gateway's health check, sent with the publishable key, with a timeout of 10 seconds) before it checks the session (APP-5). Without a connection (`navigator.onLine` is false) it shows the offline text without asking; with a connection, any failure shows the unreachable text. The offline page uses the account card, so the header and the footer stay in place.
+- At start without local data (DEV-11), the app asks the backend's `/health` (the gateway's health check, sent with the publishable key, with a timeout of 10 seconds) before it checks the session (APP-5). Without a connection (`navigator.onLine` is false) it shows the offline text without asking; with a connection, any failure shows the unreachable text. The offline page uses the account card, so the header and the footer stay in place.
 - The icons are PNG files in `apps/web/public/`, generated from `icon.svg` with `pnpm --filter @notablia/web icons` (`@vite-pwa/assets-generator`, configured in `apps/web/pwa-assets.config.ts`). The maskable icon fills its square with the icon's orange and keeps the letter inside the safe zone.
-- The Install button sits at the end of the account card's body, which has room for it, so its appearance a moment after loading moves nothing.
+- The Install button sits at the end of the account card's body on the sign-in screen, and below **Sign out** on the Account screen. Both have room for it, so its appearance a moment after loading moves nothing.
 
 ## How the rules are checked
 
@@ -70,4 +70,4 @@ An urgent fix reaches the user on the next start instead.
 | --- | --- |
 | A "New version available, reload" prompt | It can interrupt a session, and updates are rarely urgent. |
 | Only a guide page, no Install button | Installing would be easy to miss. |
-| Showing the last signed-in page offline in M2 | There is nothing to do offline before M3, and M3 builds the real offline behavior. |
+| Always checking the backend before starting | Every start would wait for the network, and the app couldn't open offline ([Device data](./device-data.md)). |

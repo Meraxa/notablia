@@ -17,7 +17,7 @@ Sign-in runs on Amplify's managed sign-in (Better Auth), configured in `apps/web
 1. The signed-out app shows the sign-in screen with one button, **Continue with Google**.
 2. The button calls `auth.signIn.social({ provider: "google", callbackURL })` with the app's root as `callbackURL`. The backend answers with Google's authorize URL, and the browser goes there.
 3. Google sends the browser back to the backend at `<backend URL>/auth/callback/google`. The backend creates the account on the first sign-in, starts a session and sends the browser to the app's root with a single-use code.
-4. The backend client on the app's root exchanges the code for the session. The app then shows the signed-in page.
+4. The backend client on the app's root exchanges the code for the session. The app then shows the start screen.
 
 When the user cancels at Google, or Google or the backend reports an error, the backend sends the browser to the request's `errorCallbackURL` instead: `<app>/?sign-in-failed&error=<reason>`.
 Google reports a cancel as `access_denied` (ACC-4); every other reason counts as a failure (ACC-5).
@@ -31,7 +31,7 @@ The app sets `authMode: "token"` explicitly. Without it, the client would use th
 
 ## How sign-out works
 
-1. If the device holds reviews that haven't reached the cloud, the app asks first (ACC-11). Until reviews exist (milestone M3), there are none.
+1. If the device holds reviews that haven't reached the cloud, the app asks first (ACC-11). Until reviews sync (milestone M5), every review on the device counts (DEV-4).
 2. The client sends the sign-out to the backend and drops the session it keeps, even when the request fails.
 3. If the request can't reach the backend, the app keeps the session token in `localStorage` (`notablia.pending-sign-out`) and sends the sign-out again at each start and whenever the browser reports that it is back online, until the backend answers (ACC-12). The app's client notices the failed request through the client's `global.fetch` option.
 4. The app deletes the account's data from the device (ACC-10): every IndexedDB database, every Cache Storage cache except the service worker's app shell (`workbox-precache-*`), and every `localStorage` key that starts with `notablia.`, except the pending sign-out.
@@ -51,7 +51,7 @@ When a different account signs in, the app deletes that data first (ACC-8).
 | ACC-3 | The first sign-in with a Google account creates the notablia account. Every later sign-in with the same Google account signs in to that account. |
 | ACC-4 | When the user cancels at Google, the app shows the sign-in screen with the note "Sign-in was cancelled." |
 | ACC-5 | When sign-in fails for any other reason, such as an error from Google or the backend, the app shows the sign-in screen with the note "Signing in didn't work. Please try again." |
-| ACC-6 | After a successful sign-in, the app shows the signed-in page: "Signed in as" with the account's email address, and a **Sign out** button. |
+| ACC-6 | After a successful sign-in, the app shows the start screen. Its header has an **Account** button that opens the Account screen: "Signed in as" with the account's email address, and a **Sign out** button. |
 
 ### Session
 

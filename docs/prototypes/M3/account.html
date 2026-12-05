@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Reviews on this device: <input id="unsaved" type="number" min="0" value="14" style="width: 4rem"></label>
+    <label><input id="offer-install" type="checkbox" checked> Browser offers installation</label>
+  </div>
+  <div class="page">
+    <header class="header">
+      <a class="button icon-button" href="start.html" data-back>
+        <span class="visually-hidden">Back</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </a>
+      <h1>Account</h1>
+    </header>
+    <main class="card stack">
+      <p class="muted">Signed in as</p>
+      <p><strong>you@gmail.com</strong></p>
+      <button id="sign-out" class="wide" type="button">Sign out</button>
+      <button id="install" class="wide" type="button">Install</button>
+    </main>
+  </div>
+  <dialog id="sign-out-warning" aria-labelledby="warning-title">
+    <h2 id="warning-title">Sign out?</h2>
+    <p><span id="count">14</span> reviews haven't been saved to your account yet. If you sign out now, they are lost.</p>
+    <div class="actions">
+      <button id="warning-cancel" type="button">Cancel</button>
+      <a class="button primary" href="index.html">Sign out anyway</a>
+    </div>
+  </dialog>
+  <script src="proto.js"></script>
+  <script>
+    const unsaved = document.getElementById("unsaved");
+    const warning = document.getElementById("sign-out-warning");
+    document.getElementById("sign-out").addEventListener("click", () => {
+      if (Number(unsaved.value) > 0) {
+        document.getElementById("count").textContent = unsaved.value;
+        warning.showModal();
+      } else location.href = "index.html";
+    });
+    document.getElementById("warning-cancel").addEventListener("click", () => warning.close());
+    const offer = document.getElementById("offer-install");
+    offer.addEventListener("change", () => {
+      document.getElementById("install").hidden = !offer.checked;
+    });
+  </script>
+</body>
+</html>

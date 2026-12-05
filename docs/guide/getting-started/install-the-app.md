@@ -18,7 +18,7 @@ Other browsers are not covered yet.
 ## On an Android phone
 
 1. Open [notablia.dev](https://notablia.dev) in Chrome.
-2. Select **Install** in notablia. It appears below **Continue with Google**, or below **Sign out** once you are signed in:
+2. Select **Install** in notablia. It appears below **Continue with Google**, or on the Account screen below **Sign out** once you are signed in:
 
    ![The sign-in screen with the Install button below Continue with Google](./images/install.png)
 
@@ -47,10 +47,10 @@ It never interrupts you while you learn.
 
 ## Without a connection
 
-The installed app opens without a connection, but shows "You're offline" until you are back online:
+The installed app opens without a connection, and you can learn the sources that are on your device.
+Adding a source and signing in need a connection.
 
-![The offline page: "You're offline. notablia needs a connection for now." and the Try again button](./images/offline.png)
-
+On a device where you haven't signed in yet, or whose sources haven't downloaded yet, notablia shows "You're offline" until you are back online ([prototype](../../prototypes/M3/offline.html)).
 It then continues by itself, or when you select **Try again**.
 
 ## Uninstall

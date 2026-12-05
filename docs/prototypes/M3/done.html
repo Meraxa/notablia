@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Next review:
+      <select id="next">
+        <option>tomorrow</option>
+        <option>in 10 min</option>
+        <option>in 3 days</option>
+      </select>
+    </label>
+  </div>
+  <div class="session">
+    <main class="centered">
+      <h1>Done for today</h1>
+      <p id="rated">You rated 14 cards.</p>
+      <p class="muted" id="when">Next review tomorrow.</p>
+      <p><a class="button primary" href="start.html?done">Back to start</a></p>
+    </main>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const rated = new URLSearchParams(location.search).get("rated");
+    if (rated) document.getElementById("rated").textContent = `You rated ${rated} cards.`;
+    const next = document.getElementById("next");
+    next.addEventListener("change", () => {
+      document.getElementById("when").textContent = `Next review ${next.value}.`;
+    });
+  </script>
+</body>
+</html>

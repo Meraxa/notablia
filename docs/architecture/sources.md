@@ -1,0 +1,116 @@
+---
+type: Explanation
+title: Sources
+description: How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription, and the errors a user can see.
+status: draft
+tags: [architecture, sources, lambda, feed]
+---
+
+# Sources
+
+A source is a feed a user subscribes to by its URL.
+[Add a source by URL](../guide/sources/add-a-source.md) describes what users see.
+The feed itself is described in [Feed format](./feed-format.md), the tables in [Data model](./data-model.md).
+
+## How a source is added
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Fn as Source function (Lambda)
+    participant Feed as Feed host
+    participant DB as Data API (Postgres)
+    App->>Fn: POST /preview { url } with the user's JWT
+    Fn->>Fn: check the JWT and the URL
+    Fn->>Feed: GET url
+    Feed-->>Fn: learn.json
+    Fn->>Fn: check the feed (@notablia/feed)
+    Fn->>DB: store feed, version and item revisions (service_role)
+    Fn-->>App: preview: title, author, item counts, version
+    App->>DB: on Add: insert the subscription (as the user)
+    App->>DB: download the version's items
+```
+
+1. The user enters a URL, or selects **Add the sample feed**, and the app asks the source function for a preview.
+2. The function checks the user's JWT and the URL, fetches the feed, and checks it with `@notablia/feed`.
+3. The function stores the feed, the version and every item revision it doesn't have yet, and returns the preview.
+4. The user selects **Add**. The app inserts the subscription through the Data API, as the user, pointing at the previewed version: this version becomes the user's accepted copy.
+5. The app downloads the version's items to the device (see [Device data](./device-data.md)).
+
+A preview that is never added leaves a stored version behind.
+It is shared by everyone who adds that feed later, so nothing needs to be cleaned up.
+
+## The source function
+
+The source function is a Lambda function (Node.js 24) in the CDK stack, reachable through a Lambda function URL.
+It is a thin adapter around `packages/sources`, which holds the fetching and storing logic without AWS code, so the same code runs locally as a small Node server.
+
+- **Who calls it:** the app sends the user's JWT, which it gets from the backend client, as `Authorization: Bearer`. The function checks the signature against the issuing backend's key set at `<backend URL>/auth/jwks` (ES256), and checks `exp`, and that `iss` and `aud` are that backend's URL.
+- **Which backend:** the function serves the production backend and the preview branches' backends. The issuer must be one of them; the stack configures production's URL and the host pattern of preview backends. The function writes to the backend that issued the token.
+- **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`). No key is stored. On the local stack, placeholder credentials do the same.
+- **CORS:** the function URL accepts requests from `https://notablia.dev`, the preview app hosts and `http://localhost:5173`.
+- **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+
+## Rules
+
+### Who and what can be fetched
+
+| ID | Rule |
+| --- | --- |
+| SRC-1 | The source function answers only requests with a valid JWT from one of notablia's backends (signature, expiry, issuer and audience). Anything else gets 401. |
+| SRC-2 | A feed URL uses `https`, has no user name or password, and is at most 2,000 characters. |
+| SRC-3 | The function fetches only from public addresses. It refuses a host that resolves to a private, loopback, link-local or otherwise reserved address, and checks every redirect again. It follows at most 3 redirects. |
+| SRC-4 | A fetch gives up after 10 seconds, or when the body passes 5 MB (FEED-3). |
+| SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. |
+
+**Why SRC-3:** the function runs inside AWS, so an unchecked URL could make it read internal addresses, such as the instance metadata service.
+
+### Preview and subscription
+
+| ID | Rule |
+| --- | --- |
+| SRC-6 | A preview shows the feed's title, its author if it has one, its homepage if it has one, and the number of items. Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." |
+| SRC-7 | A URL is compared in normalized form: lowercase scheme and host, no default port, no fragment. A user can subscribe to a normalized URL once. |
+| SRC-8 | A preview of a URL the user already has says "You already have this source." and offers **Back** instead of **Add**. |
+| SRC-9 | Selecting **Add** subscribes the user to the version the preview showed, and the app returns to the start screen, where the source is listed. |
+| SRC-10 | **Add the sample feed** opens the preview of `https://docs.notablia.dev/sample/learn.json` at once, without the URL field. |
+| SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check**. |
+
+### Errors
+
+Each error is shown below the URL field, and the field keeps what the user entered.
+
+| ID | When | The app says |
+| --- | --- | --- |
+| SRC-12 | The URL doesn't start with `https://` or isn't a valid address (SRC-2) | "Enter an address that starts with https://." |
+| SRC-13 | The host can't be found, refuses the connection, times out, is not public (SRC-3) or answers with an HTTP error | "notablia couldn't load this address." followed by the reason, such as "The server answered 404 Not Found." |
+| SRC-14 | The response isn't JSON, or is JSON without `format` | "This address doesn't serve a notablia feed." |
+| SRC-15 | The feed fails the checks (FEED-1 to FEED-3, FEED-6, FEED-7) | "This feed has errors, so notablia can't add it." followed by the first error, such as "items[3].term is missing." |
+| SRC-16 | The feed's format is newer than the backend knows (FEED-4) | "This feed uses a newer format than notablia understands yet." |
+| SRC-17 | The feed is too big (SRC-4, FEED-3) | "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items." |
+| SRC-18 | Too many previews (SRC-5) | "You've checked many feeds in a short time. Please wait a few minutes." |
+| SRC-19 | The source function or the backend can't be reached, or fails | "notablia can't be reached right now. Please try again." |
+
+**Why the first error only:** a feed with errors usually has one cause.
+The source's own checks (the Astro integration, the `learn` CLI) list every error to the author.
+
+## How the rules are checked
+
+- Unit tests in `packages/sources` check the URL rules and the address checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server (SRC-4) and every error (SRC-12 to SRC-17).
+- Unit tests of the function's adapter check the JWT rules with keys made in the test (SRC-1) and the rate limit (SRC-5).
+- End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
+
+## Trade-offs
+
+- **A preview stores before the user decides.** A preview that is never added leaves a version in the database. It is small and shared, and M6 needs every version anyway.
+- **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
+- **Feeds must be public.** Private repositories upload with the CLI instead (M11).
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| Fetching in the browser | Works only with hosts that send CORS headers, and M6 needs fetching on the backend for updates anyway. |
+| Adding without a preview | A wrong URL would be saved before the user sees what it is, and there is no way to remove a source until M6. |
+| Storing every fetched file in S3 | Nothing reads the raw files yet. The bucket comes when media or CLI uploads need it. |
+| A `service_role` key in Secrets Manager | The backend accepts requests signed with the function's IAM role as `service_role`, so no secret needs storing or rotating. |

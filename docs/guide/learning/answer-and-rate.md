@@ -9,6 +9,57 @@ x-notablia-planned: M3
 
 # Answer exercises and rate yourself
 
-How to answer each kind of exercise, and how your answers and ratings schedule the next review.
+In a session, notablia shows one exercise at a time.
+This page describes how to answer each kind, and what your rating does.
+[Your first session](../getting-started/your-first-session.md) walks you through a whole session.
 
-This page is planned for milestone M3 and is written when that milestone starts. See [Milestones](../../milestones.md).
+## Flip cards
+
+A flip card shows a term and asks you to recall what it means.
+Concepts from your notes are learned with flip cards (see [Notes and concepts](../content/notes-and-concepts.md)).
+
+1. Recall the explanation in your own words.
+2. Select **Show answer**, or press the space bar.
+3. Compare what you recalled with the explanation, then rate yourself ([prototype](../../prototypes/M3/session.html#answer)).
+
+**Open in source**, below the explanation, opens the page the item comes from.
+Use it to read more, or, if it is your own source, to fix an item that is wrong or unclear.
+
+## Rate yourself
+
+| Rating | Key | Choose it when |
+| --- | --- | --- |
+| **Again** | 1 | You didn't remember, or remembered something wrong. |
+| **Hard** | 2 | You remembered, but only with real effort or partly. |
+| **Good** | 3 | You remembered after a moment's thought. |
+| **Easy** | 4 | You knew it at once, without effort. |
+
+Each rating shows when the card comes back if you choose it, such as "10 min" or "4 d".
+**Good** is the rating for most cards you remember.
+Keep **Easy** for cards that are really effortless, and **Hard** for real struggles: a card rated **Hard** comes back sooner than with **Good**, and too many **Hard** ratings make notablia show you cards more often than you need.
+
+A rating can't be undone.
+If you tapped the wrong one, nothing is lost: notablia adjusts at the card's next review.
+
+## How your ratings schedule the next review
+
+notablia uses FSRS, an algorithm that estimates how long you will remember each card.
+
+- **Again** means you have forgotten. The card comes back in a few minutes, in the same session, and later reviews start over with short intervals.
+- **Hard**, **Good** and **Easy** mean you remembered. The card's next review moves further away, the more so the easier it was and the longer you had remembered it.
+- notablia aims for you to remember about 9 in 10 cards when they come back. Forgetting one now and then is expected, not a failure.
+
+A new card first comes back after minutes, then after days, and later after weeks and months.
+Cards learned on the same day spread out over neighbouring days, so they don't all come back at once.
+
+## When a day starts
+
+A learning day starts at 4:00 in the morning.
+A session after midnight still counts towards the evening before, so it doesn't bring a new batch of new items.
+
+## More exercises
+
+Other kinds of content get other exercises: typing a term, multiple choice, putting a list in order, matching statements and vocabulary in both directions.
+They are described on each content page in [What you learn](../content/), and arrive in later versions of notablia.
+
+How notablia schedules your cards is described in [Scheduling](../../architecture/scheduling.md).

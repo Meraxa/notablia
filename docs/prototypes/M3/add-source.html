@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Outcome of Check:
+      <select id="outcome">
+        <option value="ok">The feed loads</option>
+        <option value="sample">The sample feed loads</option>
+        <option value="had">You already have it</option>
+        <option value="not-reachable">Server answers 404</option>
+        <option value="not-feed">Not a feed (a web page)</option>
+        <option value="invalid">Feed has errors</option>
+        <option value="newer">Newer format</option>
+        <option value="too-big">Too big</option>
+        <option value="rate">Too many checks</option>
+        <option value="down">notablia can't be reached</option>
+      </select>
+    </label>
+    <label><input id="offline" type="checkbox"> Offline</label>
+  </div>
+  <div class="page">
+    <header class="header">
+      <a class="button icon-button" href="start.html" data-back>
+        <span class="visually-hidden">Back</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </a>
+      <h1>Add a source</h1>
+    </header>
+    <main class="card">
+      <form id="form" class="stack" novalidate>
+        <p id="offline-note" class="note" role="status" hidden>You're offline. Adding a source needs a connection.</p>
+        <div>
+          <label for="url">Feed address</label>
+          <p id="hint" class="small muted">The address of a learn.json file, starting with https://</p>
+        </div>
+        <input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/learn.json" aria-describedby="hint error">
+        <p id="error" class="field-error" role="alert" hidden></p>
+        <button id="check" class="primary wide" type="submit">Check</button>
+      </form>
+    </main>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const ERRORS = {
+      "not-reachable": "notablia couldn't load this address. The server answered 404 Not Found.",
+      "not-feed": "This address doesn't serve a notablia feed.",
+      invalid: "This feed has errors, so notablia can't add it. items[3].term is missing.",
+      newer: "This feed uses a newer format than notablia understands yet.",
+      "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
+      rate: "You've checked many feeds in a short time. Please wait a few minutes.",
+      down: "notablia can't be reached right now. Please try again.",
+    };
+    const url = document.getElementById("url");
+    const error = document.getElementById("error");
+    const offline = document.getElementById("offline");
+    const check = document.getElementById("check");
+    function showError(text) {
+      error.textContent = text;
+      error.hidden = false;
+      url.setAttribute("aria-invalid", "true");
+    }
+    offline.addEventListener("change", () => {
+      document.getElementById("offline-note").hidden = !offline.checked;
+      check.disabled = offline.checked;
+    });
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      url.removeAttribute("aria-invalid");
+      let valid = false;
+      try {
+        valid = new URL(url.value).protocol === "https:";
+      } catch {}
+      if (!valid) return showError("Enter an address that starts with https://.");
+      const outcome = document.getElementById("outcome").value;
+      if (ERRORS[outcome]) return showError(ERRORS[outcome]);
+      const params = new URLSearchParams({ url: url.value });
+      if (outcome === "sample") params.set("sample", "");
+      if (outcome === "had") params.set("had", "");
+      location.href = `preview.html?${params}`;
+    });
+  </script>
+</body>
+</html>

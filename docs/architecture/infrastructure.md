@@ -19,7 +19,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | --- | --- | --- |
 | Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `migrations/*.sql`, applied by every deploy |
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
-| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles; later Lambda functions, EventBridge schedules, the S3 bucket and the AWS Budgets alarm | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
+| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function; later more Lambda functions, EventBridge schedules, the S3 bucket and the AWS Budgets alarm | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. A stored auth config takes effect with the environment's next deployment, so it is stored before the merge that needs it (see [Environments](../development/environments.md)). Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
 
@@ -28,6 +28,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | Stack | Contains |
 | --- | --- |
 | `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches of the preview environment. |
+| `NotabliaSources` | The source function (Node.js 24) with its function URL, CORS for the app's origins, and an IAM role that may call the backend's Data API (SigV4). It reads the backends it serves from the stack's configuration ([Sources](./sources.md)). |
 
 The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_ARN`, so the public workflow files hold no account ID.
 
@@ -61,7 +62,7 @@ Account (plan: Basic $0 / Pro $20 / Pro Plus $45)
 - The browser gets a publishable key and the user's session.
 - Every request runs as one of three PostgreSQL roles: `anon`, `authenticated` or `service_role`.
 - A table is only reachable when its migration grants access, enables row-level security and adds policies, such as `owner_id = (select auth.uid())`.
-- `service_role` bypasses row-level security. Only server-side code in the CDK stack uses it, and its key is kept in AWS Secrets Manager.
+- `service_role` bypasses row-level security. Only server-side code in the CDK stack uses it: the backend grants it to requests signed with the code's IAM role (SigV4), so there is no key to keep.
 
 ## What Amplify Gen 3 doesn't provide
 
