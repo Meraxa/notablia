@@ -1,5 +1,5 @@
-// DOCS-7: serves docs/prototypes/ unchanged at /prototypes/, and every images/
-// folder unchanged at its path.
+// DOCS-7: serves docs/prototypes/ unchanged at /prototypes/, docs/sample/ at
+// /sample/, and every images/ folder unchanged at its path.
 import { cpSync, createReadStream, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,13 +18,17 @@ const TYPES: Record<string, string> = {
   ".mp3": "audio/mpeg",
 };
 
-/** Copies the prototypes into the built site; does nothing when there are none. */
-export function copyPrototypes(source: string, outDir: string): void {
-  if (existsSync(source)) cpSync(source, path.join(outDir, "prototypes"), { recursive: true });
+/** The folders of docs/ that are served unchanged at their own path. */
+export const SERVED_FOLDERS = ["prototypes", "sample"] as const;
+
+/** Copies a served folder into the built site at its name; does nothing when it doesn't exist. */
+export function copyServedFolder(source: string, outDir: string): void {
+  if (existsSync(source))
+    cpSync(source, path.join(outDir, path.basename(source)), { recursive: true });
 }
 
-/** The file under `source` that `urlPath` (relative to /prototypes/) names, if any. */
-export function prototypeFile(source: string, urlPath: string): string | undefined {
+/** The file under `source` that `urlPath` (relative to the folder's path) names, if any. */
+export function servedFile(source: string, urlPath: string): string | undefined {
   const decoded = decodeURIComponent(urlPath.split("?")[0] ?? "");
   const file = path.join(source, decoded);
   if (file !== source && !file.startsWith(source + path.sep)) return;
@@ -61,17 +65,19 @@ export function imageFile(docsDir: string, urlPath: string): string | undefined 
 }
 
 export function prototypes(docsDir: string = DOCS_DIR): AstroIntegration {
-  const source = path.join(docsDir, "prototypes");
   return {
     name: "notablia-prototypes",
     hooks: {
       "astro:server:setup": ({ server }) => {
-        server.middlewares.use("/prototypes", (req, res, next) => {
-          const file = prototypeFile(source, req.url ?? "/");
-          if (!file) return next();
-          res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
-          createReadStream(file).pipe(res);
-        });
+        for (const folder of SERVED_FOLDERS) {
+          const source = path.join(docsDir, folder);
+          server.middlewares.use(`/${folder}`, (req, res, next) => {
+            const file = servedFile(source, req.url ?? "/");
+            if (!file) return next();
+            res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
+            createReadStream(file).pipe(res);
+          });
+        }
         server.middlewares.use((req, res, next) => {
           const file = imageFile(docsDir, req.url ?? "/");
           if (!file) return next();
@@ -80,7 +86,9 @@ export function prototypes(docsDir: string = DOCS_DIR): AstroIntegration {
         });
       },
       "astro:build:done": ({ dir }) => {
-        copyPrototypes(source, fileURLToPath(dir));
+        for (const folder of SERVED_FOLDERS) {
+          copyServedFolder(path.join(docsDir, folder), fileURLToPath(dir));
+        }
         copyImages(docsDir, fileURLToPath(dir));
       },
     },
