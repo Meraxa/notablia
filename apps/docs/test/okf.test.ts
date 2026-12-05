@@ -12,7 +12,7 @@ import {
   REPO_URL,
   resolveLink,
 } from "../src/okf";
-import { copyImages, copyPrototypes, imageFile, prototypeFile } from "../src/prototypes";
+import { copyImages, copyServedFolder, imageFile, servedFile } from "../src/prototypes";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/docs/", import.meta.url));
 
@@ -114,7 +114,7 @@ describe("DOCS-5: planned pages", () => {
 describe("DOCS-7: prototypes", () => {
   it("copies docs/prototypes/ unchanged to /prototypes/", () => {
     const out = mkdtempSync(path.join(tmpdir(), "docs-site-"));
-    copyPrototypes(path.join(FIXTURE, "prototypes"), out);
+    copyServedFolder(path.join(FIXTURE, "prototypes"), out);
     expect(readFileSync(path.join(out, "prototypes/M2/index.html"), "utf8")).toBe(
       readFileSync(path.join(FIXTURE, "prototypes/M2/index.html"), "utf8"),
     );
@@ -122,9 +122,9 @@ describe("DOCS-7: prototypes", () => {
 
   it("serves prototype files in development, and nothing outside the folder", () => {
     const source = path.join(FIXTURE, "prototypes");
-    expect(prototypeFile(source, "/M2/")).toBe(path.join(source, "M2/index.html"));
-    expect(prototypeFile(source, "/M2/missing.html")).toBeUndefined();
-    expect(prototypeFile(source, "/../vision.md")).toBeUndefined();
+    expect(servedFile(source, "/M2/")).toBe(path.join(source, "M2/index.html"));
+    expect(servedFile(source, "/M2/missing.html")).toBeUndefined();
+    expect(servedFile(source, "/../vision.md")).toBeUndefined();
   });
 });
 

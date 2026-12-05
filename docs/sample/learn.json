@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "source": {
+    "title": "How notablia works",
+    "author": "notablia",
+    "homepage": "https://docs.notablia.dev/",
+    "language": "en"
+  },
+  "items": [
+    {
+      "id": "spaced-repetition",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Spaced repetition",
+      "body": "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.\n\nA few well-timed reviews keep a memory for years; cramming keeps it for days.",
+      "url": "https://docs.notablia.dev/guide/getting-started/what-is-notablia/",
+      "revision": "sha256:83dc2618cfe4bfd296f71e82f894c3073513e7358756ebdbcc0a59ec0575fcf0"
+    },
+    {
+      "id": "retrieval-practice",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Retrieval practice",
+      "body": "Recalling an answer from memory instead of rereading it.\n\nThe effort of recalling is what makes a memory last, so try to answer before you turn a card over.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:271351f6c6c4f68907b5e4f6210a16fcd14d1f2e84a961911592e7fbbf466fd7"
+    },
+    {
+      "id": "fsrs",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "FSRS",
+      "body": "The *Free Spaced Repetition Scheduler*: the algorithm notablia uses to estimate how long you will remember each card, and to schedule its next review just before that.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:c677eb3381936327f132f8287b6b1acf3be2d404ab60c00ca4752d80736d5a4c"
+    },
+    {
+      "id": "desired-retention",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Desired retention",
+      "body": "The share of cards you still remember when they come back.\n\nnotablia aims for **90%**, so forgetting about one card in ten is expected, not a failure.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:beb42b6578ab310ae910cffcb3645b5bae73f1b93f4c7ba024ce47e61405d981"
+    },
+    {
+      "id": "ratings",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "The four ratings",
+      "body": "How well you remembered a card, after turning it over:\n\n- **Again**: you forgot\n- **Hard**: you remembered with real effort\n- **Good**: you remembered after a moment's thought\n- **Easy**: you knew it at once\n\nEach rating shows when the card comes back if you choose it.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:3e3392a79067f65e81f004bc90222041953ffa795dee25cb573e731c0ca74dd6"
+    },
+    {
+      "id": "learning-steps",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Learning steps",
+      "body": "The short intervals of a new or forgotten card, such as 1 and 10 minutes.\n\nThey bring the card back in the same session until you remember it; after that, its reviews are days apart.",
+      "url": "https://docs.notablia.dev/guide/getting-started/your-first-session/",
+      "revision": "sha256:1cc19227666fb6f84088e4306268ea16ece0cfaa2f246e05425c9eb9ec1e5b40"
+    },
+    {
+      "id": "learning-day",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Learning day",
+      "body": "The day notablia counts due cards and new items for. It starts at **4:00** in the morning, so a session after midnight still belongs to the evening before.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:2ccdfd6ee3b76b2b252419a35e2183122a320f819134cb8480ab458d71d60443"
+    },
+    {
+      "id": "session",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Session",
+      "body": "A short run through the cards that are due, plus a few new items. You can end it at any time; every rating you made is kept.",
+      "url": "https://docs.notablia.dev/guide/getting-started/your-first-session/",
+      "revision": "sha256:a1dde403a3a9f0992bfed98d4aa6cd91799511390a4319d8b11412067e0d24f8"
+    },
+    {
+      "id": "source",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Source",
+      "body": "A feed of learning items that someone publishes, such as your own notes. You add it by its address, and its items join your sessions.",
+      "url": "https://docs.notablia.dev/guide/sources/add-a-source/",
+      "revision": "sha256:2688cf95f0a6a7493ba8c14ea1f232d8a26ffbd2e0c9bdaa04dacdb203beb61b"
+    },
+    {
+      "id": "feed",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Feed",
+      "body": "One JSON file, usually `learn.json`, that holds every learning item of a source. This sample feed is one:\n\n```text\nhttps://docs.notablia.dev/sample/learn.json\n```",
+      "url": "https://docs.notablia.dev/guide/authors/feed-format/",
+      "revision": "sha256:c20d3f245d4db51cefd0b84468c69e7e2a7ac21314f2b3fe88133dd89e486311"
+    },
+    {
+      "id": "item",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Item",
+      "body": "The smallest thing you learn, such as a concept from your notes or a quote. Each item has a stable ID, so your progress stays with it when its source changes.",
+      "url": "https://docs.notablia.dev/guide/authors/how-notes-become-items/",
+      "revision": "sha256:c230ca00c8552f92f1697b5a3db91596432ce1ded56bd4eb12d77f1825e1d23b"
+    },
+    {
+      "id": "revision",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Revision",
+      "body": "A fingerprint of the part of an item you are tested on. It changes when that content changes, not when it is only reformatted.",
+      "url": "https://docs.notablia.dev/guide/authors/how-notes-become-items/",
+      "revision": "sha256:759908cb6a7aaed3477a664589da1d10199d2f69e30a67260bcba6a010e7a090"
+    },
+    {
+      "id": "learning-policy",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Learning policy",
+      "body": "How an item comes back:\n\n- **Memorize**: on a spaced-repetition schedule, until you know it\n- **Resurface**: now and then, to read again\n- **Reference**: never scheduled, only searchable\n- **Off**: not learning material",
+      "url": "https://docs.notablia.dev/guide/content/learning-policies/",
+      "revision": "sha256:f191734ca6d11812ff8af502e7e4a4b51755b537a83d226a4d1b8bca4eefda80"
+    }
+  ]
+}
