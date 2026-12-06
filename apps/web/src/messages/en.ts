@@ -1,7 +1,17 @@
-import type { NextReview } from "@notablia/scheduler";
+import type { Interval, NextReview } from "@notablia/scheduler";
 
 /** "1 item", "12 items". */
 const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
+
+/** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
+const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
+
+/** "Next review in 10 min.", "Next review tomorrow.", "Next review in 3 days." (SCH-8, SCH-13). */
+const nextReview = (next: NextReview) => {
+  if (next.when === "tomorrow") return "Next review tomorrow.";
+  if (next.when === "later") return `Next review in ${next.days} days.`;
+  return `Next review in ${interval(next.in)}.`;
+};
 
 /**
  * Every text the app shows (DS-9). Components read them from here and never
@@ -47,11 +57,7 @@ export const en = {
     new: "new",
     learn: "Learn",
     nothingNow: "Nothing to learn right now.",
-    nextReview: (next: NextReview) => {
-      if (next.when === "tomorrow") return "Next review tomorrow.";
-      if (next.when === "later") return `Next review in ${next.days} days.`;
-      return `Next review in ${next.in.amount} ${next.in.unit}.`;
-    },
+    nextReview,
     yourSources: "Your sources",
     items,
     addSource: "Add a source",
@@ -85,6 +91,22 @@ export const en = {
     add: "Add",
     adding: "Adding…",
     back: "Back",
+  },
+  session: {
+    failed: "notablia couldn't open your cards. Please try again.",
+    endSession: "End session",
+    left: (count: number) => `${count} left`,
+    showAnswer: "Show answer",
+    openInSource: "Open in source",
+    // SCH-1: the FSRS grades 1 to 4.
+    ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
+    interval,
+  },
+  done: {
+    title: "Done for today",
+    rated: (count: number) => (count === 1 ? "You rated 1 card." : `You rated ${count} cards.`),
+    nextReview,
+    backToStart: "Back to start",
   },
   signOutWarning: {
     title: "Sign out?",

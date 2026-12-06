@@ -1,5 +1,5 @@
-import { type NewItem, type NextReview, nextReview, today } from "@notablia/scheduler";
-import { type DeviceDb, deviceDb, recallSkill } from "./db";
+import { type Card, type NewItem, type NextReview, nextReview, today } from "@notablia/scheduler";
+import { type DeviceDb, deviceDb, type ItemRow, recallSkill, type SourceRow } from "./db";
 
 // What the start screen shows, read from the local database (SCH-8, DEV-9).
 
@@ -23,6 +23,26 @@ export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/**
+ * The items whose skill has no card yet, with their place in the order new
+ * items are introduced (SCH-6). Items of a source no longer on the device are left out.
+ */
+export function newItemsOf(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  cards: readonly Card[],
+): NewItem[] {
+  const order = new Map(sources.map((source, index) => [source.feedId, index]));
+  const rated = new Set(cards.map((card) => card.cardId));
+  return items.flatMap((item) => {
+    const skillId = recallSkill(item.feedId, item.itemId);
+    const sourceOrder = order.get(item.feedId);
+    return sourceOrder === undefined || rated.has(skillId)
+      ? []
+      : [{ skillId, sourceOrder, position: item.position }];
+  });
+}
+
 export async function readStart(
   now: Date,
   timeZone: string = deviceTimeZone(),
@@ -34,15 +54,7 @@ export async function readStart(
     db.cards.toArray(),
     db.reviews.toArray(),
   ]);
-  const order = new Map(sources.map((source, index) => [source.feedId, index]));
-  const rated = new Set(cards.map((card) => card.cardId));
-  const newItems: NewItem[] = items.flatMap((item) => {
-    const skillId = recallSkill(item.feedId, item.itemId);
-    const sourceOrder = order.get(item.feedId);
-    return sourceOrder === undefined || rated.has(skillId)
-      ? []
-      : [{ skillId, sourceOrder, position: item.position }];
-  });
+  const newItems = newItemsOf(sources, items, cards);
   const counts = today({ cards, newItems, events, now, timeZone });
   return {
     sources: sources.map(({ feedId, title, itemCount }) => ({ feedId, title, itemCount })),

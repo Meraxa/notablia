@@ -9,6 +9,9 @@ export const Variants = () => (
     </Heading>
     <Heading variant="section">Your sources</Heading>
     <Heading variant="title">How notablia works</Heading>
+    <Heading level={3} variant="display">
+      Spaced repetition
+    </Heading>
   </div>
 );
 

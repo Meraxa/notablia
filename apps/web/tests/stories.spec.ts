@@ -55,6 +55,12 @@ for (const id of Object.keys(meta.stories)) {
       const outline = await focused.evaluate((el) => getComputedStyle(el).outlineStyle);
       expect(outline, "the focus ring is visible (DS-12)").not.toBe("none");
 
+      // DS-13's one exception, permitted by the owner on 2026-12-06: a link
+      // inside a sentence of learning content (the Markdown renderer) is as
+      // big as its text, as WCAG 2.5.8 allows for inline targets. Its focus
+      // ring and keyboard reach are still checked above.
+      const inline = await focused.evaluate((el) => el.matches("[data-markdown] a"));
+      if (inline) continue;
       const box = await focused.boundingBox();
       expect(box?.height ?? 0, "touch target height (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
       expect(box?.width ?? 0, "touch target width (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);

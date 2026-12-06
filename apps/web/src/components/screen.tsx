@@ -1,5 +1,12 @@
 import { ArrowLeft, CircleUserRound } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { Heading } from "@/components/heading";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
@@ -24,17 +31,22 @@ type ScreenProps = { children: ReactNode } & (
  */
 export const MoveFocus = createContext(false);
 
+/** Moves focus to the page's level-1 heading when it opens from another page (`MoveFocus`). */
+export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
+  const moveFocus = useContext(MoveFocus);
+  useEffect(() => {
+    if (moveFocus) page.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [moveFocus, page]);
+}
+
 /**
  * The frame of a signed-in screen: its header and its content in a column
  * at most `max-w-md` wide. Until there are three destinations (M4), the
  * header is the only navigation (docs/architecture/design-system.md).
  */
 export function Screen(props: ScreenProps) {
-  const moveFocus = useContext(MoveFocus);
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (moveFocus) frame.current?.querySelector<HTMLElement>("h1")?.focus();
-  }, [moveFocus]);
+  useFocusOnOpen(frame);
   return (
     <div ref={frame} className="mx-auto grid w-full max-w-md content-start gap-4">
       <header className="flex min-h-14 items-center justify-between gap-2">

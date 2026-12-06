@@ -1,0 +1,45 @@
+import { Card } from "@/components/card";
+import { ExternalLink } from "@/components/external-link";
+import { Heading } from "@/components/heading";
+import { httpsHref, Markdown } from "@/components/markdown";
+import { Text } from "@/components/text";
+import { messages } from "@/messages/en";
+
+type FlipCardProps = {
+  /** The source's title, above the term. */
+  source: string;
+  term: string;
+  /** The explanation, in Markdown (FEED-8). */
+  body: string;
+  /** The page the item comes from; shown only when it uses https (FEED-7). */
+  url: string | null;
+  /** Whether the card is turned over and shows the explanation. */
+  revealed: boolean;
+};
+
+/**
+ * A flip card: the term to recall and, once turned over, its explanation and
+ * **Open in source**. It fills the height it is given. Screen readers
+ * announce a new term and the explanation as they appear.
+ */
+export function FlipCard({ source, term, body, url, revealed }: FlipCardProps) {
+  const href = url ? httpsHref(url) : null;
+  return (
+    <Card className="flex-1 content-start gap-3 px-5 py-6">
+      <div aria-live="polite" className="grid gap-3">
+        <Text tone="muted" size="sm">
+          {source}
+        </Text>
+        <Heading level={1} variant="display">
+          {term}
+        </Heading>
+        {revealed && (
+          <div className="grid gap-3 border-t border-line pt-3">
+            <Markdown>{body}</Markdown>
+            {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
