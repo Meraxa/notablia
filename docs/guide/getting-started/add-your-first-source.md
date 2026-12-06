@@ -4,7 +4,6 @@ title: Add your first source
 description: Subscribe to your first feed, or the sample feed, right after you sign in for the first time.
 status: draft
 tags: [guide, getting-started]
-x-notablia-planned: M3
 ---
 
 # Add your first source
@@ -16,13 +15,21 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
 ## Add the sample feed
 
 1. Sign in, as described in [Create an account](./create-an-account.md).
-   The start screen says that you have nothing to learn yet ([prototype](../../prototypes/M3/start-empty.html)).
+   The start screen says that you have nothing to learn yet:
+
+   ![The empty start screen: Nothing to learn yet, with the buttons Add the sample feed and Add a source by URL](./images/start-empty.png)
+
 2. Select **Add the sample feed**.
-   notablia loads the feed and shows what it holds: its title, **How notablia works**, its author and the number of items ([prototype](../../prototypes/M3/preview.html?sample)).
+   notablia loads the feed and shows what it holds: its title, **How notablia works**, its author and the number of items:
+
+   ![The preview of the sample feed: its address, How notablia works by notablia, 13 items, a link to docs.notablia.dev, and the buttons Back and Add](./images/preview-sample.png)
+
 3. Select **Add**.
 
 You are back on the start screen.
-It lists the sample feed under **Your sources**, and shows how many new items are waiting for you today ([prototype](../../prototypes/M3/start.html)).
+It lists the sample feed under **Your sources**, and shows how many new items are waiting for you today:
+
+![The start screen: 0 to review, 10 new, the Learn button, and How notablia works with 13 items under Your sources](./images/start.png)
 
 You need a connection to add a source.
 Once it is added, its items are on your device, and you can learn them offline.

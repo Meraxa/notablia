@@ -4,7 +4,6 @@ title: Your first session
 description: Learn your first items and see how rating them schedules them.
 status: draft
 tags: [guide, getting-started]
-x-notablia-planned: M3
 ---
 
 # Your first session
@@ -15,11 +14,13 @@ You need a source first: see [Add your first source](./add-your-first-source.md)
 
 ## Start the session
 
-The start screen shows what is waiting for you, such as "10 new" ([prototype](../../prototypes/M3/start.html)).
+The start screen shows what is waiting for you, such as "10 new" (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
 On your first day nothing is due for review yet, so all of it is new.
 
 Select **Learn**.
-The session fills the screen ([prototype](../../prototypes/M3/session.html)).
+The session fills the screen:
+
+![A session: End session at the top left, 10 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
 
 ## Recall, then turn the card over
 
@@ -51,7 +52,10 @@ It can go up when a card comes back.
 
 ## Finish
 
-When no card is left, notablia says that you're done for today and when your next review is due ([prototype](../../prototypes/M3/done.html)).
+When no card is left, notablia says that you're done for today and when your next review is due:
+
+![The done screen: Done for today, You rated 20 cards, Next review tomorrow, and the Back to start button](./images/done.png)
+
 Select **Back to start**.
 
 Tomorrow the start screen shows the cards that are due again, plus up to 10 new items.

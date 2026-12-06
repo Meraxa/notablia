@@ -4,7 +4,6 @@ title: Add a source by URL
 description: Subscribe to a published feed by its URL.
 status: draft
 tags: [guide, sources]
-x-notablia-planned: M3
 ---
 
 # Add a source by URL
@@ -17,9 +16,15 @@ You add a source by its address, and notablia keeps its items on your device.
 
 1. On the start screen, select **Add a source**.
    On the empty start screen, the button is called **Add a source by URL**.
-2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json` ([prototype](../../prototypes/M3/add-source.html)).
+2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
+
+   ![The Add a source screen: the Feed address field with its hint and an address, and the Check button](./images/add-source.png)
+
 3. Select **Check**.
-   notablia loads the feed and shows its title, its author and how many items it holds ([prototype](../../prototypes/M3/preview.html)).
+   notablia loads the feed and shows its title, its author and how many items it holds:
+
+   ![The preview of a feed: its address, Notes on security by Sam Example, 3 items, a link to its homepage, and the buttons Back and Add](./images/preview.png)
+
 4. If it is the feed you want, select **Add**.
    Otherwise select **Back** and correct the address.
 

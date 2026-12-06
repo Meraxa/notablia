@@ -1,16 +1,49 @@
 import path from "node:path";
 import { type Page, test } from "@playwright/test";
 
-/** Saves the account card, with a margin of the page around it, as a guide image. */
-export async function shoot(page: Page, name: string) {
+type ShootOptions = {
+  /** The guide folder whose images/ get the file. */
+  folder?: "getting-started" | "sources" | "learning";
+  /**
+   * What the image shows: `card` the account card, `content` a signed-in
+   * screen down to its last element, `screen` the whole phone screen, for a
+   * session that fills it.
+   */
+  area?: "card" | "content" | "screen";
+};
+
+/** Saves what the page shows, with a margin of the page around it, as a guide image. */
+export async function shoot(
+  page: Page,
+  name: string,
+  { folder = "getting-started", area = "card" }: ShootOptions = {},
+) {
   await page.evaluate(() => document.fonts.ready);
-  const card = page.locator("main section").first();
-  const box = await card.boundingBox();
-  if (!box) throw new Error("No card on the page");
-  const margin = 16;
+  // A focus ring from the test's keyboard isn't part of what the guide shows.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const web = path.dirname(test.info().config.configFile ?? "");
+  const file = path.join(web, "../../docs/guide", folder, "images", `${name}.png`);
+  if (area === "screen") {
+    await page.screenshot({ path: file, animations: "disabled" });
+    return;
+  }
+  const margin = 16;
+  const box =
+    area === "card"
+      ? await page.locator("main section").first().boundingBox()
+      : await page.evaluate(() => {
+          // The screen's frame fills the height; its content ends earlier.
+          const parts = [...document.querySelectorAll("main > div > *")];
+          const boxes = parts.map((part) => part.getBoundingClientRect());
+          const top = Math.min(...boxes.map((b) => b.top));
+          const bottom = Math.max(...boxes.map((b) => b.bottom));
+          const left = Math.min(...boxes.map((b) => b.left));
+          const right = Math.max(...boxes.map((b) => b.right));
+          return { x: left, y: top, width: right - left, height: bottom - top };
+        });
+  if (!box) throw new Error("Nothing to shoot on the page");
   await page.screenshot({
-    path: path.join(web, "../../docs/guide/getting-started/images", `${name}.png`),
+    path: file,
     animations: "disabled",
     clip: {
       x: Math.max(0, box.x - margin),
