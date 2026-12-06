@@ -5,6 +5,13 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import { contentSecurityPolicy } from "./src/lib/csp.ts";
 
+// The source function (docs/architecture/sources.md): set per environment by
+// scripts/setup-amplify.sh sources; against the local stack, the local server
+// on :3002 (pnpm --filter @notablia/infra sources:local).
+const SOURCES_URL =
+  process.env.VITE_SOURCES_URL ??
+  (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:") ? "http://localhost:3002" : "");
+
 /**
  * Puts the Content Security Policy into index.html (APP-9), right after the
  * charset, which must stay within the first 1024 bytes. Production builds
@@ -17,10 +24,7 @@ function csp(): Plugin {
     apply: "build",
     transformIndexHtml(html) {
       if (!CHARSET.test(html)) throw new Error("index.html has no charset meta tag for the CSP");
-      const policy = contentSecurityPolicy([
-        process.env.AMPLIFY_BACKEND_URL,
-        process.env.VITE_SOURCES_URL,
-      ]);
+      const policy = contentSecurityPolicy([process.env.AMPLIFY_BACKEND_URL, SOURCES_URL]);
       return html.replace(
         CHARSET,
         (charset) =>
@@ -78,15 +82,7 @@ export default defineConfig({
     "import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY": JSON.stringify(
       process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
     ),
-    // The source function (docs/architecture/sources.md): set per environment
-    // by scripts/setup-amplify.sh sources; against the local stack, the local
-    // server on :3002 (pnpm --filter @notablia/infra sources:local).
-    "import.meta.env.VITE_SOURCES_URL": JSON.stringify(
-      process.env.VITE_SOURCES_URL ??
-        (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:")
-          ? "http://localhost:3002"
-          : ""),
-    ),
+    "import.meta.env.VITE_SOURCES_URL": JSON.stringify(SOURCES_URL),
   },
   test: {
     environment: "jsdom",
