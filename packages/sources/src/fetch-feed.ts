@@ -1,11 +1,11 @@
-// Fetches a feed: public addresses only, every redirect checked again, at
-// most 3 redirects, 10 seconds and 5 MB (SRC-3, SRC-4).
+// Fetches a feed: public addresses on port 443 only, every redirect checked
+// again, at most 3 redirects, 10 seconds and 5 MB (SRC-3, SRC-4).
 // docs/architecture/sources.md, "Who and what can be fetched"
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import http, { STATUS_CODES } from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import type { Readable } from "node:stream";
+import { pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { isPublicAddress } from "./address.ts";
 import { type FetchPolicy, isLocalHost, parseFeedUrl, STRICT } from "./url.ts";
@@ -13,6 +13,8 @@ import { type FetchPolicy, isLocalHost, parseFeedUrl, STRICT } from "./url.ts";
 export const MAX_REDIRECTS = 3;
 export const TIMEOUT_MS = 10_000;
 export const MAX_BYTES = 5 * 1024 * 1024;
+/** The port a feed may be fetched from (SRC-3): the standard one for https. */
+export const FEED_PORT = 443;
 
 export type FetchResult =
   | { ok: true; body: string; url: URL }
@@ -29,6 +31,8 @@ export interface FetchOptions {
   resolve?: Resolve;
   /** Which addresses may be connected to; the default is SRC-3. */
   isAllowedAddress?: (address: string) => boolean;
+  /** Which ports may be connected to; the default is SRC-3's port 443. */
+  isAllowedPort?: (port: number) => boolean;
   timeoutMs?: number;
   maxBytes?: number;
 }
@@ -65,18 +69,31 @@ function checkedLookup(resolve: Resolve, allowed: (address: string) => boolean):
   };
 }
 
-function decoded(response: http.IncomingMessage): Readable {
-  switch (response.headers["content-encoding"]?.toLowerCase()) {
+function decoder(encoding: string | undefined) {
+  switch (encoding?.toLowerCase()) {
     case "gzip":
     case "x-gzip":
-      return response.pipe(createGunzip());
+      return createGunzip();
     case "deflate":
-      return response.pipe(createInflate());
+      return createInflate();
     case "br":
-      return response.pipe(createBrotliDecompress());
+      return createBrotliDecompress();
     default:
-      return response;
+      return;
   }
+}
+
+/**
+ * The body, decompressed. `pipeline`, not `pipe`: when the timeout or the size
+ * limit destroys the response, the decompressed stream ends with an error too,
+ * instead of waiting forever for the rest of a body that never comes (SRC-4).
+ */
+function decoded(response: http.IncomingMessage): Readable {
+  const decompress = decoder(response.headers["content-encoding"]);
+  if (!decompress) return response;
+  return pipeline(response, decompress, () => {
+    // Errors reach the reader through the decompressed stream.
+  });
 }
 
 async function readBody(response: http.IncomingMessage, maxBytes: number): Promise<string> {
@@ -119,13 +136,24 @@ function request(url: URL, lookup: LookupFunction, signal: AbortSignal): Promise
   });
 }
 
-/** The sentence SRC-13 shows for a failed connection. */
-function reasonFor(error: unknown): string {
-  if (error instanceof NotPublicError) return "The address isn't public.";
+const NOT_PUBLIC = "The address isn't public.";
+const TIMED_OUT = `The server didn't answer within ${TIMEOUT_MS / 1000} seconds.`;
+
+/** The port a URL connects to. */
+function portOf(url: URL): number {
+  if (url.port) return Number(url.port);
+  return url.protocol === "https:" ? 443 : 80;
+}
+
+/**
+ * The sentence SRC-13 shows for a failed connection. A timeout comes first:
+ * one that strikes while the body arrives surfaces as a reset connection.
+ */
+function reasonFor(error: unknown, signal: AbortSignal): string {
+  if (signal.aborted) return TIMED_OUT;
+  if (error instanceof NotPublicError) return NOT_PUBLIC;
   const code = (error as NodeJS.ErrnoException)?.code ?? "";
-  if ((error as Error)?.name === "AbortError" || code === "ABORT_ERR") {
-    return `The server didn't answer within ${TIMEOUT_MS / 1000} seconds.`;
-  }
+  if ((error as Error)?.name === "AbortError" || code === "ABORT_ERR") return TIMED_OUT;
   if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "The server can't be found.";
   if (code === "ECONNREFUSED") return "The server refused the connection.";
   if (code === "ECONNRESET") return "The server closed the connection.";
@@ -145,9 +173,10 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
   const resolve = options.resolve ?? systemResolve;
   const maxBytes = options.maxBytes ?? MAX_BYTES;
   const signal = AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS);
+  const isAllowedPort = options.isAllowedPort ?? ((port: number) => port === FEED_PORT);
+  const isLocal = (url: URL) => policy.allowLocalFeeds && isLocalHost(url);
   const allowedFor = (url: URL) => (address: string) =>
-    (policy.allowLocalFeeds && isLocalHost(url)) ||
-    (options.isAllowedAddress ?? isPublicAddress)(address);
+    isLocal(url) || (options.isAllowedAddress ?? isPublicAddress)(address);
 
   let url = start;
   for (let redirects = 0; ; redirects++) {
@@ -155,13 +184,20 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
     // An IP address in the URL is connected to without a lookup.
     const literal = url.hostname.replace(/^\[|\]$/g, "");
     if (isIP(literal) && !allowed(literal)) {
-      return { ok: false, kind: "not-reachable", reason: "The address isn't public." };
+      return { ok: false, kind: "not-reachable", reason: NOT_PUBLIC };
+    }
+    if (!isLocal(url) && !isAllowedPort(portOf(url))) {
+      return {
+        ok: false,
+        kind: "not-reachable",
+        reason: `The address uses a port other than ${FEED_PORT}, the standard port for https.`,
+      };
     }
     let answer: Answer;
     try {
       answer = await request(url, checkedLookup(resolve, allowed), signal);
     } catch (error) {
-      return { ok: false, kind: "not-reachable", reason: reasonFor(error) };
+      return { ok: false, kind: "not-reachable", reason: reasonFor(error, signal) };
     }
     const { response } = answer;
     const status = response.statusCode ?? 0;
@@ -172,7 +208,17 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
       if (redirects >= MAX_REDIRECTS) {
         return { ok: false, kind: "not-reachable", reason: "The address redirects too often." };
       }
-      const next = parseFeedUrl(new URL(location, url).href, policy);
+      let target: URL;
+      try {
+        target = new URL(location, url);
+      } catch {
+        return {
+          ok: false,
+          kind: "not-reachable",
+          reason: "The address redirects to an invalid address.",
+        };
+      }
+      const next = parseFeedUrl(target.href, policy);
       if (!next) {
         return {
           ok: false,
@@ -185,7 +231,8 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
     }
     if (status < 200 || status >= 300) {
       response.resume();
-      const text = response.statusMessage || STATUS_CODES[status] || "";
+      // The status in notablia's words: the server's own text isn't shown (SRC-13).
+      const text = STATUS_CODES[status] ?? "";
       return {
         ok: false,
         kind: "not-reachable",
@@ -196,7 +243,7 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
       return { ok: true, body: await readBody(response, maxBytes), url };
     } catch (error) {
       if (error instanceof TooBigError) return { ok: false, kind: "too-big" };
-      return { ok: false, kind: "not-reachable", reason: reasonFor(error) };
+      return { ok: false, kind: "not-reachable", reason: reasonFor(error, signal) };
     }
   }
 }

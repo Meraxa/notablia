@@ -70,7 +70,7 @@ Account (plan: Basic $0 / Pro $20 / Pro Plus $45)
 - **Functions and scheduled jobs:** provided by the CDK stack.
 - **File storage:** an S3 bucket from the CDK stack, connected as an integration.
 - **Realtime and WebSockets:** devices poll for changes.
-- **HTTP headers for a static site:** the Content Security Policy goes into a `<meta>` tag.
+- **HTTP headers for a static site:** the Content Security Policy goes into a `<meta>` tag ([App shell](./app-shell.md), APP-9).
 - **Email beyond sign-in:** none is needed yet.
 
 See [Environments](../development/environments.md) for how branches map to environments and how to run the backend locally.

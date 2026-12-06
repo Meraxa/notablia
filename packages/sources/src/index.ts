@@ -2,6 +2,7 @@
 export { isPublicAddress } from "./address.ts";
 export { type DataApiClient, dataApiStore } from "./data-api.ts";
 export {
+  FEED_PORT,
   type FetchOptions,
   type FetchResult,
   fetchFeed,

@@ -6,7 +6,8 @@ import { type FetchOptions, fetchFeed, type Resolve } from "../src/index.ts";
 
 // Tests serve feeds on 127.0.0.1 under made-up host names. The stubbed
 // resolver maps the names, and only the test server's address is allowed,
-// so the rest of SRC-3 stays in force.
+// so the rest of SRC-3 stays in force. The servers listen on ports of their
+// own, so these options allow any port; "only port 443" checks the real rule.
 const servers: Server[] = [];
 
 async function serve(handler: RequestListener): Promise<number> {
@@ -42,9 +43,12 @@ const resolve: Resolve = async (hostname) => {
   return [{ address, family: 4 }];
 };
 
+const onlyTestServer = (address: string) => address === "127.0.0.1";
+
 const options: FetchOptions = {
   resolve,
-  isAllowedAddress: (address) => address === "127.0.0.1",
+  isAllowedAddress: onlyTestServer,
+  isAllowedPort: () => true,
 };
 
 const feedUrl = (port: number, path = "/learn.json", host = "feed.test") =>
@@ -86,6 +90,29 @@ describe("fetching a feed", () => {
       ok: false,
       kind: "not-reachable",
       reason: "The server answered 404 Not Found.",
+    });
+  });
+
+  it("SRC-13: names the status in notablia's words, not the server's", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 404;
+      res.statusMessage = "Your account is locked, sign in at evil.example";
+      res.end();
+    });
+    expect(await fetchFeed(feedUrl(port), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server answered 404 Not Found.",
+    });
+    const unknown = await serve((_req, res) => {
+      res.statusCode = 599;
+      res.statusMessage = "Call +1 555 0100";
+      res.end();
+    });
+    expect(await fetchFeed(feedUrl(unknown), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server answered 599.",
     });
   });
 
@@ -190,6 +217,19 @@ describe("SRC-3: only public addresses", () => {
     expect(hits).toBe(4);
   });
 
+  it("refuses a redirect to an invalid address", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 302;
+      res.setHeader("location", "https://[");
+      res.end();
+    });
+    expect(await fetchFeed(feedUrl(port), options)).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The address redirects to an invalid address.",
+    });
+  });
+
   it("refuses a redirect away from https", async () => {
     const port = await serve((_req, res) => {
       res.statusCode = 302;
@@ -204,6 +244,45 @@ describe("SRC-3: only public addresses", () => {
   });
 });
 
+describe("SRC-3: only port 443", () => {
+  const strictPorts: FetchOptions = { resolve, isAllowedAddress: onlyTestServer };
+  const OTHER_PORT = {
+    ok: false,
+    kind: "not-reachable",
+    reason: "The address uses a port other than 443, the standard port for https.",
+  };
+
+  it("refuses another port without connecting", async () => {
+    let hits = 0;
+    const port = await serve((_req, res) => {
+      hits++;
+      res.end("{}");
+    });
+    expect(await fetchFeed(new URL(`https://feed.test:${port}/learn.json`), strictPorts)).toEqual(
+      OTHER_PORT,
+    );
+    expect(hits).toBe(0);
+  });
+
+  it("refuses a redirect to another port", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 302;
+      res.setHeader("location", "https://feed.test:8443/learn.json");
+      res.end();
+    });
+    expect(
+      await fetchFeed(feedUrl(port), { ...strictPorts, isAllowedPort: (p) => p === port }),
+    ).toEqual(OTHER_PORT);
+  });
+
+  it("lets the local server fetch its own feeds on any port", async () => {
+    const port = await serve((_req, res) => res.end("{}"));
+    const local = { ...strictPorts, policy: { allowLocalFeeds: true } };
+    const result = await fetchFeed(new URL(`http://localhost:${port}/learn.json`), local);
+    expect(result.ok).toBe(true);
+  });
+});
+
 describe("SRC-4: limits", () => {
   it("gives up when the server doesn't answer in time", async () => {
     const port = await serve(() => {
@@ -215,6 +294,23 @@ describe("SRC-4: limits", () => {
       kind: "not-reachable",
       reason: "The server didn't answer within 10 seconds.",
     });
+  });
+
+  it("gives up on a body that stops arriving, compressed or not", async () => {
+    const compressed = gzipSync(JSON.stringify({ format: 1, items: "x".repeat(100_000) }));
+    for (const gzip of [false, true]) {
+      const port = await serve((_req, res) => {
+        if (gzip) res.setHeader("content-encoding", "gzip");
+        // Part of the body, then nothing: the connection stays open.
+        res.write(gzip ? compressed.subarray(0, 100) : '{"format":1,');
+      });
+      const result = await fetchFeed(feedUrl(port), { ...options, timeoutMs: 300 });
+      expect(result, gzip ? "gzip" : "plain").toEqual({
+        ok: false,
+        kind: "not-reachable",
+        reason: "The server didn't answer within 10 seconds.",
+      });
+    }
   });
 
   it("refuses a body over the limit, declared or streamed", async () => {

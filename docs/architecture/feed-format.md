@@ -68,7 +68,7 @@ The order of `items` is the order in which new items are learned (SCH-6).
 | FEED-2 | An item ID is 1 to 128 characters from `a-z`, `0-9`, `-`, `_`, `.` and `/`, and starts with a letter or digit. No two items of a feed share an ID. |
 | FEED-3 | A feed is at most 5 MB and holds at most 10,000 items. |
 | FEED-4 | A feed whose `format` is higher than the backend knows is refused as "newer format", not checked against an older schema. |
-| FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is kept in the feed's version but left out of learning. The preview counts such items. All other errors refuse the whole feed. |
+| FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is part of the feed's version but left out of learning: the backend doesn't store it until it learns that kind or policy ([Data model](./data-model.md), DATA-5). The preview counts such items. All other errors refuse the whole feed. |
 | FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
 | FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
 
@@ -85,6 +85,8 @@ A body is Markdown, of which the app renders a safe subset with notablia's own s
 **Why Markdown, not HTML:** the app decides how everything looks, and a feed can't inject markup.
 Sanitizing HTML would be a security rule that has to be right every time.
 Images and diagrams come with M9 as fields of their own, not as Markdown.
+The app turns a body into React elements itself and never inserts a body, or anything made from it, as HTML.
+It decides whether a link uses `https` by parsing the address, not by matching its text.
 
 ## Revisions
 
@@ -110,6 +112,9 @@ Each time the backend reads a feed, it computes the SHA-256 of its `format`, its
 Two reads with the same hash are the same version.
 Whitespace and key order in the file don't matter.
 
+What the backend stores of a version depends on what it can learn, so a version is the content hash together with the reader that read it ([Data model](./data-model.md), DATA-5).
+Reading the same file with a newer reader, one that learns kinds or policies the old one skipped, makes a new version.
+
 ## The sample feed
 
 The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts.
@@ -124,7 +129,7 @@ The sample feed teaches how notablia works: spaced repetition, FSRS, sources, it
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
-- Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text (FEED-8 to FEED-10).
+- Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.
 
 ## Not chosen

@@ -37,7 +37,7 @@ notablia shows what went wrong below the address and keeps what you entered.
 | Message | What it means | What to do |
 | --- | --- | --- |
 | Enter an address that starts with https://. | The address isn't a web address, or uses `http`. | Check the address. notablia only loads feeds over `https`. |
-| notablia couldn't load this address. | The server can't be found, didn't answer in time, or answered with an error such as 404. The message gives the reason. | Check the address, or try again later. |
+| notablia couldn't load this address. | The server can't be found, didn't answer in time or answered with an error such as 404, or the address uses a port other than the standard one for `https`. The message gives the reason. | Check the address, or try again later. |
 | This address doesn't serve a notablia feed. | The address answers, but not with a feed, for example with a web page. | Ask the author for the address of the feed itself, usually ending in `learn.json`. |
 | This feed has errors, so notablia can't add it. | The feed doesn't follow [the feed format](../authors/feed-format.md). The message names the first error. | If it is your feed, fix the error and publish again. Otherwise tell its author. |
 | This feed uses a newer format than notablia understands yet. | The feed was made for a newer notablia. | Try again after notablia has been updated. |
