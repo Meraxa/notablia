@@ -158,11 +158,14 @@ A component joins it in the pull request that adds it.
 | `SignOutWarning` (`sign-out-warning.tsx`) | Asking before a sign-out that would lose unsaved reviews (ACC-11), built from `AlertDialog` | Other confirmations | M2 |
 | `GoogleSignInButton` (`google-sign-in-button.tsx`) | The sign-in screen's one action, Continue with Google, in Google's look (see [The Google sign-in button](#the-google-sign-in-button)) | Any other action | M2 |
 | `Screen` (`screen.tsx`) | The frame of a signed-in screen: a header with the wordmark and the **Account** button on the start screen, or **Back** and the screen's name elsewhere, and the content in a column `max-w-md` wide. A screen opened from another one moves focus to its heading | The account card's screens, sessions (full-screen, M3) | M3 |
-| `Heading` (`heading.tsx`) | Headings: `screen` for a screen's name, `section` for a section such as "Your sources", `title` for a source's title in the content serif; `hidden` names a section for screen readers only | The app's name (`Wordmark`), learning content | M3 |
+| `Heading` (`heading.tsx`) | Headings: `screen` for a screen's name, `section` for a section such as "Your sources", `title` for a source's title in the content serif, `display` for the one large heading of a full-screen page such as a card's term; `hidden` names a section for screen readers only | The app's name (`Wordmark`), learning content | M3 |
 | `Stat` (`stat.tsx`) | A number to notice with what it counts, such as "12 to review" | Numbers inside a sentence | M3 |
 | `List`, `ListRow` (`list.tsx`) | Rows divided by lines, each with a name and a muted detail at the end, such as the start screen's sources | Rows you act on (they will get their own component) | M3 |
 | `TextField` (`text-field.tsx`) | A labelled field with an optional hint above it and an error below it, which screen readers announce, such as the feed address | Fields without a visible label | M3 |
 | `ExternalLink` (`external-link.tsx`) | A link to another website, such as a source's homepage: it opens in a new tab and says so to screen readers | Moving between the app's screens, actions (use `Button`) | M3 |
+| `Markdown` (`markdown.tsx`) | Learning content written in Markdown, such as a concept's explanation, in the content serif: the subset of FEED-8, everything else as plain text, never as HTML. Its links sit inside sentences (the DS-13 exception) | UI text (use `Text`) | M3 |
+| `FlipCard` (`flip-card.tsx`) | A card to recall: the source, the term and, once turned over, the explanation and **Open in source**. It fills the height it is given | Content that isn't recalled | M3 |
+| `RatingButtons` (`rating-buttons.tsx`) | Again, Hard, Good and Easy, each with when the card comes back (SCH-1, SCH-2) | Other choices | M3 |
 
 ## Rules
 
@@ -192,7 +195,7 @@ A component joins it in the pull request that adds it.
 | DS-10 | The app meets WCAG 2.2 level AA. axe reports no violations for any story or end-to-end screen. |
 | DS-11 | In both themes, every text and background pairing of the token roles has a contrast of at least 4.5:1, or 3:1 for large text, borders of controls and the focus ring. |
 | DS-12 | Every interactive element shows a visible focus ring in the `focus-ring` color, and can be reached and used with the keyboard. |
-| DS-13 | Touch targets are at least 44 by 44 CSS pixels. |
+| DS-13 | Touch targets are at least 44 by 44 CSS pixels. The one exception, permitted by the owner on 2026-12-06: a link inside a sentence of learning content is as big as its text, as WCAG 2.2 (2.5.8) allows for inline targets. Making it bigger would break the line it sits in. |
 | DS-14 | With reduced motion requested, animations become fades or stop. Nothing flashes. |
 
 ### Changes and exceptions

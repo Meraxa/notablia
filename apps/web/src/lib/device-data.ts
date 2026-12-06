@@ -1,5 +1,5 @@
 import type { Card, ReviewEvent } from "@notablia/scheduler";
-import { closeDeviceDb, deviceDb } from "./db";
+import { closeDeviceDb, type DeviceDb, deviceDb } from "./db";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
 
 // The account's data on this device (ACC-8, ACC-10, ACC-11, DEV-2 to DEV-4, DEV-9).
@@ -95,8 +95,11 @@ export async function hasLocalData(): Promise<boolean> {
  * transaction (DEV-2). Events are only ever added (DEV-3): an event whose ID
  * is already stored fails the whole transaction.
  */
-export async function recordReview(event: ReviewEvent, card: Card): Promise<void> {
-  const db = deviceDb();
+export async function recordReview(
+  event: ReviewEvent,
+  card: Card,
+  db: DeviceDb = deviceDb(),
+): Promise<void> {
   await db.transaction("rw", db.reviews, db.cards, async () => {
     await db.reviews.add(event);
     await db.cards.put(card);

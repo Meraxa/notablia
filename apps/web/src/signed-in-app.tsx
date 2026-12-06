@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { MoveFocus } from "@/components/screen";
+import { LearnSession } from "@/learn-session";
 import type { User } from "@/lib/auth";
 import { syncSources } from "@/lib/downloads";
 import { useScreens } from "@/lib/navigation";
@@ -12,7 +13,7 @@ import { AddSource } from "@/screens/add-source";
 import { Preview, type PreviewState } from "@/screens/preview";
 import { Start } from "@/screens/start";
 
-type ScreenName = "start" | "account" | "add" | "preview";
+type ScreenName = "start" | "account" | "add" | "preview" | "session";
 
 type SignedInAppProps = {
   user: User;
@@ -29,8 +30,8 @@ function failureMessage(failure: PreviewFailure): string {
 
 /**
  * The signed-in app: the start screen, and from there the Account screen
- * (ACC-6) and adding a source (SRC-6 to SRC-11). Sessions follow in the
- * next step of M3.
+ * (ACC-6), adding a source (SRC-6 to SRC-11) and sessions (SCH-9). Ending a
+ * session goes back through the browser's history, like **Back**.
  */
 export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const screens = useScreens<ScreenName>("start");
@@ -137,6 +138,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
           />
         );
+      case "session":
+        return <LearnSession onLeave={screens.back} />;
       case "preview":
         return (
           <Preview
@@ -157,7 +160,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
               setCheckError(null);
               screens.open("add");
             }}
-            onLearn={null}
+            onLearn={() => screens.open("session")}
           />
         ) : null;
     }

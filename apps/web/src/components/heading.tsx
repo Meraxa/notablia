@@ -10,6 +10,8 @@ const headingVariants = cva("text-foreground leading-tight wrap-anywhere", {
       section: "text-base font-semibold",
       // A source's or a feed's title, in the content serif.
       title: "font-content text-xl font-semibold",
+      // The one large heading of a full-screen page, such as a card's term, in the content serif.
+      display: "font-content text-2xl font-semibold",
     },
   },
   defaultVariants: { variant: "section" },
@@ -25,7 +27,7 @@ type HeadingProps = VariantProps<typeof headingVariants> & {
 
 /**
  * A heading: `screen` for a screen's name, `section` for a section, `title`
- * for a source's title. A level-1 heading takes focus when its screen opens
+ * for a source's title, `display` for a card's term or the done screen. A level-1 heading takes focus when its screen opens
  * (`Screen`), so it can be focused, though not with Tab.
  */
 export function Heading({ level = 2, variant, hidden = false, children }: HeadingProps) {

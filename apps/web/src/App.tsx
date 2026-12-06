@@ -114,8 +114,9 @@ export default function App({ initialFailure = null }: AppProps) {
     <main
       className={cn(
         "grid min-h-dvh px-4",
-        // The account card sits in the middle; signed-in screens start at the top.
-        state.kind === "signedIn" ? "content-start pb-8" : "content-center py-12",
+        // The account card sits in the middle. A signed-in page fills the
+        // height, so a session's card can grow; screens start at the top.
+        state.kind === "signedIn" ? "pb-8" : "content-center py-12",
       )}
     >
       {state.kind === "checking" && <Checking />}

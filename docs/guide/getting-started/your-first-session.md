@@ -40,7 +40,7 @@ Each one shows when you will see the card again if you choose it:
 | **Again** | You didn't remember, or got it wrong | in 1 minute |
 | **Hard** | You remembered, but with real effort | in about 6 minutes |
 | **Good** | You remembered after a moment's thought | in 10 minutes |
-| **Easy** | You knew it at once | in about a week |
+| **Easy** | You knew it at once | in about two months |
 
 Be honest rather than kind to yourself: notablia schedules the next review from your rating.
 A card you rate **Again** comes back later in the same session, so you practise it while it is fresh.
