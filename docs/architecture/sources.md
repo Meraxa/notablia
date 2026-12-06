@@ -33,12 +33,12 @@ sequenceDiagram
 
 1. The user enters a URL, or selects **Add the sample feed**, and the app asks the source function for a preview.
 2. The function checks the user's JWT and the URL, fetches the feed, and checks it with `@notablia/feed`.
-3. The function stores the feed, the version and every item revision it doesn't have yet, and returns the preview.
+3. The function stores the feed, the version and every item revision it doesn't have yet, deletes what the backend no longer keeps ([Data model](./data-model.md), DATA-7), and returns the preview.
 4. The user selects **Add**. The app inserts the subscription through the Data API, as the user, pointing at the previewed version: this version becomes the user's accepted copy.
 5. The app downloads the version's items to the device (see [Device data](./device-data.md)).
 
 A preview that is never added leaves a stored version behind.
-It is shared by everyone who adds that feed later, so nothing needs to be cleaned up.
+It stays for a day, so the user can still add it, and is shared by everyone who previews that feed meanwhile; then it is deleted unless someone added it (DATA-7).
 
 ## The source function
 
@@ -106,7 +106,7 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 
 ## Trade-offs
 
-- **A preview stores before the user decides.** A preview that is never added leaves a version in the database. It is small and shared, and M6 needs every version anyway.
+- **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
 - **Feeds must be public.** Private repositories upload with the CLI instead (M11).
 

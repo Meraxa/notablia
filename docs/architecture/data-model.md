@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Data model
-description: The PostgreSQL tables behind sources and subscriptions, and who can read and write them.
+description: The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 status: draft
 tags: [architecture, postgres, data-model, row-level-security]
 ---
@@ -43,12 +43,14 @@ One row per distinct content of a feed ([Versions and the content hash](./feed-f
 | --- | --- | --- |
 | `id` | `uuid` | Primary key |
 | `feed_id` | `uuid` | References `feeds` |
-| `content_hash` | `text` | Unique together with `feed_id` |
+| `content_hash` | `text` | Unique together with `feed_id` and `reader` |
+| `reader` | `integer` | The reader that stored the version (DATA-5) |
 | `format` | `integer` | The feed's `format` |
 | `title`, `author`, `homepage`, `language` | `text` | From `source`; `author` and `homepage` can be null |
 | `item_count` | `integer` | Items that can be learned |
 | `skipped_count` | `integer` | Items left out of learning (FEED-5) |
 | `fetched_at` | `timestamptz` | When the version was first read |
+| `read_at` | `timestamptz` | When a preview or an update check last read it (DATA-7) |
 
 `(id, feed_id)` is unique too, so a subscription can reference both.
 
@@ -75,7 +77,7 @@ Which items a version holds, in feed order.
 | `policy` | `text` | `memorize` |
 | `url` | `text` | The item's link, or null |
 
-Items left out of learning (FEED-5) are not stored here.
+Items left out of learning (FEED-5) are not stored here; a newer reader that can learn them stores a new version (DATA-5).
 
 ### `subscriptions`
 
@@ -102,12 +104,13 @@ Rows older than an hour are deleted with the user's next preview.
 
 ## Functions
 
-The source function calls two database functions, so that what belongs together is written in one transaction.
+The source function calls three database functions, so that what belongs together is written in one transaction.
 
 | Function | Does |
 | --- | --- |
-| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new, the version, its item revisions and its items, in one transaction. Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
+| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now. Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
+| `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview; from M6, the update check calls it too. |
 
 Only `service_role` can execute them.
 
@@ -119,6 +122,31 @@ Only `service_role` can execute them.
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
+| DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
+| DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, and an item revision once no version uses it. From M5, a revision that a review event names is kept too. |
+
+**Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
+Without the reader, reading the same file after the backend learns their kind would find the old version, and those items would never arrive.
+With it, they reach subscribers as new items of a new version, through the usual content update (M6).
+So the update check of M6 reads a feed again, whatever its ETag says, when its newest version has an older reader.
+
+**Why DATA-6:** `item_revisions` is shared by every feed, and the first write of a revision wins.
+A revision stored without being checked would let one feed decide what another feed's item says.
+
+**Why DATA-7:** a preview stores whatever an address serves, before anyone decides to add it ([Sources](./sources.md)).
+Without cleanup, one account could store 30 versions of up to 5 MB an hour for good, for example from a feed that changes on every read, and a full database stops the service for everyone.
+With it, what an account leaves behind is bounded by a day of previews, and every version a user learns from stays.
+The day lets a user add a version they previewed, even after the feed changed.
+Few versions also keep DATA-2's policies cheap: they look at every version of a subscribed feed.
+When an account is deleted (M12), its subscriptions go with it, and DATA-7 removes what nobody else uses.
+
+## Public feeds and private sources
+
+Every feed in these tables is public: anyone who enters its URL gets the same content.
+That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID is no secret.
+Private sources (M11) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
+This page gets those rules with M11.
 
 Updating and deleting subscriptions comes with M6 (accepting updates, pausing and removing sources).
 Review events get their table with M5.
@@ -128,6 +156,8 @@ Review events get their table with M5.
 - `apps/web/e2e/data/sources-access.spec.ts` runs against the local stack's Data API as `service_role`, as two users and signed out, and checks that each one reads and writes exactly what DATA-1 to DATA-4 allow. SQL can't stand in for a user: it bypasses row-level security.
 - The Data API answers every refused write with `WRITE_CONFLICT`, whatever the constraint or policy, so the tests pair each refused write with one that succeeds.
 - `aws amplifygen3 local db lint` reports no table without row-level security and no unindexed foreign key.
+- End-to-end tests against the local stack call the database functions as `service_role`: the same file read by a newer reader makes a new version (DATA-5), and versions, feeds and item revisions are deleted exactly when DATA-7 no longer keeps them.
+- Unit tests in `packages/sources` check that only items whose revision was recomputed reach the store (DATA-6).
 
 ## Not chosen
 
@@ -135,3 +165,6 @@ Review events get their table with M5.
 | --- | --- |
 | Copying a feed's items per user | The same feed would be stored once per subscriber, and M6's comparison would have to run once per copy. |
 | Storing the items as one JSON document per version | Revisions shared between versions would be stored again with every version, and M6 compares item by item. |
+| Storing items that can't be learned yet as they are, and checking them once their kind is learned | Every new kind would need a backfill over all stored versions, and the backend would keep content nobody checked. |
+| Keeping every version for good | Previews would let any account fill the database, and DATA-2's policies would slow down with every version. |
+| Storing a feed only when the user selects **Add** | The feed would be fetched twice or held somewhere between preview and Add. The cleanup reaches the same with one path. |

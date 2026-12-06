@@ -8,7 +8,7 @@ tags: [vision, product, roadmap]
 
 # notablia vision
 
-Status: draft · Last updated: 2026-12-02
+Status: draft · Last updated: 2026-12-06
 
 This document describes why notablia exists, what it does, and how it fits together with the content that feeds it.
 It is written in the present tense and describes the desired state, not the current one.
@@ -210,7 +210,7 @@ flowchart TD
   - New items start with fresh progress and arrive at the daily limit for new items.
   - Changed items keep their progress.
   - Removed items are parked, not deleted. If an item comes back with the same ID, its progress comes back too.
-- **History:** the backend keeps every revision it has seen, storing identical text only once. Review events record which revision the user saw.
+- **History:** the backend keeps every revision its users learn from, storing identical text only once. Review events record which revision the user saw.
 - **Safety net in the source's CI:** the shared comparison code also runs in the source's build, against the last published feed. It writes a changelog into each pull request, and fails the build if items disappear while near-identical items appear under new IDs.
 - **Format versions:** if a feed uses a newer format than the app understands, the app asks the user to update the app instead of misreading the feed.
 
