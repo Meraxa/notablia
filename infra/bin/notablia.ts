@@ -1,4 +1,5 @@
 import { App } from "aws-cdk-lib";
+import { BudgetStack } from "../lib/budget-stack.ts";
 import { GitHubAccessStack } from "../lib/github-access-stack.ts";
 import { SourcesStack } from "../lib/sources-stack.ts";
 
@@ -36,3 +37,17 @@ new SourcesStack(app, "NotabliaSources", {
   ],
   description: "notablia: the source function, which previews a feed when a user adds a source",
 });
+
+// The repository is public, so the alert address comes from the environment
+// at deploy time: NOTABLIA_BUDGET_EMAIL=... pnpm exec cdk deploy NotabliaBudget.
+// Without it the stack isn't defined, so other stacks synthesize and deploy
+// without it.
+const budgetEmail = process.env.NOTABLIA_BUDGET_EMAIL;
+if (budgetEmail) {
+  new BudgetStack(app, "NotabliaBudget", {
+    env,
+    limitUsd: 10,
+    email: budgetEmail,
+    description: "notablia: emails the owner when the monthly AWS costs rise",
+  });
+}

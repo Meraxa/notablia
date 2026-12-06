@@ -19,7 +19,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | --- | --- | --- |
 | Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `migrations/*.sql`, applied by every deploy |
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
-| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function; later more Lambda functions, EventBridge schedules, the S3 bucket and the AWS Budgets alarm | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
+| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the AWS Budgets alarm; later more Lambda functions, EventBridge schedules and the S3 bucket | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. A stored auth config takes effect with the environment's next deployment, so it is stored before the merge that needs it (see [Environments](../development/environments.md)). Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
 
@@ -28,6 +28,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | Stack | Contains |
 | --- | --- |
 | `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches of the preview environment. |
+| `NotabliaBudget` | A monthly AWS Budgets limit of $10. It emails the owner when half of it is spent and when the forecast passes it. It leaves out the yearly domain registration and taxes, which would otherwise alert every December. It warns and stops nothing. The address is passed in at deploy time (`NOTABLIA_BUDGET_EMAIL`), because the repository is public. |
 | `NotabliaSources` | The source function (Node.js 24, arm64) with its function URL and its logs (kept for a month), and an IAM role with `amplifygen3:Connect` on the backend branches of the production and preview environments, so its signed requests are `service_role`. The backends it serves and the app origins it answers are set in `infra/bin/notablia.ts` ([Sources](./sources.md)). Its URL is the output `SourcesUrl`. |
 
 The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_ARN`, so the public workflow files hold no account ID.
