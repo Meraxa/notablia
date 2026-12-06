@@ -5,11 +5,17 @@ import { randomBytes } from "node:crypto";
 // user also deletes its sessions and its rows, and the backend lists at most
 // 100 sessions per account, which the session tests (ACC-9, ACC-12) read.
 // The second user checks what one user can't see of another (DATA-2, DATA-3).
+// Tests whose screens show everything an account has, such as a first run,
+// each have a user of their own: the shared user's sources come from tests
+// running in parallel.
 // Password accounts exist only as test users created with the CLI (ACC-14).
 // Workers inherit the credentials through the environment.
 const TEST_USERS = [
   { email: "e2e@example.com", name: "E2E test user", env: "E2E" },
   { email: "e2e-other@example.com", name: "E2E other user", env: "E2E_OTHER" },
+  { email: "e2e-first-run@example.com", name: "E2E first run", env: "E2E_FIRST_RUN" },
+  { email: "e2e-offline@example.com", name: "E2E offline", env: "E2E_OFFLINE" },
+  { email: "e2e-download@example.com", name: "E2E download", env: "E2E_DOWNLOAD" },
 ];
 
 function user(args: string[], password?: string) {

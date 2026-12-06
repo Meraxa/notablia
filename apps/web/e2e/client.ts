@@ -6,21 +6,24 @@ import type { Page } from "@playwright/test";
 
 type BackendModule = typeof import("../src/lib/backend");
 
-export function testUser() {
-  const email = process.env.E2E_EMAIL;
-  const password = process.env.E2E_PASSWORD;
+/** A test user of e2e/global-setup.ts; `E2E` is shared by the tests that look only at their own data. */
+export type TestUser = "E2E" | "E2E_OTHER" | "E2E_FIRST_RUN" | "E2E_OFFLINE" | "E2E_DOWNLOAD";
+
+export function testUser(user: TestUser = "E2E") {
+  const email = process.env[`${user}_EMAIL`];
+  const password = process.env[`${user}_PASSWORD`];
   if (!email || !password) throw new Error("e2e/global-setup.ts didn't run");
   return { email, password };
 }
 
-/** Signs the page in as the test user. Resolves to an error message, or null. */
-export function signIn(page: Page) {
+/** Signs the page in as a test user. Resolves to an error message, or null. */
+export function signIn(page: Page, user: TestUser = "E2E") {
   return page.evaluate(async ({ email, password }) => {
     const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
     const { backend } = (await import(url)) as BackendModule;
     const { error } = await backend().auth.signIn.email({ email, password });
     return error ? error.message : null;
-  }, testUser());
+  }, testUser(user));
 }
 
 export function signOut(page: Page) {

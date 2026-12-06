@@ -18,5 +18,6 @@ coverage/
 .idea/
 *.log
 dist-ladle/
+dist-e2e-stack/
 test-results/
 playwright-report/
