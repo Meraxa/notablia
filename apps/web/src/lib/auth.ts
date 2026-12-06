@@ -8,11 +8,32 @@ export interface User {
   email: string;
 }
 
-/** Returns the signed-in user, or `null` when signed out or the session isn't accepted (ACC-8). */
-export async function currentUser(): Promise<User | null> {
-  const { data } = await backend().auth.getSession();
-  const user = data?.session?.user;
-  return user ? { id: user.id, name: user.name ?? "", email: user.email ?? "" } : null;
+/**
+ * What the backend says about the session: the user, signed out when it no
+ * longer accepts the session (ACC-8), or unknown when it couldn't be asked,
+ * which changes nothing (DEV-10).
+ */
+export type SessionCheck =
+  | { kind: "signedIn"; user: User }
+  | { kind: "signedOut" }
+  | { kind: "unknown" };
+
+export async function checkSession(): Promise<SessionCheck> {
+  try {
+    const { data, error } = await backend().auth.getSession();
+    const user = data?.session?.user;
+    if (user) {
+      return {
+        kind: "signedIn",
+        user: { id: user.id, name: user.name ?? "", email: user.email ?? "" },
+      };
+    }
+    // No status: the request didn't get an answer. 5xx: the backend failed.
+    if (error && (!error.status || error.status >= 500)) return { kind: "unknown" };
+    return { kind: "signedOut" };
+  } catch {
+    return { kind: "unknown" };
+  }
 }
 
 /** Why the last sign-in at Google didn't finish: cancelled (ACC-4) or failed (ACC-5). */

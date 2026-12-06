@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  currentUser,
+  checkSession,
   finishPendingSignOut,
   type SignInFailure,
   signInWithGoogle,
   signOut,
   type User,
 } from "@/lib/auth";
-import { claimDeviceFor, unsavedReviewCount } from "@/lib/device-data";
+import { claimDeviceFor, hasLocalData, hasStoredSession, storedAccount } from "@/lib/device-data";
+import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
+import { useUnsavedReviewCount } from "@/lib/use-device-data";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -29,25 +31,59 @@ type AppProps = {
 export default function App({ initialFailure = null }: AppProps) {
   const [state, setState] = useState<State>({ kind: "checking" });
 
-  // Checks the backend, then the session, and shows the screen that fits.
+  const signedOut = useMemo<State>(
+    () => ({ kind: "signedOut", failure: initialFailure, busy: false }),
+    [initialFailure],
+  );
+
+  // The account is confirmed: it owns the device's data, and its items download (ACC-8, DEV-5).
+  const confirmed = useCallback(async (user: User) => {
+    await claimDeviceFor(user);
+    setState((current) => (current.kind === "signedIn" ? { kind: "signedIn", user } : current));
+    void syncSources().catch(() => {
+      // The next start or the next "online" event tries again.
+    });
+  }, []);
+
+  // Asks the backend about a session the app already started from (DEV-10):
+  // only a session it no longer accepts changes the screen.
+  const verify = useCallback(async () => {
+    if (await checkBackend()) return;
+    const session = await checkSession();
+    if (session.kind === "signedOut") setState(signedOut);
+    else if (session.kind === "signedIn") await confirmed(session.user);
+  }, [confirmed, signedOut]);
+
+  // Starts from the device's data when it can (DEV-9); otherwise checks the
+  // backend, then the session, and shows the screen that fits (DEV-11).
   const start = useCallback(async () => {
+    const account = storedAccount();
+    if (account && hasStoredSession() && (await hasLocalData())) {
+      setState({ kind: "signedIn", user: account });
+      void verify();
+      return;
+    }
     setState({ kind: "checking" });
     const reason = await checkBackend();
     if (reason) return setState({ kind: "offline", reason }); // APP-5
-    const signedOut: State = { kind: "signedOut", failure: initialFailure, busy: false };
-    try {
-      const user = await currentUser();
-      if (!user) return setState(signedOut);
-      await claimDeviceFor(user.id); // ACC-8
-      setState({ kind: "signedIn", user });
-    } catch {
-      setState(signedOut);
-    }
-  }, [initialFailure]);
+    const session = await checkSession();
+    if (session.kind !== "signedIn") return setState(signedOut);
+    setState({ kind: "signedIn", user: session.user });
+    await confirmed(session.user);
+  }, [confirmed, signedOut, verify]);
 
   useEffect(() => {
     void start();
   }, [start]);
+
+  // Back online with a session, the app checks it and downloads (DEV-5).
+  const signedIn = state.kind === "signedIn";
+  useEffect(() => {
+    if (!signedIn) return;
+    const recheck = () => void verify();
+    window.addEventListener("online", recheck);
+    return () => window.removeEventListener("online", recheck);
+  }, [signedIn, verify]);
 
   // Back online, the offline page checks again by itself (APP-6).
   const offline = state.kind === "offline";
@@ -89,9 +125,8 @@ export default function App({ initialFailure = null }: AppProps) {
         />
       )}
       {state.kind === "signedIn" && (
-        <SignedIn
+        <SignedInScreen
           email={state.user.email}
-          unsavedReviews={unsavedReviewCount()}
           onInstall={install}
           onSignOut={() => {
             void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
@@ -100,4 +135,9 @@ export default function App({ initialFailure = null }: AppProps) {
       )}
     </main>
   );
+}
+
+/** The signed-in screen with the device's unsaved reviews (ACC-11). */
+function SignedInScreen(props: Omit<ComponentProps<typeof SignedIn>, "unsavedReviews">) {
+  return <SignedIn {...props} unsavedReviews={useUnsavedReviewCount()} />;
 }

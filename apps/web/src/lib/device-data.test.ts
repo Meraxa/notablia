@@ -1,8 +1,47 @@
+import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it } from "vitest";
-import { claimDeviceFor, clearAccountData } from "./device-data";
+import { DATABASE_NAME, deviceDb } from "./db";
+import {
+  claimDeviceFor,
+  clearAccountData,
+  hasLocalData,
+  hasStoredSession,
+  recordReview,
+  SESSION_STORAGE_KEY,
+  storedAccount,
+  unsavedReviewCount,
+} from "./device-data";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
 
-beforeEach(() => localStorage.clear());
+const scheduler = await createScheduler();
+const alice = { id: "a", name: "Alice", email: "alice@example.com" };
+
+function rating(skillId: string, at: Date) {
+  return rateAndRecord(scheduler, {
+    skillId,
+    revision: "sha256:r",
+    card: undefined,
+    rating: RATINGS.good,
+    shownAt: at,
+    ratedAt: at,
+  });
+}
+
+const source = {
+  feedId: "f1",
+  url: "https://example.com/learn.json",
+  versionId: "v1",
+  title: "Notes",
+  author: null,
+  homepage: null,
+  itemCount: 1,
+  addedAt: new Date("2026-12-06T10:00:00Z"),
+};
+
+beforeEach(async () => {
+  await clearAccountData();
+  localStorage.clear();
+});
 
 describe("clearAccountData (ACC-10)", () => {
   it("removes the app's keys but keeps a waiting sign-out and other keys", async () => {
@@ -13,21 +52,94 @@ describe("clearAccountData (ACC-10)", () => {
     await clearAccountData();
     expect(Object.keys(localStorage).sort()).toEqual([PENDING_SIGN_OUT_KEY, "someone-else"]);
   });
+
+  it("deletes the local database, even while it is open", async () => {
+    await deviceDb().sources.put(source);
+    await clearAccountData();
+    expect((await indexedDB.databases()).map((db) => db.name)).not.toContain(DATABASE_NAME);
+    expect(await hasLocalData()).toBe(false);
+  });
 });
 
 describe("claimDeviceFor (ACC-8)", () => {
   it("keeps the data when the same account signs in again", async () => {
-    localStorage.setItem("notablia.account", "a");
-    localStorage.setItem("notablia.settings", "{}");
-    await claimDeviceFor("a");
-    expect(localStorage.getItem("notablia.settings")).toBe("{}");
+    await claimDeviceFor(alice);
+    await deviceDb().sources.put(source);
+    await claimDeviceFor({ ...alice, name: "Alice B." });
+    expect(await hasLocalData()).toBe(true);
+    expect(storedAccount()).toEqual({ ...alice, name: "Alice B." });
   });
 
   it("deletes another account's data first", async () => {
-    localStorage.setItem("notablia.account", "a");
+    await claimDeviceFor(alice);
+    await deviceDb().sources.put(source);
     localStorage.setItem("notablia.settings", "{}");
-    await claimDeviceFor("b");
+    await claimDeviceFor({ id: "b", name: "Bob", email: "bob@example.com" });
+    expect(await hasLocalData()).toBe(false);
     expect(localStorage.getItem("notablia.settings")).toBeNull();
-    expect(localStorage.getItem("notablia.account")).toBe("b");
+    expect(storedAccount()?.id).toBe("b");
+  });
+
+  it("deletes data whose account entry can't be read", async () => {
+    await deviceDb().sources.put(source);
+    localStorage.setItem("notablia.account", "not json");
+    await claimDeviceFor(alice);
+    expect(await hasLocalData()).toBe(false);
+    expect(storedAccount()).toEqual(alice);
+  });
+
+  it("keeps the backend client's session, which sign-in just stored", async () => {
+    localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+    await claimDeviceFor(alice);
+    await claimDeviceFor({ id: "b", name: "Bob", email: "bob@example.com" });
+    expect(hasStoredSession()).toBe(true);
+  });
+});
+
+describe("what the device needs to start offline (DEV-9)", () => {
+  it("reads the stored account, and nothing from a broken entry", () => {
+    expect(storedAccount()).toBeNull();
+    localStorage.setItem("notablia.account", "not json");
+    expect(storedAccount()).toBeNull();
+    localStorage.setItem("notablia.account", JSON.stringify(alice));
+    expect(storedAccount()).toEqual(alice);
+  });
+
+  it("knows whether a session and a source are on the device", async () => {
+    expect(hasStoredSession()).toBe(false);
+    expect(await hasLocalData()).toBe(false);
+    localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+    await deviceDb().sources.put(source);
+    expect(hasStoredSession()).toBe(true);
+    expect(await hasLocalData()).toBe(true);
+  });
+});
+
+describe("DEV-2, DEV-3: a rating is stored in one transaction, and only added", () => {
+  it("stores the review event and the card's new state together", async () => {
+    const { event, card } = rating("f1/a/recall", new Date("2026-12-06T10:00:00Z"));
+    await recordReview(event, card);
+    expect(await deviceDb().reviews.get(event.id)).toEqual(event);
+    expect(await deviceDb().cards.get("f1/a/recall")).toEqual(card);
+  });
+
+  it("refuses an event that is already stored, and keeps the card as it was", async () => {
+    const first = rating("f1/a/recall", new Date("2026-12-06T10:00:00Z"));
+    await recordReview(first.event, first.card);
+    const changed = scheduler.rate(first.card, RATINGS.again, new Date("2026-12-06T10:10:00Z"));
+    await expect(recordReview(first.event, changed)).rejects.toThrow();
+    expect(await deviceDb().cards.get("f1/a/recall")).toEqual(first.card);
+    expect(await deviceDb().reviews.count()).toBe(1);
+  });
+});
+
+describe("DEV-4: every review is unsaved until reviews sync", () => {
+  it("counts every review on the device", async () => {
+    expect(await unsavedReviewCount()).toBe(0);
+    for (const [i, skill] of ["f1/a/recall", "f1/b/recall", "f1/a/recall"].entries()) {
+      const { event, card } = rating(skill, new Date(Date.UTC(2026, 11, 6, 10, i)));
+      await recordReview(event, card);
+    }
+    expect(await unsavedReviewCount()).toBe(3);
   });
 });
