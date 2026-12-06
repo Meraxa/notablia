@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { previewSource } from "./sources";
+import { previewSource, sourcesEndpoint } from "./sources";
 
 vi.mock("./backend", () => ({ backend: vi.fn() }));
 
@@ -15,13 +15,22 @@ function answer(status: number, body: unknown) {
   return vi.fn(async () => Response.json(body, { status }));
 }
 
+describe("sourcesEndpoint", () => {
+  it("joins the function's address and a path with one slash", () => {
+    const base = "https://abc.lambda-url.eu-west-1.on.aws";
+    expect(sourcesEndpoint("/preview", base)).toBe(`${base}/preview`);
+    // The stack's output ends in a slash; "//preview" is a path the function doesn't know.
+    expect(sourcesEndpoint("/preview", `${base}/`)).toBe(`${base}/preview`);
+  });
+});
+
 describe("previewSource", () => {
   it("sends the address with the user's token (SRC-1)", async () => {
     const send = answer(200, { title: "Notes" });
     const result = await previewSource("  https://example.com/learn.json ", send);
     expect(result).toEqual({ ok: true, preview: { title: "Notes" } });
     const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toMatch(/\/preview$/);
+    expect(url).toBe(sourcesEndpoint("/preview"));
     expect(init.method).toBe("POST");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer jwt");
     expect(JSON.parse(init.body as string)).toEqual({ url: "https://example.com/learn.json" });

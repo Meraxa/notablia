@@ -44,6 +44,17 @@ function failure(body: unknown): PreviewFailure {
   return { error: "failed" };
 }
 
+/**
+ * An endpoint of the source function. Its address may end in a slash, as the
+ * function URL in the NotabliaSources stack's output does.
+ */
+export function sourcesEndpoint(
+  path: `/${string}`,
+  base: string = import.meta.env.VITE_SOURCES_URL,
+): string {
+  return `${base.replace(/\/+$/, "")}${path}`;
+}
+
 /** Asks the source function for a preview of the feed at `url`, with the user's token (SRC-1). */
 export async function previewSource(
   url: string,
@@ -52,7 +63,7 @@ export async function previewSource(
   try {
     const { data } = await backend().auth.token();
     if (!data?.token) return { ok: false, error: "failed" };
-    const response = await send(`${import.meta.env.VITE_SOURCES_URL}/preview`, {
+    const response = await send(sourcesEndpoint("/preview"), {
       method: "POST",
       headers: { authorization: `Bearer ${data.token}`, "content-type": "application/json" },
       body: JSON.stringify({ url: url.trim() }),

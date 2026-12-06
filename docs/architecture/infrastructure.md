@@ -17,11 +17,13 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 
 | Kind | Covers | Defined in |
 | --- | --- | --- |
-| Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `migrations/*.sql`, applied by every deploy |
-| Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
+| Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `apps/web/migrations/*.sql`, applied by every deploy |
+| Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, the migrations folder, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
 | Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the AWS Budgets alarm; later more Lambda functions, EventBridge schedules and the S3 bucket | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. A stored auth config takes effect with the environment's next deployment, so it is stored before the merge that needs it (see [Environments](../development/environments.md)). Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
+
+**Migrations need a stored setting too.** A deploy from git reads them from the app's migrations folder, which Amplify takes relative to the repository root, not the app's root directory. Its default, `migrations`, doesn't exist in this monorepo, and a deploy that finds no migrations still succeeds. So `scripts/setup-amplify.sh backend` sets it to `apps/web/migrations`. The CLI has no flag for it, so the step calls the API (`infra/scripts/migrations-directory.ts`). After a deploy that brings migrations, `aws amplifygen3 migration list -e production`, run in `apps/web`, shows none pending.
 
 ## CDK stacks
 
