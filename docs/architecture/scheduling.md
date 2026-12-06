@@ -21,19 +21,21 @@ Progress is tracked per **skill**: an item plus a direction or exercise family (
 A concept has one skill, `recall`: seeing the term and recalling the explanation.
 Its ID is `<feed ID>/<item ID>/recall`.
 
-Each skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step).
+Each skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step). Its card ID is the skill ID.
 A skill without a card is **new**.
 
 ## FSRS settings
 
 | Setting | Value | Why |
 | --- | --- | --- |
+| Model | FSRS-7, `ts-fsrs` 6 | The model `ts-fsrs` 6 uses by default. It is named, because the review log replays with it (SCH-16). |
 | Parameters | `ts-fsrs` defaults | Personal parameters need a few hundred reviews first. Optimizing them can come later. |
 | Desired retention | 0.9 | FSRS's default: you remember about 9 in 10 items when they come back. |
-| Learning steps | 1 min, 10 min | A new card comes back in the same session until it is rated Good. |
+| Learning steps | 1 min, 10 min | A new card comes back in the same session: Again in 1 min, Hard in about 6 min, Good in 10 min, then Good again moves it to review. Easy moves it to review at once. |
+| Model override | Off | FSRS-7 may otherwise skip the learning steps for a new card and schedule Good in days, so the first session would show each card once. |
 | Relearning steps | 10 min | A forgotten card comes back in the same session once. |
 | Maximum interval | 36,500 days | `ts-fsrs` default |
-| Fuzz | On | Cards learned together spread out over neighbouring days. |
+| Fuzz | On | Cards learned together spread out over neighbouring days. Fuzz is seeded with the skill ID and the number of reviews, so a replay fuzzes alike. |
 
 ## Rules
 
@@ -44,6 +46,8 @@ A skill without a card is **new**.
 | SCH-1 | After a card is turned over, the user rates it with **Again**, **Hard**, **Good** or **Easy**, the FSRS grades 1 to 4. The keys 1 to 4 do the same. |
 | SCH-2 | Each rating button shows when the card would come back with that rating, from the card's current state: under an hour in minutes ("1 min", "10 min"), under a day in hours ("3 h"), under 31 days in days ("4 d"), under a year in months ("2 mo"), then in years ("1.5 y"). Values are rounded to whole units, except years, which have one decimal. |
 | SCH-3 | A rating is final. There is no undo. |
+
+The scheduler gives each interval as an amount and a unit; the app words it from its message catalogue ([Design system](./design-system.md)).
 
 ### Days
 
