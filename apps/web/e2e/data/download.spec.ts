@@ -61,6 +61,12 @@ test.afterAll(async () => {
 test("DEV-5: a subscribed source and its items download to the device", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
+  // The E2E user is shared with tests running in parallel, which may hold
+  // subscriptions of their own: the checks look at this test's source only.
+  const itemReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/feed_version_items?")) itemReads.push(request.url());
+  });
 
   const stored = await page.evaluate(
     async ({ url, sources }) => {
@@ -83,13 +89,11 @@ test("DEV-5: a subscribed source and its items download to the device", async ({
         .insert({ feed_id: preview.feedId, accepted_version_id: preview.versionId });
       if (error) throw new Error(error.message);
 
-      const arrived = await syncSources();
-      const again = await syncSources();
+      await syncSources();
+      await syncSources();
       const db = deviceDb();
       return {
         preview,
-        arrived,
-        again,
         source: await db.sources.get(preview.feedId),
         items: await db.items.where("feedId").equals(preview.feedId).sortBy("position"),
       };
@@ -97,8 +101,10 @@ test("DEV-5: a subscribed source and its items download to the device", async ({
     { url: feedUrl, sources: "http://localhost:3002" },
   );
 
-  expect(stored.arrived).toBe(1);
-  expect(stored.again, "a version on the device isn't downloaded again").toBe(0);
+  expect(
+    itemReads.filter((url) => url.includes(stored.preview.versionId)),
+    "the version's items are read once: a version on the device isn't downloaded again",
+  ).toHaveLength(1);
   expect(stored.source).toMatchObject({
     feedId: stored.preview.feedId,
     versionId: stored.preview.versionId,
