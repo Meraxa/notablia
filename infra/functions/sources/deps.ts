@@ -3,12 +3,12 @@
 // docs/architecture/sources.md, "The source function"
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import {
-  backendMatcher,
   type DataApiClient,
   dataApiStore,
   type FetchPolicy,
   fetchFeed,
   type HandlerDeps,
+  originMatcher,
   type Store,
   tokenVerifier,
 } from "@notablia/sources";
@@ -22,6 +22,8 @@ export interface AwsCredentials {
 export interface SourcesConfig {
   /** Backend URL patterns whose users may call the function (SRC-1). */
   backends: readonly string[];
+  /** App origin patterns the function answers from a browser (CORS). */
+  origins: readonly string[];
   /** Signs the Data API requests, which makes them service_role. */
   credentials: () => Promise<AwsCredentials>;
   policy: FetchPolicy;
@@ -35,11 +37,16 @@ export function list(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
-export function sourcesDeps({ backends, credentials, policy }: SourcesConfig): HandlerDeps {
+export function sourcesDeps({
+  backends,
+  origins,
+  credentials,
+  policy,
+}: SourcesConfig): HandlerDeps {
   if (backends.length === 0) throw new Error("SOURCES_BACKENDS names no backend");
   const stores = new Map<string, Store>();
   return {
-    verifier: tokenVerifier(backendMatcher(backends)),
+    verifier: tokenVerifier(originMatcher(backends)),
     storeFor(backend) {
       let store = stores.get(backend);
       if (!store) {
@@ -55,5 +62,6 @@ export function sourcesDeps({ backends, credentials, policy }: SourcesConfig): H
     },
     fetchFeed: (url) => fetchFeed(url, { policy }),
     policy,
+    isAllowedOrigin: originMatcher(origins),
   };
 }

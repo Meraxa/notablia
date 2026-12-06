@@ -12,6 +12,8 @@ export interface HandlerDeps {
   storeFor: (backend: string) => Store;
   fetchFeed: (url: URL) => Promise<FetchResult>;
   policy?: FetchPolicy;
+  /** The app origins the function answers from a browser. */
+  isAllowedOrigin?: (origin: string) => boolean;
   log?: (message: string, error: unknown) => void;
 }
 
@@ -29,7 +31,27 @@ function json(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
+/** CORS for the app's origins: the app calls the function from the browser. */
+function withCors(request: Request, response: Response, deps: HandlerDeps): Response {
+  const origin = request.headers.get("origin");
+  response.headers.append("vary", "origin");
+  if (origin && deps.isAllowedOrigin?.(origin)) {
+    response.headers.set("access-control-allow-origin", origin);
+    response.headers.set("access-control-allow-methods", "POST");
+    response.headers.set("access-control-allow-headers", "authorization, content-type");
+    response.headers.set("access-control-max-age", "600");
+  }
+  return response;
+}
+
 export async function handleRequest(request: Request, deps: HandlerDeps): Promise<Response> {
+  if (request.method === "OPTIONS") {
+    return withCors(request, new Response(null, { status: 204 }), deps);
+  }
+  return withCors(request, await answer(request, deps), deps);
+}
+
+async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/health" && request.method === "GET") return json(200, { ok: true });
   if (pathname !== "/preview") return json(404, { error: "not-found" });

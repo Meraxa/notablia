@@ -50,6 +50,15 @@ export default defineConfig({
     "import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY": JSON.stringify(
       process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
     ),
+    // The source function (docs/architecture/sources.md): set per environment
+    // by scripts/setup-amplify.sh sources; against the local stack, the local
+    // server on :3002 (pnpm --filter @notablia/infra sources:local).
+    "import.meta.env.VITE_SOURCES_URL": JSON.stringify(
+      process.env.VITE_SOURCES_URL ??
+        (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:")
+          ? "http://localhost:3002"
+          : ""),
+    ),
   },
   test: {
     environment: "jsdom",

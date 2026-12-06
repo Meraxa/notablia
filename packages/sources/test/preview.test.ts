@@ -255,6 +255,33 @@ describe("the HTTP interface", () => {
     expect(await response.text()).not.toContain("secret");
   });
 
+  it("answers the app's origins with CORS headers, and no one else", async () => {
+    const withOrigins = await deps({
+      isAllowedOrigin: (origin) => origin === "https://app.example",
+    });
+    const preflight = await handleRequest(
+      new Request("https://sources.example/preview", {
+        method: "OPTIONS",
+        headers: { origin: "https://app.example" },
+      }),
+      withOrigins,
+    );
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("https://app.example");
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("authorization");
+
+    const fromApp = post({ url: URL_TEXT });
+    fromApp.headers.set("origin", "https://app.example");
+    const answered = await handleRequest(fromApp, withOrigins);
+    expect(answered.headers.get("access-control-allow-origin")).toBe("https://app.example");
+
+    const fromElsewhere = post({ url: URL_TEXT });
+    fromElsewhere.headers.set("origin", "https://evil.example");
+    const refused = await handleRequest(fromElsewhere, withOrigins);
+    expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+    expect(refused.headers.get("vary")).toContain("origin");
+  });
+
   it("answers 404 and 405 for other paths and methods", async () => {
     expect((await handleRequest(new Request("https://s.example/other"), await deps())).status).toBe(
       404,

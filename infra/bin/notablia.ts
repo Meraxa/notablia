@@ -1,5 +1,7 @@
 import { App } from "aws-cdk-lib";
+import { BudgetStack } from "../lib/budget-stack.ts";
 import { GitHubAccessStack } from "../lib/github-access-stack.ts";
+import { SourcesStack } from "../lib/sources-stack.ts";
 
 const app = new App();
 
@@ -16,3 +18,36 @@ new GitHubAccessStack(app, "NotabliaGitHubAccess", {
   amplifyApp: "notablia",
   description: "notablia: GitHub Actions access to AWS through OpenID Connect",
 });
+
+new SourcesStack(app, "NotabliaSources", {
+  env,
+  amplifyApp: "notablia",
+  environments: ["production", "preview"],
+  // Every backend branch of the app has a host <branch>--notablia on
+  // backend.amplify.app: prod--notablia for production, pr-<n>-<id>--notablia
+  // for previews (`aws amplifygen3 branch get`).
+  backends: ["https://*--notablia.backend.amplify.app"],
+  // The production site, its Amplify host, and the preview environment's and
+  // each deployment's hosts (<name>--notablia.amplify.app). The local app
+  // calls the local server, not this function.
+  origins: [
+    "https://notablia.dev",
+    "https://notablia.amplify.app",
+    "https://*--notablia.amplify.app",
+  ],
+  description: "notablia: the source function, which previews a feed when a user adds a source",
+});
+
+// The repository is public, so the alert address comes from the environment
+// at deploy time: NOTABLIA_BUDGET_EMAIL=... pnpm exec cdk deploy NotabliaBudget.
+// Without it the stack isn't defined, so other stacks synthesize and deploy
+// without it.
+const budgetEmail = process.env.NOTABLIA_BUDGET_EMAIL;
+if (budgetEmail) {
+  new BudgetStack(app, "NotabliaBudget", {
+    env,
+    limitUsd: 10,
+    email: budgetEmail,
+    description: "notablia: emails the owner when the monthly AWS costs rise",
+  });
+}

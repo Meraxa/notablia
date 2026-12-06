@@ -1,6 +1,6 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { backendMatcher, tokenVerifier } from "../src/index.ts";
+import { originMatcher, tokenVerifier } from "../src/index.ts";
 
 const BACKEND = "https://abc.backend.example";
 const OTHER = "https://evil.example";
@@ -18,7 +18,7 @@ beforeAll(async () => {
 
 const fetched: string[] = [];
 const verifier = () =>
-  tokenVerifier(backendMatcher([BACKEND, "https://*.preview.example"]), (backend) => {
+  tokenVerifier(originMatcher([BACKEND, "https://*.preview.example"]), (backend) => {
     fetched.push(backend);
     return createLocalJWKSet({ keys: [jwk] });
   });
@@ -85,8 +85,18 @@ describe("SRC-1: who may call", () => {
     expect(await verifier().verify(`Bearer ${anon}`)).toBeUndefined();
   });
 
+  it("matches Amplify's branch hosts without matching another app's", () => {
+    const matches = originMatcher(["https://*--notablia.backend.amplify.app"]);
+    expect(matches("https://prod--notablia.backend.amplify.app")).toBe(true);
+    expect(matches("https://pr-27-t5nn--notablia.backend.amplify.app")).toBe(true);
+    expect(matches("https://prod--evil--notablia.backend.amplify.app")).toBe(false);
+    expect(matches("https://prod--notablia-evil.backend.amplify.app")).toBe(false);
+    expect(matches("https://prod--notablia.backend.amplify.app.evil.example")).toBe(false);
+    expect(matches("https://-x--notablia.backend.amplify.app")).toBe(false);
+  });
+
   it("matches preview backends by one host label", () => {
-    const matches = backendMatcher(["https://*.preview.example"]);
+    const matches = originMatcher(["https://*.preview.example"]);
     expect(matches("https://pr-12.preview.example")).toBe(true);
     expect(matches("https://a.b.preview.example")).toBe(false);
     expect(matches("https://preview.example")).toBe(false);
