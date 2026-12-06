@@ -70,6 +70,8 @@ export function tokenVerifier(
           issuer,
           audience: issuer,
           algorithms: ["ES256"],
+          // jose checks `exp` only when a token has one; SRC-1 needs it.
+          requiredClaims: ["exp", "sub"],
         });
         if (typeof payload.sub !== "string" || payload.sub.length === 0) return;
         if (payload.role !== "authenticated") return;

@@ -107,7 +107,7 @@ The source function calls two database functions, so that what belongs together 
 | Function | Does |
 | --- | --- |
 | `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new, the version, its item revisions and its items, in one transaction. Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
-| `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. |
+| `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
 
 Only `service_role` can execute them.
 

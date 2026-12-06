@@ -48,6 +48,18 @@ describe("SRC-3: public addresses", () => {
     expect(isPublicAddress("::ffff:8.8.8.8")).toBe(true);
   });
 
+  it("refuses IPv4-compatible and IPv4-translated addresses", () => {
+    for (const address of [
+      "::127.0.0.1",
+      "::7f00:1",
+      "::8.8.8.8",
+      "::ffff:0:127.0.0.1",
+      "::ffff:0:7f00:1",
+    ]) {
+      expect(isPublicAddress(address), address).toBe(false);
+    }
+  });
+
   it("refuses anything that isn't an IP address", () => {
     expect(isPublicAddress("localhost")).toBe(false);
     expect(isPublicAddress("")).toBe(false);

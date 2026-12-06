@@ -25,16 +25,20 @@ const verifier = () =>
 
 async function token(
   claims: Record<string, unknown> = {},
-  { key = privateKey, issuer = BACKEND, expires = "15m" } = {},
+  {
+    key = privateKey,
+    issuer = BACKEND,
+    expires = "15m" as string | null,
+  }: { key?: CryptoKey; issuer?: string; expires?: string | null } = {},
 ) {
-  return new SignJWT({ role: "authenticated", ...claims })
+  const jwt = new SignJWT({ role: "authenticated", ...claims })
     .setProtectedHeader({ alg: "ES256", kid: "k1" })
     .setSubject("user-1")
     .setIssuer(issuer)
     .setAudience(issuer)
-    .setIssuedAt()
-    .setExpirationTime(expires)
-    .sign(key);
+    .setIssuedAt();
+  if (expires !== null) jwt.setExpirationTime(expires);
+  return jwt.sign(key);
 }
 
 describe("SRC-1: who may call", () => {
@@ -55,6 +59,11 @@ describe("SRC-1: who may call", () => {
   it("refuses an expired token", async () => {
     const expired = await token({}, { expires: "-1m" });
     expect(await verifier().verify(`Bearer ${expired}`)).toBeUndefined();
+  });
+
+  it("refuses a token without an expiry", async () => {
+    const endless = await token({}, { expires: null });
+    expect(await verifier().verify(`Bearer ${endless}`)).toBeUndefined();
   });
 
   it("refuses a token signed with another key", async () => {

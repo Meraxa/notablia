@@ -51,7 +51,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
-- **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
+- **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, on any port, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
 
 ## Rules
 
@@ -59,13 +59,14 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 
 | ID | Rule |
 | --- | --- |
-| SRC-1 | The source function answers only requests with a valid JWT from one of notablia's backends (signature, expiry, issuer and audience). Anything else gets 401. |
+| SRC-1 | The source function answers only requests with a valid JWT from one of notablia's backends (signature, expiry, issuer and audience). A token without an expiry or a subject isn't valid. Anything else gets 401. |
 | SRC-2 | A feed URL uses `https`, has no user name or password, and is at most 2,000 characters. |
-| SRC-3 | The function fetches only from public addresses. It refuses a host that resolves to a private, loopback, link-local or otherwise reserved address, and checks every redirect again. It follows at most 3 redirects. |
-| SRC-4 | A fetch gives up after 10 seconds, or when the body passes 5 MB (FEED-3). |
-| SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. Previews are counted in the database (`source_previews`), so every instance of the function sees the same count. |
+| SRC-3 | The function fetches only from public addresses, on port 443, the standard port for `https`. It refuses a host that resolves to a private, loopback, link-local or otherwise reserved address, and checks every redirect again. It follows at most 3 redirects. |
+| SRC-4 | A fetch gives up after 10 seconds in total, redirects and a slow or stalled body included, or when the body passes 5 MB once decompressed (FEED-3). |
+| SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. Previews are counted in the database (`source_previews`), so every instance of the function sees the same count, and a user's parallel previews are counted one after another. |
 
 **Why SRC-3:** the function runs inside AWS, so an unchecked URL could make it read internal addresses, such as the instance metadata service.
+Any other port would let anyone use the function to find out which services a public host runs, from AWS's addresses.
 
 ### Preview and subscription
 
@@ -85,7 +86,7 @@ Each error is shown below the URL field, and the field keeps what the user enter
 | ID | When | The app says |
 | --- | --- | --- |
 | SRC-12 | The URL doesn't start with `https://` or isn't a valid address (SRC-2) | "Enter an address that starts with https://." |
-| SRC-13 | The host can't be found, refuses the connection, times out, is not public (SRC-3) or answers with an HTTP error | "notablia couldn't load this address." followed by the reason, such as "The server answered 404 Not Found." |
+| SRC-13 | The host can't be found, refuses the connection, times out, is not public or uses another port (SRC-3), redirects to an invalid address, or answers with an HTTP error | "notablia couldn't load this address." followed by the reason, such as "The server answered 404 Not Found." The reason is in notablia's words: text from the server, such as its status text, is never shown. |
 | SRC-14 | The response isn't JSON, or is JSON without `format` | "This address doesn't serve a notablia feed." |
 | SRC-15 | The feed fails the checks (FEED-1 to FEED-3, FEED-6, FEED-7) | "This feed has errors, so notablia can't add it." followed by the first error, such as "items[3].term is missing." |
 | SRC-16 | The feed's format is newer than the backend knows (FEED-4) | "This feed uses a newer format than notablia understands yet." |
@@ -98,7 +99,7 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 
 ## How the rules are checked
 
-- Unit tests in `packages/sources` check the URL rules and the address checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server (SRC-4) and every error (SRC-12 to SRC-17).
+- Unit tests in `packages/sources` check the URL rules and the address and port checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server, including a body that stops arriving, compressed or not (SRC-4), and every error (SRC-12 to SRC-17).
 - Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
 - End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
 - End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.

@@ -85,6 +85,8 @@ A body is Markdown, of which the app renders a safe subset with notablia's own s
 **Why Markdown, not HTML:** the app decides how everything looks, and a feed can't inject markup.
 Sanitizing HTML would be a security rule that has to be right every time.
 Images and diagrams come with M9 as fields of their own, not as Markdown.
+The app turns a body into React elements itself and never inserts a body, or anything made from it, as HTML.
+It decides whether a link uses `https` by parsing the address, not by matching its text.
 
 ## Revisions
 
@@ -124,7 +126,7 @@ The sample feed teaches how notablia works: spaced repetition, FSRS, sources, it
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
-- Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text (FEED-8 to FEED-10).
+- Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.
 
 ## Not chosen
