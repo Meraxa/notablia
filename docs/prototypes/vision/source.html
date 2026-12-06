@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Source – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="sources" data-milestones="M6, CLI uploads M11">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Source:
+      <select id="pick">
+        <option value="notes">Notes (update ready)</option>
+        <option value="vocab">English vocabulary (updates by itself)</option>
+        <option value="security">Security notes (private, CLI)</option>
+        <option value="sample">How notablia works (paused)</option>
+      </select>
+    </label>
+  </div>
+  <div class="page">
+    <header class="header">
+      <a class="button icon-button" href="sources.html" data-back>
+        <span class="visually-hidden">Back</span>
+        <i data-icon="back"></i>
+      </a>
+      <h1>Source</h1>
+    </header>
+    <main>
+      <section class="card stack">
+        <h2 class="source-title" id="title">Notes</h2>
+        <p class="small muted" id="origin"></p>
+        <div class="chips" id="counts"></div>
+        <p class="small muted" id="checked"></p>
+      </section>
+
+      <section class="card stack" id="update-card">
+        <h2>Updates</h2>
+        <fieldset id="mode-field">
+          <legend class="small">When a new version arrives</legend>
+          <div class="segmented">
+            <label><input type="radio" name="mode" value="ask">Ask me</label>
+            <label><input type="radio" name="mode" value="auto">Update by itself</label>
+          </div>
+        </fieldset>
+        <div id="pending" class="stack">
+          <p><strong>A new version is ready.</strong></p>
+          <div class="chips"><span class="chip">5 new</span><span class="chip">2 changed</span><span class="chip quiet">1 removed</span></div>
+          <div class="actions">
+            <button type="button" id="later">Later</button>
+            <button type="button" class="primary" id="apply">Update now</button>
+          </div>
+        </div>
+        <p class="small muted" id="uptodate" hidden>Up to date.</p>
+        <p class="note small" id="applied" role="status" hidden>Updated. New items join your new items over the coming days; changed items keep their progress.</p>
+      </section>
+
+      <section class="card stack" id="changes">
+        <h2>What changed</h2>
+        <details class="item" open>
+          <summary><strong>5 new</strong><span class="small muted">Start fresh</span></summary>
+          <div class="body small">Cohesion and coupling · The CAP theorem · Idempotency · Feature toggles · “The best way to get a good idea is to get a lot of ideas.”</div>
+        </details>
+        <details class="item" open>
+          <summary><strong>2 changed</strong><span class="small muted">Progress kept</span></summary>
+          <div class="body stack">
+            <div class="stack">
+              <p class="row"><strong>Broken access control</strong><span class="chip warning">Big change</span></p>
+              <div class="diff">
+                <del>Users can see data they shouldn't.</del>
+                <ins>Users can act outside their intended permissions, for example reading another user's records by changing an ID in the address.</ins>
+              </div>
+              <label class="check small"><input type="checkbox"> Reset its progress: the part you're tested on changed</label>
+            </div>
+            <div class="stack">
+              <p><strong>Spaced repetition</strong></p>
+              <div class="diff"><del>…at growing intervals.</del><ins>…at intervals that grow each time you remember it.</ins></div>
+            </div>
+          </div>
+        </details>
+        <details class="item">
+          <summary><strong>1 removed</strong><span class="small muted">Progress parked</span></summary>
+          <div class="body small">Waterfall vs. agile. Its progress is parked, not deleted: if the item comes back, so does its progress.</div>
+        </details>
+      </section>
+
+      <section class="card stack">
+        <h2>This source</h2>
+        <label class="check"><input type="checkbox" id="pause"> Pause: keep it, but leave its items out of sessions</label>
+        <a class="link small" id="home" href="https://docs.notablia.dev/" target="_blank" rel="noopener">Open the source <i data-icon="ext"></i></a>
+        <button type="button" class="wide" id="remove">Remove source</button>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="confirm" aria-labelledby="rm-h">
+    <form method="dialog" class="stack">
+      <h2 id="rm-h">Remove this source?</h2>
+      <p class="small">Its items leave your sessions and your list. Your progress is parked: add the source again and it comes back.</p>
+      <div class="actions">
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="remove" class="danger-button">Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+  <script>
+    const S = {
+      notes: { title: "Notes", origin: "https://tim-gross.net/learn.json, by Tim", counts: ["312 memorize", "86 resurface", "14 reference"], checked: "Checked 2 hours ago.", mode: "ask", pending: true, paused: false, home: "https://tim-gross.net/" },
+      vocab: { title: "English vocabulary", origin: "Uploaded by the vocabulary repository's CI", counts: ["860 words", "English and German"], checked: "Last upload yesterday.", mode: "auto", pending: false, paused: false },
+      security: { title: "Security notes", origin: "Private. Uploaded with the learn CLI", counts: ["44 memorize", "4 reference"], checked: "Last upload 3 days ago.", mode: "ask", pending: true, paused: false },
+      sample: { title: "How notablia works", origin: "https://docs.notablia.dev/sample/learn.json, by notablia", counts: ["12 memorize"], checked: "Checked 2 hours ago.", mode: "ask", pending: false, paused: true, home: "https://docs.notablia.dev/" },
+    };
+    const $ = (id) => document.getElementById(id);
+    const pick = $("pick");
+    pick.value = new URLSearchParams(location.search).get("s") ?? "notes";
+    const showSource = () => {
+      const s = S[pick.value] ?? S.notes;
+      $("title").textContent = s.title;
+      $("origin").textContent = s.origin;
+      $("counts").innerHTML = s.counts.map((c) => `<span class="chip quiet">${c}</span>`).join("");
+      $("checked").textContent = s.checked;
+      document.querySelector(`input[name="mode"][value="${s.mode}"]`).checked = true;
+      $("pending").hidden = !s.pending;
+      $("changes").hidden = !s.pending;
+      $("uptodate").hidden = s.pending;
+      $("uptodate").textContent = s.mode === "auto" ? "Up to date. New versions are applied as they arrive." : "Up to date.";
+      $("applied").hidden = true;
+      $("pause").checked = s.paused;
+      $("home").hidden = !s.home;
+      if (s.home) $("home").href = s.home;
+    };
+    pick.addEventListener("change", showSource);
+    showSource();
+    $("apply").addEventListener("click", () => {
+      $("pending").hidden = true;
+      $("changes").hidden = true;
+      $("applied").hidden = false;
+    });
+    $("later").addEventListener("click", () => {
+      location.href = "sources.html";
+    });
+    $("remove").addEventListener("click", () => $("confirm").showModal());
+    $("confirm").addEventListener("close", () => {
+      if ($("confirm").returnValue === "remove") location.href = "sources.html";
+    });
+  </script>
+</body>
+</html>

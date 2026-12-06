@@ -73,6 +73,7 @@ New screens are designed as clickable HTML prototypes with mocked data before th
 - Guide pages link to the prototype screens they describe.
 - Prototypes use the design tokens from `docs/prototypes/tokens.css`, a copy of the app's tokens, and `docs/prototypes/fonts.css` for the content serif, so they show the real colors and type. They don't need the app's final components. See [Design system](../architecture/design-system.md).
 - Once the feature exists, screenshots from the end-to-end tests replace the prototype, and the prototype is deleted. `pnpm --filter @notablia/web guide:screenshots` writes them into an `images/` folder next to the guide pages (`apps/web/e2e/guide/`), at phone width in Sunrise; it runs only when called, not with the tests.
+- The vision prototype in `docs/prototypes/vision/` is the one exception to milestone folders: a rough sketch of the whole app after the last milestone, for discussing the direction. It decides nothing. When a milestone is worked out, its own prototype and guide pages win, and the vision prototype is brought in line or loses the screens they replace.
 
 ## Current state only
 

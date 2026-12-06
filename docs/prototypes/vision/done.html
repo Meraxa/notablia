@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session done – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-milestones="M4">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>After this session:
+      <select id="state">
+        <option value="more">More is due</option>
+        <option value="clear">Everything done for today</option>
+      </select>
+    </label>
+  </div>
+  <div class="session">
+    <main class="centered">
+      <h1 id="title">Session done</h1>
+      <p>5 minutes, 10 items.</p>
+      <div class="stats" style="text-align: left; margin: 0.5rem 0">
+        <div class="stat"><strong>5</strong><span class="muted">reviewed, 4 remembered</span></div>
+        <div class="stat"><strong>3</strong><span class="muted">new, now learning</span></div>
+        <div class="stat"><strong>2</strong><span class="muted">quotes came back</span></div>
+        <div class="stat"><strong>1</strong><span class="muted">"Again", back in 1 min</span></div>
+      </div>
+      <p class="muted" id="next">Still due today: 9 reviews, 3 new. Tomorrow: 21.</p>
+      <div class="actions">
+        <a class="button" id="more" href="session.html?min=5">Another 5 minutes</a>
+        <a class="button primary" href="today.html">Back to Today</a>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    const state = document.getElementById("state");
+    state.addEventListener("change", () => {
+      const clear = state.value === "clear";
+      document.getElementById("title").textContent = clear ? "Done for today" : "Session done";
+      document.getElementById("next").textContent = clear
+        ? "Nothing else is due today. Tomorrow: 21 reviews, 6 new."
+        : "Still due today: 9 reviews, 3 new. Tomorrow: 21.";
+      document.getElementById("more").hidden = clear;
+    });
+  </script>
+</body>
+</html>

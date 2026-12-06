@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progress – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="progress" data-milestones="M10">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <span>All numbers are made up.</span>
+  </div>
+  <div class="page wide">
+    <header class="header">
+      <h1>Progress</h1>
+    </header>
+    <main>
+      <div class="stats">
+        <div class="stat"><strong><i data-icon="flame"></i>23</strong><span class="muted">days in a row</span></div>
+        <div class="stat"><strong>91%</strong><span class="muted">remembered in the last 30 days (aim: 90%)</span></div>
+        <div class="stat"><strong>34</strong><span class="muted">reviews today, in 7 minutes</span></div>
+        <div class="stat"><strong>1 h 52</strong><span class="muted">learning this week</span></div>
+      </div>
+
+      <section class="card">
+        <h2>Reviews, last 30 days</h2>
+        <div class="bars" id="history" role="img" aria-label="Reviews per day over the last 30 days, between 0 and 52"></div>
+        <div class="axis"><span>30 days ago</span><span>Today</span></div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2 style="margin: 0">Coming up, next 14 days</h2><span class="small muted">141 in the next 7 days</span></div>
+        <div class="bars" id="forecast" role="img" aria-label="Reviews due per day over the next 14 days, between 9 and 30"></div>
+        <div class="axis"><span>Tomorrow</span><span>In 2 weeks</span></div>
+      </section>
+
+      <section class="card stack">
+        <h2>By source</h2>
+        <div class="legend"><span><i style="background: var(--success)"></i>Known</span><span><i style="background: var(--accent-2)"></i>Learning</span><span><i style="background: var(--accent)"></i>Not started</span></div>
+        <div class="rows" id="sources"></div>
+      </section>
+
+      <section class="card">
+        <h2>Resurfacing</h2>
+        <div class="rows">
+          <div class="row"><span>Quotes that came back this month</span><span class="muted">74</span></div>
+          <div class="row"><span>Asked for more often</span><span class="muted">9</span></div>
+          <div class="row"><span>Asked for less often</span><span class="muted">5</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    const HISTORY = [22, 31, 0, 18, 27, 35, 29, 24, 40, 33, 0, 21, 26, 30, 38, 44, 29, 31, 25, 36, 52, 41, 33, 28, 30, 37, 34, 29, 31, 34];
+    const FORECAST = [21, 18, 24, 11, 30, 16, 21, 14, 19, 12, 22, 9, 17, 15];
+    const bars = (el, data, nowLast) => {
+      const max = Math.max(...data);
+      document.getElementById(el).innerHTML = data
+        .map((v, i) => `<span class="${nowLast && i === data.length - 1 ? "now" : ""}" style="height: ${(v / max) * 100}%" title="${v}"></span>`)
+        .join("");
+    };
+    bars("history", HISTORY, true);
+    bars("forecast", FORECAST, false);
+    const SOURCES = [
+      ["Notes", 268, 96, 48],
+      ["English vocabulary", 402, 210, 248],
+      ["Security notes", 31, 12, 5],
+    ];
+    document.getElementById("sources").innerHTML = SOURCES.map(([name, known, learning, fresh]) => {
+      const sum = known + learning + fresh;
+      const pct = (n) => (n / sum) * 100;
+      return `<div class="stack"><div class="row"><strong>${name}</strong><span class="small muted">${known} known, ${learning} learning, ${fresh} not started</span></div>
+        <div class="meter" aria-hidden="true"><span class="known" style="width: ${pct(known)}%"></span><span class="learning" style="width: ${pct(learning)}%"></span><span class="fresh" style="width: ${pct(fresh)}%"></span></div></div>`;
+    }).join("");
+  </script>
+</body>
+</html>

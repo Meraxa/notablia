@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Exercise: <select id="jump"></select></label>
+    <span id="arrives"></span>
+    <span>Typed and chosen answers rate themselves (proposal). Keys: space shows the answer, 1 to 4 rate.</span>
+  </div>
+  <div class="session">
+    <header class="session-bar">
+      <a class="button icon-button" href="done.html">
+        <span class="visually-hidden">End session</span>
+        <i data-icon="x"></i>
+      </a>
+      <div class="timer">
+        <span class="small muted" id="left" aria-live="off">5:00 left</span>
+        <div class="meter" aria-hidden="true"><span id="meter" style="width: 100%"></span></div>
+      </div>
+    </header>
+    <main class="flip" id="ex" aria-live="polite"></main>
+    <div class="session-actions" id="actions"></div>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    const { icon } = window.proto;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const norm = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+    const EX = [
+      { type: "flip", ms: "M3", label: "Flip card", src: "Security notes",
+        term: "Broken access control",
+        body: "<p>Users can act outside their intended permissions, for example reading another user's records by changing an ID in the address.</p><p>It tops the OWASP Top 10 (2021).</p>",
+        iv: ["1 min", "6 min", "10 min", "8 d"] },
+      { type: "resurface", ms: "M4", label: "Resurfacing quote", src: "Notes › Letters from a Stoic",
+        quote: "We suffer more often in imagination than in reality.", by: "Seneca, Letters from a Stoic",
+        seen: "Last came back 5 weeks ago." },
+      { type: "listen", ms: "M8", label: "Listen and type", src: "English vocabulary",
+        word: "thorough", de: "gründlich", pos: "adjective",
+        ex: "She gave the draft a thorough read.", exDe: "Sie hat den Entwurf gründlich gelesen." },
+      { type: "choice", ms: "M4", label: "Which book is this from?", src: "Notes › books",
+        quote: "Waste no more time arguing about what a good man should be. Be one.",
+        options: ["Meditations", "Letters from a Stoic", "Deep Work", "The Pragmatic Programmer"], answer: 0,
+        by: "Marcus Aurelius, Meditations" },
+      { type: "order", ms: "M9", label: "Put in order", src: "Security notes",
+        title: "OWASP Top 10 (2021)", prompt: "Put the first five in order.",
+        items: ["Broken access control", "Cryptographic failures", "Injection", "Insecure design", "Security misconfiguration"],
+        start: [2, 4, 0, 3, 1] },
+      { type: "type", ms: "M9", label: "Type the command", src: "Notes › git",
+        prompt: "Undo the last commit, but keep its changes staged.",
+        answers: ["git reset --soft head~1", "git reset --soft head^"], show: "git reset --soft HEAD~1" },
+      { type: "flip", ms: "M8", label: "German to English", src: "English vocabulary",
+        term: "die Nachhaltigkeit",
+        body: "<p><strong>sustainability</strong> (noun)</p><p class='muted'>Nachhaltigkeit ist uns wichtig.<br>Sustainability matters to us.</p>",
+        iv: ["1 min", "10 min", "3 d", "9 d"] },
+      { type: "match", ms: "M9", label: "Match each statement", src: "Notes › Complex vs. complicated",
+        sides: ["Complex", "Complicated"],
+        rows: [["A jet engine", 1], ["A city's traffic", 0], ["Experts can predict how it behaves", 1], ["Cause and effect are clear only afterwards", 0]] },
+      { type: "cloze", ms: "M4", label: "Fill in the key phrase", src: "Notes › podcasts",
+        before: "Make it work, make it ", after: ", make it fast.", answer: "right", by: "Kent Beck" },
+      { type: "diagram", ms: "M9", label: "Recall the hidden label", src: "Notes › networking",
+        title: "TCP three-way handshake", hidden: "SYN-ACK",
+        iv: ["1 min", "6 min", "10 min", "6 d"] },
+    ];
+
+    // Proto: jump to any exercise.
+    const jump = $("jump");
+    for (const [i, e] of EX.entries()) jump.add(new Option(`${i + 1}. ${e.label} (${e.ms})`, i));
+    jump.addEventListener("change", () => show(+jump.value));
+
+    // Time box from Today's choice.
+    const param = new URLSearchParams(location.search).get("min") ?? "5";
+    const all = param === "all";
+    const total = all ? 0 : Number(param) * 60;
+    let remaining = total;
+    let timeUp = false;
+    const tick = () => {
+      if (all) {
+        $("left").textContent = `${EX.length - index} left`;
+        $("meter").style.width = `${((EX.length - index) / EX.length) * 100}%`;
+        return;
+      }
+      const m = Math.floor(remaining / 60);
+      const s = String(remaining % 60).padStart(2, "0");
+      $("left").textContent = timeUp ? "Time's up: finish this one" : `${m}:${s} left`;
+      $("meter").style.width = `${(remaining / total) * 100}%`;
+    };
+    if (!all) {
+      setInterval(() => {
+        if (remaining > 0) remaining -= 1;
+        else timeUp = true;
+        tick();
+      }, 1000);
+    }
+
+    let index = 0;
+    let keyHandler = null;
+    const next = () => {
+      if (timeUp || index + 1 >= EX.length) location.href = "done.html";
+      else show(index + 1);
+    };
+    const head = (e) =>
+      `<div class="kind"><span class="small muted">${esc(e.src)}</span><span class="chip quiet">${esc(e.label)}</span></div>`;
+    const continueButton = () => {
+      $("actions").innerHTML = '<button class="primary wide" type="button" id="go">Continue</button>';
+      $("go").addEventListener("click", next);
+      $("go").focus();
+    };
+    const ratings = (iv) => {
+      $("actions").innerHTML = `<div class="ratings">${["Again", "Hard", "Good", "Easy"]
+        .map((r, i) => `<button type="button" data-r="${i}">${r} <small>${iv[i]}</small></button>`)
+        .join("")}</div>`;
+      for (const b of $("actions").querySelectorAll("button")) b.addEventListener("click", next);
+      keyHandler = (ev) => {
+        if (["1", "2", "3", "4"].includes(ev.key)) next();
+      };
+    };
+    const showAnswerButton = (onShow) => {
+      $("actions").innerHTML = '<button class="primary wide" type="button" id="showa">Show answer</button>';
+      $("showa").addEventListener("click", onShow);
+      keyHandler = (ev) => {
+        if (ev.key === " ") {
+          ev.preventDefault();
+          onShow();
+        }
+      };
+    };
+    const checkButton = (label, onCheck) => {
+      $("actions").innerHTML = `<button class="primary wide" type="button" id="chk">${label}</button>`;
+      $("chk").addEventListener("click", onCheck);
+    };
+    const feedback = (ok, text) => `<p class="feedback ${ok ? "right" : "wrong"}">${ok ? "Right." : "Not quite."} ${text}</p>`;
+
+    const render = {
+      flip(e) {
+        $("ex").innerHTML = `${head(e)}<h1 class="term">${esc(e.term)}</h1><div class="answer content stack" id="ans" hidden>${e.body}
+          <a class="link small" href="https://docs.notablia.dev/" target="_blank" rel="noopener">Open in source ${icon("ext")}</a></div>`;
+        showAnswerButton(() => {
+          $("ans").hidden = false;
+          ratings(e.iv);
+        });
+      },
+      resurface(e) {
+        $("ex").innerHTML = `${head(e)}<blockquote class="quote" style="margin: 1rem 0">“${esc(e.quote)}”</blockquote>
+          <p class="muted">${esc(e.by)}</p><p class="small muted">${esc(e.seen)} No right or wrong here.</p>`;
+        $("actions").innerHTML = `<div class="actions"><button type="button" class="fb">Less often</button><button type="button" class="fb">More often</button></div>
+          <button class="primary wide" type="button" id="go" style="margin-top: 0.5rem">Next</button>`;
+        for (const b of $("actions").querySelectorAll(".fb")) {
+          b.addEventListener("click", () => {
+            for (const o of $("actions").querySelectorAll(".fb")) o.setAttribute("aria-pressed", String(o === b));
+            b.classList.add("right");
+            setTimeout(next, 500);
+          });
+        }
+        $("go").addEventListener("click", next);
+      },
+      listen(e) {
+        const say = () => {
+          try {
+            const u = new SpeechSynthesisUtterance(e.word);
+            u.lang = "en-GB";
+            speechSynthesis.speak(u);
+          } catch {}
+        };
+        $("ex").innerHTML = `${head(e)}<button class="speak" type="button" id="play"><span class="visually-hidden">Play the word</span>${icon("volume")}</button>
+          <label for="ans">Type what you hear</label><input type="text" id="ans" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="res"></div>`;
+        $("play").addEventListener("click", say);
+        checkButton("Check", () => {
+          const ok = norm($("ans").value) === e.word;
+          $("ans").classList.add(ok ? "right" : "wrong");
+          $("res").innerHTML = `${feedback(ok, "")}<div class="card stack" style="margin: 0.5rem 0 0">
+            <p><strong class="term" style="font-size: var(--text-xl)">${esc(e.word)}</strong> <span class="muted">${esc(e.de)}, ${esc(e.pos)}</span></p>
+            <p class="content"><em>${esc(e.ex)}</em><br><span class="muted">${esc(e.exDe)}</span></p></div>`;
+          continueButton();
+        });
+        $("ans").addEventListener("keydown", (ev) => ev.key === "Enter" && $("chk")?.click());
+      },
+      choice(e) {
+        $("ex").innerHTML = `${head(e)}<blockquote class="quote" style="margin: 0.5rem 0 1rem">“${esc(e.quote)}”</blockquote>
+          <div class="choices">${e.options.map((o, i) => `<button type="button" data-i="${i}">${esc(o)}</button>`).join("")}</div><div id="res"></div>`;
+        $("actions").innerHTML = "";
+        for (const b of $("ex").querySelectorAll(".choices button")) {
+          b.addEventListener("click", () => {
+            const i = +b.dataset.i;
+            for (const o of $("ex").querySelectorAll(".choices button")) {
+              o.disabled = true;
+              if (+o.dataset.i === e.answer) {
+                o.classList.add("right");
+                o.insertAdjacentHTML("beforeend", icon("check"));
+              }
+            }
+            if (i !== e.answer) b.classList.add("wrong");
+            $("res").innerHTML = feedback(i === e.answer, `${esc(e.by)}.`);
+            continueButton();
+          });
+        }
+      },
+      order(e) {
+        const order = [...e.start];
+        const draw = (checked) => {
+          $("list").innerHTML = order
+            .map((item, pos) => {
+              const state = checked ? (item === pos ? "right" : "wrong") : "";
+              return `<li class="order-item ${state}"><span class="n">${pos + 1}</span><span class="t">${esc(e.items[item])}</span>
+                <button class="icon-button" type="button" data-up="${pos}" ${pos === 0 || checked ? "disabled" : ""}><span class="visually-hidden">Move up</span>${icon("up")}</button>
+                <button class="icon-button" type="button" data-down="${pos}" ${pos === order.length - 1 || checked ? "disabled" : ""}><span class="visually-hidden">Move down</span>${icon("down")}</button></li>`;
+            })
+            .join("");
+          for (const b of $("list").querySelectorAll("[data-up]")) b.addEventListener("click", () => move(+b.dataset.up, -1));
+          for (const b of $("list").querySelectorAll("[data-down]")) b.addEventListener("click", () => move(+b.dataset.down, 1));
+        };
+        const move = (pos, d) => {
+          [order[pos], order[pos + d]] = [order[pos + d], order[pos]];
+          draw(false);
+          $("list").querySelectorAll(d < 0 ? "[data-up]" : "[data-down]")[pos + d]?.focus();
+        };
+        $("ex").innerHTML = `${head(e)}<h1 class="term" style="font-size: var(--text-xl)">${esc(e.title)}</h1><p class="muted">${esc(e.prompt)}</p><ol class="order" id="list"></ol><div id="res"></div>`;
+        draw(false);
+        checkButton("Check order", () => {
+          const right = order.filter((item, pos) => item === pos).length;
+          draw(true);
+          $("res").innerHTML = feedback(right === order.length, `${right} of ${order.length} in the right place.`) +
+            (right === order.length ? "" : `<p class="small muted">${e.items.map((t, i) => `${i + 1}. ${esc(t)}`).join("<br>")}</p>`);
+          continueButton();
+        });
+      },
+      type(e) {
+        $("ex").innerHTML = `${head(e)}<h1 class="term" style="font-size: var(--text-xl)">${esc(e.prompt)}</h1>
+          <label for="ans">Command</label><input class="mono" type="text" id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="git …"><div id="res"></div>`;
+        checkButton("Check", () => {
+          const ok = e.answers.includes(norm($("ans").value));
+          $("ans").classList.add(ok ? "right" : "wrong");
+          $("res").innerHTML = `${feedback(ok, "")}<pre><code>${esc(e.show)}</code></pre>`;
+          continueButton();
+        });
+        $("ans").addEventListener("keydown", (ev) => ev.key === "Enter" && $("chk")?.click());
+      },
+      match(e) {
+        $("ex").innerHTML = `${head(e)}<p class="muted">Which side does each statement belong to?</p><div class="match">${e.rows
+          .map(([t], r) => `<fieldset><legend style="font-weight: var(--font-weight-normal)">${esc(t)}</legend><div class="segmented" id="m${r}">${e.sides
+            .map((s, i) => `<label><input type="radio" name="m${r}" value="${i}">${esc(s)}</label>`)
+            .join("")}</div></fieldset>`)
+          .join("")}</div><div id="res"></div>`;
+        checkButton("Check", () => {
+          let right = 0;
+          e.rows.forEach(([, side], r) => {
+            const picked = $("ex").querySelector(`input[name="m${r}"]:checked`);
+            const ok = picked && +picked.value === side;
+            if (ok) right += 1;
+            const labels = $(`m${r}`).querySelectorAll("label");
+            labels[side].classList.add("right");
+            if (picked && !ok) labels[+picked.value].classList.add("wrong");
+          });
+          $("res").innerHTML = feedback(right === e.rows.length, `${right} of ${e.rows.length} matched.`);
+          continueButton();
+        });
+      },
+      cloze(e) {
+        $("ex").innerHTML = `${head(e)}<p class="cloze">“${esc(e.before)}<label class="visually-hidden" for="ans">Missing word</label><input type="text" id="ans" autocomplete="off" autocapitalize="off">${esc(e.after)}”</p>
+          <p class="muted">${esc(e.by)}</p><div id="res"></div>`;
+        checkButton("Check", () => {
+          const ok = norm($("ans").value) === e.answer;
+          $("ans").classList.add(ok ? "right" : "wrong");
+          $("res").innerHTML = feedback(ok, `The phrase is “${esc(e.answer)}”.`);
+          continueButton();
+        });
+        $("ans").addEventListener("keydown", (ev) => ev.key === "Enter" && $("chk")?.click());
+      },
+      diagram(e) {
+        const label = (shown) =>
+          shown
+            ? `<text x="200" y="128" text-anchor="middle" font-weight="600">${esc(e.hidden)}</text>`
+            : `<rect class="hidden-label" x="160" y="110" width="80" height="26" rx="6"/><text x="200" y="128" text-anchor="middle">?</text>`;
+        const svg = (shown) => `<svg viewBox="0 0 400 230" role="img" aria-label="${esc(e.title)}: client and server exchange three messages">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+          <text x="60" y="22" text-anchor="middle" font-weight="600">Client</text><text x="340" y="22" text-anchor="middle" font-weight="600">Server</text>
+          <line x1="60" y1="34" x2="60" y2="220" stroke="currentColor" stroke-width="2"/><line x1="340" y1="34" x2="340" y2="220" stroke="currentColor" stroke-width="2"/>
+          <line x1="62" y1="70" x2="336" y2="92" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/><text x="200" y="68" text-anchor="middle">SYN</text>
+          <line x1="338" y1="130" x2="64" y2="152" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>${label(shown)}
+          <line x1="62" y1="180" x2="336" y2="202" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/><text x="200" y="180" text-anchor="middle">ACK</text></svg>`;
+        $("ex").innerHTML = `${head(e)}<h1 class="term" style="font-size: var(--text-xl)">${esc(e.title)}</h1><div class="diagram" id="dia">${svg(false)}</div><p class="muted" id="hint">What does the server send back?</p>`;
+        showAnswerButton(() => {
+          $("dia").innerHTML = svg(true);
+          $("hint").textContent = "The server acknowledges the client's SYN and sends its own.";
+          ratings(e.iv);
+        });
+      },
+    };
+
+    function show(i) {
+      index = i;
+      keyHandler = null;
+      jump.value = i;
+      const e = EX[i];
+      $("arrives").textContent = `This exercise arrives with ${e.ms}`;
+      render[e.type](e);
+      tick();
+      const first = $("ex").querySelector("input, .choices button");
+      if (first) first.focus();
+    }
+    document.addEventListener("keydown", (ev) => {
+      if (ev.target.matches("input, select, textarea")) return;
+      keyHandler?.(ev);
+    });
+    show(0);
+  </script>
+</body>
+</html>
