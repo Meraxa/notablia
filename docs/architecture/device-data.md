@@ -24,7 +24,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted | review ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 
-`localStorage` keeps only what the app needs before the database opens: the session (`authMode: "token"`), the account ID (`notablia.account`) and a pending sign-out ([Accounts](./accounts.md)).
+`localStorage` keeps only what the app needs before the database opens: the session (`notablia-auth:session`), the account with its name and email address (`notablia.account`) and a pending sign-out ([Accounts](./accounts.md)).
 
 ## Rules
 
@@ -50,7 +50,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-9 | When the device holds a session and the data of the account it belongs to (`notablia.account`), the app shows the start screen from the local database at once, without waiting for the backend. It then checks the session and downloads (DEV-5) in the background. |
+| DEV-9 | When the device holds a session, the account it belongs to (`notablia.account`) and at least one source, the app shows the start screen from the local database at once, without waiting for the backend. It then checks the session and downloads (DEV-5) in the background. |
 | DEV-10 | When that background check finds that the backend no longer accepts the session, the app shows the sign-in screen (ACC-8). A check that fails for lack of a connection changes nothing. |
 | DEV-11 | Without a session or without local data, the app starts as before: it checks the backend first and shows the offline page when it can't reach it (APP-5). |
 
@@ -60,6 +60,7 @@ Waiting for the backend at every start would also make every start as slow as th
 ## How the rules are checked
 
 - Unit tests with `fake-indexeddb` check the rating transaction (DEV-2), the review log (DEV-3), the unsaved count (DEV-4), the download (DEV-5 to DEV-7) and the start without a backend (DEV-9 to DEV-11).
+- An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build sign in, add the sample feed, go offline, restart the app and run a session (DEV-1, DEV-9), and check that a session goes on while a download arrives (DEV-7).
 - An end-to-end test checks that the browser was asked to keep the storage (DEV-8).
 

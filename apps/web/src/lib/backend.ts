@@ -1,4 +1,5 @@
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { SESSION_STORAGE_KEY } from "./device-data";
 import { isSignOutRequest, rememberSignOut } from "./pending-sign-out";
 
 type BackendClient = ReturnType<typeof createClient>;
@@ -50,7 +51,9 @@ export function backend(): BackendClient {
       {
         // Token mode everywhere, so the local stack behaves like production,
         // where the backend is on another host (docs/architecture/accounts.md).
-        auth: { authMode: "token" },
+        // The session's key is named here, so the app can tell that one is
+        // stored without the backend (DEV-9).
+        auth: { authMode: "token", storageKey: SESSION_STORAGE_KEY },
         global: { fetch: transport },
       },
     );

@@ -37,8 +37,10 @@ The app sets `authMode: "token"` explicitly. Without it, the client would use th
 4. The app deletes the account's data from the device (ACC-10): every IndexedDB database, every Cache Storage cache except the service worker's app shell (`workbox-precache-*`), and every `localStorage` key that starts with `notablia.`, except the pending sign-out.
 5. The app shows the sign-in screen.
 
-`notablia.account` holds the ID of the account whose data is on the device.
-When a different account signs in, the app deletes that data first (ACC-8).
+`notablia.account` holds the account whose data is on the device: its ID, and its name and email address for the Account screen when the app starts without the backend ([Device data](./device-data.md), DEV-9).
+When a different account signs in, or the entry can't be read, the app deletes that data first (ACC-8).
+
+The client keeps the session under `notablia-auth:session` (its `storageKey` option), outside the `notablia.` prefix, so deleting another account's data at sign-in keeps the session that sign-in just created. A sign-out deletes it with the client's own sign-out.
 
 ## Rules
 

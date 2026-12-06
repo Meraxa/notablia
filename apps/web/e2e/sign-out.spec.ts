@@ -60,12 +60,18 @@ test("ACC-8: another account's data is deleted before a different account uses t
 }) => {
   await page.goto("/");
   await addAccountData(page);
-  await page.evaluate(() => localStorage.setItem("notablia.account", "someone-else"));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "notablia.account",
+      JSON.stringify({ id: "someone-else", name: "Someone", email: "someone@example.com" }),
+    ),
+  );
 
   await openSignedIn(page);
 
   const data = await deviceData(page);
-  expect(data.databases).toEqual([]);
+  // The app opens its own database again for the new account.
+  expect(data.databases).not.toContain("notablia-test");
   expect(data.caches).toEqual(["workbox-precache-v2-test"]);
   expect(data.keys).toEqual(["notablia.account"]);
 });

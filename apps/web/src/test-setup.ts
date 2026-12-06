@@ -1,3 +1,5 @@
+// IndexedDB for the local database (docs/architecture/device-data.md).
+import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 

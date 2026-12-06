@@ -1,26 +1,54 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { currentUser } from "./lib/auth";
+import { checkSession } from "./lib/auth";
+import { deviceDb } from "./lib/db";
+import { clearAccountData, SESSION_STORAGE_KEY } from "./lib/device-data";
+import { syncSources } from "./lib/downloads";
 import { checkBackend } from "./lib/reachability";
 import { messages } from "./messages/en";
 
 vi.mock("./lib/auth", () => ({
-  currentUser: vi.fn(),
+  checkSession: vi.fn(),
   finishPendingSignOut: vi.fn().mockResolvedValue(undefined),
   signInWithGoogle: vi.fn(),
   signOut: vi.fn(),
 }));
 
 vi.mock("./lib/reachability", () => ({ checkBackend: vi.fn() }));
+vi.mock("./lib/downloads", () => ({ syncSources: vi.fn().mockResolvedValue(0) }));
 
-beforeEach(() => {
-  vi.mocked(checkBackend).mockResolvedValue(null);
+const you = { id: "u1", name: "You", email: "you@gmail.com" };
+const signedIn = { kind: "signedIn" as const, user: you };
+const signedOut = { kind: "signedOut" as const };
+
+beforeEach(async () => {
+  await clearAccountData();
+  localStorage.clear();
+  vi.mocked(checkBackend).mockReset().mockResolvedValue(null);
+  vi.mocked(checkSession).mockReset();
+  vi.mocked(syncSources).mockClear();
 });
+
+/** A device that was signed in and holds a source: it can start without the backend. */
+async function deviceWithData() {
+  localStorage.setItem("notablia.account", JSON.stringify(you));
+  localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+  await deviceDb().sources.put({
+    feedId: "f1",
+    url: "https://example.com/learn.json",
+    versionId: "v1",
+    title: "Notes",
+    author: null,
+    homepage: null,
+    itemCount: 1,
+    addedAt: new Date(),
+  });
+}
 
 describe("App", () => {
   it("offers only Google sign-in when nobody is signed in (ACC-1)", async () => {
-    vi.mocked(currentUser).mockResolvedValue(null);
+    vi.mocked(checkSession).mockResolvedValue(signedOut);
     render(<App />);
     expect(
       await screen.findByRole("button", { name: messages.signIn.continueWithGoogle }),
@@ -30,13 +58,13 @@ describe("App", () => {
   });
 
   it("notes a cancelled sign-in (ACC-4)", async () => {
-    vi.mocked(currentUser).mockResolvedValue(null);
+    vi.mocked(checkSession).mockResolvedValue(signedOut);
     render(<App initialFailure="cancelled" />);
     expect((await screen.findByRole("status")).textContent).toBe(messages.signIn.cancelled);
   });
 
   it("shows the signed-in account's email address (ACC-6)", async () => {
-    vi.mocked(currentUser).mockResolvedValue({ id: "u1", name: "You", email: "you@gmail.com" });
+    vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     expect(await screen.findByText("you@gmail.com")).toBeDefined();
     expect(screen.getByRole("button", { name: messages.signedIn.signOut })).toBeDefined();
@@ -44,10 +72,10 @@ describe("App", () => {
 
   it("shows the offline page without a connection, and Try again checks again (APP-5)", async () => {
     vi.mocked(checkBackend).mockResolvedValueOnce("offline");
-    vi.mocked(currentUser).mockResolvedValue(null);
+    vi.mocked(checkSession).mockResolvedValue(signedOut);
     render(<App />);
     expect(await screen.findByText(messages.offline.offline)).toBeDefined();
-    expect(currentUser).not.toHaveBeenCalled();
+    expect(checkSession).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: messages.offline.tryAgain }));
     expect(
@@ -63,11 +91,83 @@ describe("App", () => {
 
   it("leaves the offline page by itself once back online (APP-6)", async () => {
     vi.mocked(checkBackend).mockResolvedValueOnce("offline");
-    vi.mocked(currentUser).mockResolvedValue({ id: "u1", name: "You", email: "you@gmail.com" });
+    vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByText(messages.offline.offline);
 
     await act(async () => window.dispatchEvent(new Event("online")));
     expect(await screen.findByText("you@gmail.com")).toBeDefined();
+  });
+
+  it("claims the device and downloads once the session is confirmed (ACC-8, DEV-5)", async () => {
+    vi.mocked(checkSession).mockResolvedValue(signedIn);
+    render(<App />);
+    await screen.findByText("you@gmail.com");
+    await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem("notablia.account") ?? "null")).toEqual(you);
+  });
+});
+
+describe("starting from the device's data", () => {
+  it("shows the account at once, without waiting for the backend (DEV-9)", async () => {
+    await deviceWithData();
+    vi.mocked(checkBackend).mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    expect(await screen.findByText("you@gmail.com")).toBeDefined();
+  });
+
+  it("stays when the check can't reach the backend (DEV-10)", async () => {
+    await deviceWithData();
+    vi.mocked(checkBackend).mockResolvedValue("offline");
+    render(<App />);
+    await screen.findByText("you@gmail.com");
+    await act(async () => {});
+    expect(checkSession).not.toHaveBeenCalled();
+    expect(screen.getByText("you@gmail.com")).toBeDefined();
+  });
+
+  it("stays when the backend can't say whether the session is valid (DEV-10)", async () => {
+    await deviceWithData();
+    vi.mocked(checkSession).mockResolvedValue({ kind: "unknown" });
+    render(<App />);
+    await screen.findByText("you@gmail.com");
+    await vi.waitFor(() => expect(checkSession).toHaveBeenCalled());
+    expect(screen.getByText("you@gmail.com")).toBeDefined();
+  });
+
+  it("shows the sign-in screen when the backend no longer accepts the session (DEV-10)", async () => {
+    await deviceWithData();
+    vi.mocked(checkSession).mockResolvedValue(signedOut);
+    render(<App />);
+    expect(
+      await screen.findByRole("button", { name: messages.signIn.continueWithGoogle }),
+    ).toBeDefined();
+  });
+
+  it("checks again and downloads when the browser is back online (DEV-5)", async () => {
+    await deviceWithData();
+    vi.mocked(checkBackend).mockResolvedValueOnce("offline").mockResolvedValue(null);
+    vi.mocked(checkSession).mockResolvedValue(signedIn);
+    render(<App />);
+    await screen.findByText("you@gmail.com");
+    expect(syncSources).not.toHaveBeenCalled();
+    await act(async () => window.dispatchEvent(new Event("online")));
+    await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
+  });
+
+  it("checks the backend first without local data, and shows the offline page (DEV-11, APP-5)", async () => {
+    localStorage.setItem("notablia.account", JSON.stringify(you));
+    localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+    vi.mocked(checkBackend).mockResolvedValue("offline");
+    render(<App />);
+    expect(await screen.findByText(messages.offline.offline)).toBeDefined();
+  });
+
+  it("checks the backend first without a session (DEV-11)", async () => {
+    await deviceWithData();
+    localStorage.removeItem(`${SESSION_STORAGE_KEY}:session`);
+    vi.mocked(checkBackend).mockResolvedValue("offline");
+    render(<App />);
+    expect(await screen.findByText(messages.offline.offline)).toBeDefined();
   });
 });
