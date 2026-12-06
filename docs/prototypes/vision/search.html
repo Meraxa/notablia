@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="search" data-milestones="M4">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <span>Try "git", "http", "owasp" or "stoic". Searches 9 mocked items.</span>
+  </div>
+  <div class="page">
+    <header class="header">
+      <h1>Search</h1>
+    </header>
+    <main class="stack">
+      <div>
+        <label for="q">Search your items</label>
+        <input type="search" id="q" autocomplete="off" placeholder="Term, command, quote…">
+      </div>
+      <fieldset>
+        <legend class="visually-hidden">Policy</legend>
+        <div class="segmented" id="filter">
+          <label><input type="radio" name="p" value="" checked>All</label>
+          <label><input type="radio" name="p" value="Reference">Reference</label>
+          <label><input type="radio" name="p" value="Memorize">Memorize</label>
+          <label><input type="radio" name="p" value="Resurface">Resurface</label>
+        </div>
+      </fieldset>
+      <section class="card" aria-live="polite">
+        <p class="small muted" id="count"></p>
+        <div id="results"></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    const ITEMS = [
+      { t: "git: undo things", src: "Notes › git", p: "Reference", when: "Never scheduled",
+        body: "<table class='ref'><tr><td><code>git restore &lt;file&gt;</code></td><td>Discard changes in a file</td></tr><tr><td><code>git reset --soft HEAD~1</code></td><td>Undo the last commit, keep its changes staged</td></tr><tr><td><code>git revert &lt;commit&gt;</code></td><td>Undo a pushed commit with a new commit</td></tr><tr><td><code>git commit --amend</code></td><td>Change the last commit</td></tr></table>" },
+      { t: "kubectl: inspect a pod", src: "Notes › Kubernetes", p: "Reference", when: "Never scheduled",
+        body: "<table class='ref'><tr><td><code>kubectl get pods -o wide</code></td><td>List pods with their node</td></tr><tr><td><code>kubectl describe pod &lt;name&gt;</code></td><td>Events and state</td></tr><tr><td><code>kubectl logs -f &lt;pod&gt;</code></td><td>Follow the logs</td></tr><tr><td><code>kubectl exec -it &lt;pod&gt; -- sh</code></td><td>Open a shell</td></tr></table>" },
+      { t: "HTTP status codes", src: "Notes › web", p: "Reference", when: "Never scheduled",
+        body: "<table class='ref'><tr><td>201</td><td>Created</td></tr><tr><td>204</td><td>No Content</td></tr><tr><td>304</td><td>Not Modified</td></tr><tr><td>401</td><td>Unauthorized: not signed in</td></tr><tr><td>403</td><td>Forbidden: signed in, not allowed</td></tr><tr><td>409</td><td>Conflict</td></tr><tr><td>429</td><td>Too Many Requests</td></tr></table>" },
+      { t: "Broken access control", src: "Security notes", p: "Memorize", when: "Next review in 8 days",
+        body: "<p class='content'>Users can act outside their intended permissions, for example reading another user's records by changing an ID in the address.</p>" },
+      { t: "OWASP Top 10 (2021)", src: "Security notes", p: "Memorize", when: "Next review in 3 days",
+        body: "<ol class='content' style='margin:0'><li>Broken access control</li><li>Cryptographic failures</li><li>Injection</li><li>Insecure design</li><li>Security misconfiguration</li><li>Vulnerable and outdated components</li><li>Identification and authentication failures</li><li>Software and data integrity failures</li><li>Security logging and monitoring failures</li><li>Server-side request forgery</li></ol>" },
+      { t: "Undo the last commit, keep its changes", src: "Notes › git", p: "Memorize", when: "Next review tomorrow",
+        body: "<pre><code>git reset --soft HEAD~1</code></pre>" },
+      { t: "thorough", src: "English vocabulary", p: "Memorize", when: "Next review in 2 days",
+        body: "<p class='content'><strong>gründlich</strong>, adjective<br><em>He gave the draft a thorough read.</em></p>" },
+      { t: "“We suffer more often in imagination than in reality.”", src: "Notes › Letters from a Stoic", p: "Resurface", when: "Came back 5 weeks ago",
+        body: "<p class='content'>Seneca, Letters from a Stoic, letter 13.</p>" },
+      { t: "“Waste no more time arguing about what a good man should be. Be one.”", src: "Notes › Meditations", p: "Resurface", when: "Came back yesterday",
+        body: "<p class='content'>Marcus Aurelius, Meditations, book 10.</p>" },
+    ];
+    const $ = (id) => document.getElementById(id);
+    const run = () => {
+      const q = $("q").value.trim().toLowerCase();
+      const p = document.querySelector('input[name="p"]:checked').value;
+      const hits = ITEMS.filter((i) => (!p || i.p === p) && (!q || (i.t + i.src + i.body).toLowerCase().includes(q)));
+      $("count").textContent = hits.length ? `${hits.length} ${hits.length === 1 ? "item" : "items"}` : "";
+      $("results").innerHTML = hits.length
+        ? hits
+            .map(
+              (i) => `<details class="item"><summary><span><strong>${i.t}</strong><br><span class="small muted">${i.src}. ${i.when}.</span></span>
+                <span class="chip ${i.p === "Reference" ? "" : i.p === "Memorize" ? "accent" : "quiet"}">${i.p}</span></summary>
+                <div class="body stack">${i.body}<a class="link small" href="https://docs.notablia.dev/" target="_blank" rel="noopener">Open in source ${window.proto.icon("ext")}</a></div></details>`,
+            )
+            .join("")
+        : `<p class="muted">Nothing matches “${$("q").value.replace(/[&<>"']/g, "")}”.</p>`;
+    };
+    $("q").addEventListener("input", run);
+    for (const r of document.querySelectorAll('input[name="p"]')) r.addEventListener("change", run);
+    run();
+  </script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="today" data-milestones="M4, sync M5, updates M6">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Day:
+      <select id="day">
+        <option value="normal">Items are due</option>
+        <option value="nothing">Nothing left today</option>
+        <option value="offline">Offline, items due</option>
+      </select>
+    </label>
+    <label><input id="has-updates" type="checkbox" checked> Updates waiting</label>
+    <button id="reopen" type="button">Show update popup</button>
+  </div>
+  <div class="page">
+    <header class="header">
+      <p class="wordmark">notablia</p>
+      <span class="grow"></span>
+      <span class="sync" id="sync" role="status"><i data-icon="check"></i> Synced</span>
+      <a class="button icon-button" href="account.html">
+        <span class="visually-hidden">Account</span>
+        <i data-icon="user"></i>
+      </a>
+    </header>
+    <main>
+      <p class="note small" id="offline-note" hidden>You're offline. Learn as usual: your reviews are saved on this device and sync when you're back.</p>
+      <p class="note small" id="updated-note" role="status" hidden>Updated 2 sources. 8 new items join your new items over the coming days.</p>
+
+      <section class="card" aria-labelledby="today-h">
+        <h2 id="today-h">Today</h2>
+        <div id="learn">
+          <div class="counts">
+            <p class="count"><strong>14</strong> <span class="muted">to review</span></p>
+            <p class="count"><strong>6</strong> <span class="muted">new</span></p>
+            <p class="count"><strong>3</strong> <span class="muted">quotes</span></p>
+          </div>
+          <fieldset style="margin-bottom: 1rem">
+            <legend>Session length</legend>
+            <div class="segmented" id="length">
+              <label><input type="radio" name="len" value="2">2 min</label>
+              <label><input type="radio" name="len" value="5" checked>5 min</label>
+              <label><input type="radio" name="len" value="10">10 min</label>
+              <label><input type="radio" name="len" value="all">All due</label>
+            </div>
+          </fieldset>
+          <a class="button primary wide" id="start" href="session.html?min=5">Start a 5-minute session</a>
+          <p class="small muted" style="margin-top: 0.75rem">About 9 minutes would clear everything due today.</p>
+        </div>
+        <div id="nothing" class="stack" hidden>
+          <p>Nothing left for today.</p>
+          <p class="muted">Next review tomorrow. 3 quotes came back today.</p>
+          <a class="button wide" href="session.html?min=5&amp;extra">Practise anyway</a>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="ahead-h">
+        <div class="row" style="margin-bottom: 0.5rem">
+          <h2 id="ahead-h" style="margin: 0">Coming up</h2>
+          <a class="small" href="progress.html">Progress</a>
+        </div>
+        <div class="rows">
+          <div class="row"><span>Tomorrow</span><span class="muted">21 reviews, 6 new</span></div>
+          <div class="row"><span>This week</span><span class="muted">118 reviews</span></div>
+          <div class="row"><span>Streak</span><span class="muted">23 days</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="updates" aria-labelledby="upd-h">
+    <form method="dialog" class="stack">
+      <h2 id="upd-h">Updates for 2 sources</h2>
+      <div class="rows">
+        <div class="stack">
+          <strong>Notes</strong>
+          <div class="chips"><span class="chip">5 new</span><span class="chip">2 changed</span><span class="chip quiet">1 removed</span></div>
+          <p class="small warning-text inline-icon"><i data-icon="alert"></i> 1 big change: "Broken access control" was rewritten.</p>
+          <label class="check small"><input type="checkbox" name="reset"> Reset its progress</label>
+        </div>
+        <div class="stack">
+          <strong>Security notes</strong>
+          <div class="chips"><span class="chip">3 new</span></div>
+        </div>
+      </div>
+      <p class="small muted">English vocabulary updated by itself: 24 new words.</p>
+      <a class="link small" href="source.html?s=notes#changes">Show changes</a>
+      <div class="actions">
+        <button type="submit" value="later">Later</button>
+        <button type="submit" value="update" class="primary">Update now</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const { store, icon } = window.proto;
+    const dialog = $("updates");
+
+    // Session length changes the button.
+    for (const radio of document.querySelectorAll('input[name="len"]')) {
+      radio.addEventListener("change", () => {
+        const all = radio.value === "all";
+        $("start").textContent = all ? "Start: everything due" : `Start a ${radio.value}-minute session`;
+        $("start").href = `session.html?min=${radio.value}`;
+      });
+    }
+
+    // Day states.
+    const day = $("day");
+    day.value = store.get("today-day") ?? "normal";
+    const showDay = () => {
+      store.set("today-day", day.value);
+      const offline = day.value === "offline";
+      $("learn").hidden = day.value === "nothing";
+      $("nothing").hidden = day.value !== "nothing";
+      $("offline-note").hidden = !offline;
+      $("sync").innerHTML = offline ? `${icon("offline")} Offline` : `${icon("check")} Synced`;
+    };
+    day.addEventListener("change", showDay);
+    showDay();
+
+    // The update popup appears when the app opens, never during a session.
+    const has = $("has-updates");
+    has.checked = store.get("today-updates") !== "no";
+    has.addEventListener("change", () => store.set("today-updates", has.checked ? "yes" : "no"));
+    if (has.checked && day.value !== "offline") dialog.showModal();
+    $("reopen").addEventListener("click", () => dialog.showModal());
+    dialog.addEventListener("close", () => {
+      if (dialog.returnValue === "update") {
+        $("updated-note").hidden = false;
+        has.checked = false;
+        store.set("today-updates", "no");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vision prototype – the whole app</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <span>notablia after M12, for discussion</span>
+  </div>
+  <div class="page wide">
+    <header class="header">
+      <p class="wordmark">notablia</p>
+    </header>
+    <main class="stack">
+      <section class="card stack">
+        <h1 class="source-title">The whole app: a vision prototype</h1>
+        <p>Rough, clickable screens of notablia once every milestone up to M12 is done. They show where the app is heading, so the direction can be discussed before each milestone is worked out.</p>
+        <p class="muted">Mocked data, no backend. Every screen, flow and word here is a proposal: none of it is decided until the milestone's guide pages say so.</p>
+      </section>
+
+      <section class="card">
+        <h2>Screens</h2>
+        <div class="rows">
+          <a class="row" href="today.html"><span><strong>Today</strong><br><span class="small muted">The start screen: what's due, session length, and the update popup</span></span><span class="chips"><span class="chip accent">M4</span><span class="chip">M5</span><span class="chip">M6</span></span></a>
+          <a class="row" href="session.html"><span><strong>Session</strong><br><span class="small muted">A timed session that steps through every kind of exercise</span></span><span class="chips"><span class="chip accent">M3</span><span class="chip">M4</span><span class="chip">M8</span><span class="chip">M9</span></span></a>
+          <a class="row" href="done.html"><span><strong>Session done</strong><br><span class="small muted">What you did, and what comes next</span></span><span class="chips"><span class="chip accent">M4</span></span></a>
+          <a class="row" href="search.html"><span><strong>Search</strong><br><span class="small muted">Find any item; reference items live only here</span></span><span class="chips"><span class="chip accent">M4</span></span></a>
+          <a class="row" href="sources.html"><span><strong>Sources</strong><br><span class="small muted">Feeds by URL, uploads from CI and the CLI, their state</span></span><span class="chips"><span class="chip accent">M3</span><span class="chip">M6</span><span class="chip">M11</span></span></a>
+          <a class="row" href="source.html"><span><strong>One source</strong><br><span class="small muted">Its items, how updates arrive, what changed, pause or remove</span></span><span class="chips"><span class="chip accent">M6</span><span class="chip">M11</span></span></a>
+          <a class="row" href="progress.html"><span><strong>Progress</strong><br><span class="small muted">Streak, retention, history and forecast</span></span><span class="chips"><span class="chip accent">M10</span></span></a>
+          <a class="row" href="account.html"><span><strong>Account</strong><br><span class="small muted">Settings, sync, invites, export and deletion</span></span><span class="chips"><span class="chip">M2</span><span class="chip accent">M4</span><span class="chip">M12</span></span></a>
+        </div>
+        <p class="small muted" style="margin-top: 1rem">Adding a source and the first session are worked out in detail in the <a href="../M3/index.html">M3 prototype</a>.</p>
+      </section>
+
+      <section class="card stack">
+        <h2>Proposals to discuss</h2>
+        <ol class="stack" style="padding-left: 1.25rem; margin: 0">
+          <li><strong>Four tabs:</strong> Today, Search, Sources and Progress. Account stays a button in Today's header.</li>
+          <li><strong>Session length</strong> is picked on Today: 2, 5 or 10 minutes, or everything due. Account holds the default.</li>
+          <li><strong>Typed and chosen answers rate themselves:</strong> right counts as Good, wrong as Again. Only flip cards and diagrams ask you to rate.</li>
+          <li><strong>Search covers every item</strong>, with a filter per policy. Reference items are simply the ones that are never scheduled.</li>
+          <li><strong>Updates</strong> are a popup on Today with counts per source; "Show changes" opens the source page with every change and the big ones flagged.</li>
+          <li><strong>Removing a source parks its progress</strong>, like a removed item: add it again and the progress comes back. Pausing keeps it in the list without scheduling it.</li>
+          <li><strong>A streak</strong> on Progress. Motivating, or pressure the app shouldn't add?</li>
+          <li><strong>The base language</strong> for vocabulary is a setting in Account.</li>
+        </ol>
+      </section>
+      <p class="small muted">The yellow bar at the top of each screen holds prototype controls, which the real app doesn't have. Its theme switch shows Sunrise and Midnight.</p>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

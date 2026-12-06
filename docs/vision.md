@@ -273,7 +273,7 @@ They are published at `docs.notablia.dev`.
 - The user guide in `docs/guide/` describes what a user does and sees. Its table of contents, written before any milestone starts, is the long-term goal in detail.
 - The architecture docs in `docs/architecture/` describe what users don't see: behavior rules and edge cases, data model, protocols and the stack. Rules that tests check have stable IDs.
 - [Milestones](./milestones.md) cut the user guide into slices the owner can use, and track what is done.
-- New screens start as clickable HTML prototypes with mocked data.
+- New screens start as clickable HTML prototypes with mocked data. A rough [vision prototype](./prototypes/vision/index.html) sketches the whole app after the last milestone, to discuss the direction.
 - Every change starts as a documentation change, which the owner reviews. Implementation, mostly by agents, follows the reviewed docs.
 
 [Documentation](./development/documentation.md) describes the process and the format in detail.

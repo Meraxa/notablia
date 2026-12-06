@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="sources" data-milestones="M3, updates M6, CLI M11">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label><input id="broken" type="checkbox"> Notes feed can't be reached</label>
+  </div>
+  <div class="page">
+    <header class="header">
+      <h1>Sources</h1>
+      <a class="button" href="../M3/add-source.html"><i data-icon="plus"></i> Add</a>
+    </header>
+    <main>
+      <section class="card">
+        <h2 class="visually-hidden">Your sources</h2>
+        <div class="rows">
+          <a class="row" href="source.html?s=notes">
+            <span class="lines">
+              <strong>Notes</strong>
+              <span class="small muted">tim-gross.net, 412 items</span>
+              <span class="chips" id="notes-state"><span class="chip accent">Update ready</span></span>
+            </span>
+            <i data-icon="right"></i>
+          </a>
+          <a class="row" href="source.html?s=vocab">
+            <span class="lines">
+              <strong>English vocabulary</strong>
+              <span class="small muted">Uploaded by its repository's CI, 860 words</span>
+              <span class="chips"><span class="chip">Up to date</span><span class="chip quiet">Updates by itself</span></span>
+            </span>
+            <i data-icon="right"></i>
+          </a>
+          <a class="row" href="source.html?s=security">
+            <span class="lines">
+              <strong>Security notes</strong>
+              <span class="small muted">Private, uploaded with the CLI, 48 items</span>
+              <span class="chips"><span class="chip accent">Update ready</span></span>
+            </span>
+            <i data-icon="right"></i>
+          </a>
+          <a class="row" href="source.html?s=sample">
+            <span class="lines">
+              <strong>How notablia works</strong>
+              <span class="small muted">docs.notablia.dev, 12 items</span>
+              <span class="chips"><span class="chip quiet">Paused</span></span>
+            </span>
+            <i data-icon="right"></i>
+          </a>
+        </div>
+      </section>
+
+      <section class="card stack">
+        <h2>Private notes</h2>
+        <p class="small">Notes that aren't public reach notablia through the <code>learn</code> CLI. Your repository's CI builds the feed and uploads it.</p>
+        <pre><code>learn upload dist/learn.json</code></pre>
+        <a class="link small" href="https://docs.notablia.dev/guide/authors/upload-with-cli/" target="_blank" rel="noopener">Upload a private source with the CLI <i data-icon="ext"></i></a>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    const broken = document.getElementById("broken");
+    broken.addEventListener("change", () => {
+      document.getElementById("notes-state").innerHTML = broken.checked
+        ? '<span class="chip warning">Can\'t reach the feed since Tuesday</span>'
+        : '<span class="chip accent">Update ready</span>';
+    });
+  </script>
+</body>
+</html>

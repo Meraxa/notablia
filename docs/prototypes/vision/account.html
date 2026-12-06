@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account – notablia (vision prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="account" data-milestones="M2, settings M4, sync M5, base language M8, invite and data M12">
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <span>The theme setting here also switches the prototype.</span>
+  </div>
+  <div class="page">
+    <header class="header">
+      <a class="button icon-button" href="today.html" data-back>
+        <span class="visually-hidden">Back</span>
+        <i data-icon="back"></i>
+      </a>
+      <h1>Account</h1>
+    </header>
+    <main>
+      <section class="card stack">
+        <p class="muted">Signed in as</p>
+        <p><strong>you@gmail.com</strong></p>
+        <p class="small muted inline-icon"><i data-icon="check"></i> Synced just now. Every review is saved.</p>
+      </section>
+
+      <section class="card stack">
+        <h2>Settings</h2>
+        <fieldset>
+          <legend>Theme</legend>
+          <div class="segmented" id="theme">
+            <label><input type="radio" name="theme" value="">Device</label>
+            <label><input type="radio" name="theme" value="sunrise">Sunrise</label>
+            <label><input type="radio" name="theme" value="midnight">Midnight</label>
+          </div>
+        </fieldset>
+        <div class="row">
+          <label for="new" style="margin: 0">New items a day</label>
+          <input type="number" id="new" min="0" max="100" value="10">
+        </div>
+        <div class="row">
+          <label for="len" style="margin: 0">Usual session length</label>
+          <select class="field" id="len"><option>2 min</option><option selected>5 min</option><option>10 min</option><option>All due</option></select>
+        </div>
+        <div class="row">
+          <label for="lang" style="margin: 0">Your language</label>
+          <select class="field" id="lang"><option selected>German</option><option>English</option></select>
+        </div>
+        <p class="small muted">Your language is the base for vocabulary: words are shown and asked in both directions between it and the language you learn.</p>
+      </section>
+
+      <section class="card stack">
+        <h2>Others</h2>
+        <p class="small">notablia is invite-only. Invite someone, and they can sign in with their Google account and add their own sources.</p>
+        <button type="button" class="wide" id="invite">Invite someone</button>
+      </section>
+
+      <section class="card stack">
+        <h2>Your data</h2>
+        <p class="small">Export everything notablia keeps about you: your sources, settings and every review, as a JSON file.</p>
+        <button type="button" class="wide" id="export">Export your data</button>
+        <p class="note small" id="exported" role="status" hidden>notablia-export-2026-12-06.json is ready to download.</p>
+        <button type="button" class="wide danger-text" id="delete">Delete your account</button>
+      </section>
+
+      <section class="card stack">
+        <button type="button" class="wide">Install</button>
+        <button type="button" class="wide">Sign out</button>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="invite-d" aria-labelledby="inv-h">
+    <form method="dialog" class="stack">
+      <h2 id="inv-h">Invite someone</h2>
+      <div>
+        <label for="mail">Their Google account</label>
+        <input type="email" id="mail" placeholder="name@gmail.com" autocomplete="off">
+      </div>
+      <p class="small muted">They get an email with a link. Their sources and progress are their own; you see none of it.</p>
+      <div class="actions">
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="send" class="primary">Invite</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-d" aria-labelledby="del-h">
+    <form method="dialog" class="stack">
+      <h2 id="del-h">Delete your account?</h2>
+      <p class="small">This deletes your progress, review history, sources and settings from notablia, on every device. It can't be undone. Your notes in git stay untouched.</p>
+      <div class="actions">
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="delete" class="danger-button">Delete account</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+  <script>
+    const { store, applyTheme } = window.proto;
+    const $ = (id) => document.getElementById(id);
+    const current = store.get("proto-theme") ?? "";
+    document.querySelector(`input[name="theme"][value="${current}"]`).checked = true;
+    for (const r of document.querySelectorAll('input[name="theme"]')) {
+      r.addEventListener("change", () => {
+        store.set("proto-theme", r.value);
+        applyTheme(r.value);
+        const select = document.querySelector(".proto select");
+        if (select) select.value = r.value;
+      });
+    }
+    $("invite").addEventListener("click", () => $("invite-d").showModal());
+    $("delete").addEventListener("click", () => $("delete-d").showModal());
+    $("export").addEventListener("click", () => ($("exported").hidden = false));
+    $("delete-d").addEventListener("close", () => {
+      if ($("delete-d").returnValue === "delete") location.href = "index.html";
+    });
+  </script>
+</body>
+</html>
