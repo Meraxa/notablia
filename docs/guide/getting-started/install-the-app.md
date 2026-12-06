@@ -50,8 +50,10 @@ It never interrupts you while you learn.
 The installed app opens without a connection, and you can learn the sources that are on your device.
 Adding a source and signing in need a connection.
 
-On a device where you haven't signed in yet, or whose sources haven't downloaded yet, notablia shows "You're offline" until you are back online ([prototype](../../prototypes/M3/offline.html)).
+On a device where you haven't signed in yet, or whose sources haven't downloaded yet, notablia shows "You're offline" until you are back online.
 It then continues by itself, or when you select **Try again**.
+
+![The offline page: notablia, its tagline, You're offline. notablia needs a connection to set up this device, and the Try again button](./images/offline.png)
 
 ## Uninstall
 

@@ -55,16 +55,44 @@ export const SAMPLE = JSON.parse(SAMPLE_FEED) as {
 };
 
 /**
- * Sends the app's previews of the sample feed to `served` instead, so the
- * tests don't depend on the docs site: the app asks for SAMPLE_FEED_URL, and
- * the source function fetches the copy this test serves.
+ * Sends the app's previews of `address` to `served` instead: the source
+ * function fetches the copy this test serves, and the preview shows `address`
+ * as the app asked for it.
  */
-export async function previewSampleFrom(target: Page | BrowserContext, served: ServedFeed) {
-  await target.route("**/preview", (route) => {
+export async function previewAs(
+  target: Page | BrowserContext,
+  address: string,
+  served: ServedFeed,
+) {
+  await target.route("**/preview", async (route) => {
     const body = route.request().postDataJSON() as { url?: string } | null;
-    if (body?.url !== SAMPLE_FEED_URL) return route.continue();
-    return route.continue({ postData: JSON.stringify({ url: served.url }) });
+    if (body?.url !== address) return route.continue();
+    // Node's fetch: Playwright's route.fetch waits about 10 seconds for this server.
+    const request = route.request();
+    const sent = await request.allHeaders();
+    const response = await fetch(request.url(), {
+      method: "POST",
+      headers: {
+        authorization: sent.authorization ?? "",
+        "content-type": "application/json",
+        origin: sent.origin ?? "",
+      },
+      body: JSON.stringify({ url: served.url }),
+    });
+    const answer = (await response.json()) as { url?: string };
+    if (answer.url) answer.url = address;
+    const cors = response.headers.get("access-control-allow-origin");
+    return route.fulfill({
+      status: response.status,
+      headers: cors ? { "access-control-allow-origin": cors } : {},
+      json: answer,
+    });
   });
+}
+
+/** The sample feed from `served`, so the tests don't depend on the docs site. */
+export function previewSampleFrom(target: Page | BrowserContext, served: ServedFeed) {
+  return previewAs(target, SAMPLE_FEED_URL, served);
 }
 
 /** Deletes everything stored for the feeds at these addresses, subscriptions included. */

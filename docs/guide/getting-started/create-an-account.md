@@ -33,10 +33,13 @@ If yours isn't invited, Google shows "Access blocked" when you try.
    Select **Continue**.
 
 You are back in notablia, on the start screen.
-As you have no sources yet, it offers to add one ([prototype](../../prototypes/M3/start-empty.html)).
+As you have no sources yet, it offers to add one (see [Add your first source](./add-your-first-source.md)).
 
 Your account now exists.
-The **Account** button at the top right of the start screen opens the Account screen, which shows the email address you are signed in with ([prototype](../../prototypes/M3/account.html)).
+The **Account** button at the top right of the start screen opens the Account screen, which shows the email address you are signed in with:
+
+![The Account screen: Back, Signed in as and the email address, and the Sign out button](./images/account.png)
+
 Signing in again later works the same way and opens the same account.
 
 If you cancel at Google, you are back on the sign-in screen with the note "Sign-in was cancelled."
