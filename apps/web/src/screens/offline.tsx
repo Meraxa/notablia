@@ -10,7 +10,7 @@ type OfflineProps = {
 };
 
 /**
- * Shown instead of the sign-in screen or the signed-in page when the app
+ * Shown instead of the sign-in screen or the start screen when the app
  * can't reach the backend at start (APP-5). It goes away by itself once the
  * browser is back online (APP-6).
  */

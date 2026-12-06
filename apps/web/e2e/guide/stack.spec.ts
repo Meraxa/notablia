@@ -22,6 +22,7 @@ test("signed-in page", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
+  await page.getByRole("button", { name: messages.nav.account }).click();
   await expect(page.getByRole("button", { name: messages.signedIn.signOut })).toBeVisible();
   await shoot(page, "signed-in");
 });

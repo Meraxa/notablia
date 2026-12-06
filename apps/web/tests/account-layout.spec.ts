@@ -1,19 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The account screens share one frame (components/account-card.tsx): moving
-// between them, a note appearing, or the Install button appearing must not
-// move the header or the footer.
+// The account card's screens (checking, sign-in, offline) share one frame
+// (components/account-card.tsx): moving between them, a note appearing, or the
+// Install button appearing must not move the header or the footer.
 const STATES = [
   "screens--checking--default",
   "screens--sign-in--default",
   "screens--sign-in--cancelled",
   "screens--sign-in--opening",
-  "screens--signed-in--default",
-  "screens--signed-in--long-address",
   "screens--sign-in--installable",
   "screens--sign-in--cancelled-installable",
-  "screens--signed-in--installable",
-  "screens--signed-in--long-address-installable",
   "screens--offline--no-connection",
   "screens--offline--unreachable",
 ];

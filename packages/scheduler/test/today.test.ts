@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { type NewItem, nextReview, RATINGS, type ReviewEvent, today } from "../src/index.ts";
+import { at, DAY, later, MIN, rated, TZ } from "./helpers.ts";
+
+const now = at("2026-12-06T10:00:00Z"); // 11:00 in Berlin
+
+function newItems(count: number): NewItem[] {
+  return Array.from({ length: count }, (_, i) => ({
+    skillId: `f/${i}/recall`,
+    sourceOrder: 0,
+    position: i,
+  }));
+}
+
+function events(count: number, ratedAt: Date): ReviewEvent[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `e${i}`,
+    skillId: `old/${i}/recall`,
+    revision: "sha256:r",
+    rating: RATINGS.good,
+    shownAt: ratedAt,
+    ratedAt,
+  }));
+}
+
+describe("SCH-8: the start screen's counts", () => {
+  it("counts due cards and today's new items", () => {
+    const due = rated("a/recall", at("2026-11-01T10:00:00Z"), [RATINGS.good]);
+    const result = today({ cards: [due], newItems: newItems(12), events: [], now, timeZone: TZ });
+    expect(result).toEqual({ due: 1, newToday: 10 });
+  });
+
+  it("counts only the new items left after today's introductions (SCH-7)", () => {
+    const result = today({
+      cards: [],
+      newItems: newItems(12),
+      events: events(7, later(now, -60 * MIN)),
+      now,
+      timeZone: TZ,
+    });
+    expect(result.newToday).toBe(3);
+  });
+
+  it("with nothing left today, gives the earliest due card", () => {
+    const card = rated("a/recall", now, [RATINGS.again]); // back in a minute
+    const result = today({ cards: [card], newItems: [], events: [], now, timeZone: TZ });
+    expect(result).toEqual({ due: 0, newToday: 0, nextAt: card.dueAt });
+  });
+
+  it("with new items left for later days, gives tomorrow's 4:00 if no card is due earlier", () => {
+    const result = today({
+      cards: [],
+      newItems: newItems(3),
+      events: events(10, now),
+      now,
+      timeZone: TZ,
+    });
+    expect(result).toEqual({ due: 0, newToday: 0, nextAt: at("2026-12-07T03:00:00Z") });
+  });
+
+  it("gives no next time with nothing to learn at all", () => {
+    expect(today({ cards: [], newItems: [], events: [], now, timeZone: TZ })).toEqual({
+      due: 0,
+      newToday: 0,
+    });
+  });
+});
+
+describe("SCH-13: when the next review comes", () => {
+  it("says how long until a review later today", () => {
+    expect(nextReview(later(now, 10 * MIN), now, TZ)).toEqual({
+      when: "today",
+      in: { amount: 10, unit: "min" },
+    });
+    expect(nextReview(later(now, 3 * 60 * MIN), now, TZ)).toEqual({
+      when: "today",
+      in: { amount: 3, unit: "h" },
+    });
+  });
+
+  it("counts learning days: before 4:00 is still today, from 4:00 it is tomorrow", () => {
+    // 03:30 in Berlin the next morning still belongs to today's learning day.
+    expect(nextReview(at("2026-12-07T02:30:00Z"), now, TZ).when).toBe("today");
+    expect(nextReview(at("2026-12-07T03:00:00Z"), now, TZ)).toEqual({ when: "tomorrow" });
+  });
+
+  it("gives whole learning days further ahead", () => {
+    expect(nextReview(later(now, 3 * DAY), now, TZ)).toEqual({ when: "later", days: 3 });
+  });
+});

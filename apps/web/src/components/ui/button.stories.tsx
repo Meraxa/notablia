@@ -37,3 +37,10 @@ export const AsLink = () => (
     <a href="#install">Install</a>
   </Button>
 );
+
+/** An icon without visible text, as in a screen's header: it has an accessible name. */
+export const Icon = () => (
+  <Button variant="icon" aria-label="Sign in">
+    <LogIn aria-hidden="true" className="size-6" />
+  </Button>
+);

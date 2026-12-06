@@ -5,7 +5,7 @@ import { messages } from "@/messages/en";
 /**
  * Shown while the app checks the session at start, for example right after
  * Google sent the browser back. Only the account card's body differs from the
- * sign-in screen and the signed-in page.
+ * sign-in screen and the offline page.
  */
 export function Checking() {
   return (

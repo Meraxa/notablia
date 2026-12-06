@@ -23,3 +23,10 @@ export const Disabled = () => (
     <Input id="disabled" type="email" defaultValue="you@gmail.com" disabled />
   </div>
 );
+
+export const Invalid = () => (
+  <div className="grid max-w-sm gap-1">
+    <Label htmlFor="invalid">Feed address</Label>
+    <Input id="invalid" type="url" defaultValue="http://example.com" aria-invalid="true" />
+  </div>
+);

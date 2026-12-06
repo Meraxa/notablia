@@ -1,0 +1,87 @@
+import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
+import { beforeEach, describe, expect, it } from "vitest";
+import { deviceDb, recallSkill } from "./db";
+import { clearAccountData, recordReview } from "./device-data";
+import { readStart } from "./start";
+
+const TZ = "Europe/Berlin";
+const now = new Date("2026-12-06T10:00:00Z");
+const scheduler = await createScheduler();
+
+async function addSource(feedId: string, title: string, items: number, addedAt: Date) {
+  await deviceDb().sources.put({
+    feedId,
+    url: `https://example.com/${feedId}.json`,
+    versionId: `${feedId}-v1`,
+    title,
+    author: null,
+    homepage: null,
+    itemCount: items,
+    addedAt,
+  });
+  await deviceDb().items.bulkPut(
+    Array.from({ length: items }, (_, position) => ({
+      feedId,
+      itemId: `i${position}`,
+      position,
+      revision: `sha256:${position}`,
+      kind: "concept" as const,
+      term: `Term ${position}`,
+      body: "Body",
+      url: null,
+    })),
+  );
+}
+
+async function rate(feedId: string, itemId: string, at: Date) {
+  const { event, card } = rateAndRecord(scheduler, {
+    skillId: recallSkill(feedId, itemId),
+    revision: "sha256:r",
+    card: undefined,
+    rating: RATINGS.good,
+    shownAt: at,
+    ratedAt: at,
+  });
+  await recordReview(event, card);
+}
+
+beforeEach(() => clearAccountData());
+
+describe("SCH-8: the start screen's data", () => {
+  it("lists sources in the order they were added", async () => {
+    await addSource("b", "Second", 2, new Date("2026-12-02T00:00:00Z"));
+    await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
+    const data = await readStart(now, TZ);
+    expect(data.sources).toEqual([
+      { feedId: "a", title: "First", itemCount: 3 },
+      { feedId: "b", title: "Second", itemCount: 2 },
+    ]);
+  });
+
+  it("offers at most 10 new items a day, and fewer after some were introduced today (SCH-7)", async () => {
+    await addSource("a", "Notes", 14, now);
+    expect((await readStart(now, TZ)).newToday).toBe(10);
+    await rate("a", "i0", new Date("2026-12-06T09:00:00Z"));
+    await rate("a", "i1", new Date("2026-12-06T09:01:00Z"));
+    const data = await readStart(now, TZ);
+    expect(data.newToday).toBe(8);
+  });
+
+  it("counts due cards, and says when the next one comes once nothing is left", async () => {
+    await addSource("a", "Notes", 1, now);
+    await rate("a", "i0", new Date("2026-12-06T09:55:00Z"));
+    // Rated Good once, the new card comes back after its 10-minute learning step.
+    const soon = await readStart(now, TZ);
+    expect(soon).toMatchObject({
+      due: 0,
+      newToday: 0,
+      next: { when: "today", in: { amount: 5, unit: "min" } },
+    });
+    const later = await readStart(new Date("2026-12-06T12:00:00Z"), TZ);
+    expect(later).toMatchObject({ due: 1, newToday: 0, next: null });
+  });
+
+  it("has nothing next without sources", async () => {
+    expect(await readStart(now, TZ)).toEqual({ sources: [], due: 0, newToday: 0, next: null });
+  });
+});
