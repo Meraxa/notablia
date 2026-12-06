@@ -123,7 +123,7 @@ These settings live outside the repository, like Amplify's:
 
 ## How the rules are checked
 
-- End-to-end tests run against the local stack, sign in as a CLI-created test user through the backend client (ACC-14) and check ACC-6 and ACC-8 to ACC-12. ACC-12 runs with the sign-out request cut off, as if offline. ACC-11 is checked with the warning's Ladle story and a unit test until reviews exist.
+- End-to-end tests run against the local stack, sign in as a CLI-created test user through the backend client (ACC-14) and check ACC-6 and ACC-8 to ACC-12. ACC-12 runs with the sign-out request cut off, as if offline. ACC-11 is checked after a first session, whose reviews aren't saved to the account yet, besides the warning's Ladle story and a unit test.
 - ACC-4 and ACC-5 are checked with the Google redirect replaced by a stub that returns an error.
 - ACC-2, ACC-3 and ACC-13 depend on Google and the deployed config. The owner checks them by hand after each change to the auth config: a sign-in with a test user works, and one with another Google account is refused.
 

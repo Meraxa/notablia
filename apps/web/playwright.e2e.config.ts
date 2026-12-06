@@ -9,7 +9,10 @@ import { defineConfig, devices } from "@playwright/test";
 //   the manifest's service worker (docs/architecture/app-shell.md). Its
 //   backend address is made up: the tests answer its requests themselves
 //   (e2e/build/backend.ts).
+// - "stack-build" runs a production build on :4174 against the local stack,
+//   for learning offline with real data (e2e/stack-build/vite.config.ts).
 const BUILD_TESTS = /e2e\/build\/.*\.spec\.ts/;
+const STACK_BUILD_TESTS = /e2e\/stack-build\/.*\.spec\.ts/;
 // e2e/guide/ writes the user guide's screenshots: `pnpm guide:screenshots`
 // (playwright.guide.config.ts), not part of the test run.
 const GUIDE = /e2e\/guide\//;
@@ -23,7 +26,7 @@ export default defineConfig({
   projects: [
     {
       name: "stack",
-      testIgnore: [BUILD_TESTS, GUIDE],
+      testIgnore: [BUILD_TESTS, STACK_BUILD_TESTS, GUIDE],
       use: { baseURL: "http://localhost:5173", ...devices["Desktop Chrome"] },
     },
     {
@@ -31,6 +34,12 @@ export default defineConfig({
       testMatch: BUILD_TESTS,
       testIgnore: GUIDE,
       use: { baseURL: "http://localhost:4173", ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "stack-build",
+      testMatch: STACK_BUILD_TESTS,
+      testIgnore: GUIDE,
+      use: { baseURL: "http://localhost:4174", ...devices["Desktop Chrome"] },
     },
   ],
   webServer: [
@@ -53,6 +62,20 @@ export default defineConfig({
       command: "pnpm build && pnpm preview --port 4173 --strictPort",
       env: { AMPLIFY_BACKEND_URL: "http://backend.test", AMPLIFY_BACKEND_PUBLISHABLE_KEY: "e2e" },
       url: "http://localhost:4173",
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+    },
+    {
+      // The backend and the source function at paths of the build's own
+      // origin, which `vite preview` passes on to the local stack.
+      command:
+        "pnpm exec vite build -c e2e/stack-build/vite.config.ts && pnpm exec vite preview -c e2e/stack-build/vite.config.ts",
+      env: {
+        AMPLIFY_BACKEND_URL: "http://localhost:4174/backend",
+        AMPLIFY_BACKEND_PUBLISHABLE_KEY: "hpk_v1.local",
+        VITE_SOURCES_URL: "http://localhost:4174/sources",
+      },
+      url: "http://localhost:4174",
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,
     },

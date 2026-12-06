@@ -32,7 +32,15 @@ pnpm --filter @notablia/web test:e2e             # end-to-end tests against the 
 The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.65.2-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
 
 The end-to-end tests start `aws amplifygen3 local run` and the local source function, or reuse running ones, and need `.secrets/client_secrets.env` (see [Environments](./environments.md)) and Playwright's Chromium once per machine: `pnpm --filter @notablia/web exec playwright install chromium`.
-Before the tests, `e2e/global-setup.ts` creates the test user `e2e@example.com` with a new random password.
+Before the tests, `e2e/global-setup.ts` creates the test users, each with a new random password: `e2e@example.com`, shared by tests that look only at their own data, and one user each for the tests whose screens show everything an account has, such as a first run.
+
+They run in three Playwright projects:
+
+- `stack`: the dev server on :5173 against the local stack.
+- `build`: a production build on :4173 with a made-up backend, whose requests the tests answer, for the service worker, installing and updating ([App shell](../architecture/app-shell.md)).
+- `stack-build`: a production build on :4174 against the local stack, for learning offline with real data. The local backend answers only the dev server's origin, so this build reaches the backend and the source function at `/backend` and `/sources` on its own origin, which `vite preview` passes on (`e2e/stack-build/vite.config.ts`). A test user signs in on the dev server, and the build gets that session.
+
+The tests serve their feeds themselves, the sample feed too: the app's previews of the sample's address go to a copy of `docs/sample/learn.json` that the test serves.
 
 ## Code quality
 
@@ -42,7 +50,7 @@ Before the tests, `e2e/global-setup.ts` creates the test user `e2e@example.com` 
 | markdownlint | Markdown style. Biome stays off Markdown so the two don't conflict | Pre-commit hook, CI |
 | typos | Spelling | CI |
 | Vitest | Unit tests, the token tests (every role in both themes, contrast, the prototype copy) and that every component has a story | CI |
-| Playwright | Screenshots of every Ladle story in both themes at 390 and 1280 pixels, axe, keyboard, touch target and reduced-motion checks; end-to-end tests against the local stack | CI |
+| Playwright | Screenshots of every Ladle story in both themes at 390 and 1280 pixels, axe, keyboard, touch target and reduced-motion checks; end-to-end tests against the local stack and production builds | CI |
 | OKF validator | The `docs/` bundle follows OKF v0.3 | CI |
 | commitlint | [Commit messages](./commit-messages.md) | `commit-msg` hook |
 | PR title check | Pull request titles follow the commit message rules | CI |
