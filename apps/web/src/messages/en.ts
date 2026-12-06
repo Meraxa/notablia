@@ -42,6 +42,7 @@ export const en = {
     emptyBody: "Add a source to get something to learn. The sample feed shows how notablia works.",
     addSample: "Add the sample feed",
     addByUrl: "Add a source by URL",
+    toLearn: "To learn",
     toReview: "to review",
     new: "new",
     learn: "Learn",

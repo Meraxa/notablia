@@ -46,28 +46,31 @@ export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
   return (
     <Screen title={messages.addSource.title} onBack={onBack}>
       <Card>
-        {state.kind === "loading" && <Text tone="muted">{m.loading}</Text>}
-        {state.kind === "failed" && <Notice>{state.message}</Notice>}
-        {preview && (
-          <>
-            <Text tone="muted" size="sm">
-              {preview.url}
-            </Text>
-            <Heading variant="title">{preview.title}</Heading>
-            {preview.author && <Text>{m.by(preview.author)}</Text>}
-            <div className="grid gap-1">
-              <Text weight="semibold">{m.items(preview.itemCount + preview.skippedCount)}</Text>
-              {preview.skippedCount > 0 && (
-                <Text tone="muted">{m.skipped(preview.skippedCount)}</Text>
+        {/* Screen readers announce the feed or the problem once the check is done. */}
+        <div aria-live="polite" className="grid gap-4">
+          {state.kind === "loading" && <Text tone="muted">{m.loading}</Text>}
+          {state.kind === "failed" && <Notice>{state.message}</Notice>}
+          {preview && (
+            <>
+              <Text tone="muted" size="sm">
+                {preview.url}
+              </Text>
+              <Heading variant="title">{preview.title}</Heading>
+              {preview.author && <Text>{m.by(preview.author)}</Text>}
+              <div className="grid gap-1">
+                <Text weight="semibold">{m.items(preview.itemCount + preview.skippedCount)}</Text>
+                {preview.skippedCount > 0 && (
+                  <Text tone="muted">{m.skipped(preview.skippedCount)}</Text>
+                )}
+              </div>
+              {host && preview.homepage && (
+                <ExternalLink href={preview.homepage}>{host}</ExternalLink>
               )}
-            </div>
-            {host && preview.homepage && (
-              <ExternalLink href={preview.homepage}>{host}</ExternalLink>
-            )}
-            {preview.alreadySubscribed && <Notice>{m.alreadyHave}</Notice>}
-            {error && <Notice>{error}</Notice>}
-          </>
-        )}
+              {preview.alreadySubscribed && <Notice>{m.alreadyHave}</Notice>}
+              {error && <Notice>{error}</Notice>}
+            </>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button className="flex-1" onClick={onBack}>
             {m.back}

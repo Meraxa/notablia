@@ -223,4 +223,21 @@ describe("the Account screen", () => {
     });
     expect(screen.getByText(messages.start.empty)).toBeDefined();
   });
+
+  it("moves focus to the heading of each screen it opens, but not on the first one", async () => {
+    renderApp();
+    const account = await screen.findByRole("button", { name: messages.nav.account });
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(account);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1, name: messages.nav.account }),
+    );
+    await act(async () => {
+      fireEvent.click(button(messages.nav.back));
+      await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1, name: messages.app.name }),
+    );
+  });
 });

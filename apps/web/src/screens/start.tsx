@@ -44,6 +44,7 @@ export function Start({ data, onAccount, onAddSample, onAddSource, onLearn }: St
   return (
     <Screen onAccount={onAccount}>
       <Card>
+        <Heading hidden>{m.toLearn}</Heading>
         {nothingLeft ? (
           <div className="grid gap-1">
             <Text>{m.nothingNow}</Text>

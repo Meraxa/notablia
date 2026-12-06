@@ -11,8 +11,13 @@ const wordmarkVariants = cva("font-content font-semibold text-foreground", {
 
 /**
  * The app's name as the heading of a screen, set in the content serif:
- * large on the account card, `sm` in the start screen's header.
+ * large on the account card, `sm` in the start screen's header. It takes
+ * focus when the start screen opens (`Screen`), so it can be focused, though not with Tab.
  */
 export function Wordmark({ size = "lg" }: { size?: "lg" | "sm" }) {
-  return <h1 className={wordmarkVariants({ size })}>{messages.app.name}</h1>;
+  return (
+    <h1 tabIndex={-1} className={wordmarkVariants({ size })}>
+      {messages.app.name}
+    </h1>
+  );
 }

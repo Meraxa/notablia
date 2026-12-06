@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { MoveFocus } from "@/components/screen";
 import type { User } from "@/lib/auth";
 import { syncSources } from "@/lib/downloads";
 import { useScreens } from "@/lib/navigation";
@@ -110,51 +111,55 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     screens.home();
   }
 
-  switch (screens.screen) {
-    case "account":
-      return (
-        <Account
-          email={user.email}
-          unsavedReviews={unsavedReviews}
-          onSignOut={onSignOut}
-          onInstall={onInstall}
-          onBack={screens.back}
-        />
-      );
-    case "add":
-      return (
-        <AddSource
-          url={url}
-          onUrlChange={setUrl}
-          onCheck={() => void check()}
-          onBack={leave}
-          checking={checking}
-          error={checkError}
-          offline={!online}
-        />
-      );
-    case "preview":
-      return (
-        <Preview
-          state={preview}
-          adding={adding}
-          error={addError}
-          onAdd={() => void add()}
-          onBack={leave}
-        />
-      );
-    default:
-      return data ? (
-        <Start
-          data={data}
-          onAccount={() => screens.open("account")}
-          onAddSample={() => void addSample()}
-          onAddSource={() => {
-            setCheckError(null);
-            screens.open("add");
-          }}
-          onLearn={null}
-        />
-      ) : null;
+  return <MoveFocus.Provider value={screens.moved}>{current()}</MoveFocus.Provider>;
+
+  function current(): ReactNode {
+    switch (screens.screen) {
+      case "account":
+        return (
+          <Account
+            email={user.email}
+            unsavedReviews={unsavedReviews}
+            onSignOut={onSignOut}
+            onInstall={onInstall}
+            onBack={screens.back}
+          />
+        );
+      case "add":
+        return (
+          <AddSource
+            url={url}
+            onUrlChange={setUrl}
+            onCheck={() => void check()}
+            onBack={leave}
+            checking={checking}
+            error={checkError}
+            offline={!online}
+          />
+        );
+      case "preview":
+        return (
+          <Preview
+            state={preview}
+            adding={adding}
+            error={addError}
+            onAdd={() => void add()}
+            onBack={leave}
+          />
+        );
+      default:
+        return data ? (
+          <Start
+            data={data}
+            onAccount={() => screens.open("account")}
+            onAddSample={() => void addSample()}
+            onAddSource={() => {
+              setCheckError(null);
+              screens.open("add");
+            }}
+            onLearn={null}
+          />
+        ) : null;
+    }
   }
 }

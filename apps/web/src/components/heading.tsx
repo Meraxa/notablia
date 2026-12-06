@@ -18,11 +18,24 @@ const headingVariants = cva("text-foreground leading-tight wrap-anywhere", {
 type HeadingProps = VariantProps<typeof headingVariants> & {
   /** The outline level, independent of the look. */
   level?: 1 | 2 | 3;
+  /** Only for screen readers, for a section whose content names it visually, such as the counts on the start screen. */
+  hidden?: boolean;
   children: ReactNode;
 };
 
-/** A heading: `screen` for a screen's name, `section` for a section, `title` for a source's title. */
-export function Heading({ level = 2, variant, children }: HeadingProps) {
+/**
+ * A heading: `screen` for a screen's name, `section` for a section, `title`
+ * for a source's title. A level-1 heading takes focus when its screen opens
+ * (`Screen`), so it can be focused, though not with Tab.
+ */
+export function Heading({ level = 2, variant, hidden = false, children }: HeadingProps) {
   const Tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
-  return <Tag className={headingVariants({ variant })}>{children}</Tag>;
+  return (
+    <Tag
+      tabIndex={level === 1 ? -1 : undefined}
+      className={hidden ? "sr-only" : headingVariants({ variant })}
+    >
+      {children}
+    </Tag>
+  );
 }
