@@ -1,4 +1,4 @@
-import { type ComponentProps, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   checkSession,
   finishPendingSignOut,
@@ -7,15 +7,15 @@ import {
   signOut,
   type User,
 } from "@/lib/auth";
+import { cn } from "@/lib/cn";
 import { claimDeviceFor, hasLocalData, hasStoredSession, storedAccount } from "@/lib/device-data";
 import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
-import { useUnsavedReviewCount } from "@/lib/use-device-data";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
-import { SignedIn } from "@/screens/signed-in";
+import { SignedInApp } from "@/signed-in-app";
 
 type State =
   | { kind: "checking" }
@@ -111,7 +111,13 @@ export default function App({ initialFailure = null }: AppProps) {
   }
 
   return (
-    <main className="grid min-h-dvh content-center px-4 py-12">
+    <main
+      className={cn(
+        "grid min-h-dvh px-4",
+        // The account card sits in the middle; signed-in screens start at the top.
+        state.kind === "signedIn" ? "content-start pb-8" : "content-center py-12",
+      )}
+    >
       {state.kind === "checking" && <Checking />}
       {state.kind === "offline" && (
         <Offline reason={state.reason} onTryAgain={() => void start()} />
@@ -125,8 +131,8 @@ export default function App({ initialFailure = null }: AppProps) {
         />
       )}
       {state.kind === "signedIn" && (
-        <SignedInScreen
-          email={state.user.email}
+        <SignedInApp
+          user={state.user}
           onInstall={install}
           onSignOut={() => {
             void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
@@ -135,9 +141,4 @@ export default function App({ initialFailure = null }: AppProps) {
       )}
     </main>
   );
-}
-
-/** The signed-in screen with the device's unsaved reviews (ACC-11). */
-function SignedInScreen(props: Omit<ComponentProps<typeof SignedIn>, "unsavedReviews">) {
-  return <SignedIn {...props} unsavedReviews={useUnsavedReviewCount()} />;
 }

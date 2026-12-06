@@ -57,10 +57,17 @@ test("ACC-5: an error at Google comes back to sign-in with a note", async ({ pag
   await expect(page.getByRole("status")).toHaveText(messages.signIn.failed);
 });
 
-test("ACC-6: a signed-in device shows the account's email address", async ({ page }) => {
+test("ACC-6: a signed-in device shows the start screen, and its Account button the email address", async ({
+  page,
+}) => {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
+  const account = page.getByRole("button", { name: messages.nav.account });
+  await expect(account).toBeVisible();
+  await expectAccessible(page);
+
+  await account.click();
   await expect(page.getByText(messages.signedIn.signedInAs)).toBeVisible();
   await expect(page.getByText(process.env.E2E_EMAIL ?? "")).toBeVisible();
   await expect(page.getByRole("button", { name: messages.signedIn.signOut })).toBeVisible();

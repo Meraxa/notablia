@@ -102,7 +102,7 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 - **Icons** come from Lucide (`lucide-react`). An icon without visible text has an accessible name.
 - **Nothing loads from a third-party origin:** no font or icon CDN. That keeps the app working offline and keeps visitors' addresses away from other companies.
 - **Mobile first.** Phones get a bottom tab bar with three or four destinations; wide screens get a narrow side rail instead. Sessions run full-screen without either.
-- **Until there are three destinations** (M4), there is no tab bar: the start screen's header holds the wordmark and an **Account** button, and the other screens have a **Back** button in their header.
+- **Until there are three destinations** (M4), there is no tab bar: the start screen's header holds the wordmark and an **Account** button, and the other screens have a **Back** button in their header. Each screen opened from another adds an entry to the browser's history, so the browser's and the phone's back button do what **Back** does.
 - **Reading width:** learning content is at most about 65 characters wide.
 
 ### The Google sign-in button
@@ -146,17 +146,23 @@ A component joins it in the pull request that adds it.
 
 | Component | Use for | Not for | Since |
 | --- | --- | --- | --- |
-| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest, `google` only inside `GoogleSignInButton`; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
-| `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label` | Longer text | UI foundations |
+| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest, `icon` for an icon without text (with an `aria-label`), such as Back and Account, `google` only inside `GoogleSignInButton`; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
+| `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label`; `aria-invalid` gives it the `danger` border | Longer text | UI foundations |
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
-| `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading | Other headings | UI foundations |
-| `AccountCard` (`account-card.tsx`) | The frame of the account screens (checking, sign-in, signed-in): the same header (wordmark and tagline), footer (invite note) and body height on each, so moving between them changes only the body. The Install button (APP-2) appears at the end of the body. `tests/account-layout.spec.ts` checks that nothing else moves. | Other screens (use `Card`) | M2 |
+| `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading: large on the account card, `sm` in the start screen's header | Other headings | UI foundations |
+| `AccountCard` (`account-card.tsx`) | The frame of the screens before the device has an account's data (checking, sign-in, offline): the same header (wordmark and tagline), footer (invite note) and body height on each, so moving between them changes only the body. The Install button (APP-2) appears at the end of the body. `tests/account-layout.spec.ts` checks that nothing else moves. | Signed-in screens (use `Screen`) | M2 |
 | `Card` (`card.tsx`) | Grouping a screen's content on the surface color; `centered` for short screens such as sign-in | Dialogs, list rows | M2 |
 | `Text` (`text.tsx`) | A paragraph of UI text: `muted` for secondary text, `sm` for fine print, `semibold` for a value to notice. Long words such as email addresses wrap. | Headings, learning content | M2 |
-| `Notice` (`notice.tsx`) | A short note about something that just happened, such as a cancelled sign-in; screen readers announce it | Errors in a form field, decisions (use `AlertDialog`) | M2 |
+| `Notice` (`notice.tsx`) | A short note about something that just happened or about the current state, such as a cancelled sign-in, being offline or a source the user already has; screen readers announce it | Errors in a form field (use `TextField`), decisions (use `AlertDialog`) | M2 |
 | `SignOutWarning` (`sign-out-warning.tsx`) | Asking before a sign-out that would lose unsaved reviews (ACC-11), built from `AlertDialog` | Other confirmations | M2 |
 | `GoogleSignInButton` (`google-sign-in-button.tsx`) | The sign-in screen's one action, Continue with Google, in Google's look (see [The Google sign-in button](#the-google-sign-in-button)) | Any other action | M2 |
+| `Screen` (`screen.tsx`) | The frame of a signed-in screen: a header with the wordmark and the **Account** button on the start screen, or **Back** and the screen's name elsewhere, and the content in a column `max-w-md` wide | The account card's screens, sessions (full-screen, M3) | M3 |
+| `Heading` (`heading.tsx`) | Headings: `screen` for a screen's name, `section` for a section such as "Your sources", `title` for a source's title in the content serif | The app's name (`Wordmark`), learning content | M3 |
+| `Stat` (`stat.tsx`) | A number to notice with what it counts, such as "12 to review" | Numbers inside a sentence | M3 |
+| `List`, `ListRow` (`list.tsx`) | Rows divided by lines, each with a name and a muted detail at the end, such as the start screen's sources | Rows you act on (they will get their own component) | M3 |
+| `TextField` (`text-field.tsx`) | A labelled field with an optional hint above it and an error below it, which screen readers announce, such as the feed address | Fields without a visible label | M3 |
+| `ExternalLink` (`external-link.tsx`) | A link to another website, such as a source's homepage: it opens in a new tab and says so to screen readers | Moving between the app's screens, actions (use `Button`) | M3 |
 
 ## Rules
 

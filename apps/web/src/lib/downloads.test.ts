@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, type ItemRow, type SourceRow } from "./db";
 import { clearAccountData } from "./device-data";
-import { downloadSources, keepStorage, PAGE_SIZE, type SourcesApi } from "./downloads";
+import { downloadSources, keepStorage, oneAtATime, PAGE_SIZE, type SourcesApi } from "./downloads";
 
 function source(feedId: string, versionId: string, itemCount: number): SourceRow {
   return {
@@ -118,5 +118,42 @@ describe("DEV-8: keeping the storage", () => {
     await keepStorage({ persisted: async () => false, persist });
     expect(persist).toHaveBeenCalledOnce();
     await expect(keepStorage(undefined)).resolves.toBeUndefined();
+  });
+});
+
+describe("DEV-5: one download at a time", () => {
+  it("runs once more after the current run when called meanwhile, and shares that run", async () => {
+    const finish: Array<() => void> = [];
+    let runs = 0;
+    const sync = oneAtATime(
+      () =>
+        new Promise<number>((resolve) => {
+          runs++;
+          finish.push(() => resolve(runs));
+        }),
+    );
+    const first = sync();
+    const second = sync();
+    const third = sync();
+    expect(runs).toBe(1);
+    expect(second).toBe(third);
+    finish[0]?.();
+    expect(await first).toBe(1);
+    await vi.waitFor(() => expect(runs).toBe(2));
+    finish[1]?.();
+    expect(await second).toBe(2);
+  });
+
+  it("runs again after a failed run", async () => {
+    let calls = 0;
+    const sync = oneAtATime(async () => {
+      calls++;
+      if (calls === 1) throw new Error("offline");
+      return 1;
+    });
+    const failing = sync();
+    const next = sync();
+    await expect(failing).rejects.toThrow("offline");
+    expect(await next).toBe(1);
   });
 });

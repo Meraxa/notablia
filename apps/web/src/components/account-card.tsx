@@ -6,11 +6,11 @@ import { Wordmark } from "@/components/wordmark";
 import { messages } from "@/messages/en";
 
 /**
- * The frame of the account screens: checking, sign-in and signed-in. The
- * header (wordmark and tagline) and the footer (the invite note) are the same
- * on each, and the body between them has a fixed height with its content at
- * the top. Moving between the screens, or a note appearing, changes only the
- * body's content: nothing else on the card moves.
+ * The frame of the screens before the app has an account's data: checking,
+ * sign-in and offline. The header (wordmark and tagline) and the footer (the
+ * invite note) are the same on each, and the body between them has a fixed
+ * height with its content at the top. Moving between the screens, or a note
+ * appearing, changes only the body's content: nothing else on the card moves.
  *
  * `onInstall` shows the Install button at the end of the body (APP-2). The
  * browser offers installation a moment after loading, so the button appears

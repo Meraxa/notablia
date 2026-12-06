@@ -19,6 +19,7 @@ vi.mock("./lib/reachability", () => ({ checkBackend: vi.fn() }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn().mockResolvedValue(0) }));
 
 const you = { id: "u1", name: "You", email: "you@gmail.com" };
+const accountButton = () => screen.getByRole("button", { name: messages.nav.account });
 const signedIn = { kind: "signedIn" as const, user: you };
 const signedOut = { kind: "signedOut" as const };
 
@@ -63,9 +64,11 @@ describe("App", () => {
     expect((await screen.findByRole("status")).textContent).toBe(messages.signIn.cancelled);
   });
 
-  it("shows the signed-in account's email address (ACC-6)", async () => {
+  it("shows the start screen, whose Account button shows the email address (ACC-6)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
+    expect(await screen.findByText(messages.start.empty)).toBeDefined();
+    fireEvent.click(accountButton());
     expect(await screen.findByText("you@gmail.com")).toBeDefined();
     expect(screen.getByRole("button", { name: messages.signedIn.signOut })).toBeDefined();
   });
@@ -96,13 +99,13 @@ describe("App", () => {
     await screen.findByText(messages.offline.offline);
 
     await act(async () => window.dispatchEvent(new Event("online")));
-    expect(await screen.findByText("you@gmail.com")).toBeDefined();
+    expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
   });
 
   it("claims the device and downloads once the session is confirmed (ACC-8, DEV-5)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    await screen.findByText("you@gmail.com");
+    await screen.findByRole("button", { name: messages.nav.account });
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
     expect(JSON.parse(localStorage.getItem("notablia.account") ?? "null")).toEqual(you);
   });
@@ -113,26 +116,26 @@ describe("starting from the device's data", () => {
     await deviceWithData();
     vi.mocked(checkBackend).mockReturnValue(new Promise(() => {}));
     render(<App />);
-    expect(await screen.findByText("you@gmail.com")).toBeDefined();
+    expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
   });
 
   it("stays when the check can't reach the backend (DEV-10)", async () => {
     await deviceWithData();
     vi.mocked(checkBackend).mockResolvedValue("offline");
     render(<App />);
-    await screen.findByText("you@gmail.com");
+    await screen.findByRole("button", { name: messages.nav.account });
     await act(async () => {});
     expect(checkSession).not.toHaveBeenCalled();
-    expect(screen.getByText("you@gmail.com")).toBeDefined();
+    expect(accountButton()).toBeDefined();
   });
 
   it("stays when the backend can't say whether the session is valid (DEV-10)", async () => {
     await deviceWithData();
     vi.mocked(checkSession).mockResolvedValue({ kind: "unknown" });
     render(<App />);
-    await screen.findByText("you@gmail.com");
+    await screen.findByRole("button", { name: messages.nav.account });
     await vi.waitFor(() => expect(checkSession).toHaveBeenCalled());
-    expect(screen.getByText("you@gmail.com")).toBeDefined();
+    expect(accountButton()).toBeDefined();
   });
 
   it("shows the sign-in screen when the backend no longer accepts the session (DEV-10)", async () => {
@@ -149,7 +152,7 @@ describe("starting from the device's data", () => {
     vi.mocked(checkBackend).mockResolvedValueOnce("offline").mockResolvedValue(null);
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    await screen.findByText("you@gmail.com");
+    await screen.findByRole("button", { name: messages.nav.account });
     expect(syncSources).not.toHaveBeenCalled();
     await act(async () => window.dispatchEvent(new Event("online")));
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());

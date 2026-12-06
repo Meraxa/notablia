@@ -148,12 +148,31 @@ export async function downloadSources(
   return arrived;
 }
 
-let running: Promise<number> | undefined;
-
-/** Starts a download unless one is running: at start, back online and after adding a source (DEV-5). */
-export function syncSources(): Promise<number> {
-  running ??= downloadSources().finally(() => {
-    running = undefined;
-  });
-  return running;
+/**
+ * Runs `run` one at a time. A call while it runs starts one more run once it
+ * is done, so that run sees what changed meanwhile, such as a source that
+ * was just added; calls during that wait share it.
+ */
+export function oneAtATime(run: () => Promise<number>): () => Promise<number> {
+  let running: Promise<number> | undefined;
+  let waiting: Promise<number> | undefined;
+  const start = (): Promise<number> => {
+    if (!running) {
+      running = run().finally(() => {
+        running = undefined;
+      });
+      return running;
+    }
+    waiting ??= running
+      .catch(() => 0)
+      .then(() => {
+        waiting = undefined;
+        return start();
+      });
+    return waiting;
+  };
+  return start;
 }
+
+/** Downloads what is missing: at start, back online and after adding a source (DEV-5). */
+export const syncSources = oneAtATime(() => downloadSources());

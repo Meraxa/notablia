@@ -4,11 +4,12 @@ import { listSessions, sessionId, signIn } from "./client";
 
 const PENDING = "notablia.pending-sign-out";
 
-/** Signs the page in through the backend client and opens the signed-in page. */
+/** Signs the page in through the backend client and opens the Account screen. */
 async function openSignedIn(page: Page) {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
+  await page.getByRole("button", { name: messages.nav.account }).click();
   await expect(page.getByText(messages.signedIn.signedInAs)).toBeVisible();
 }
 

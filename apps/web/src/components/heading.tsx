@@ -1,0 +1,28 @@
+import { cva, type VariantProps } from "class-variance-authority";
+import type { ReactNode } from "react";
+
+const headingVariants = cva("text-foreground leading-tight wrap-anywhere", {
+  variants: {
+    variant: {
+      // A screen's name in its header, such as "Add a source".
+      screen: "text-lg font-semibold",
+      // A section of a screen, such as "Your sources".
+      section: "text-base font-semibold",
+      // A source's or a feed's title, in the content serif.
+      title: "font-content text-xl font-semibold",
+    },
+  },
+  defaultVariants: { variant: "section" },
+});
+
+type HeadingProps = VariantProps<typeof headingVariants> & {
+  /** The outline level, independent of the look. */
+  level?: 1 | 2 | 3;
+  children: ReactNode;
+};
+
+/** A heading: `screen` for a screen's name, `section` for a section, `title` for a source's title. */
+export function Heading({ level = 2, variant, children }: HeadingProps) {
+  const Tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
+  return <Tag className={headingVariants({ variant })}>{children}</Tag>;
+}

@@ -1,0 +1,65 @@
+// What the start screen shows (SCH-8), and when the next review comes, as the
+// start and done screens say it (SCH-8, SCH-13).
+import { dayStart, learningDay } from "./days.ts";
+import type { ReviewEvent } from "./events.ts";
+import { type Interval, interval } from "./intervals.ts";
+import { introducedToday, type NewItem, newItemsForToday } from "./new-items.ts";
+import type { Card } from "./scheduler.ts";
+import { dueCount, nextDueAt } from "./session.ts";
+
+const DAY = 24 * 60 * 60_000;
+
+export interface Today {
+  /** Rated cards due now. */
+  due: number;
+  /** New items left for today (SCH-7). */
+  newToday: number;
+  /** With nothing left today: when there is something to learn again; undefined without anything. */
+  nextAt?: Date;
+}
+
+/** The learning day `days` after `day`, both as YYYY-MM-DD. */
+function addDays(day: string, days: number): string {
+  return new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+}
+
+/**
+ * The start screen's counts (SCH-8). `newItems` are the items not rated yet,
+ * `events` the review log. With nothing left today, `nextAt` is the earliest
+ * due card, or the next learning day's start when new items are left.
+ */
+export function today(input: {
+  cards: readonly Card[];
+  newItems: readonly NewItem[];
+  events: readonly ReviewEvent[];
+  now: Date;
+  timeZone: string;
+}): Today {
+  const { cards, newItems, events, now, timeZone } = input;
+  const due = dueCount(cards, now, timeZone);
+  const newToday = newItemsForToday(newItems, introducedToday(events, now, timeZone)).length;
+  if (due + newToday > 0) return { due, newToday };
+  const candidates = [nextDueAt(cards, timeZone)];
+  if (newItems.length > 0)
+    candidates.push(dayStart(addDays(learningDay(now, timeZone), 1), timeZone));
+  const nextAt = candidates
+    .filter((at): at is Date => at !== undefined)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  return nextAt ? { due, newToday, nextAt } : { due, newToday };
+}
+
+/** When the next review comes, in the words of SCH-13: later today, tomorrow, or in some days. */
+export type NextReview =
+  | { when: "today"; in: Interval }
+  | { when: "tomorrow" }
+  | { when: "later"; days: number };
+
+/** Counts in learning days (SCH-4): a card due at 5:00 tomorrow is "tomorrow", even 22 hours away. */
+export function nextReview(at: Date, now: Date, timeZone: string): NextReview {
+  const days = Math.round(
+    (Date.parse(learningDay(at, timeZone)) - Date.parse(learningDay(now, timeZone))) / DAY,
+  );
+  if (days <= 0) return { when: "today", in: interval(at.getTime() - now.getTime()) };
+  if (days === 1) return { when: "tomorrow" };
+  return { when: "later", days };
+}
