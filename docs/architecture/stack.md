@@ -89,7 +89,7 @@ A CDK stack in the same account and region adds them:
 - **Two deployment paths.** Amplify deploys from git, and the CDK stack from GitHub Actions. Changes that span both need care with ordering.
 - **No backend per pull request.** Pull requests share their branch's database. Branch databases stay after a merge and are deleted separately. The Basic plan allows 10 per account.
 - **Some settings live outside files.** The git connection, environment settings, variables, secrets, the domain and access control are set by CLI commands. A setup script in the repository records them.
-- **No HTTP headers for a static site.** The Content Security Policy goes into a `<meta>` tag. How the CDN caches the service worker still needs checking.
+- **No HTTP headers for a static site.** The Content Security Policy goes into a `<meta>` tag ([App shell](./app-shell.md), APP-9). How the CDN caches the service worker still needs checking.
 
 ## Not chosen
 

@@ -24,9 +24,11 @@ const BLOCKED_V4: Array<[string, number]> = [
 ];
 
 const BLOCKED_V6: Array<[string, number]> = [
-  ["::", 128],
-  ["::1", 128],
-  // IPv4-mapped and -translated addresses are checked as their IPv4 address.
+  // Unspecified, loopback and the deprecated IPv4-compatible addresses (::a.b.c.d).
+  ["::", 96],
+  // IPv4-translated addresses (::ffff:0:a.b.c.d). IPv4-mapped (::ffff:a.b.c.d)
+  // and NAT64 (64:ff9b::a.b.c.d) addresses are checked as their IPv4 address.
+  ["::ffff:0:0:0", 96],
   ["64:ff9b:1::", 48],
   ["100::", 64],
   ["2001::", 23],
