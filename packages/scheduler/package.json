@@ -1,0 +1,23 @@
+{
+  "name": "@notablia/scheduler",
+  "private": true,
+  "version": "0.0.0",
+  "description": "When memorize items come back, and in what order a session shows them (docs/architecture/scheduling.md). No AWS code, no browser APIs.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ts-fsrs": "6.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
