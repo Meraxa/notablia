@@ -1,11 +1,33 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
 const m = messages.session;
+
+// Lets a test make reading the device's data fail.
+const failing = vi.hoisted(() => ({ open: false, start: false }));
+vi.mock("./lib/session", async (original) => {
+  const actual = await original<typeof import("./lib/session")>();
+  return {
+    ...actual,
+    openSession: (...args: Parameters<typeof actual.openSession>) =>
+      failing.open ? Promise.reject(new Error("unreadable")) : actual.openSession(...args),
+  };
+});
+vi.mock("./lib/start", async (original) => {
+  const actual = await original<typeof import("./lib/start")>();
+  return {
+    ...actual,
+    // Only the session's call, which passes its time zone; the start screen's own data still reads.
+    readStart: (...args: Parameters<typeof actual.readStart>) =>
+      failing.start && args[1] !== undefined
+        ? Promise.reject(new Error("unreadable"))
+        : actual.readStart(...args),
+  };
+});
 
 async function addSource(items: number) {
   await deviceDb().sources.put({
@@ -57,7 +79,14 @@ async function leave(button: HTMLElement) {
   });
 }
 
+/** Focus moves in an effect just after the new screen appears. */
+async function focused(element: Element) {
+  await waitFor(() => expect(document.activeElement).toBe(element));
+}
+
 beforeEach(async () => {
+  failing.open = false;
+  failing.start = false;
   await clearAccountData();
   history.replaceState(null, "");
 });
@@ -70,7 +99,7 @@ describe("a session", () => {
     expect(screen.getByText("How notablia works")).toBeDefined();
     expect(screen.getByText(m.left(2))).toBeDefined();
     expect(screen.queryByText("Body")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: m.showAnswer }));
+    await focused(screen.getByRole("button", { name: m.showAnswer }));
 
     key(" ");
     expect(screen.getByText("0", { selector: "strong" })).toBeDefined();
@@ -80,7 +109,7 @@ describe("a session", () => {
     expect(screen.getByRole("button", { name: "Again 1 min" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hard 6 min" })).toBeDefined();
     const good = screen.getByRole("button", { name: "Good 10 min" });
-    expect(document.activeElement).toBe(good);
+    await focused(good);
   });
 
   it("rates with the keys 1 to 4, and a card rated Good comes back in the same session", async () => {
@@ -94,7 +123,7 @@ describe("a session", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Term 0" })).toBeDefined();
     expect(screen.getByText(m.left(1))).toBeDefined();
     expect(await deviceDb().reviews.count()).toBe(1);
-    expect(document.activeElement).toBe(show);
+    await focused(show);
   });
 
   it("ends with the done screen: how many cards were rated and when the next review is (SCH-13)", async () => {
@@ -108,7 +137,7 @@ describe("a session", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Easy/ }));
 
     const title = await screen.findByRole("heading", { level: 1, name: messages.done.title });
-    expect(document.activeElement).toBe(title);
+    await focused(title);
     expect(screen.getByText(messages.done.rated(2))).toBeDefined();
     expect(screen.getByText(/^Next review in \d+ days\.$/)).toBeDefined();
 
@@ -137,5 +166,37 @@ describe("a session", () => {
     const end = screen.getByRole("button", { name: m.endSession });
     fireEvent.keyDown(end, { key: " " });
     expect(screen.queryByRole("button", { name: /^Good/ })).toBeNull();
+  });
+
+  it("ignores a held key, which would otherwise turn the card over and rate it", async () => {
+    await addSource(1);
+    renderApp();
+    await learn();
+    fireEvent.keyDown(window, { key: " ", repeat: true });
+    expect(screen.queryByRole("button", { name: /^Good/ })).toBeNull();
+    key(" ");
+    fireEvent.keyDown(window, { key: "3", repeat: true });
+    expect(await deviceDb().reviews.count()).toBe(0);
+  });
+
+  it("says so when the cards can't be read, with Back to the start screen", async () => {
+    await addSource(1);
+    failing.open = true;
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.start.learn }));
+    expect(await screen.findByText(m.failed)).toBeDefined();
+    await leave(screen.getByRole("button", { name: messages.nav.back }));
+    expect(screen.getByRole("button", { name: messages.start.learn })).toBeDefined();
+  });
+
+  it("doesn't show a stored card again when what follows can't be read", async () => {
+    await addSource(1);
+    renderApp();
+    await learn();
+    key(" ");
+    failing.start = true;
+    key("4");
+    expect(await screen.findByText(m.failed)).toBeDefined();
+    expect(await deviceDb().reviews.count()).toBe(1);
   });
 });

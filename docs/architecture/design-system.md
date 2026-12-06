@@ -162,9 +162,9 @@ A component joins it in the pull request that adds it.
 | `Stat` (`stat.tsx`) | A number to notice with what it counts, such as "12 to review" | Numbers inside a sentence | M3 |
 | `List`, `ListRow` (`list.tsx`) | Rows divided by lines, each with a name and a muted detail at the end, such as the start screen's sources | Rows you act on (they will get their own component) | M3 |
 | `TextField` (`text-field.tsx`) | A labelled field with an optional hint above it and an error below it, which screen readers announce, such as the feed address | Fields without a visible label | M3 |
-| `ExternalLink` (`external-link.tsx`) | A link to another website, such as a source's homepage: it opens in a new tab and says so to screen readers | Moving between the app's screens, actions (use `Button`) | M3 |
+| `ExternalLink` (`external-link.tsx`) | A link to another website, such as a source's homepage: it opens in a new tab and says so to screen readers. `inline` drops the icon and the minimum size for a link inside a sentence, which only `Markdown` uses (the DS-13 exception) | Moving between the app's screens, actions (use `Button`) | M3 |
 | `Markdown` (`markdown.tsx`) | Learning content written in Markdown, such as a concept's explanation, in the content serif: the subset of FEED-8, everything else as plain text, never as HTML. Its links sit inside sentences (the DS-13 exception) | UI text (use `Text`) | M3 |
-| `FlipCard` (`flip-card.tsx`) | A card to recall: the source, the term and, once turned over, the explanation and **Open in source**. It fills the height it is given | Content that isn't recalled | M3 |
+| `FlipCard` (`flip-card.tsx`) | A card to recall, built on `Card`: the source, the term and, once turned over, the explanation and **Open in source**. It fills the height it is given | Content that isn't recalled | M3 |
 | `RatingButtons` (`rating-buttons.tsx`) | Again, Hard, Good and Easy, each with when the card comes back (SCH-1, SCH-2) | Other choices | M3 |
 
 ## Rules

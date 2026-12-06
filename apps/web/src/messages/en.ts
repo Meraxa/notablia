@@ -93,7 +93,7 @@ export const en = {
     back: "Back",
   },
   session: {
-    loading: "Getting your cards…",
+    failed: "notablia couldn't open your cards. Please try again.",
     endSession: "End session",
     left: (count: number) => `${count} left`,
     showAnswer: "Show answer",

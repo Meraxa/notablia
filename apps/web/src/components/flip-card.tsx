@@ -1,3 +1,4 @@
+import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
@@ -24,22 +25,21 @@ type FlipCardProps = {
 export function FlipCard({ source, term, body, url, revealed }: FlipCardProps) {
   const href = url ? httpsHref(url) : null;
   return (
-    <div
-      aria-live="polite"
-      className="flex flex-1 flex-col gap-3 rounded-lg border border-line bg-surface px-5 py-6 shadow-sm"
-    >
-      <Text tone="muted" size="sm">
-        {source}
-      </Text>
-      <Heading level={1} variant="display">
-        {term}
-      </Heading>
-      {revealed && (
-        <div className="grid gap-3 border-t border-line pt-3">
-          <Markdown>{body}</Markdown>
-          {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
-        </div>
-      )}
-    </div>
+    <Card className="flex-1 content-start gap-3 px-5 py-6">
+      <div aria-live="polite" className="grid gap-3">
+        <Text tone="muted" size="sm">
+          {source}
+        </Text>
+        <Heading level={1} variant="display">
+          {term}
+        </Heading>
+        {revealed && (
+          <div className="grid gap-3 border-t border-line pt-3">
+            <Markdown>{body}</Markdown>
+            {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

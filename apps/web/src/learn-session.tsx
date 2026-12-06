@@ -4,6 +4,7 @@ import { type Learning, openSession, rateShown, type Shown, showNext } from "@/l
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { Done } from "@/screens/done";
 import { Session } from "@/screens/session";
+import { SessionFailed } from "@/screens/session-failed";
 
 type State =
   | { kind: "loading" }
@@ -17,7 +18,10 @@ type State =
       revealed: boolean;
       rating: boolean;
     }
-  | { kind: "done"; rated: number; next: NextReview | null };
+  | { kind: "done"; rated: number; next: NextReview | null }
+  | { kind: "failed" };
+
+const FAILED: State = { kind: "failed" };
 
 /** The card to show next, or the done screen's data (SCH-10 to SCH-13). */
 async function advance(learning: Learning, step: number): Promise<State> {
@@ -51,31 +55,38 @@ export function LearnSession({ onLeave }: { onLeave: () => void }) {
     let current = true;
     void (async () => {
       const learning = await openSession(await createScheduler(), new Date(), deviceTimeZone());
-      const first = await advance(learning, 0);
-      if (current) setState(first);
-    })();
+      return advance(learning, 0);
+    })()
+      .catch(() => FAILED)
+      .then((first) => {
+        if (current) setState(first);
+      });
     return () => {
       current = false;
     };
   }, []);
 
   if (state.kind === "loading") return null;
+  if (state.kind === "failed") return <SessionFailed onBack={onLeave} />;
   if (state.kind === "done") return <Done rated={state.rated} next={state.next} onBack={onLeave} />;
 
   const showing = state;
   async function rate(rating: Rating) {
     if (showing.rating) return;
     setState({ ...showing, rating: true });
+    let learning: Learning;
     try {
-      const learning = await rateShown(showing.learning, showing.shown, rating, {
+      learning = await rateShown(showing.learning, showing.shown, rating, {
         shownAt: showing.shownAt,
         ratedAt: new Date(),
       });
-      setState(await advance(learning, showing.step + 1));
     } catch {
       // Not stored: the card stays, to be rated again.
       setState({ ...showing, rating: false });
+      return;
     }
+    // Stored: the card must not come back for a second rating.
+    setState(await advance(learning, showing.step + 1).catch(() => FAILED));
   }
 
   const { item } = showing.shown;

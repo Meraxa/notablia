@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
@@ -59,6 +59,11 @@ function downloadsOnSubscribe() {
 }
 
 let online: ReturnType<typeof vi.spyOn>;
+
+/** Focus moves in an effect just after the new screen appears. */
+async function focused(element: Element) {
+  await waitFor(() => expect(document.activeElement).toBe(element));
+}
 
 beforeEach(async () => {
   await clearAccountData();
@@ -229,15 +234,11 @@ describe("the Account screen", () => {
     const account = await screen.findByRole("button", { name: messages.nav.account });
     expect(document.activeElement).toBe(document.body);
     fireEvent.click(account);
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 1, name: messages.nav.account }),
-    );
+    await focused(screen.getByRole("heading", { level: 1, name: messages.nav.account }));
     await act(async () => {
       fireEvent.click(button(messages.nav.back));
       await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
     });
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 1, name: messages.app.name }),
-    );
+    await focused(screen.getByRole("heading", { level: 1, name: messages.app.name }));
   });
 });

@@ -65,6 +65,12 @@ export function Session({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // A held key repeats: it would otherwise turn the card over and then
+      // click Good, which has focus by then, when it is let go.
+      if (event.repeat) {
+        if (event.key === " " || RATING_KEYS[event.key]) event.preventDefault();
+        return;
+      }
       if (event.key === " " && !revealed) {
         // Space on another control, such as End session, does what it does there.
         const target = event.target instanceof Element ? event.target : null;

@@ -2,7 +2,7 @@ import type { Definition, Nodes, PhrasingContent, Root, RootContent } from "mdas
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString as plainText } from "mdast-util-to-string";
 import type { ReactNode } from "react";
-import { messages } from "@/messages/en";
+import { ExternalLink } from "@/components/external-link";
 
 // A body's Markdown, as React elements (FEED-8 to FEED-10). The body is
 // parsed into a syntax tree, and only the nodes FEED-8 lists become elements;
@@ -38,16 +38,9 @@ function definitions(root: Root): Definitions {
 function link(href: string | null, children: ReactNode, key: number): ReactNode {
   if (!href) return <span key={key}>{children}</span>;
   return (
-    <a
-      key={key}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-accent-2 underline underline-offset-2 hover:no-underline"
-    >
+    <ExternalLink key={key} href={href} inline>
       {children}
-      <span className="sr-only">{messages.nav.opensInNewTab}</span>
-    </a>
+    </ExternalLink>
   );
 }
 
