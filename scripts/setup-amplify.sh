@@ -58,6 +58,11 @@ setup_backend() {
   else
     echo "exists"
   fi
+  # A deploy from git reads migrations from this folder, relative to the
+  # repository root; the default, migrations/, doesn't exist in this monorepo.
+  # The CLI has no flag for it, so the API sets it.
+  (cd infra && AWS_PROFILE="$PROFILE" AWS_REGION="$REGION" \
+    node scripts/migrations-directory.ts "$APP" apps/web/migrations)
 }
 
 setup_auth() {
@@ -140,6 +145,8 @@ setup_sources() {
     echo "Deploy the NotabliaSources stack first: cd infra && AWS_PROFILE=$PROFILE pnpm exec cdk deploy NotabliaSources" >&2
     exit 1
   fi
+  # The output ends in a slash; the app adds paths such as /preview itself.
+  url="${url%/}"
   echo "$url"
   amp var set VITE_SOURCES_URL "$url" --app "$APP" -e production -e preview
   echo "Takes effect with each environment's next deployment."

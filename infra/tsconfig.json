@@ -7,5 +7,5 @@
     "erasableSyntaxOnly": true,
     "noEmit": true
   },
-  "include": ["bin", "lib", "functions", "test"]
+  "include": ["bin", "lib", "functions", "scripts", "test"]
 }
