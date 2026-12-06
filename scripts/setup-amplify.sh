@@ -4,7 +4,8 @@
 # first, so running the script again is safe.
 #
 # Usage: scripts/setup-amplify.sh [step...]
-#   steps: app git backend auth access-control domain   (default: all, in that order)
+#   steps: app git backend auth access-control domain sources   (default: all, in that order)
+#   sources needs the NotabliaSources stack deployed from infra/ first.
 #   AUTH_ENVS="preview" scripts/setup-amplify.sh auth  stores the auth config on preview only
 #   The auth config takes effect with the next deployment: store it before
 #   merging the pull request that needs it.
@@ -127,8 +128,25 @@ setup_domain() {
   fi
 }
 
+setup_sources() {
+  step "VITE_SOURCES_URL from the NotabliaSources stack, on production and preview"
+  # The function URL is the stack's output (infra/lib/sources-stack.ts). Vite
+  # inlines it at build time, so it takes effect with the next deployment.
+  local url
+  url=$(aws cloudformation describe-stacks --profile "$PROFILE" --region "$REGION" \
+    --stack-name NotabliaSources \
+    --query "Stacks[0].Outputs[?OutputKey=='SourcesUrl'].OutputValue" --output text)
+  if [ -z "$url" ] || [ "$url" = "None" ]; then
+    echo "Deploy the NotabliaSources stack first: cd infra && AWS_PROFILE=$PROFILE pnpm exec cdk deploy NotabliaSources" >&2
+    exit 1
+  fi
+  echo "$url"
+  amp var set VITE_SOURCES_URL "$url" --app "$APP" -e production -e preview
+  echo "Takes effect with each environment's next deployment."
+}
+
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(app git backend auth access-control domain)
+[ ${#steps[@]} -eq 0 ] && steps=(app git backend auth access-control domain sources)
 for s in "${steps[@]}"; do
   case "$s" in
     app) setup_app ;;
@@ -137,6 +155,7 @@ for s in "${steps[@]}"; do
     auth) setup_auth ;;
     access-control) setup_access_control ;;
     domain) setup_domain ;;
+    sources) setup_sources ;;
     *) echo "unknown step: $s" >&2; exit 2 ;;
   esac
 done

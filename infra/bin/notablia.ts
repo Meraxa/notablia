@@ -1,5 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { GitHubAccessStack } from "../lib/github-access-stack.ts";
+import { SourcesStack } from "../lib/sources-stack.ts";
 
 const app = new App();
 
@@ -15,4 +16,23 @@ new GitHubAccessStack(app, "NotabliaGitHubAccess", {
   subjectPrefix: "repo:Meraxa@60232880/notablia@1467863961",
   amplifyApp: "notablia",
   description: "notablia: GitHub Actions access to AWS through OpenID Connect",
+});
+
+new SourcesStack(app, "NotabliaSources", {
+  env,
+  amplifyApp: "notablia",
+  environments: ["production", "preview"],
+  // Every backend branch of the app has a host <branch>--notablia on
+  // backend.amplify.app: prod--notablia for production, pr-<n>-<id>--notablia
+  // for previews (`aws amplifygen3 branch get`).
+  backends: ["https://*--notablia.backend.amplify.app"],
+  // The production site, its Amplify host, and the preview environment's and
+  // each deployment's hosts (<name>--notablia.amplify.app). The local app
+  // calls the local server, not this function.
+  origins: [
+    "https://notablia.dev",
+    "https://notablia.amplify.app",
+    "https://*--notablia.amplify.app",
+  ],
+  description: "notablia: the source function, which previews a feed when a user adds a source",
 });

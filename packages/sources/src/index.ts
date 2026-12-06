@@ -22,7 +22,7 @@ export {
   type StoredItem,
   type VersionToStore,
 } from "./preview.ts";
-export { backendMatcher, type Caller, type TokenVerifier, tokenVerifier } from "./token.ts";
+export { type Caller, originMatcher, type TokenVerifier, tokenVerifier } from "./token.ts";
 export {
   type FetchPolicy,
   isLocalHost,

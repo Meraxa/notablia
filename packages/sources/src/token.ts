@@ -11,13 +11,18 @@ export interface Caller {
 }
 
 /**
- * The backends the function serves, as URL patterns: an exact origin such as
- * `https://abc.example.com`, or one with a `*` for one host label, such as
- * `https://*.backend.example.com` for the preview branches.
+ * Matches origins against patterns: an exact origin such as
+ * `https://abc.example.com`, or one with a `*` for part of one host label,
+ * such as `https://*--app.example.com`. The `*` stands for letters, digits
+ * and single hyphens, never `--` or a dot, so `https://*--app.example.com`
+ * doesn't match `https://x--evil--app.example.com`. Used for the backends
+ * the function serves (SRC-1) and the app origins it answers (CORS).
  */
-export function backendMatcher(patterns: readonly string[]): (origin: string) => boolean {
+export function originMatcher(patterns: readonly string[]): (origin: string) => boolean {
   const expressions = patterns.map((pattern) => {
-    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[a-z0-9-]+");
+    const escaped = pattern
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, "[a-z0-9]+(?:-[a-z0-9]+)*");
     return new RegExp(`^${escaped}$`);
   });
   return (origin) => expressions.some((expression) => expression.test(origin));
