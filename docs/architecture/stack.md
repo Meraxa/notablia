@@ -70,7 +70,7 @@ Amplify Gen 3 has no functions, scheduled jobs or file storage.
 A CDK stack in the same account and region adds them:
 
 - Lambda functions (Node.js 24) check subscribed feeds on an EventBridge schedule and accept CLI uploads and CI notifications. They are thin adapters around the domain packages and call the Data API as `service_role` with requests signed by their IAM role (SigV4), so no key is stored. The first is the source function, which fetches and checks a feed when a user adds a source ([Sources](./sources.md)).
-- An S3 bucket stores feed snapshots, audio and images. It is connected to the app as an Amplify integration.
+- An S3 bucket stores the media files of items, each once under its SHA-256 ([Media](./media.md)). The app reaches it only through short-lived addresses from the source function.
 - An IAM role lets GitHub Actions deploy through OIDC, so CI holds no long-lived keys.
 - An AWS Budgets alarm watches the cost.
 

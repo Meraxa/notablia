@@ -86,7 +86,7 @@ M4 replaces the end of a session with a time box and mixes in the other policies
 
 | ID | Rule |
 | --- | --- |
-| SCH-15 | Each rating is a review event: its own ID (UUIDv7), the skill, the item's revision, the rating, when the card was shown and when it was rated. |
+| SCH-15 | Each rating is a review event: its own ID (UUIDv7), the skill, the item's revision, the rating, when the card was shown and when it was rated, and the device's offset from UTC (DEV-13). |
 | SCH-16 | A card's state can be rebuilt by replaying its skill's review events in order, with the same settings. The stored card state is a cache of that replay. |
 
 **Why SCH-16:** the review log is the truth.

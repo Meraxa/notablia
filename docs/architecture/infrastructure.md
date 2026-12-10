@@ -19,7 +19,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | --- | --- | --- |
 | Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `apps/web/migrations/*.sql`, applied by every deploy |
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, the migrations folder, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
-| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the AWS Budgets alarm; later more Lambda functions, EventBridge schedules and the S3 bucket | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
+| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the media bucket, the AWS Budgets alarm; later more Lambda functions and EventBridge schedules | The AWS CDK app in `infra/` (CloudFormation underneath), deployed by the owner with `cdk deploy` |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. A stored auth config takes effect with the environment's next deployment, so it is stored before the merge that needs it (see [Environments](../development/environments.md)). Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
 
@@ -40,7 +40,7 @@ The repository uses GitHub's immutable subjects, so the prefix holds the owner a
 A renamed or transferred repository therefore keeps its access, and a new repository with the old name gets none.
 The prefix is set in `infra/bin/notablia.ts` and can be looked up with `gh api repos/Meraxa/notablia/actions/oidc/customization/sub`.
 
-Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The CDK stack creates the S3 bucket, and the setup script connects it.
+Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The media bucket from the CDK stack is not connected: the app reaches it only through presigned addresses from the source function ([Media](./media.md)).
 
 ## Amplify Gen 3 model
 
@@ -70,7 +70,7 @@ Account (plan: Basic $0 / Pro $20 / Pro Plus $45)
 ## What Amplify Gen 3 doesn't provide
 
 - **Functions and scheduled jobs:** provided by the CDK stack.
-- **File storage:** an S3 bucket from the CDK stack, connected as an integration.
+- **File storage:** the media bucket from the CDK stack ([Media](./media.md)).
 - **Realtime and WebSockets:** devices poll for changes.
 - **HTTP headers for a static site:** the Content Security Policy goes into a `<meta>` tag ([App shell](./app-shell.md), APP-9).
 - **Email beyond sign-in:** none is needed yet.

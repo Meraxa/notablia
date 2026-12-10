@@ -6,7 +6,9 @@
 * [App shell](./app-shell.md) - How the web app installs, opens without a connection, updates itself, and limits what its page may load.
 * [Design system](./design-system.md) - notablia's look and the rules that keep the UI consistent - themes, tokens, type, components, accessibility, and the checks that enforce them.
 * [Infrastructure](./infrastructure.md) - How notablia's infrastructure is managed: Amplify Gen 3 config and CLI settings, plus a CDK stack.
-* [Feed format](./feed-format.md) - The learn.json format a source publishes, how notablia checks it, how item revisions are computed, and the sample feed.
+* [Item kinds](./item-kinds.md) - How an item is made of shared fields and the content of its kind, how each kind is defined once for the whole of notablia, and what adding a kind takes.
+* [Media](./media.md) - How items carry images and sounds - the media object in a feed, how notablia copies each file into its own storage, and how the app keeps them for learning offline.
+* [Feed format](./feed-format.md) - The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
 * [Sources](./sources.md) - How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription, and the errors a user can see.
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 * [Scheduling](./scheduling.md) - How FSRS schedules memorize items, what a rating does, when a learning day starts, and how a session is put together.

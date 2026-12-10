@@ -33,7 +33,7 @@ Pages is free for a public repository, and the tim-gross website already runs th
 | DOCS-4 | Relative links to `.md` files and to directories lead to the published page, anchors included. A link or image to a page, file or anchor that doesn't exist fails the build. |
 | DOCS-5 | A page with `x-notablia-planned: M<n>` shows a notice above its content saying that it describes a feature that arrives with milestone M\<n\>, with a link to [Milestones](../milestones.md). Its sidebar entry carries a "Planned" badge. |
 | DOCS-6 | A page with `status: draft` shows a "Draft" badge next to its title. |
-| DOCS-7 | Files in `docs/prototypes/` are served unchanged at `/prototypes/`, files in `docs/sample/` (the [sample feed](./feed-format.md#the-sample-feed)) unchanged at `/sample/`, and files in every `images/` folder unchanged at their path, such as `docs/guide/getting-started/images/sign-in.png` at `/guide/getting-started/images/sign-in.png`. They are not part of the sidebar; guide pages link to prototypes and show images. |
+| DOCS-7 | Files in `docs/prototypes/` are served unchanged at `/prototypes/`, files in `docs/sample/` (the [sample feed](./feed-format.md#the-sample-feed)) unchanged at `/sample/`, files in `docs/schema/` (the [published feed schema](./feed-format.md#the-published-schema)) unchanged at `/schema/`, and files in every `images/` folder unchanged at their path, such as `docs/guide/getting-started/images/sign-in.png` at `/guide/getting-started/images/sign-in.png`. They are not part of the sidebar; guide pages link to prototypes and show images. |
 | DOCS-8 | Mermaid code blocks are shown as diagrams. |
 | DOCS-9 | Every page links to its source file on GitHub. |
 

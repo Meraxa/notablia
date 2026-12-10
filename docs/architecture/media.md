@@ -1,0 +1,121 @@
+---
+type: Explanation
+title: Media
+description: How items carry images and sounds - the media object in a feed, how notablia copies each file into its own storage, and how the app keeps them for learning offline.
+status: draft
+tags: [architecture, media, images, audio, s3, offline]
+---
+
+# Media
+
+Items can carry images and sounds: a podcast clip with its quote (M4), the pronunciation of a word (M8), a picture or diagram with any item (M9).
+This page describes how a file gets from a source onto the device, for every kind at once.
+Which kind has which media fields is decided with that kind ([Item kinds](./item-kinds.md)).
+
+```mermaid
+flowchart LR
+    host["Source host"] -->|"copied once, checked by hash"| store["notablia's media storage (S3)"]
+    store -->|"short-lived address"| app["App: files kept on the device"]
+    app --> card["Card: image or sound from the device"]
+```
+
+## The media object
+
+A media field holds a media object:
+
+```json
+{
+  "clip": {
+    "src": "media/deep-work-ep12.mp3",
+    "sha256": "9f2c41…"
+  }
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `src` | yes | Where notablia fetches the file: an `https` address, or a path relative to the feed's address. |
+| `sha256` | yes | The SHA-256 of the file's bytes, as 64 lowercase hex digits. |
+| `alt` | for images | What the image shows, for people who can't see it. Plain text, at most 1,000 characters. |
+
+The kind decides whether a field holds an image or a sound, so the object names no type.
+
+## Rules
+
+### In the feed
+
+| ID | Rule |
+| --- | --- |
+| MEDIA-1 | Media belong to an item through the media fields of its kind. A media field holds one media object. |
+| MEDIA-2 | `src` is an `https` address or a relative path, resolved against the feed's address as a link in a web page would be. It may not lead elsewhere than `https` (SRC-2). |
+| MEDIA-3 | An image is AVIF, WebP, PNG or JPEG, at most 2 MB. A sound is MP3, AAC (M4A) or Opus (in Ogg or WebM), at most 5 MB. notablia recognizes the type from the file's content, not from its name or the server's headers. |
+| MEDIA-4 | A feed's media together are at most 200 MB, each distinct file counted once. A feed above it is refused as too big (SRC-17). |
+| MEDIA-5 | A media object's `sha256` and an image's `alt` are part of the item's revision; `src` is not. Moving a file keeps the revision, and changing it makes a new one ([Revisions](./feed-format.md#revisions)). |
+
+**Why `sha256`:** the hash names the file.
+A changed file at the same address can't change an item behind the user's back, a moved file isn't a change, and a file used by many items or feeds is stored once.
+
+### Copying into notablia
+
+| ID | Rule |
+| --- | --- |
+| MEDIA-6 | After the backend stores a version, it copies the media files of the items it can learn that it doesn't have yet into notablia's media storage, in the background and several at once. Previewing and adding a source don't wait for it. |
+| MEDIA-7 | A file is fetched under the feed rules (SRC-2, SRC-3), within 30 seconds, and stored only once its hash, type and size are checked (MEDIA-3). A file that can't be fetched or fails a check is recorded as failed for that version, with the reason, and the items that use it can't be learned in that version. The next read of the feed tries it again. |
+| MEDIA-8 | A stored file is kept while an item revision the backend keeps uses it (DATA-7), and deleted after that. |
+
+**Why in the background:** a vocabulary feed can carry thousands of sounds.
+Copying them while the user waits for a preview would make adding a source as slow as the slowest file.
+Each item waits for its own media on the device instead (MEDIA-10).
+
+**Why a failed file doesn't refuse the version:** files are copied after the version is stored.
+Authors catch broken media earlier, in their build: the source tooling checks every file's hash, type and size before it publishes ([Vision](../vision.md#content-sources)).
+
+### On the device
+
+| ID | Rule |
+| --- | --- |
+| MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for short-lived addresses of the files its accepted versions use. The function gives addresses only for files of versions the user accepts. |
+| MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. An item whose media aren't on the device yet is left out of sessions until they are. |
+| MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
+| MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
+
+**Why copy at all:** loading files from each source's host would need a page policy that allows any host, and the session token sits in the page (APP-9).
+Files would also break when a host goes away, wouldn't work offline, and would let every host see when someone learns.
+
+## Who prepares media
+
+notablia never converts, resizes or cuts media.
+The source's build prepares every file: it converts photos, cuts the clip from a podcast episode, generates the sound of a word.
+This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
+
+Hosted sources (M11) receive their media through notablia's MCP server, into the same storage and under the same checks.
+
+## Storage
+
+- An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked.
+- The backend records each file and the item revisions that use it ([Data model](./data-model.md#media-and-item_revision_media)).
+- Short-lived addresses (MEDIA-9) are presigned `GET` addresses, valid for 15 minutes. The app fetches them, so the bucket's address is one the page may connect to (APP-9).
+- On the device, files are kept as blobs in the local database's `media` table ([Device data](./device-data.md)).
+
+## How the rules are checked
+
+- Unit tests in `packages/feed` check media objects, relative and absolute `src`, `alt` for images and the revision with media (MEDIA-1, MEDIA-2, MEDIA-5).
+- Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that addresses are given only for accepted versions (MEDIA-9).
+- End-to-end tests against the local stack check that a stored file is deleted once nothing uses it (MEDIA-8).
+- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12).
+
+## Trade-offs
+
+- **Storage costs grow with media.** Each distinct file is stored once, and MEDIA-4 bounds a feed, but a user who previews many feeds with media leaves files behind for a day (DATA-7).
+- **Items with media arrive later than the rest.** On a slow connection, a new source's media-free items are learnable first.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| Loading media from the source's host | The page would have to load from any host, files would break and change behind the user's back, and the host would see when someone learns. |
+| Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
+| notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
+| SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M9. |
+| A public CDN in front of the bucket | Files of private and hosted sources (M11) must stay private. A CDN with signed addresses can come later if downloads are slow. |
+| Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |
