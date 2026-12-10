@@ -1,4 +1,4 @@
-import type { Card, ReviewEvent } from "@notablia/scheduler";
+import type { Card, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
 
 // The local database (docs/architecture/device-data.md, "The local database").
@@ -61,6 +61,7 @@ export type DeviceDb = Dexie & {
   // Keyed by [feedId, itemId].
   items: Table<ItemRow, [string, string]>;
   reviews: EntityTable<ReviewEvent, "id">;
+  resurfaceEvents: EntityTable<ResurfaceEvent, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
 };
@@ -99,6 +100,8 @@ function open(): DeviceDb {
     });
   // Version 3: the settings the user changed (SET-2).
   db.version(3).stores({ settings: "name" });
+  // Version 4: the feedback on quotes (RES-6).
+  db.version(4).stores({ resurfaceEvents: "id, skillId, givenAt" });
   return db;
 }
 
@@ -128,4 +131,9 @@ export function utcOffset(at: Date): number {
 /** A skill's ID: one `recall` skill per concept (docs/architecture/scheduling.md). */
 export function recallSkill(feedId: string, itemId: string): string {
   return `${feedId}/${itemId}/recall`;
+}
+
+/** A quote's one skill, `resurface` (docs/architecture/scheduling.md). */
+export function resurfaceSkill(feedId: string, itemId: string): string {
+  return `${feedId}/${itemId}/resurface`;
 }

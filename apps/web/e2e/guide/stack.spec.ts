@@ -76,22 +76,22 @@ test("first source and session", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
-  await expect(page.getByRole("heading", { name: messages.start.empty })).toBeVisible();
+  await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
   await shoot(page, "start-empty", { area: "content" });
 
   await page.getByRole("button", { name: messages.nav.account }).click();
   await expect(page.getByRole("button", { name: messages.signedIn.signOut })).toBeVisible();
   await shoot(page, "account", { area: "content" });
-  await page.getByRole("button", { name: messages.nav.back }).click();
+  await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await page.getByRole("button", { name: messages.start.addSample }).click();
+  await page.getByRole("button", { name: messages.today.addSample }).click();
   await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: messages.start.learn })).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
   await shoot(page, "start", { area: "content" });
 
-  await page.getByRole("button", { name: messages.start.learn }).click();
+  await page.getByRole("button", { name: messages.today.learn }).click();
   await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeVisible();
   await shoot(page, "session", { area: "screen" });
   await page.getByRole("button", { name: messages.session.showAnswer }).click();
@@ -108,7 +108,7 @@ test("a source added by URL", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page, "E2E_DOWNLOAD")).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.start.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addByUrl }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(EXAMPLE_URL);
   await shoot(page, "add-source", { folder: "sources", area: "content" });
 

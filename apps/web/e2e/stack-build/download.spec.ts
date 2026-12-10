@@ -59,13 +59,11 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   page,
 }) => {
   await signInBuild(context, page, "E2E_DOWNLOAD");
-  await page.getByRole("button", { name: messages.start.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addByUrl }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(first.url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByText(title)).toBeVisible();
-
-  await page.getByRole("button", { name: messages.start.learn }).click();
+  await page.getByRole("button", { name: messages.today.learn }).click();
   await expect(page.getByText(messages.session.left(2))).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("3");
@@ -77,11 +75,12 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   await expect.poll(() => sourcesOnDevice(page)).toBe(2);
 
   // The session goes on with its own two cards, each rated Good twice.
-  expect(1 + (await learnAll(page))).toBe(4);
-  await expect(page.getByText(messages.done.rated(4))).toBeVisible();
+  expect(1 + (await learnAll(page)).cards).toBe(4);
+  await expect(page.getByText(messages.done.wentThrough(4))).toBeVisible();
 
   // The next session has the sample's items, within the day's limit (SCH-7).
-  await page.getByRole("button", { name: messages.done.backToStart }).click();
-  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
+  await page.getByRole("button", { name: messages.done.backToToday }).click();
   await expect(page.getByText(String(NEW_ITEMS_PER_DAY - 2), { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
 });

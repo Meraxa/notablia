@@ -1,5 +1,8 @@
 import type { Interval, NextReview } from "@notablia/scheduler";
 
+/** "1 card", "12 cards". */
+const cards = (count: number) => (count === 1 ? "1 card" : `${count} cards`);
+
 /** "1 item", "12 items". */
 const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 
@@ -28,6 +31,9 @@ export const en = {
     install: "Install",
   },
   nav: {
+    main: "Main",
+    today: "Today",
+    sources: "Sources",
     back: "Back",
     account: "Account",
     opensInNewTab: "(opens in a new tab)",
@@ -47,20 +53,49 @@ export const en = {
     signedInAs: "Signed in as",
     signOut: "Sign out",
   },
-  start: {
+  today: {
     empty: "Nothing to learn yet",
     emptyBody: "Add a source to get something to learn. The sample feed shows how notablia works.",
     addSample: "Add the sample feed",
     addByUrl: "Add a source by URL",
-    toLearn: "To learn",
+    toLearn: "To learn today",
     toReview: "to review",
     new: "new",
+    quotes: (count: number) => (count === 1 ? "quote" : "quotes"),
     learn: "Learn",
     nothingNow: "Nothing to learn right now.",
     nextReview,
+  },
+  sources: {
     yourSources: "Your sources",
+    empty: "You have no sources yet.",
     items,
     addSource: "Add a source",
+    addSample: "Add the sample feed",
+  },
+  settings: {
+    title: "Settings",
+    // SET-1: the settings, in the order the Account screen lists them.
+    "new-per-day": {
+      label: "New items per day",
+      hint: "New items you can start each day",
+      less: "Fewer new items per day",
+      more: "More new items per day",
+    },
+    "quotes-per-day": {
+      label: "Quotes per day",
+      hint: "Quotes that come back each day",
+      less: "Fewer quotes per day",
+      more: "More quotes per day",
+    },
+    "session-size": {
+      label: "Cards per session",
+      hint: "Cards before a session offers Keep going",
+      less: "Fewer cards per session",
+      more: "More cards per session",
+    },
+    offline:
+      "You're offline. Your changes are saved on this device and reach your account when you're back online.",
   },
   addSource: {
     title: "Add a source",
@@ -98,15 +133,26 @@ export const en = {
     left: (count: number) => `${count} left`,
     showAnswer: "Show answer",
     openInSource: "Open in source",
+    quote: "Quote",
+    // Read before the work's title, which the icon shows on screen.
+    workType: { book: "Book:", podcast: "Podcast:" },
+    yourNote: "Your note",
+    feedbackQuestion: "How often should this quote come back?",
+    // RES-6: the keys 1 to 3.
+    feedback: { less: "Less often", fine: "Fine", more: "More often" },
     // SCH-1: the FSRS grades 1 to 4.
     ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
     interval,
   },
   done: {
     title: "Done for today",
-    rated: (count: number) => (count === 1 ? "You rated 1 card." : `You rated ${count} cards.`),
+    sessionDone: "Session done",
+    wentThrough: (count: number) => `You went through ${cards(count)}.`,
+    waiting: (count: number) =>
+      count === 1 ? "1 more is waiting today." : `${count} more are waiting today.`,
     nextReview,
-    backToStart: "Back to start",
+    keepGoing: "Keep going",
+    backToToday: "Back to Today",
   },
   signOutWarning: {
     title: "Sign out?",

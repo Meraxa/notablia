@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleUserRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -14,13 +14,13 @@ import { messages } from "@/messages/en";
 
 type ScreenProps = { children: ReactNode } & (
   | {
-      /** The start screen: the wordmark and the Account button. */
-      onAccount: () => void;
+      /** The Today screen: the wordmark as its heading. */
+      wordmark: true;
     }
   | {
-      /** Every other screen: Back and the screen's name. */
+      /** The screen's name, after **Back** on a screen opened from a destination. */
       title: string;
-      onBack: () => void;
+      onBack?: () => void;
     }
 );
 
@@ -41,8 +41,9 @@ export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
 
 /**
  * The frame of a signed-in screen: its header and its content in a column
- * at most `max-w-md` wide. Until there are three destinations (M4), the
- * header is the only navigation (docs/architecture/design-system.md).
+ * at most `max-w-md` wide. The header has the wordmark on Today, the screen's
+ * name on the other destinations, and **Back** before it on a screen opened
+ * from one (docs/architecture/design-system.md).
  */
 export function Screen(props: ScreenProps) {
   const frame = useRef<HTMLDivElement>(null);
@@ -50,18 +51,15 @@ export function Screen(props: ScreenProps) {
   return (
     <div ref={frame} className="mx-auto grid w-full max-w-md content-start gap-4">
       <header className="flex min-h-14 items-center justify-between gap-2">
-        {"onAccount" in props ? (
-          <>
-            <Wordmark size="sm" />
-            <Button variant="icon" aria-label={messages.nav.account} onClick={props.onAccount}>
-              <CircleUserRound aria-hidden="true" className="size-6" />
-            </Button>
-          </>
+        {"wordmark" in props ? (
+          <Wordmark size="sm" />
         ) : (
           <>
-            <Button variant="icon" aria-label={messages.nav.back} onClick={props.onBack}>
-              <ArrowLeft aria-hidden="true" className="size-6" />
-            </Button>
+            {props.onBack && (
+              <Button variant="icon" aria-label={messages.nav.back} onClick={props.onBack}>
+                <ArrowLeft aria-hidden="true" className="size-6" />
+              </Button>
+            )}
             <div className="flex-1">
               <Heading level={1} variant="screen">
                 {props.title}
