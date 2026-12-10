@@ -1,5 +1,5 @@
 // DOCS-7: serves docs/prototypes/ unchanged at /prototypes/, docs/sample/ at
-// /sample/, and every images/ folder unchanged at its path.
+// /sample/, docs/schema/ at /schema/, and every images/ folder unchanged at its path.
 import { cpSync, createReadStream, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** The folders of docs/ that are served unchanged at their own path. */
-export const SERVED_FOLDERS = ["prototypes", "sample"] as const;
+export const SERVED_FOLDERS = ["prototypes", "sample", "schema"] as const;
 
 /** Copies a served folder into the built site at its name; does nothing when it doesn't exist. */
 export function copyServedFolder(source: string, outDir: string): void {

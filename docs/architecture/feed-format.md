@@ -84,7 +84,7 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
   "id": "principles/overlook",
   "kind": "quote",
   "policy": "resurface",
-  "text": "The art of being wise is the art of knowing what to overlook.",
+  "text": "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",
   "work": {
     "type": "book",
     "title": "The Principles of Psychology",

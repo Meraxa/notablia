@@ -1,7 +1,8 @@
-// Fills in the revision of every concept in a feed file, in place.
+// Fills in the revision of every item notablia learns in a feed file, in place.
 // pnpm --filter @notablia/feed revisions <file>
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isLearnable } from "./kinds/index.ts";
 import { revision } from "./revision.ts";
 
 const [arg] = process.argv.slice(2);
@@ -18,9 +19,15 @@ if (!Array.isArray(feed.items)) {
 }
 let changed = 0;
 for (const item of feed.items as Array<Record<string, unknown>>) {
-  if (item.kind !== "concept" || item.policy !== "memorize") continue;
-  if (typeof item.term !== "string" || typeof item.body !== "string") continue;
-  const next = await revision({ kind: item.kind, term: item.term, body: item.body });
+  if (typeof item.kind !== "string" || typeof item.policy !== "string") continue;
+  if (!isLearnable({ kind: item.kind, policy: item.policy })) continue;
+  let next: string;
+  try {
+    next = await revision(item as { kind: string });
+  } catch {
+    // A field the revision needs is missing; checking the feed names it.
+    continue;
+  }
   if (item.revision !== next) {
     item.revision = next;
     changed++;

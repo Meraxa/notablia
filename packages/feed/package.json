@@ -2,17 +2,17 @@
   "name": "@notablia/feed",
   "private": true,
   "version": "0.0.0",
-  "description": "The learn.json feed format: its JSON Schema, checks and item revisions (docs/architecture/feed-format.md).",
+  "description": "The learn.json feed format: its kinds, JSON Schema, checks and item revisions (docs/architecture/feed-format.md).",
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./schema/feed-1.schema.json": "./schema/feed-1.schema.json"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "revisions": "node src/revisions-cli.ts"
+    "revisions": "node src/revisions-cli.ts",
+    "schema": "node src/schema-cli.ts"
   },
   "dependencies": {
     "ajv": "8.20.0"

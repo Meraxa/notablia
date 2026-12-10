@@ -75,9 +75,9 @@
       "kind": "concept",
       "policy": "memorize",
       "term": "Session",
-      "body": "A short run through the cards that are due, plus a few new items. You can end it at any time; every rating you made is kept.",
+      "body": "A short round of cards, 20 unless you change it: the cards that are due, a few new items and today's quotes. **Keep going** starts another round. You can end a session at any time; every rating you made is kept.",
       "url": "https://docs.notablia.dev/guide/getting-started/your-first-session/",
-      "revision": "sha256:a1dde403a3a9f0992bfed98d4aa6cd91799511390a4319d8b11412067e0d24f8"
+      "revision": "sha256:c4dcc81f9b2e9bf7720f16a69d1fa7f8d6d05b8d30c35c4033445bb4f487c4af"
     },
     {
       "id": "source",
@@ -123,6 +123,48 @@
       "body": "How an item comes back:\n\n- **Memorize**: on a spaced-repetition schedule, until you know it\n- **Resurface**: now and then, to read again\n- **Reference**: never scheduled, only searchable\n- **Off**: not learning material",
       "url": "https://docs.notablia.dev/guide/content/learning-policies/",
       "revision": "sha256:f191734ca6d11812ff8af502e7e4a4b51755b537a83d226a4d1b8bca4eefda80"
+    },
+    {
+      "id": "quotes/james-overlook",
+      "kind": "quote",
+      "policy": "resurface",
+      "text": "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",
+      "work": {
+        "type": "book",
+        "title": "The Principles of Psychology",
+        "author": "William James"
+      },
+      "note": "Keeping notes is choosing: what you leave out matters as much as what you keep.",
+      "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
+      "revision": "sha256:81e4c6493a8c24341c6d6097e11b13885c07f393f5717bd9479009560ce7310a"
+    },
+    {
+      "id": "quotes/seneca-everywhere",
+      "kind": "quote",
+      "policy": "resurface",
+      "text": "Everywhere means nowhere. When a person spends all his time in foreign travel, he ends by having many acquaintances, but no friends.",
+      "work": {
+        "type": "book",
+        "title": "Moral Letters to Lucilius",
+        "author": "Seneca"
+      },
+      "note": "Letter 2, translated by Richard Mott Gummere. A few sources read well beat many skimmed.",
+      "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
+      "revision": "sha256:2645b8c02d34b3cb890e16181653233261bb9a4d3326638d82fb80478e84f614"
+    },
+    {
+      "id": "quotes/ebbinghaus-spacing",
+      "kind": "quote",
+      "policy": "resurface",
+      "text": "…*with any considerable number of repetitions* a suitable distribution of them over a space of time is decidedly more advantageous than the massing of them at a single time.",
+      "work": {
+        "type": "book",
+        "title": "Memory: A Contribution to Experimental Psychology",
+        "author": "Hermann Ebbinghaus"
+      },
+      "note": "Chapter 8, from 1885: the idea behind spaced repetition.",
+      "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
+      "revision": "sha256:818e083284c609480a0ff82359b7d1a2b518477c2966e76e5525943e38bb0551"
     }
   ]
 }

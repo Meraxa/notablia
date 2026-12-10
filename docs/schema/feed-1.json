@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.notablia.dev/schema/feed-1.json",
+  "title": "notablia feed, format 1",
+  "description": "A learn.json file: every learning item of one source. See https://docs.notablia.dev/architecture/feed-format/.",
+  "type": "object",
+  "required": ["format", "source", "items"],
+  "properties": {
+    "format": {
+      "description": "The format's major version.",
+      "const": 1
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "items": {
+      "description": "The items, in the order new items are learned.",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": true
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "https": {
+      "description": "An https address (FEED-7).",
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^https://\\S+$"
+    },
+    "source": {
+      "description": "The source the feed belongs to.",
+      "type": "object",
+      "required": ["title", "language"],
+      "properties": {
+        "title": {
+          "description": "The source's name, shown in the app.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "author": {
+          "description": "Who writes the source.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "homepage": {
+          "description": "Where people can read the source.",
+          "$ref": "#/$defs/https"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "language": {
+      "description": "The language of the items, a BCP 47 tag such as en or de-CH.",
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    },
+    "id": {
+      "description": "The item's stable ID, unique within the feed: 1 to 128 characters from a-z, 0-9, -, _, . and /, starting with a letter or digit (FEED-2).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._/-]{0,127}$"
+    },
+    "revision": {
+      "description": "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6).",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "item": {
+      "description": "Any item. An item of a kind or policy notablia doesn't learn yet needs only these fields (FEED-5).",
+      "type": "object",
+      "required": ["id", "kind", "policy", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "description": "What the item is: concept, quote.",
+          "type": "string",
+          "minLength": 1
+        },
+        "policy": {
+          "description": "When and why the item comes back, one its kind allows.",
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "concept"
+              },
+              "policy": {
+                "enum": ["memorize"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/concept"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "quote"
+              },
+              "policy": {
+                "enum": ["resurface"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/quote"
+          }
+        }
+      ]
+    },
+    "concept": {
+      "description": "A concept: a term and its explanation, such as a ## section of a notes page. It is learned with a flip card.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "term", "body", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "concept"
+        },
+        "policy": {
+          "description": "The item's policy: memorize.",
+          "enum": ["memorize"]
+        },
+        "term": {
+          "description": "The concept's name, the front of its flip card. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "description": "The explanation, the back of its flip card. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "quote": {
+      "description": "A quote from a book or a podcast. It isn't memorized: it resurfaces now and then, a few quotes a day.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "text", "work", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "quote"
+        },
+        "policy": {
+          "description": "The item's policy: resurface.",
+          "enum": ["resurface"]
+        },
+        "text": {
+          "description": "The quote. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "work": {
+          "description": "The book or podcast episode the quote comes from.",
+          "type": "object",
+          "required": ["type", "title"],
+          "properties": {
+            "type": {
+              "description": "Whether it is a book or a podcast.",
+              "enum": ["book", "podcast"]
+            },
+            "title": {
+              "description": "The book's title, or the podcast episode's title. Plain text.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "author": {
+              "description": "The book's author, or the podcast's name. Plain text.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false
+        },
+        "note": {
+          "description": "The author's own thought about the quote. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

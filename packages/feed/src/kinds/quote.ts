@@ -1,0 +1,86 @@
+// The quote: a quote from a book or a podcast, which resurfaces now and then.
+// docs/architecture/feed-format.md, "Quote"
+import { normalizeBody, normalizeTerm } from "../normalize.ts";
+import type { Kind } from "./kind.ts";
+
+export interface QuoteWork {
+  type: "book" | "podcast";
+  title: string;
+  author?: string;
+}
+
+export interface QuoteContent {
+  text: string;
+  work: QuoteWork;
+  note?: string;
+}
+
+export interface QuoteItem extends QuoteContent {
+  id: string;
+  kind: "quote";
+  policy: "resurface";
+  url?: string;
+  revision: string;
+}
+
+export const quote: Kind<{ kind: "quote" } & QuoteContent> = {
+  kind: "quote",
+  description:
+    "A quote from a book or a podcast. It isn't memorized: it resurfaces now and then, a few quotes a day.",
+  policies: ["resurface"],
+  fields: {
+    text: {
+      description: "The quote. Markdown.",
+      type: "string",
+      minLength: 1,
+      maxLength: 2000,
+    },
+    work: {
+      description: "The book or podcast episode the quote comes from.",
+      type: "object",
+      required: ["type", "title"],
+      properties: {
+        type: { description: "Whether it is a book or a podcast.", enum: ["book", "podcast"] },
+        title: {
+          description: "The book's title, or the podcast episode's title. Plain text.",
+          type: "string",
+          minLength: 1,
+          maxLength: 200,
+        },
+        author: {
+          description: "The book's author, or the podcast's name. Plain text.",
+          type: "string",
+          minLength: 1,
+          maxLength: 200,
+        },
+      },
+      patternProperties: { "^x-": true },
+      additionalProperties: false,
+    },
+    note: {
+      description: "The author's own thought about the quote. Markdown.",
+      type: "string",
+      minLength: 1,
+      maxLength: 2000,
+    },
+  },
+  required: ["text", "work"],
+  skills: ["resurface"],
+  revisionContent: (item) => [
+    item.kind,
+    normalizeBody(item.text),
+    normalizeTerm(item.work.type),
+    normalizeTerm(item.work.title),
+    normalizeTerm(item.work.author ?? ""),
+    normalizeBody(item.note ?? ""),
+  ],
+  content: ({ text, work, note }) => ({
+    text,
+    work: {
+      type: work.type,
+      title: work.title,
+      ...(work.author === undefined ? {} : { author: work.author }),
+    },
+    ...(note === undefined ? {} : { note }),
+  }),
+};
