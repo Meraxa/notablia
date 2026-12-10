@@ -29,7 +29,7 @@ async function advance(learning: Learning, step: number): Promise<State> {
   const shown = showNext(learning, now);
   if (!shown) {
     const { next } = await readStart(now, learning.timeZone);
-    return { kind: "done", rated: learning.session.rated, next };
+    return { kind: "done", rated: learning.session.shown, next };
   }
   return {
     kind: "showing",

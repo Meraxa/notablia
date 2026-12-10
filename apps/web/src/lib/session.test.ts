@@ -151,7 +151,7 @@ describe("SCH-15: rating keeps a review event and the card", () => {
     });
     const card = await deviceDb().cards.get(recallSkill("a", "i0"));
     expect(card?.dueAt).toEqual(minutes(ratedAt, 10));
-    expect(after.session.rated).toBe(1);
+    expect(after.session.shown).toBe(1);
   });
 });
 
@@ -167,7 +167,7 @@ describe("a whole first session", () => {
     // Good on a new card: 10 min, then to review. Each card comes back once.
     expect(terms.filter((term) => term === "First 0")).toHaveLength(2);
     expect(terms).toHaveLength(6);
-    expect(learning.session.rated).toBe(6);
+    expect(learning.session.shown).toBe(6);
     const cards = await deviceDb().cards.toArray();
     expect(cards.every((card) => card.scheduleStatus === "review")).toBe(true);
   });

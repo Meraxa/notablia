@@ -84,6 +84,9 @@ export async function openSession(
     scheduler,
     timeZone,
     session: startSession({
+      // Unlimited until the done screen offers Keep going and Settings the
+      // session size (SCH-9, SCH-18), both later in M4a.
+      size: Number.POSITIVE_INFINITY,
       cards,
       newItems: fresh.map((item) => item.skillId),
       now,
