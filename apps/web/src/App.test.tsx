@@ -6,6 +6,7 @@ import { deviceDb } from "./lib/db";
 import { clearAccountData, SESSION_STORAGE_KEY } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { checkBackend } from "./lib/reachability";
+import { syncSettingsNow } from "./lib/settings";
 import { messages } from "./messages/en";
 
 vi.mock("./lib/auth", () => ({
@@ -17,6 +18,7 @@ vi.mock("./lib/auth", () => ({
 
 vi.mock("./lib/reachability", () => ({ checkBackend: vi.fn() }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn().mockResolvedValue(0) }));
+vi.mock("./lib/settings", () => ({ syncSettingsNow: vi.fn().mockResolvedValue(undefined) }));
 
 const you = { id: "u1", name: "You", email: "you@gmail.com" };
 const accountButton = () => screen.getByRole("button", { name: messages.nav.account });
@@ -29,6 +31,7 @@ beforeEach(async () => {
   vi.mocked(checkBackend).mockReset().mockResolvedValue(null);
   vi.mocked(checkSession).mockReset();
   vi.mocked(syncSources).mockClear();
+  vi.mocked(syncSettingsNow).mockClear();
 });
 
 /** A device that was signed in and holds a source: it can start without the backend. */
@@ -102,11 +105,12 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
   });
 
-  it("claims the device and downloads once the session is confirmed (ACC-8, DEV-5)", async () => {
+  it("claims the device, downloads and syncs settings once the session is confirmed (ACC-8, DEV-5, SET-4, SET-5)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByRole("button", { name: messages.nav.account });
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
+    expect(syncSettingsNow).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("notablia.account") ?? "null")).toEqual(you);
   });
 });
@@ -147,15 +151,17 @@ describe("starting from the device's data", () => {
     ).toBeDefined();
   });
 
-  it("checks again and downloads when the browser is back online (DEV-5)", async () => {
+  it("checks again, downloads and syncs settings when the browser is back online (DEV-5, SET-4, SET-5)", async () => {
     await deviceWithData();
     vi.mocked(checkBackend).mockResolvedValueOnce("offline").mockResolvedValue(null);
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByRole("button", { name: messages.nav.account });
     expect(syncSources).not.toHaveBeenCalled();
+    expect(syncSettingsNow).not.toHaveBeenCalled();
     await act(async () => window.dispatchEvent(new Event("online")));
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
+    expect(syncSettingsNow).toHaveBeenCalled();
   });
 
   it("checks the backend first without local data, and shows the offline page (DEV-11, APP-5)", async () => {

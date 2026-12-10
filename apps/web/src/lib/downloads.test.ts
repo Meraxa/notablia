@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, type ItemRow, type SourceRow } from "./db";
 import { clearAccountData } from "./device-data";
-import { downloadSources, keepStorage, oneAtATime, PAGE_SIZE, type SourcesApi } from "./downloads";
+import { downloadSources, keepStorage, PAGE_SIZE, type SourcesApi } from "./downloads";
+import { oneAtATime } from "./one-at-a-time";
 
 function source(feedId: string, versionId: string, itemCount: number): SourceRow {
   return {

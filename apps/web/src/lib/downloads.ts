@@ -1,5 +1,6 @@
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
+import { oneAtATime } from "./one-at-a-time";
 
 // Getting items onto the device (DEV-5 to DEV-8).
 // docs/architecture/device-data.md, "Getting items onto the device".
@@ -152,32 +153,6 @@ export async function downloadSources(
   }
   if (arrived > 0) await keep();
   return arrived;
-}
-
-/**
- * Runs `run` one at a time. A call while it runs starts one more run once it
- * is done, so that run sees what changed meanwhile, such as a source that
- * was just added; calls during that wait share it.
- */
-export function oneAtATime(run: () => Promise<number>): () => Promise<number> {
-  let running: Promise<number> | undefined;
-  let waiting: Promise<number> | undefined;
-  const start = (): Promise<number> => {
-    if (!running) {
-      running = run().finally(() => {
-        running = undefined;
-      });
-      return running;
-    }
-    waiting ??= running
-      .catch(() => 0)
-      .then(() => {
-        waiting = undefined;
-        return start();
-      });
-    return waiting;
-  };
-  return start;
 }
 
 /** Downloads what is missing: at start, back online and after adding a source (DEV-5). */
