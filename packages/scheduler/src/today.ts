@@ -3,7 +3,7 @@
 import { dayStart, learningDay } from "./days.ts";
 import type { ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
-import { introducedToday, type NewItem, newItemsForToday } from "./new-items.ts";
+import { introducedToday, NEW_ITEMS_PER_DAY, type NewItem, newItemsForToday } from "./new-items.ts";
 import type { Card } from "./scheduler.ts";
 import { dueCount, nextDueAt } from "./session.ts";
 
@@ -14,6 +14,8 @@ export interface Today {
   due: number;
   /** New items left for today (SCH-7). */
   newToday: number;
+  /** Today's quotes left (RES-7). */
+  quotes: number;
   /** With nothing left today: when there is something to learn again; undefined without anything. */
   nextAt?: Date;
 }
@@ -25,8 +27,10 @@ function addDays(day: string, days: number): string {
 
 /**
  * The start screen's counts (SCH-8). `newItems` are the items not rated yet,
- * `events` the review log. With nothing left today, `nextAt` is the earliest
- * due card, or the next learning day's start when new items are left.
+ * `events` the review log, `quotesLeft` today's quotes left (RES-7) of the
+ * user's `quoteCount` quotes. With nothing left today, `nextAt` is the
+ * earliest due card, or the next learning day's start when new items or
+ * quotes will come then.
  */
 export function today(input: {
   cards: readonly Card[];
@@ -34,18 +38,27 @@ export function today(input: {
   events: readonly ReviewEvent[];
   now: Date;
   timeZone: string;
+  /** New items per day (SCH-7). */
+  newPerDay?: number;
+  quotesLeft?: number;
+  quoteCount?: number;
 }): Today {
   const { cards, newItems, events, now, timeZone } = input;
+  const { newPerDay = NEW_ITEMS_PER_DAY, quotesLeft: quotes = 0, quoteCount = 0 } = input;
   const due = dueCount(cards, now, timeZone);
-  const newToday = newItemsForToday(newItems, introducedToday(events, now, timeZone)).length;
-  if (due + newToday > 0) return { due, newToday };
+  const newToday = newItemsForToday(
+    newItems,
+    introducedToday(events, now, timeZone),
+    newPerDay,
+  ).length;
+  if (due + newToday + quotes > 0) return { due, newToday, quotes };
   const candidates = [nextDueAt(cards, timeZone)];
-  if (newItems.length > 0)
+  if ((newItems.length > 0 && newPerDay > 0) || quoteCount > 0)
     candidates.push(dayStart(addDays(learningDay(now, timeZone), 1), timeZone));
   const nextAt = candidates
     .filter((at): at is Date => at !== undefined)
     .sort((a, b) => a.getTime() - b.getTime())[0];
-  return nextAt ? { due, newToday, nextAt } : { due, newToday };
+  return nextAt ? { due, newToday, quotes, nextAt } : { due, newToday, quotes };
 }
 
 /** When the next review comes, in the words of SCH-13: later today, tomorrow, or in some days. */

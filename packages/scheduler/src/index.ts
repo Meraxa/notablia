@@ -1,4 +1,4 @@
-// @notablia/scheduler: when memorize items come back (docs/architecture/scheduling.md).
+// @notablia/scheduler: when memorize items and quotes come back (docs/architecture/scheduling.md).
 export { availableAt, DAY_START_HOUR, dayStart, isDue, learningDay } from "./days.ts";
 export { type ReviewEvent, rateAndRecord, replay, uuidv7 } from "./events.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
@@ -9,6 +9,22 @@ export {
   newItemsForToday,
   orderNewItems,
 } from "./new-items.ts";
+export {
+  type Candidate,
+  candidates,
+  drawOrder,
+  type Feedback,
+  feedbackFactor,
+  MAX_FACTOR,
+  MIN_FACTOR,
+  NEVER_SEEN_DAYS,
+  QUIET_DAYS,
+  QUOTES_PER_DAY,
+  quotesForToday,
+  type ResurfaceEvent,
+  recordFeedback,
+  type TodaysQuotes,
+} from "./resurface.ts";
 export {
   type Card,
   createScheduler,
@@ -24,10 +40,14 @@ export {
   cardsLeft,
   dueCount,
   LEARN_AHEAD_MS,
+  leftToday,
   nextCard,
   nextDueAt,
   type Pick,
+  reachedSize,
+  recordQuote,
   recordRating,
+  SESSION_SIZE,
   type Session,
   startSession,
 } from "./session.ts";
