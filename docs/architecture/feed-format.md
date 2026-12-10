@@ -18,8 +18,8 @@ The backend's source function, the app and, later, the Astro integration, the `l
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns one kind so far, the **concept**, with the policy **memorize**.
-Later milestones add kinds, policies and media fields to format 1 without changing what is already there (KIND-6): M4 quotes, resurfacing and reference items, M8 vocabulary, M9 lists, comparisons, commands and images.
+Format 1 learns two kinds so far: the **concept**, with the policy **memorize**, and the **quote**, with the policy **resurface**.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M8 vocabulary, M9 lists, comparisons, commands, images and podcast clips.
 
 ```json
 {
@@ -74,6 +74,39 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
 
 Policies: `memorize`.
+
+### Quote
+
+A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./scheduling.md#resurfacing)).
+
+```json
+{
+  "id": "principles/overlook",
+  "kind": "quote",
+  "policy": "resurface",
+  "text": "The art of being wise is the art of knowing what to overlook.",
+  "work": {
+    "type": "book",
+    "title": "The Principles of Psychology",
+    "author": "William James"
+  },
+  "note": "Deciding what *not* to keep is half of note-taking.",
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `text` | yes | The quote. Markdown, at most 2,000 characters. |
+| `work.type` | yes | `book` or `podcast` |
+| `work.title` | yes | The book's title, or the podcast episode's title. Plain text, at most 200 characters. |
+| `work.author` | no | The book's author, or the podcast's name. Plain text, at most 200 characters. |
+| `note` | no | The author's own thought about the quote. Markdown, at most 2,000 characters. |
+
+Policies: `resurface`.
+Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string.
+
+M9 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
 
 ## Rules
 
@@ -148,7 +181,7 @@ An agent that writes items, whether in a git repository with a skill or through 
 
 ## The sample feed
 
-The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts.
+The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts, and adds a few book quotes about learning and memory from works in the public domain, so a new user meets quotes too.
 
 - It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
 - It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.

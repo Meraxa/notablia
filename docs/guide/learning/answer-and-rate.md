@@ -9,6 +9,7 @@ tags: [guide, learning]
 # Answer exercises and rate yourself
 
 In a session, notablia shows one exercise at a time.
+Quotes are not rated: you tell notablia whether you want them more or less often (see [Resurfacing quotes](../content/resurfacing-quotes.md)).
 This page describes how to answer each kind, and what your rating does.
 [Your first session](../getting-started/your-first-session.md) walks you through a whole session.
 

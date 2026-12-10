@@ -1,14 +1,55 @@
 ---
 type: How-to
 title: The Today screen
-description: "What the start screen shows: due, new and resurfacing items, and how to start a session."
+description: "What notablia shows when you open it: cards to review, new items and quotes, and how to start a session."
 status: draft
 tags: [guide, learning]
-x-notablia-planned: M4
+x-notablia-planned: M4a
 ---
 
 # The Today screen
 
-What the start screen shows: due, new and resurfacing items, and how to start a session.
+**Today** is where notablia opens.
+It shows what is waiting for you today, and starts a session with one button.
 
-This page is planned for milestone M4 and is written when that milestone starts. See [Milestones](../../milestones.md).
+## What Today shows
+
+Today counts what is left to learn today:
+
+| Count | Means |
+| --- | --- |
+| **12 to review** | Cards you learned before that are due again today |
+| **10 new** | New items you can still start today, up to your daily limit |
+| **3 quotes** | Today's quotes that you haven't seen yet. It appears once you have quotes. |
+
+See it in the [prototype of the Today screen](../../prototypes/M4a/today.html).
+
+The counts go down as you learn.
+New items are limited by **New items per day** and quotes by **Quotes per day**, both in [Settings](../account/settings.md).
+
+## Start learning
+
+Select **Learn**.
+notablia starts a session of up to 20 cards that mixes all three: see [Run a session](./run-a-session.md).
+
+## When nothing is left
+
+When you're through everything for today, Today says "Nothing to learn right now." and when your next review is due, such as "Next review tomorrow.".
+There is no **Learn** button then: come back later.
+
+## Before your first source
+
+Without a source, Today says "Nothing to learn yet" and offers **Add the sample feed** and **Add a source by URL** (see [Add your first source](../getting-started/add-your-first-source.md)).
+
+## Find your way around
+
+The tab bar at the bottom of the screen has three destinations:
+
+- **Today:** this screen.
+- **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)).
+- **Account:** the account you're signed in with, **Sign out**, and your [Settings](../account/settings.md).
+
+On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
+Sessions fill the whole screen, without either.
+
+Today works offline: everything it counts is on your device.

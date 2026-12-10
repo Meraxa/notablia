@@ -14,8 +14,8 @@ You add a source by its address, and notablia keeps its items on your device.
 
 ## Add a source
 
-1. On the start screen, select **Add a source**.
-   On the empty start screen, the button is called **Add a source by URL**.
+1. On the **Sources** tab, select **Add a source**.
+   Before your first source, **Today** offers the same as **Add a source by URL**.
 2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
 
    ![The Add a source screen: the Feed address field with its hint and an address, and the Check button](./images/add-source.png)
@@ -28,8 +28,8 @@ You add a source by its address, and notablia keeps its items on your device.
 4. If it is the feed you want, select **Add**.
    Otherwise select **Back** and correct the address.
 
-You are back on the start screen, and the new source appears under **Your sources**.
-Its items join your sessions in the order the author wrote them, at most 10 new items a day over all your sources.
+You are back on **Sources**, and the new source appears in the list.
+Its items join your sessions in the order the author wrote them, at most 10 new items a day over all your sources, or as many as **New items per day** says in [Settings](../account/settings.md).
 
 Adding a source needs a connection.
 Without one, notablia says "You're offline. Adding a source needs a connection."

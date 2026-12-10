@@ -15,7 +15,7 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
 ## Add the sample feed
 
 1. Sign in, as described in [Create an account](./create-an-account.md).
-   The start screen says that you have nothing to learn yet:
+   **Today** says that you have nothing to learn yet:
 
    ![The empty start screen: Nothing to learn yet, with the buttons Add the sample feed and Add a source by URL](./images/start-empty.png)
 
@@ -26,8 +26,8 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
 
 3. Select **Add**.
 
-You are back on the start screen.
-It lists the sample feed under **Your sources**, and shows how many new items are waiting for you today:
+You are back on **Today**.
+It shows how many new items are waiting for you today, and the **Sources** tab lists the sample feed:
 
 ![The start screen: 0 to review, 10 new, the Learn button, and How notablia works with 13 items under Your sources](./images/start.png)
 
@@ -36,7 +36,7 @@ Once it is added, its items are on your device, and you can learn them offline.
 
 ## Add your own feed instead
 
-If you already publish a feed, select **Add a source by URL** on the empty start screen and enter its address.
+If you already publish a feed, select **Add a source by URL** on the empty Today screen and enter its address.
 [Add a source by URL](../sources/add-a-source.md) explains the steps and what each error means.
 To add the sample feed later, add it by its address, `https://docs.notablia.dev/sample/learn.json`.
 

@@ -59,7 +59,7 @@ User guide pages never mention rule IDs.
 
 The docs describe features before they exist, and the public site must say so.
 
-- A guide page for a feature that doesn't exist yet carries `x-notablia-planned: M<n>` in its frontmatter, naming its milestone.
+- A guide page for a feature that doesn't exist yet carries `x-notablia-planned: M<n>` in its frontmatter, naming its milestone. A milestone that turns out too big for one round is split into parts named with a letter, such as `M4a` and `M4b`, each a slice the owner can use.
 - The docs site shows such pages with a "Planned" notice.
 - The milestone's last pull request removes the key.
 - A page that explains notablia as a whole, such as [What notablia is](../guide/getting-started/what-is-notablia.md), is true once it describes the product's idea correctly. It loses its key with its milestone, even though features it mentions arrive later; the pages it links to carry their own keys.

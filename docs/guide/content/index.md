@@ -1,5 +1,6 @@
 # What you learn
 
+* [Resurfacing quotes](./resurfacing-quotes.md) - Book and podcast quotes come back a few at a time, at random; tell notablia which ones you want more or less often.
 * [Learning policies](./learning-policies.md) - Memorize, resurface and reference: what each policy means for when and how items come back.
 * [Notes and concepts](./notes-and-concepts.md) - Concepts from your notes are memorized with flip cards, typing the term and multiple choice.
 * [Lists and comparisons](./lists-and-comparisons.md) - Lists are practised by putting items in order, comparisons by matching statements to sides.

@@ -1,5 +1,5 @@
 # Your account
 
-* [Settings](./settings.md) - Session length, new items per day, base language and the other settings.
+* [Settings](./settings.md) - New items per day, quotes per day and cards per session, and how your settings reach all your devices.
 * [Export your data and delete your account](./export-and-delete.md) - Download everything notablia stores about you, or delete your account and all its data.
 * [Invite someone](./invite-someone.md) - Invite another person to your notablia instance.

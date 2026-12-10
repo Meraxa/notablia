@@ -32,11 +32,11 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 5. Google tells you that it shares your name, email address and profile picture with notablia.
    Select **Continue**.
 
-You are back in notablia, on the start screen.
+You are back in notablia, on the [Today screen](../learning/today-screen.md).
 As you have no sources yet, it offers to add one (see [Add your first source](./add-your-first-source.md)).
 
 Your account now exists.
-The **Account** button at the top right of the start screen opens the Account screen, which shows the email address you are signed in with:
+The **Account** tab opens the Account screen, which shows the email address you are signed in with and your [Settings](../account/settings.md):
 
 ![The Account screen: Back, Signed in as and the email address, and the Sign out button](./images/account.png)
 

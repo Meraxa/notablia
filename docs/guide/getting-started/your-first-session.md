@@ -8,13 +8,13 @@ tags: [guide, getting-started]
 
 # Your first session
 
-A session is a short run through the cards that are due today, plus a few new ones.
+A session is a short round of cards: the ones due today, plus a few new ones.
 This page walks you through your first one with the sample feed.
 You need a source first: see [Add your first source](./add-your-first-source.md).
 
 ## Start the session
 
-The start screen shows what is waiting for you, such as "10 new" (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
+**Today** shows what is waiting for you, such as "10 new" (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
 On your first day nothing is due for review yet, so all of it is new.
 
 Select **Learn**.
@@ -47,19 +47,23 @@ Be honest rather than kind to yourself: notablia schedules the next review from 
 A card you rate **Again** comes back later in the same session, so you practise it while it is fresh.
 A new card comes back a few times in its first session, until you have remembered it twice in a row or rated it **Easy**. Its next review is then on a later day.
 
-The counter at the top shows how many cards are left.
-It can go up when a card comes back.
+The counter at the top shows how many cards are left in this session.
+A session has 20 cards, and each time a card comes back it counts again.
 
 ## Finish
 
-When no card is left, notablia says that you're done for today and when your next review is due:
+Your first session probably reaches its 20 cards before all 10 new items are through.
+notablia then says how many more are waiting today: select **Keep going** for another round.
+
+When no card is left for today, notablia says that you're done for today and when your next review is due:
 
 ![The done screen: Done for today, You rated 20 cards, Next review tomorrow, and the Back to start button](./images/done.png)
 
-Select **Back to start**.
+Select **Back to Today**.
 
-Tomorrow the start screen shows the cards that are due again, plus up to 10 new items.
+Tomorrow **Today** shows the cards that are due again, plus up to 10 new items.
 Each time you remember a card, its next review moves further away: days, then weeks, then months.
+[Run a session](../learning/run-a-session.md) describes sessions in more detail.
 
 You can stop at any time with **End session**.
 Every rating you made is kept, and the cards you didn't reach wait for your next session.

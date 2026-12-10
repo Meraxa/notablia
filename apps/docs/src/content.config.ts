@@ -12,9 +12,10 @@ export const collections = {
         type: z.string().optional(),
         status: z.enum(["draft", "stable"]).optional(),
         tags: z.array(z.string()).optional(),
+        // A milestone such as M5, or a part of a split one such as M4a (DOCS-5).
         "x-notablia-planned": z
           .string()
-          .regex(/^M\d+$/)
+          .regex(/^M\d+[a-z]?$/)
           .optional(),
       }),
     }),

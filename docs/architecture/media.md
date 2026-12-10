@@ -8,7 +8,7 @@ tags: [architecture, media, images, audio, s3, offline]
 
 # Media
 
-Items can carry images and sounds: a podcast clip with its quote (M4), the pronunciation of a word (M8), a picture or diagram with any item (M9).
+Items can carry images and sounds: the pronunciation of a word (M8), a podcast clip with its quote and a picture or diagram with any item (M9).
 This page describes how a file gets from a source onto the device, for every kind at once.
 Which kind has which media fields is decided with that kind ([Item kinds](./item-kinds.md)).
 
