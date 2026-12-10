@@ -106,7 +106,7 @@ Five principles hold the picture together:
 | Review event | One answer or rating. It goes into a per-user log that only grows and is never edited. |
 | Accepted copy | The version of a source that a user's devices currently use. |
 | Pending update | The difference between a source's newest feed and the user's accepted copy, waiting for the user to accept it. |
-| Session | A short, time-boxed learning run that mixes items from all policies. |
+| Session | A short round of cards, 20 by default, that mixes items from all policies. |
 
 ## Learning policies
 
@@ -133,7 +133,7 @@ Any item can carry images, sounds and diagrams; a diagram can hide its labels fo
 | Command | git, kubectl | Type the command |
 | Vocab | Vocabulary repo | Flip in both directions; type the translation; multiple choice; listen and pick; listen and type; fill the gap in an example sentence |
 
-A session is time-boxed, for example "give me 5 minutes".
+A session is a short round of cards, 20 by default, and **Keep going** starts another.
 It mixes memorize items that are due, the day's resurface items, and new items up to a daily limit.
 
 ## Content sources
@@ -207,7 +207,7 @@ flowchart TD
 - **Detecting updates:** a scheduled function in the backend finds new feed versions by checking each feed's ETag, or finds them immediately when the source's CI notifies it. An upload through the CLI, or a change through the MCP server, counts as a new version right away.
 - **Where the comparison runs:** in the backend, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
 - **The update popup:**
-  - It appears when the app opens or returns to the start screen, never during a session.
+  - It appears when the app opens or returns to the Today screen, never during a session.
   - It lists each source with counts of new, changed and removed items.
   - It flags big changes, where the part being tested changed a lot, and offers to reset their progress.
   - It offers "Update now", "Later" and "Show changes".

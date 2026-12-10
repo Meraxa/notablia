@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Done – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Ends because:
+      <select id="end">
+        <option value="more">The session reached its size, more is waiting</option>
+        <option value="done">Nothing is left for today</option>
+      </select>
+    </label>
+  </div>
+  <div class="session">
+    <main class="centered" id="more">
+      <h1>Session done</h1>
+      <p id="went-more">You went through 20 cards.</p>
+      <p class="muted" id="waiting">12 more are waiting today.</p>
+      <div class="actions">
+        <a class="button primary" href="session.html">Keep going</a>
+        <a class="button" href="today.html">Back to Today</a>
+      </div>
+    </main>
+    <main class="centered" id="done" hidden>
+      <h1>Done for today</h1>
+      <p id="went-done">You went through 14 cards.</p>
+      <p class="muted">Next review tomorrow.</p>
+      <p><a class="button primary" href="today.html?done">Back to Today</a></p>
+    </main>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const went = params.get("went");
+    const more = params.get("more");
+    const select = document.getElementById("end");
+    const cards = (n) => (n === "1" ? "You went through 1 card." : `You went through ${n} cards.`);
+    if (went) {
+      document.getElementById("went-more").textContent = cards(went);
+      document.getElementById("went-done").textContent = cards(went);
+    }
+    if (more) document.getElementById("waiting").textContent = more === "1" ? "1 more is waiting today." : `${more} more are waiting today.`;
+    if (went && !more) select.value = "done";
+    function update() {
+      document.getElementById("more").hidden = select.value !== "more";
+      document.getElementById("done").hidden = select.value !== "done";
+    }
+    select.addEventListener("change", update);
+    update();
+  </script>
+</body>
+</html>

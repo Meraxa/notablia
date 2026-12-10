@@ -111,6 +111,20 @@ The files themselves are in the media bucket under `media/<sha256>`.
 The address belongs to the version, not the revision: two feeds can share a revision and keep its file in different places.
 A row is deleted once the file is stored, and with its version.
 
+### `settings`
+
+A user's settings ([Settings](./settings.md)), one row per setting the user changed.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `owner_id` | `text` | The user, `auth.uid()` by default; primary key together with `name` |
+| `name` | `text` | The setting, such as `session-size` |
+| `value` | `jsonb` | Its value |
+| `changed_at` | `timestamptz` | When the user changed it, by the device's clock (SET-2) |
+
+`save_settings(changes)` stores each change only if it is more recent than the stored one, and refuses a name it doesn't know or a value out of range (SET-1, SET-5).
+Users execute it as themselves, so row-level security applies.
+
 ### `source_previews`
 
 One row per preview a user asked for, so the source function can limit them (SRC-5).
@@ -138,10 +152,11 @@ Only `service_role` can execute them.
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`. Only `service_role` executes the database functions. |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
+| DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
 | DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). From M5, a revision that a review event names is kept too. |

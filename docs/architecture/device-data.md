@@ -22,6 +22,8 @@ Dexie's schema versions upgrade it when the app changes.
 | `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage and item count, and when it was added | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
 | `media` | The media files of the accepted versions, as blobs with their type (MEDIA-10) | SHA-256 |
+| `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted | event ID |
+| `settings` | Each setting the user changed, with when, and whether the change still has to be sent (SET-2, SET-4) | name |
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted | review ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 
@@ -33,10 +35,10 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The start screen, a session and the done screen read and write only the local database. |
+| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen and Settings read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. |
-| DEV-3 | The `reviews` table only grows. No rating is changed or deleted, except by signing out (ACC-10). |
-| DEV-4 | Until review events sync (M5), every review counts as not saved to the account for the sign-out warning (ACC-11). |
+| DEV-3 | The `reviews` and `resurfaceEvents` tables only grow. No rating or feedback is changed or deleted, except by signing out (ACC-10). |
+| DEV-4 | Until events sync (M5), every review and every feedback on a quote counts as not saved to the account for the sign-out warning (ACC-11). |
 
 ### Getting items onto the device
 
@@ -51,7 +53,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-9 | When the device holds a session, the account it belongs to (`notablia.account`) and at least one source, the app shows the start screen from the local database at once, without waiting for the backend. It then checks the session and downloads (DEV-5) in the background. |
+| DEV-9 | When the device holds a session, the account it belongs to (`notablia.account`) and at least one source, the app shows the Today screen from the local database at once, without waiting for the backend. It then checks the session and downloads (DEV-5) in the background. |
 | DEV-10 | When that background check finds that the backend no longer accepts the session, the app shows the sign-in screen (ACC-8). A check that fails for lack of a connection changes nothing. |
 | DEV-11 | Without a session or without local data, the app starts as before: it checks the backend first and shows the offline page when it can't reach it (APP-5). |
 
@@ -65,7 +67,7 @@ Until then, everything that records learning is stored so that M5 can sync it wi
 
 | ID | Rule |
 | --- | --- |
-| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and, from M4, other learning actions, such as asking for a quote more or less often. Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
+| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and, from M4a, other learning actions, such as asking for a quote more or less often. Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
 | DEV-13 | An event records when it happened by the device's clock, and the device's offset from UTC at that moment, so every device puts it on the same learning day (SCH-4). |
 | DEV-14 | Settings are not events. Each setting records when it was last changed. When two devices disagree, the most recent change of each setting wins. |
 

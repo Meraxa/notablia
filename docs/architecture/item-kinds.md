@@ -40,7 +40,7 @@ An item is made of shared fields and the content of its kind.
 | Kind | One item is | Policies | Skills | Milestone |
 | --- | --- | --- | --- | --- |
 | `concept` | A term and its explanation, such as a `##` section of a notes page | memorize | `recall` | M3 |
-| `quote` | A quote from a book or a podcast | worked out with M4 | worked out with M4 | M4 |
+| `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
 | `vocab` | A word or phrase with its translation | worked out with M8 | one per direction | M8 |
 | `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M9 | worked out with M9 | M9 |
 
@@ -51,8 +51,8 @@ A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once
 | Policy | Means | Milestone |
 | --- | --- | --- |
 | `memorize` | Scheduled with FSRS until recalled ([Scheduling](./scheduling.md)) | M3 |
-| `resurface` | Comes back now and then, without right or wrong | M4 |
-| `reference` | Never scheduled, only searchable | M4 |
+| `resurface` | Comes back now and then, without right or wrong ([Resurfacing](./scheduling.md#resurfacing)) | M4a |
+| `reference` | Never scheduled, only searchable | M4b |
 
 "Off" is not a policy in a feed: content that isn't learning material is simply not in it ([Vision](../vision.md#learning-policies)).
 

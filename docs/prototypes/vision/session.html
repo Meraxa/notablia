@@ -23,7 +23,7 @@
         <i data-icon="x"></i>
       </a>
       <div class="timer">
-        <span class="small muted" id="left" aria-live="off">5:00 left</span>
+        <span class="small muted" id="left" aria-live="off"></span>
         <div class="meter" aria-hidden="true"><span id="meter" style="width: 100%"></span></div>
       </div>
     </header>
@@ -78,35 +78,16 @@
     for (const [i, e] of EX.entries()) jump.add(new Option(`${i + 1}. ${e.label} (${e.ms})`, i));
     jump.addEventListener("change", () => show(+jump.value));
 
-    // Time box from Today's choice.
-    const param = new URLSearchParams(location.search).get("min") ?? "5";
-    const all = param === "all";
-    const total = all ? 0 : Number(param) * 60;
-    let remaining = total;
-    let timeUp = false;
+    // A session is a round of cards (SCH-9): the counter counts them down.
     const tick = () => {
-      if (all) {
-        $("left").textContent = `${EX.length - index} left`;
-        $("meter").style.width = `${((EX.length - index) / EX.length) * 100}%`;
-        return;
-      }
-      const m = Math.floor(remaining / 60);
-      const s = String(remaining % 60).padStart(2, "0");
-      $("left").textContent = timeUp ? "Time's up: finish this one" : `${m}:${s} left`;
-      $("meter").style.width = `${(remaining / total) * 100}%`;
+      $("left").textContent = `${EX.length - index} left`;
+      $("meter").style.width = `${((EX.length - index) / EX.length) * 100}%`;
     };
-    if (!all) {
-      setInterval(() => {
-        if (remaining > 0) remaining -= 1;
-        else timeUp = true;
-        tick();
-      }, 1000);
-    }
 
     let index = 0;
     let keyHandler = null;
     const next = () => {
-      if (timeUp || index + 1 >= EX.length) location.href = "done.html";
+      if (index + 1 >= EX.length) location.href = "done.html";
       else show(index + 1);
     };
     const head = (e) =>

@@ -97,7 +97,7 @@ describe("DOCS-4: links", () => {
 describe("DOCS-5: planned pages", () => {
   it("shows the notice with the milestone and a link to the milestones", () => {
     expect(find(page("/guide/learning/today-screen/"), /(Planned: [^<]*<a href="[^"]*">)/)).toBe(
-      'Planned: this page describes a feature that arrives with milestone M4. See <a href="/milestones/">',
+      'Planned: this page describes a feature that arrives with milestone M4a. See <a href="/milestones/">',
     );
   });
 

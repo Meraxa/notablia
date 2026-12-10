@@ -44,22 +44,12 @@
             <p class="count"><strong>6</strong> <span class="muted">new</span></p>
             <p class="count"><strong>3</strong> <span class="muted">quotes</span></p>
           </div>
-          <fieldset style="margin-bottom: 1rem">
-            <legend>Session length</legend>
-            <div class="segmented" id="length">
-              <label><input type="radio" name="len" value="2">2 min</label>
-              <label><input type="radio" name="len" value="5" checked>5 min</label>
-              <label><input type="radio" name="len" value="10">10 min</label>
-              <label><input type="radio" name="len" value="all">All due</label>
-            </div>
-          </fieldset>
-          <a class="button primary wide" id="start" href="session.html?min=5">Start a 5-minute session</a>
-          <p class="small muted" style="margin-top: 0.75rem">About 9 minutes would clear everything due today.</p>
+          <a class="button primary wide" id="start" href="session.html">Learn</a>
         </div>
         <div id="nothing" class="stack" hidden>
           <p>Nothing left for today.</p>
           <p class="muted">Next review tomorrow. 3 quotes came back today.</p>
-          <a class="button wide" href="session.html?min=5&amp;extra">Practise anyway</a>
+
         </div>
       </section>
 
@@ -106,15 +96,6 @@
     const $ = (id) => document.getElementById(id);
     const { store, icon } = window.proto;
     const dialog = $("updates");
-
-    // Session length changes the button.
-    for (const radio of document.querySelectorAll('input[name="len"]')) {
-      radio.addEventListener("change", () => {
-        const all = radio.value === "all";
-        $("start").textContent = all ? "Start: everything due" : `Start a ${radio.value}-minute session`;
-        $("start").href = `session.html?min=${radio.value}`;
-      });
-    }
 
     // Day states.
     const day = $("day");

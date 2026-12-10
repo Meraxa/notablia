@@ -101,8 +101,9 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 - **Learning content** (notes, quotes, concepts) uses Source Serif 4 in regular, italic and semibold, self-hosted through Fontsource and cached for offline use.
 - **Icons** come from Lucide (`lucide-react`). An icon without visible text has an accessible name.
 - **Nothing loads from a third-party origin:** no font or icon CDN. That keeps the app working offline and keeps visitors' addresses away from other companies.
-- **Mobile first.** Phones get a bottom tab bar with three or four destinations; wide screens get a narrow side rail instead. Sessions run full-screen without either.
-- **Until there are three destinations** (M4), there is no tab bar: the start screen's header holds the wordmark and an **Account** button, and the other screens have a **Back** button in their header. Each screen opened from another adds an entry to the browser's history, so the browser's and the phone's back button do what **Back** does.
+- **Mobile first.** Phones get a bottom tab bar with three or four destinations; wide screens get a narrow side rail instead, from `md`. The destinations are **Today**, **Sources** and **Account** (M4a), and **Search** joins them with M4b. Each has a Lucide icon and its name, and the current one is marked with `accent` and `aria-current="page"`.
+- **Screens opened from a destination**, such as **Add a source**, keep the tab bar and have a **Back** button and their name in their header. Each one adds an entry to the browser's history, so the browser's and the phone's back button do what **Back** does.
+- **Sessions and the done screen** run full-screen, without the tab bar or the rail.
 - **Reading width:** learning content is at most about 65 characters wide.
 
 ### The Google sign-in button

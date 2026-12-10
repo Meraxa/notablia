@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Scheduling
-description: How FSRS schedules memorize items, what a rating does, when a learning day starts, and how a session is put together.
+description: How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
 status: draft
 tags: [architecture, scheduling, fsrs, sessions]
 ---
@@ -9,19 +9,20 @@ tags: [architecture, scheduling, fsrs, sessions]
 # Scheduling
 
 notablia schedules memorize items with FSRS, a spaced-repetition algorithm that predicts when you are about to forget something.
+Quotes don't have to be recalled: they resurface now and then, drawn at random each day.
 Scheduling runs on the device, so learning works offline ([Technology stack](./stack.md)).
-[Your first session](../guide/getting-started/your-first-session.md) and [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md) describe what users see.
+[Your first session](../guide/getting-started/your-first-session.md), [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md), [The Today screen](../guide/learning/today-screen.md), [Run a session](../guide/learning/run-a-session.md) and [Resurfacing quotes](../guide/content/resurfacing-quotes.md) describe what users see.
 
-The scheduler lives in the package `@notablia/scheduler` (`packages/scheduler/`), plain TypeScript around [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs), with no AWS code and no browser APIs.
-The resurface scheduler for quotes joins it in M4.
+The schedulers live in the package `@notablia/scheduler` (`packages/scheduler/`), plain TypeScript around [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs), with no AWS code and no browser APIs.
 
 ## Skills and cards
 
 Progress is tracked per **skill**: an item plus a direction or exercise family ([Vision](../vision.md#core-concepts)).
 A concept has one skill, `recall`: seeing the term and recalling the explanation.
 Its ID is `<feed ID>/<item ID>/recall`.
+A quote has one skill, `resurface`: reading it again. It has no card; [Resurfacing](#resurfacing) describes how it comes back.
 
-Each skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step). Its card ID is the skill ID.
+Each memorize skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step). Its card ID is the skill ID.
 A skill without a card is **new**.
 
 ## FSRS settings
@@ -63,24 +64,27 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 | ID | Rule |
 | --- | --- |
 | SCH-6 | New items are introduced in order: sources in the order they were added, and within a source in feed order. |
-| SCH-7 | At most 10 new items are introduced per learning day, counted over all sources. An item counts as introduced when it is first rated. |
-
-The limit becomes a setting with M4 ([Settings](../guide/account/settings.md)).
+| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated. Quotes are not new items: they come through the daily draw (RES-1). |
 
 ### Sessions
 
 | ID | Rule |
 | --- | --- |
-| SCH-8 | The start screen shows how many cards are due ("12 to review") and how many new items are left for today ("10 new"). With neither, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. |
-| SCH-9 | **Learn** starts a session with every due card and today's remaining new items. |
-| SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. Review cards come in order of due time, the most overdue first. |
+| SCH-8 | The Today screen shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. |
+| SCH-9 | **Learn** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
+| SCH-17 | Every card the session shows counts towards its size: a card that comes back in its learning steps counts each time, and so does a quote. |
+| SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. |
 | SCH-11 | When only learning or relearning cards are left and none is due yet, the session shows the one due soonest if it is due within 20 minutes. Otherwise the session is done. |
-| SCH-12 | The session shows how many cards are left: the due cards, the new items still to come, and the learning cards due within 20 minutes. |
-| SCH-13 | When the session is done, the app shows how many cards were rated and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"). |
-| SCH-14 | **End session** returns to the start screen at any time. Every rating made so far is kept. |
+| SCH-12 | The session shows how many cards are left: the cards still to come before the session reaches its size, or fewer when less is left to learn today. |
+| SCH-13 | When the session is done, the app shows how many cards the user went through. If nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"), with **Back to Today**. If the session reached its size and more is left, it says how much is left ("12 more are waiting today."), with **Keep going** and **Back to Today**. |
+| SCH-18 | **Keep going** starts a new session under the same rules, of the same size. |
+| SCH-14 | **End session** returns to the Today screen at any time. Every rating and every quote's feedback made so far is kept. |
 
 **Why SCH-10:** reviews and new items take turns, so a session that ends early still has some of each.
-M4 replaces the end of a session with a time box and mixes in the other policies ([Run a session](../guide/learning/run-a-session.md)).
+Quotes come between them as a pause from recalling, and never push a due card out of a session: a session that reaches its size before the quotes are through leaves them for the next one.
+
+**Why a number of cards, not a time limit:** a session of 20 cards is easy to finish on a short ride, and the count at the top shows how far it is.
+A timer would cut cards off in the middle, or make the user hurry.
 
 ### Review events
 
@@ -89,19 +93,44 @@ M4 replaces the end of a session with a time box and mixes in the other policies
 | SCH-15 | Each rating is a review event: its own ID (UUIDv7), the skill, the item's revision, the rating, when the card was shown and when it was rated, and the device's offset from UTC (DEV-13). |
 | SCH-16 | A card's state can be rebuilt by replaying its skill's review events in order, with the same settings. The stored card state is a cache of that replay. |
 
+Feedback on a quote is a resurface event (RES-6), which follows the same rules.
+
 **Why SCH-16:** the review log is the truth.
 When reviews from several devices meet in M5, the cards are rebuilt from the merged log, and settings such as personal parameters can change later without losing history.
 
+## Resurfacing
+
+Quotes have the policy `resurface` ([Item kinds](./item-kinds.md)).
+There is no right or wrong: each day, a few of them come back at random, and the user's feedback makes a quote come back more or less often.
+
+| ID | Rule |
+| --- | --- |
+| RES-1 | Each learning day, notablia draws up to **Quotes per day** of the user's quotes: 3 unless the user changed the setting ([Settings](./settings.md)). With fewer quotes to draw from, it draws all of them. |
+| RES-2 | A quote the user saw on one of the last 7 learning days is not drawn. |
+| RES-3 | The draw is random, weighted by how long ago the quote was last seen, times its feedback factor: a quote seen 60 days ago is twice as likely as one seen 30 days ago. A quote never seen counts as seen 30 days ago. |
+| RES-4 | A quote's feedback factor starts at 1. **More often** doubles it and **Less often** halves it, within ⅛ and 4. **Fine** keeps it. |
+| RES-5 | The draw uses only the resurface events from before the learning day started (SCH-4), and a random number generator seeded with the account and the day. It is the same all day, and on every device that has the same events. |
+| RES-6 | A quote is shown with **Less often**, **Fine** and **More often**; the keys 1 to 3 do the same. The choice is a resurface event: its own ID (UUIDv7), the skill, the item's revision, the feedback, when the quote was shown and when the feedback was given, and the device's offset from UTC (DEV-13). There is no undo. |
+| RES-7 | A drawn quote is done for the day once it has feedback. Today's quotes are the drawn ones that aren't done. |
+| RES-8 | When **Quotes per day** changes, today's draw is made again with the new number. Quotes already done today count towards it. |
+
+**Why RES-2 and RES-3:** a quote comes back now and then, not every few days, and the longer it hasn't come back, the more likely it is to.
+The weight grows with time and never reaches certainty, so the daily few stay a surprise.
+
+**Why RES-5:** the draw doesn't change during the day when events from another device arrive (M5), and two devices with the same events draw the same quotes.
+
+**Why RES-8:** the draw takes quotes one after another from the same random sequence, so a higher number adds quotes to the day's draw and a lower one cuts it, without reshuffling what was already there.
+
 ## How the rules are checked
 
-- Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session order and its end (SCH-9 to SCH-12), and that replaying events gives the stored card state (SCH-16). They use a fixed clock.
-- Unit tests of the app check the start screen's counts (SCH-8), the done screen (SCH-13), ending a session (SCH-14) and the review events it writes (SCH-15).
-- An end-to-end test runs a whole first session with the sample feed, rating every card, and checks the done screen.
+- Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
+- Unit tests of the app check the Today screen's counts (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
+- End-to-end tests run a whole first session with the sample feed, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**.
 
 ## Trade-offs
 
 - **Default parameters for everyone.** FSRS predicts less well until a user has their own parameters.
-- **No time box yet.** A session with many due cards runs long until M4.
+- **Quotes are random.** A quote can stay away for a long time by chance; the growing weight makes that ever less likely, but never impossible.
 
 ## Not chosen
 
@@ -111,3 +140,6 @@ When reviews from several devices meet in M5, the cards are rebuilt from the mer
 | Showing each card once per session | New cards would get no practice on the day they are learned. |
 | Random order of new items | Notes often build on each other, so the author's order is the better default. |
 | SM-2 (Anki's classic algorithm) | FSRS needs fewer reviews for the same retention. |
+| A time limit per session ("5 minutes") | It cuts cards off in the middle or makes the user hurry; a number of cards is as quick to finish and shows how far it is. |
+| Scheduling quotes with FSRS | A quote isn't recalled, so there is no rating to schedule from, and FSRS would bring back the same quotes in the same rhythm. |
+| A strict rotation of quotes | Every quote would come back in the same order; the vision asks for a few random ones a day. |

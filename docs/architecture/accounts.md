@@ -53,7 +53,7 @@ The client keeps the session under `notablia-auth:session` (its `storageKey` opt
 | ACC-3 | The first sign-in with a Google account creates the notablia account. Every later sign-in with the same Google account signs in to that account. |
 | ACC-4 | When the user cancels at Google, the app shows the sign-in screen with the note "Sign-in was cancelled." |
 | ACC-5 | When sign-in fails for any other reason, such as an error from Google or the backend, the app shows the sign-in screen with the note "Signing in didn't work. Please try again." |
-| ACC-6 | After a successful sign-in, the app shows the start screen. Its header has an **Account** button that opens the Account screen: "Signed in as" with the account's email address, and a **Sign out** button. |
+| ACC-6 | After a successful sign-in, the app shows the Today screen. The **Account** tab opens the Account screen: "Signed in as" with the account's email address, a **Sign out** button, and the user's [Settings](./settings.md). |
 
 ### Session
 
