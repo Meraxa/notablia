@@ -1,5 +1,6 @@
 import { type Card, type NewItem, type NextReview, nextReview, today } from "@notablia/scheduler";
 import { type DeviceDb, deviceDb, type ItemRow, recallSkill, type SourceRow } from "./db";
+import { learns } from "./kinds";
 
 // What the start screen shows, read from the local database (SCH-8, DEV-9).
 
@@ -25,7 +26,8 @@ export function deviceTimeZone(): string {
 
 /**
  * The items whose skill has no card yet, with their place in the order new
- * items are introduced (SCH-6). Items of a source no longer on the device are left out.
+ * items are introduced (SCH-6). Items of a source no longer on the device,
+ * and items this app doesn't learn (KIND-5), are left out.
  */
 export function newItemsOf(
   sources: readonly SourceRow[],
@@ -37,7 +39,7 @@ export function newItemsOf(
   return items.flatMap((item) => {
     const skillId = recallSkill(item.feedId, item.itemId);
     const sourceOrder = order.get(item.feedId);
-    return sourceOrder === undefined || rated.has(skillId)
+    return sourceOrder === undefined || rated.has(skillId) || !learns(item)
       ? []
       : [{ skillId, sourceOrder, position: item.position }];
   });

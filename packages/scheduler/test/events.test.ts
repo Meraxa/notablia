@@ -10,7 +10,7 @@ import {
 import { at, later, MIN, scheduler } from "./helpers.ts";
 
 describe("SCH-15: review events", () => {
-  it("records the skill, revision, rating and both times, with a UUIDv7", () => {
+  it("records the skill, revision, rating, both times and the UTC offset (DEV-13), with a UUIDv7", () => {
     const shownAt = at("2026-12-06T10:00:00Z");
     const ratedAt = later(shownAt, 8_000);
     const { event } = rateAndRecord(scheduler, {
@@ -20,6 +20,7 @@ describe("SCH-15: review events", () => {
       rating: RATINGS.good,
       shownAt,
       ratedAt,
+      utcOffset: 60,
     });
     expect(event).toMatchObject({
       skillId: "feed/a/recall",
@@ -27,6 +28,7 @@ describe("SCH-15: review events", () => {
       rating: 3,
       shownAt,
       ratedAt,
+      utcOffset: 60,
     });
     expect(event.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -62,6 +64,7 @@ describe("SCH-16: replaying the events gives the stored card", () => {
         rating,
         shownAt: clock,
         ratedAt: later(clock, 5_000),
+        utcOffset: 60,
       });
       card = result.card;
       events.push(result.event);
@@ -74,6 +77,7 @@ describe("SCH-16: replaying the events gives the stored card", () => {
       rating: RATINGS.again,
       shownAt: clock,
       ratedAt: clock,
+      utcOffset: -300,
     }).event;
 
     expect(replay(scheduler, skillId, [...events].reverse().concat(other))).toEqual(card);

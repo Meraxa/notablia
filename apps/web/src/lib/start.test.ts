@@ -25,9 +25,9 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
       itemId: `i${position}`,
       position,
       revision: `sha256:${position}`,
-      kind: "concept" as const,
-      term: `Term ${position}`,
-      body: "Body",
+      kind: "concept",
+      policy: "memorize",
+      content: { term: `Term ${position}`, body: "Body" },
       url: null,
     })),
   );
@@ -41,6 +41,7 @@ async function rate(feedId: string, itemId: string, at: Date) {
     rating: RATINGS.good,
     shownAt: at,
     ratedAt: at,
+    utcOffset: 60,
   });
   await recordReview(event, card);
 }
@@ -83,5 +84,22 @@ describe("SCH-8: the start screen's data", () => {
 
   it("has nothing next without sources", async () => {
     expect(await readStart(now, TZ)).toEqual({ sources: [], due: 0, newToday: 0, next: null });
+  });
+});
+
+describe("KIND-5: items this app doesn't learn", () => {
+  it("aren't counted as new items", async () => {
+    await addSource("a", "Notes", 2, now);
+    await deviceDb().items.put({
+      feedId: "a",
+      itemId: "vocab",
+      position: 2,
+      revision: "sha256:v",
+      kind: "vocab",
+      policy: "memorize",
+      content: { word: "Haus" },
+      url: null,
+    });
+    expect((await readStart(now, TZ)).newToday).toBe(2);
   });
 });

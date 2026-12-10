@@ -13,8 +13,9 @@ import {
   type Session,
   startSession,
 } from "@notablia/scheduler";
-import { type DeviceDb, deviceDb, recallSkill } from "./db";
+import { type DeviceDb, deviceDb, recallSkill, utcOffset } from "./db";
 import { recordReview } from "./device-data";
+import { conceptContent, learns } from "./kinds";
 import { newItemsOf } from "./start";
 
 // A session on the device (SCH-9 to SCH-15, DEV-7).
@@ -67,16 +68,11 @@ export async function openSession(
   const items = new Map<string, SessionItem>();
   for (const row of rows) {
     const source = titles.get(row.feedId);
-    if (source === undefined) continue;
+    // Items this app doesn't learn stay on the device, out of sessions (KIND-5).
+    const content = learns(row) ? conceptContent(row) : null;
+    if (source === undefined || !content) continue;
     const skillId = recallSkill(row.feedId, row.itemId);
-    items.set(skillId, {
-      skillId,
-      revision: row.revision,
-      source,
-      term: row.term,
-      body: row.body,
-      url: row.url,
-    });
+    items.set(skillId, { skillId, revision: row.revision, source, ...content, url: row.url });
   }
   // A card whose item left the device, with a new version of its source, isn't shown.
   const cards = stored.filter((card) => items.has(card.cardId));
@@ -112,8 +108,9 @@ export function showNext(learning: Learning, now: Date): Shown | null {
 }
 
 /**
- * Rates the shown card: keeps its review event and new state on the device
- * (SCH-15, DEV-2), and returns the session after it.
+ * Rates the shown card: keeps its review event, with the device's offset from
+ * UTC (DEV-13), and its new state on the device (SCH-15, DEV-2), and returns
+ * the session after it.
  */
 export async function rateShown(
   learning: Learning,
@@ -128,6 +125,7 @@ export async function rateShown(
     card: learning.cards.get(shown.pick.skillId),
     rating,
     ...times,
+    utcOffset: utcOffset(times.ratedAt),
   });
   await recordReview(event, card, db);
   const cards = new Map(learning.cards);
