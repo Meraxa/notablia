@@ -1,0 +1,71 @@
+import { Dexie } from "dexie";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeDeviceDb, DATABASE_NAME, deviceDb, utcOffset } from "./db";
+import { clearAccountData } from "./device-data";
+
+beforeEach(() => clearAccountData());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("DEV-13: the device's offset from UTC", () => {
+  it("is in minutes east of UTC", () => {
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60);
+    expect(utcOffset(new Date())).toBe(60);
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(300);
+    expect(utcOffset(new Date())).toBe(-300);
+  });
+
+  it("is 0 in UTC, not -0", () => {
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(0);
+    expect(Object.is(utcOffset(new Date()), 0)).toBe(true);
+  });
+});
+
+describe("KIND-4: upgrading a database from version 1", () => {
+  it("moves a concept's term and body into its content, and adds the offset to reviews", async () => {
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60);
+    closeDeviceDb();
+    const v1 = new Dexie(DATABASE_NAME);
+    v1.version(1).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt",
+      cards: "cardId",
+    });
+    const ratedAt = new Date("2026-12-06T10:00:00Z");
+    await v1.table("items").put({
+      feedId: "f",
+      itemId: "a",
+      position: 0,
+      revision: "sha256:a",
+      kind: "concept",
+      term: "Term",
+      body: "Body",
+      url: null,
+    });
+    await v1.table("reviews").put({
+      id: "r1",
+      skillId: "f/a/recall",
+      revision: "sha256:a",
+      rating: 3,
+      shownAt: ratedAt,
+      ratedAt,
+    });
+    v1.close();
+
+    expect(await deviceDb().items.toArray()).toEqual([
+      {
+        feedId: "f",
+        itemId: "a",
+        position: 0,
+        revision: "sha256:a",
+        kind: "concept",
+        policy: "memorize",
+        content: { term: "Term", body: "Body" },
+        url: null,
+      },
+    ]);
+    expect(await deviceDb().reviews.get("r1")).toMatchObject({ rating: 3, utcOffset: 60 });
+  });
+});

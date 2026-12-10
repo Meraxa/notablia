@@ -1,5 +1,5 @@
 import { createScheduler, NEW_ITEMS_PER_DAY, RATINGS, type Rating } from "@notablia/scheduler";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, recallSkill } from "./db";
 import { clearAccountData } from "./device-data";
 import { type Learning, openSession, rateShown, showNext } from "./session";
@@ -26,9 +26,9 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
       itemId: `i${position}`,
       position,
       revision: `sha256:${feedId}${position}`,
-      kind: "concept" as const,
-      term: `${title} ${position}`,
-      body: `Body ${position}`,
+      kind: "concept",
+      policy: "memorize",
+      content: { term: `${title} ${position}`, body: `Body ${position}` },
       url: `https://example.com/${position}`,
     })),
   );
@@ -91,8 +91,8 @@ describe("SCH-9: a session's cards", () => {
       position: 0,
       revision: "sha256:new",
       kind: "concept",
-      term: "Changed",
-      body: "Changed",
+      policy: "memorize",
+      content: { term: "Changed", body: "Changed" },
       url: null,
     });
     expect(showNext(learning, start)?.item.term).toBe("First 0");
@@ -123,7 +123,13 @@ describe("SCH-2: the rating buttons' intervals", () => {
 });
 
 describe("SCH-15: rating keeps a review event and the card", () => {
-  it("stores the event with its ID, skill, revision, rating and times, and the card's new state", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stores the event with its ID, skill, revision, rating, times and UTC offset (DEV-13), and the card's new state", async () => {
+    // A device in Berlin in winter: one hour ahead of UTC.
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60);
     await addSource("a", "First", 1, start);
     const learning = await openSession(scheduler, start, TZ);
     const shown = showNext(learning, start);
@@ -141,6 +147,7 @@ describe("SCH-15: rating keeps a review event and the card", () => {
       rating: RATINGS.good,
       shownAt: start,
       ratedAt,
+      utcOffset: 60,
     });
     const card = await deviceDb().cards.get(recallSkill("a", "i0"));
     expect(card?.dueAt).toEqual(minutes(ratedAt, 10));
@@ -169,5 +176,37 @@ describe("a whole first session", () => {
     await addSource("a", "First", 2, start);
     const { terms } = await rateAll(await openSession(scheduler, start, TZ), RATINGS.easy, start);
     expect(terms).toEqual(["First 0", "First 1"]);
+  });
+});
+
+describe("KIND-5: items this app doesn't learn", () => {
+  it("leaves them out of the session, but keeps them on the device", async () => {
+    await addSource("a", "First", 1, start);
+    await deviceDb().items.bulkPut([
+      {
+        feedId: "a",
+        itemId: "quote",
+        position: 1,
+        revision: "sha256:q",
+        kind: "quote",
+        policy: "resurface",
+        content: { text: "Everywhere means nowhere.", work: { type: "book", title: "Letters" } },
+        url: null,
+      },
+      {
+        feedId: "a",
+        itemId: "resurfaced-concept",
+        position: 2,
+        revision: "sha256:c",
+        kind: "concept",
+        policy: "resurface",
+        content: { term: "Term", body: "Body" },
+        url: null,
+      },
+    ]);
+    const learning = await openSession(scheduler, start, TZ);
+    expect(learning.session.newItems).toEqual([recallSkill("a", "i0")]);
+    expect([...learning.items.keys()]).toEqual([recallSkill("a", "i0")]);
+    expect(await deviceDb().items.count()).toBe(3);
   });
 });

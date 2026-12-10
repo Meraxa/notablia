@@ -20,6 +20,7 @@ function events(count: number, ratedAt: Date): ReviewEvent[] {
     rating: RATINGS.good,
     shownAt: ratedAt,
     ratedAt,
+    utcOffset: 60,
   }));
 }
 

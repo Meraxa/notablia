@@ -46,9 +46,9 @@ async function addSource(items: number) {
       itemId: `i${position}`,
       position,
       revision: `sha256:${position}`,
-      kind: "concept" as const,
-      term: `Term ${position}`,
-      body: `Body **${position}**`,
+      kind: "concept",
+      policy: "memorize",
+      content: { term: `Term ${position}`, body: `Body **${position}**` },
       url: `https://example.com/${position}`,
     })),
   );
