@@ -36,6 +36,7 @@ sequenceDiagram
 3. The function stores the feed, the version and every item revision it doesn't have yet, deletes what the backend no longer keeps ([Data model](./data-model.md), DATA-7), and returns the preview.
 4. The user selects **Add**. The app inserts the subscription through the Data API, as the user, pointing at the previewed version: this version becomes the user's accepted copy.
 5. The app downloads the version's items to the device (see [Device data](./device-data.md)).
+6. Meanwhile, the backend copies the version's media files in the background, and the app downloads them once they are there ([Media](./media.md)).
 
 A preview that is never added leaves a stored version behind.
 It stays for a day, so the user can still add it, and is shared by everyone who previews that feed meanwhile; then it is deleted unless someone added it (DATA-7).
@@ -50,6 +51,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+- **Media:** `POST /media` with a list of SHA-256 hashes answers with a short-lived address for each file the user may load, and the hashes that aren't copied yet or failed (MEDIA-9). The copying itself runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
 - **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, on any port, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
 

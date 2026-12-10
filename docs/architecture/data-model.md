@@ -21,6 +21,8 @@ erDiagram
     item_revisions ||--o{ feed_version_items : "is used by"
     feeds ||--o{ subscriptions : "is subscribed by"
     feed_versions ||--o{ subscriptions : "is accepted by"
+    item_revisions ||--o{ item_revision_media : uses
+    media ||--o{ item_revision_media : "is used by"
 ```
 
 ## Tables
@@ -61,8 +63,8 @@ The content of each revision, stored once however many feeds and versions use it
 | Column | Type | Notes |
 | --- | --- | --- |
 | `revision` | `text` | Primary key, `sha256:…` (FEED-6) |
-| `kind` | `text` | `concept` |
-| `content` | `jsonb` | The learning content: for a concept `{ term, body }` |
+| `kind` | `text` | The item's kind ([Item kinds](./item-kinds.md)) |
+| `content` | `jsonb` | The kind's content, exactly the fields its revision covers (KIND-3): for a concept `{ term, body }`. Media objects keep their `sha256` and `alt`, not their `src`. |
 
 ### `feed_version_items`
 
@@ -91,6 +93,24 @@ A user's sources.
 | `accepted_version_id` | `uuid` | The accepted copy; `(accepted_version_id, feed_id)` references `feed_versions (id, feed_id)` |
 | `created_at` | `timestamptz` | |
 
+### `media` and `item_revision_media`
+
+The media files notablia has copied ([Media](./media.md)), each stored once, and which item revisions use them.
+The files themselves are in the media bucket under `media/<sha256>`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `media.sha256` | `text` | Primary key, 64 lowercase hex digits |
+| `media.type` | `text` | The recognized type, such as `image/webp` or `audio/mpeg` (MEDIA-3) |
+| `media.bytes` | `integer` | The file's size |
+| `media.stored_at` | `timestamptz` | |
+| `item_revision_media.revision` | `text` | References `item_revisions`; primary key together with `sha256` |
+| `item_revision_media.sha256` | `text` | The file the revision uses; not a reference, since the file arrives after the revision (MEDIA-6) |
+
+`media_copies` holds, per version, each file still to copy or that failed: the version, the SHA-256, the absolute address to fetch it from (MEDIA-2), whether it failed and why, and the time of the last try (MEDIA-7).
+The address belongs to the version, not the revision: two feeds can share a revision and keep its file in different places.
+A row is deleted once the file is stored, and with its version.
+
 ### `source_previews`
 
 One row per preview a user asked for, so the source function can limit them (SRC-5).
@@ -118,13 +138,13 @@ Only `service_role` can execute them.
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions` and `feed_version_items`, and reads or writes `source_previews`. Only `service_role` executes the database functions. |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`. Only `service_role` executes the database functions. |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
-| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, and an item revision once no version uses it. From M5, a revision that a review event names is kept too. |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). From M5, a revision that a review event names is kept too. |
 
 **Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
 Without the reader, reading the same file after the backend learns their kind would find the old version, and those items would never arrive.
@@ -146,6 +166,7 @@ When an account is deleted (M12), its subscriptions go with it, and DATA-7 remov
 Every feed in these tables is public: anyone who enters its URL gets the same content.
 That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID is no secret.
 Private sources (M11) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
+The same holds for hosted sources (M11), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, and each change becomes a new version the owner accepts like any other update.
 This page gets those rules with M11.
 
 Updating and deleting subscriptions comes with M6 (accepting updates, pausing and removing sources).

@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Feed format
-description: The learn.json format a source publishes, how notablia checks it, how item revisions are computed, and the sample feed.
+description: The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
 status: draft
 tags: [architecture, feed, json-schema, revisions]
 ---
@@ -13,12 +13,13 @@ It is the contract between sources and notablia: a source can be built any way i
 The backend only accepts valid feeds and never parses Markdown (see [Vision](../vision.md)).
 
 The schema and the checks live in the package `@notablia/feed` (`packages/feed/`), plain TypeScript with no AWS code.
-The backend's source function, the app and, later, the Astro integration and the `learn` CLI all use it.
+The backend's source function, the app and, later, the Astro integration, the `learn` CLI and the MCP server for hosted sources all use it.
 
 ## Format 1
 
-Format 1 knows one kind of item, the **concept**, with the policy **memorize**.
-Later milestones add kinds and policies to format 1 (M4 quotes and reference items, M8 vocabulary, M9 lists, comparisons, commands and media).
+An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
+Format 1 learns one kind so far, the **concept**, with the policy **memorize**.
+Later milestones add kinds, policies and media fields to format 1 without changing what is already there (KIND-6): M4 quotes, resurfacing and reference items, M8 vocabulary, M9 lists, comparisons, commands and images.
 
 ```json
 {
@@ -51,14 +52,28 @@ Later milestones add kinds and policies to format 1 (M4 quotes and reference ite
 | `source.homepage` | no | An `https` address where people can read the source. |
 | `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. |
 | `items[].id` | yes | The item's stable ID, unique within the feed. |
-| `items[].kind` | yes | `concept` |
-| `items[].policy` | yes | `memorize` |
-| `items[].term` | yes | The concept's name, the front of its flip card. Plain text, at most 200 characters. |
-| `items[].body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
+| `items[].kind` | yes | The item's kind (see [Kinds](#kinds)). |
+| `items[].policy` | yes | The item's policy, one its kind allows. |
 | `items[].url` | no | An `https` address of the page the item comes from, for the "Open in source" link. |
 | `items[].revision` | yes | The item's revision (FEED-6). |
+| `items[].x-…` | no | Anything the source wants to keep with the item. notablia ignores it. |
 
+Every other field of an item belongs to its kind.
 The order of `items` is the order in which new items are learned (SCH-6).
+
+## Kinds
+
+Each kind's fields are defined in its module in `@notablia/feed` (KIND-2) and listed here.
+A field that holds an image or a sound holds a media object ([Media](./media.md#the-media-object)).
+
+### Concept
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `term` | yes | The concept's name, the front of its flip card. Plain text, at most 200 characters. |
+| `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
+
+Policies: `memorize`.
 
 ## Rules
 
@@ -71,6 +86,7 @@ The order of `items` is the order in which new items are learned (SCH-6).
 | FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is part of the feed's version but left out of learning: the backend doesn't store it until it learns that kind or policy ([Data model](./data-model.md), DATA-5). The preview counts such items. All other errors refuse the whole feed. |
 | FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
 | FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
+| FEED-11 | Media objects follow [Media](./media.md) (MEDIA-1 to MEDIA-5). Their files are not part of the feed and don't count towards FEED-3. |
 
 ### Markdown in a body
 
@@ -84,7 +100,7 @@ A body is Markdown, of which the app renders a safe subset with notablia's own s
 
 **Why Markdown, not HTML:** the app decides how everything looks, and a feed can't inject markup.
 Sanitizing HTML would be a security rule that has to be right every time.
-Images and diagrams come with M9 as fields of their own, not as Markdown.
+Images and sounds are media fields of their kind ([Media](./media.md)), not Markdown.
 The app turns a body into React elements itself and never inserts a body, or anything made from it, as HTML.
 It decides whether a link uses `https` by parsing the address, not by matching its text.
 
@@ -93,6 +109,7 @@ It decides whether a link uses `https` by parsing the address, not by matching i
 A revision is a fingerprint of the content an item is tested on.
 It changes when that content changes meaningfully, and not when it is only reformatted (see [Content updates and reconciliation](../vision.md#content-updates-and-reconciliation)).
 
+Each kind names the fields that make up its revision (KIND-2).
 For a concept, the learning content is its `kind`, `term` and `body`, normalized like this:
 
 1. Unicode NFC, and line endings as `\n`.
@@ -100,11 +117,14 @@ For a concept, the learning content is its `kind`, `term` and `body`, normalized
 3. In `body`: leading and trailing blank lines are removed, three or more line breaks become two, and each line loses its trailing whitespace. Outside fenced code blocks (lines between two fences of three or more backticks or tildes) and inline code (text between matching runs of backticks on one line), runs of spaces and tabs after a line's indentation become one space. Indentation stays, because it nests lists and marks code.
 4. The JSON of `[kind, term, body]`, as `JSON.stringify` writes it, is hashed with SHA-256.
 
+Other kinds follow the same pattern: text fields normalized like `term` or `body`, and the JSON of `kind` and the fields in the kind's order hashed.
+A media object takes part as its `sha256` and, for an image, its `alt` (MEDIA-5).
+
 Re-wrapping a paragraph changes its line breaks, and so its revision. The backend doesn't parse Markdown, so it can't tell a soft line break from a meaningful one.
 
 `@notablia/feed` exports `revision(item)`.
 A source's build computes revisions with it, and the backend recomputes them to check FEED-6.
-`policy`, `url` and `x-` fields are not part of the revision: changing them doesn't count as a new revision.
+`policy`, `url`, `x-` fields and the `src` of media are not part of the revision: changing them doesn't count as a new revision.
 
 ## Versions and the content hash
 
@@ -114,6 +134,17 @@ Whitespace and key order in the file don't matter.
 
 What the backend stores of a version depends on what it can learn, so a version is the content hash together with the reader that read it ([Data model](./data-model.md), DATA-5).
 Reading the same file with a newer reader, one that learns kinds or policies the old one skipped, makes a new version.
+
+## The published schema
+
+| ID | Rule |
+| --- | --- |
+| FEED-12 | The JSON Schema of format 1 is generated from the kind modules (KIND-2), with a description of every field, and published at `https://docs.notablia.dev/schema/feed-1.json`. Its `$id` is that address. |
+| FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
+
+**Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
+An agent that writes items, whether in a git repository with a skill or through notablia's MCP server (M11), reads the same descriptions.
+`pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed
 
@@ -128,7 +159,8 @@ The sample feed teaches how notablia works: spaced repetition, FSRS, sources, it
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.
 

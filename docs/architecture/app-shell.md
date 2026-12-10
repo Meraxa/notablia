@@ -48,11 +48,12 @@ An urgent fix reaches the user on the next start instead.
 
 | ID | Rule |
 | --- | --- |
-| APP-9 | Every page of a production build carries a Content Security Policy. Scripts run only from the app's own files: no inline scripts and no `eval`. The page connects only to the app itself, its backend and the source function. Images and fonts load only from the app. Plugins, frames, `<base>` and form posts are refused. |
+| APP-9 | Every page of a production build carries a Content Security Policy. Scripts run only from the app's own files: no inline scripts and no `eval`. The page connects only to the app itself, its backend, the source function and the media bucket. Fonts load only from the app; images and sounds load only from the app and from media files kept on the device (`blob:`, MEDIA-12). Plugins, frames, `<base>` and form posts are refused. |
 
 **Why APP-9:** the session sits in `localStorage` for up to a year (ACC-7), so a script that runs in the page could take it.
 Feeds come from any address, and their Markdown is rendered without HTML (FEED-9); the policy is the second line of defense if a rule there is ever wrong.
 Even then, a script it doesn't stop can't send what it reads to another host.
+Media from feeds pass through notablia's storage and are shown from the device, so no source's host is ever allowed ([Media](./media.md)).
 
 ## Configuration
 

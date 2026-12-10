@@ -8,7 +8,7 @@ tags: [vision, product, roadmap]
 
 # notablia vision
 
-Status: draft · Last updated: 2026-12-06
+Status: draft · Last updated: 2026-12-10
 
 This document describes why notablia exists, what it does, and how it fits together with the content that feeds it.
 It is written in the present tense and describes the desired state, not the current one.
@@ -29,22 +29,23 @@ This project also serves as hands-on practice in agentic software development, i
 
 ## Vision statement
 
-> Everything worth keeping is written once, as plain Markdown in git.
+> Everything worth keeping is written once: as plain Markdown in git, or by an agent straight into notablia.
 > It shows up on a website to read, and it comes back in notablia at the right time and in the right form: memorized when it must be recalled, resurfaced when it should be remembered, and practised in ways that fit what it is.
 
 ## Goals
 
 1. **One source, two outputs.** Content is written once in git and becomes both a website and learning material.
 2. **Different content, different treatment.** Each item has a learning policy and gets exercises that fit its kind.
-3. **Adding content is easy.** The author types text or drops in raw material, and automation (agent skills that work in any coding agent, such as opencode or Claude Code) does the wiring.
-4. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
-5. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
-6. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
-7. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
+3. **Adding content is easy.** The author types text or drops in raw material, and automation (agent skills that work in any coding agent, such as opencode or Claude Code) does the wiring. Without a repository at hand, an agent writes items straight into notablia through its MCP server.
+4. **Room for new kinds of content.** New kinds of items, exercises, images and sounds are added without reworking what exists ([Item kinds](./architecture/item-kinds.md), [Media](./architecture/media.md)).
+5. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
+6. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
+7. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
+8. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
 
 ## Non-goals for now
 
-- Editing learning content inside the app. Git is the only place where content is written.
+- Editing learning content inside the app. Content is written in git, or by an agent through notablia's MCP server.
 - App-store releases. The app is an installable web app (PWA); store builds come later if needed.
 - Importing Anki review history. Progress starts fresh.
 - Social features such as shared progress or leaderboards.
@@ -74,6 +75,7 @@ flowchart TD
     build --> feed["Learning feed: learn.json"]
     vocab["Vocabulary repo"] --> vfeed["Vocabulary feed"]
     private["Private notes repositories"] -->|"upload via CLI"| server
+    agent["Agent: Claude Code, opencode, Codex"] -->|"write hosted sources via MCP"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
     server <-->|"content and review events"| app["notablia app: web, Android, iOS"]
@@ -81,20 +83,22 @@ flowchart TD
 
 Five principles hold the picture together:
 
-1. **Content flows one way.** It goes from git into the app and never back. At most, the app links to the source file so the author can fix a bad item.
+1. **Content flows one way.** It goes from where it is written, a git repository or a hosted source, into the app and never back. The app doesn't edit content; at most, it links to the source file so the author can fix a bad item.
 2. **The feed format is the contract.** It is a versioned JSON Schema owned by notablia. Sources and app evolve independently as long as the contract holds.
-3. **Adapters live at the edge.** Each source converts its own format into the feed format during its build or through the CLI. The backend only accepts valid feeds and never parses Markdown.
-4. **Content belongs to the repo, progress belongs to the app.** Stable item IDs connect the two.
+3. **Adapters live at the edge.** Each source converts its own format into the feed format during its build, through the CLI, or in the agent that writes a hosted source. Media are prepared there too. The backend only accepts items in the feed format and never parses Markdown or converts media.
+4. **Content belongs to its source, progress belongs to the app.** Stable item IDs connect the two.
 5. **Generated, not scraped.** The learning feed is built from the same content as the website, not extracted from rendered pages.
 
 ## Core concepts
 
 | Term | Meaning |
 | --- | --- |
-| Source | A place learning content comes from, owned by a user. The app subscribes to a public feed by URL, or a private source uploads through the CLI. |
+| Source | A place learning content comes from, owned by a user. The app subscribes to a public feed by URL, a private source uploads through the CLI, or an agent writes a hosted source through notablia's MCP server. |
+| Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server instead of built from a repository. |
 | Feed | A versioned snapshot of all items from one source (`learn.json`), checked against the feed schema. |
 | Item | The smallest learnable unit, such as a quote, a concept or a vocabulary entry. It has a stable ID, a kind, a policy and a revision. |
-| Item kind | What an item is: quote, concept, list, comparison, command or vocab. The kind decides which exercises exist for it. |
+| Item kind | What an item is: quote, concept, list, comparison, command or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
+| Media | An image or a sound an item carries. notablia copies each file into its own storage and keeps it on the device. |
 | Revision | A fingerprint (hash) of an item's learning-relevant content. It changes only when that content changes meaningfully. |
 | Policy | When and why an item is shown: memorize, resurface, reference or off. |
 | Exercise | An interaction generated from an item, such as flip, fill-in-the-blank, type, multiple choice, listen, order or match. |
@@ -118,7 +122,7 @@ Each content type has a default policy, which can be overridden per page or per 
 ## Exercises
 
 Exercises are generated from the item kind and are never written one by one.
-Any item can carry images, sounds and diagrams; a diagram can hide its labels for the user to recall, as in image occlusion.
+Any item can carry images, sounds and diagrams; a diagram can hide its labels for the user to recall, as in image occlusion ([Media](./architecture/media.md)).
 
 | Item kind | Example | Exercises |
 | --- | --- | --- |
@@ -166,6 +170,7 @@ It mixes memorize items that are due, the day's resurface items, and new items u
 ### Private and future sources
 
 - Private notes repositories build their feed with the same integration, and their CI uploads it through the CLI.
+- Hosted sources hold content that has no repository. An agent creates them and adds, changes and removes their items and media through notablia's MCP server, which offers the feed schema and every kind's description. Each change becomes a pending update that the user accepts in the app, like a change to any other source. Coding agents connect with a personal access token from the Account screen.
 - Future adapters: Obsidian vaults, plain Markdown folders, and an Anki import that helps other users get started.
 
 ## Authoring: you type, agents wire
@@ -183,6 +188,7 @@ flowchart LR
 - A skill is a set of instructions plus small scripts. The scripts do exact work, like GPX maths and image conversion. The agent does the judgment work, like titles, captions, translations and splitting text into items.
 - IDs are never typed by hand.
 - Later, a GitHub Action runs the same skills whenever something lands in `inbox/`, so the author can add material from the phone and get a pull request back.
+- In a repository, agents edit its files with skills. Without one, an agent writes into a hosted source through notablia's MCP server instead. Both read the same [published feed schema](./architecture/feed-format.md#the-published-schema), so they write the same items.
 
 ## Content updates and reconciliation
 
@@ -198,7 +204,7 @@ flowchart TD
 ```
 
 - **Revisions:** the source's build computes a hash of each item's learning-relevant content. Whitespace and other formatting are normalized first, so reformatting doesn't create a new revision.
-- **Detecting updates:** a scheduled function in the backend finds new feed versions by checking each feed's ETag, or finds them immediately when the source's CI notifies it. An upload through the CLI counts as a new version right away.
+- **Detecting updates:** a scheduled function in the backend finds new feed versions by checking each feed's ETag, or finds them immediately when the source's CI notifies it. An upload through the CLI, or a change through the MCP server, counts as a new version right away.
 - **Where the comparison runs:** in the backend, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
 - **The update popup:**
   - It appears when the app opens or returns to the start screen, never during a session.
@@ -224,8 +230,8 @@ flowchart TD
   - Managed PostgreSQL stores per-user data. Row-level security makes sure every user sees only their own rows.
   - The Data API is how the app reads and writes that data.
 - **Beyond Amplify:** Amplify has no functions, scheduled jobs or file storage of its own. A separate stack, defined with AWS CDK in TypeScript, adds them in the same account and region:
-  - Lambda functions check feeds on a schedule and accept CLI uploads and CI notifications.
-  - S3 stores feed snapshots and media and is connected to the app as an Amplify integration.
+  - Lambda functions check feeds on a schedule, accept CLI uploads and CI notifications, and serve the MCP server for hosted sources.
+  - S3 stores media; the app downloads them through short-lived addresses.
   - It also holds the IAM role GitHub Actions uses to deploy, and the cost alarm.
 - **Sync:** review events form a log that only grows and syncs through the Data API with our own protocol. Devices poll for changes. Sending an event twice is harmless, and merging two devices' logs never conflicts.
 - **Environments:**
@@ -259,6 +265,7 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Storage on the device | IndexedDB through Dexie | Decided |
 | Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Decided |
 | Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Decided |
+| MCP server for hosted sources | A Lambda function in the CDK stack speaking MCP over Streamable HTTP, with personal access tokens | Proposed |
 | Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
 | UI | Tailwind CSS v4 with notablia's tokens, shadcn/ui on Radix, Lucide icons, Fontsource for the content serif; Ladle as the component catalogue | Decided |
 | Tests | Vitest for unit tests; Playwright for end-to-end, screenshot and accessibility (axe) tests | Decided |
@@ -287,3 +294,4 @@ They are published at `docs.notablia.dev`.
 5. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
 6. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are worked out with milestone M5.
 7. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M8), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
+8. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Personal access tokens serve coding agents first (M11).
