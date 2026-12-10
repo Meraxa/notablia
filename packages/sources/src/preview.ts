@@ -1,7 +1,7 @@
 // A preview: fetch and check a feed, store its version, and say what it holds
 // (SRC-6, SRC-8, SRC-12 to SRC-18).
 // docs/architecture/sources.md, "How a source is added"
-import { checkFeed } from "@notablia/feed";
+import { checkFeed, kindOf, READER } from "@notablia/feed";
 import type { FetchResult } from "./fetch-feed.ts";
 import { type FetchPolicy, normalizeFeedUrl, parseFeedUrl, STRICT } from "./url.ts";
 
@@ -13,15 +13,18 @@ export interface StoredItem {
   item_id: string;
   position: number;
   revision: string;
-  kind: "concept";
-  content: { term: string; body: string };
-  policy: "memorize";
+  kind: string;
+  /** The kind's content: exactly the fields its revision covers (KIND-3). */
+  content: Record<string, unknown>;
+  policy: string;
   url: string | null;
 }
 
 export interface VersionToStore {
   url: string;
   contentHash: string;
+  /** READER of @notablia/feed (DATA-5). */
+  reader: number;
   format: number;
   title: string;
   author: string | null;
@@ -111,6 +114,7 @@ export async function previewSource(
   const { feedId, versionId } = await store.storeVersion({
     url: normalized,
     contentHash,
+    reader: READER,
     format: feed.format,
     title: feed.source.title,
     author: feed.source.author ?? null,
@@ -122,7 +126,8 @@ export async function previewSource(
       position,
       revision: item.revision,
       kind: item.kind,
-      content: { term: item.term, body: item.body },
+      // checkFeed returns only items of kinds it knows.
+      content: kindOf(item.kind)?.content(item) ?? {},
       policy: item.policy,
       url: item.url ?? null,
     })),

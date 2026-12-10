@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { contentHash, normalizeBody, normalizeTerm, revision } from "../src/index.ts";
+import { contentHash, KINDS, normalizeBody, normalizeTerm, revision } from "../src/index.ts";
 
 const concept = (term: string, body: string) => ({ kind: "concept", term, body });
+
+const quote = (
+  text: string,
+  work: { type: "book" | "podcast"; title: string; author?: string },
+  note?: string,
+) => ({
+  kind: "quote",
+  text,
+  work,
+  ...(note === undefined ? {} : { note }),
+});
+
+/** One item of each kind, for checks that run over every kind. */
+const SAMPLES: Record<string, { kind: string }> = {
+  concept: concept("Term", "Body"),
+  quote: quote("Text", { type: "book", title: "Title" }),
+};
 
 describe("FEED-6: revisions", () => {
   it("is sha256: followed by 64 lowercase hex digits", async () => {
@@ -34,10 +51,16 @@ describe("FEED-6: revisions", () => {
     expect(a).not.toBe(b);
   });
 
-  it("changes the revision when the kind changes", async () => {
-    const a = await revision({ kind: "concept", term: "T", body: "B" });
-    const b = await revision({ kind: "command", term: "T", body: "B" });
-    expect(a).not.toBe(b);
+  it("starts every kind's content with the kind, so two kinds never share a revision", () => {
+    for (const kind of KINDS) {
+      const sample = SAMPLES[kind.kind];
+      if (!sample) throw new Error(`no sample item for the kind ${kind.kind}`);
+      expect(kind.revisionContent(sample)[0]).toBe(kind.kind);
+    }
+  });
+
+  it("refuses to fingerprint a kind notablia doesn't learn", async () => {
+    await expect(revision({ kind: "command" })).rejects.toThrow('kind "command"');
   });
 
   it("treats composed and decomposed characters alike (NFC)", async () => {
@@ -121,5 +144,45 @@ describe("Version content hash", () => {
     const two = { ...feed, items: [...feed.items, { ...feed.items[0], id: "b" }] } as typeof feed;
     const swapped = { ...two, items: [...two.items].reverse() };
     expect(await contentHash(swapped)).not.toBe(await contentHash(two));
+  });
+});
+
+describe("FEED-6: quote revisions", () => {
+  const book = {
+    type: "book" as const,
+    title: "The Principles of Psychology",
+    author: "William James",
+  };
+
+  it("hashes the JSON of kind, text, work and note, a missing field as an empty string", async () => {
+    const { createHash } = await import("node:crypto");
+    const expected = createHash("sha256")
+      .update('["quote","Text","book","Title","",""]')
+      .digest("hex");
+    expect(await revision(quote("Text", { type: "book", title: "Title" }))).toBe(
+      `sha256:${expected}`,
+    );
+  });
+
+  it("keeps the revision when only formatting changes", async () => {
+    const a = await revision(quote("The art of being wise.", book, "A *note*."));
+    const b = await revision(
+      quote(
+        "The art of  being wise.  \n",
+        { ...book, title: " The Principles  of Psychology " },
+        "A *note*.\n",
+      ),
+    );
+    expect(a).toBe(b);
+  });
+
+  it("changes the revision when the text, the work or the note changes", async () => {
+    const base = await revision(quote("Text", book, "Note"));
+    expect(await revision(quote("Text!", book, "Note"))).not.toBe(base);
+    expect(await revision(quote("Text", { ...book, type: "podcast" }, "Note"))).not.toBe(base);
+    expect(await revision(quote("Text", { ...book, title: "Other" }, "Note"))).not.toBe(base);
+    expect(await revision(quote("Text", { ...book, author: "Other" }, "Note"))).not.toBe(base);
+    expect(await revision(quote("Text", book, "Other note"))).not.toBe(base);
+    expect(await revision(quote("Text", book))).not.toBe(base);
   });
 });

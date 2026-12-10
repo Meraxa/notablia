@@ -52,6 +52,7 @@ export function dataApiStore(client: DataApiClient): Store {
         client.rpc("store_feed_version", {
           p_url: version.url,
           p_content_hash: version.contentHash,
+          p_reader: version.reader,
           p_format: version.format,
           p_title: version.title,
           p_author: version.author,

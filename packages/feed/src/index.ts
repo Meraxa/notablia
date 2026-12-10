@@ -1,6 +1,5 @@
 // @notablia/feed: the learn.json format (docs/architecture/feed-format.md).
 export {
-  type ConceptItem,
   checkFeed,
   describeError,
   type Feed,
@@ -9,15 +8,23 @@ export {
   type FeedProblem,
   type FeedSource,
   FORMAT,
-  isConcept,
   MAX_ITEMS,
   type OtherItem,
 } from "./check.ts";
 export {
   type ConceptContent,
-  contentHash,
-  normalizeBody,
-  normalizeTerm,
-  revision,
-  type VersionContent,
-} from "./revision.ts";
+  type ConceptItem,
+  isLearnable,
+  type JsonSchema,
+  KINDS,
+  type Kind,
+  kindOf,
+  type LearnableItem,
+  type QuoteContent,
+  type QuoteItem,
+  type QuoteWork,
+  READER,
+} from "./kinds/index.ts";
+export { normalizeBody, normalizeTerm } from "./normalize.ts";
+export { contentHash, type RevisionInput, revision, type VersionContent } from "./revision.ts";
+export { feedSchema, SCHEMA_URL } from "./schema.ts";

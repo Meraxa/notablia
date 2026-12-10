@@ -49,6 +49,7 @@ async function storeFeed(admin: Client, name: string) {
     .insert({
       feed_id: feed.data.id,
       content_hash: `sha256:${run}`,
+      reader: 1,
       format: 1,
       title: name,
       language: "en",
@@ -203,6 +204,7 @@ test("DATA-1: users write none of the shared tables", async () => {
     feed_versions: {
       feed_id: subscribed.feedId,
       content_hash: "sha256:user",
+      reader: 1,
       format: 1,
       title: "User",
       language: "en",

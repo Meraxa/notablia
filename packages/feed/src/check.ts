@@ -1,8 +1,9 @@
 // Checks a feed against format 1 (FEED-1 to FEED-7).
 // docs/architecture/feed-format.md
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
-import schema from "../schema/feed-1.schema.json" with { type: "json" };
+import { isLearnable, type LearnableItem } from "./kinds/index.ts";
 import { contentHash, revision } from "./revision.ts";
+import { feedSchema } from "./schema.ts";
 
 /** The highest feed format this package understands (FEED-4). */
 export const FORMAT = 1;
@@ -17,17 +18,6 @@ export interface FeedSource {
   language: string;
 }
 
-/** A concept: the one kind of item format 1 can learn. */
-export interface ConceptItem {
-  id: string;
-  kind: "concept";
-  policy: "memorize";
-  term: string;
-  body: string;
-  url?: string;
-  revision: string;
-}
-
 /** An item of a kind or policy notablia doesn't know yet (FEED-5). */
 export interface OtherItem {
   id: string;
@@ -37,7 +27,7 @@ export interface OtherItem {
   [field: string]: unknown;
 }
 
-export type FeedItem = ConceptItem | OtherItem;
+export type FeedItem = LearnableItem | OtherItem;
 
 export interface Feed {
   format: 1;
@@ -50,7 +40,7 @@ export type FeedCheck =
       ok: true;
       feed: Feed;
       /** The items notablia learns, in feed order. */
-      learnable: ConceptItem[];
+      learnable: LearnableItem[];
       /** How many items are left out of learning (FEED-5). */
       skipped: number;
       /** Identifies the version ("Versions and the content hash"). */
@@ -69,11 +59,7 @@ export type FeedProblem =
   | { kind: "invalid"; message: string };
 
 const ajv = new Ajv2020({ allErrors: false, strict: true });
-const validate = ajv.compile<Feed>(schema);
-
-export function isConcept(item: FeedItem): item is ConceptItem {
-  return item.kind === "concept" && item.policy === "memorize";
-}
+const validate = ajv.compile<Feed>(feedSchema());
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,6 +117,8 @@ export function describeError(error: ErrorObject): string {
       return `The feed has more than ${Number(params.limit).toLocaleString("en")} items.`;
     case "const":
       return `${subject} must be ${JSON.stringify(params.allowedValue)}.`;
+    case "enum":
+      return `${subject} must be one of ${(params.allowedValues as unknown[]).map(String).join(", ")}.`;
     case "pattern": {
       const def = /#\/\$defs\/(\w+)\/pattern$/.exec(error.schemaPath)?.[1] ?? "";
       return `${subject} ${PATTERN_MESSAGES[def] ?? "isn't valid"}.`;
@@ -151,7 +139,7 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     return { ok: false, problem: { kind: "too-big" } };
   }
   if (!validate(json)) {
-    // The `if` of an item only selects the concept schema; the error is the one below it.
+    // The `if` of an item only selects its kind's schema; the error is the one below it.
     const error = validate.errors?.find((e) => e.keyword !== "if");
     const message = error ? describeError(error) : "The feed isn't valid.";
     return { ok: false, problem: { kind: "invalid", message } };
@@ -168,14 +156,14 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     seen.set(item.id, index);
   }
 
-  const learnable: ConceptItem[] = [];
+  const learnable: LearnableItem[] = [];
   for (const [index, item] of feed.items.entries()) {
-    if (!isConcept(item)) continue;
+    if (!isLearnable(item)) continue;
     if ((await revision(item)) !== item.revision) {
       const message = `items[${index}].revision doesn't match the item's content.`;
       return { ok: false, problem: { kind: "invalid", message } };
     }
-    learnable.push(item);
+    learnable.push(item as LearnableItem);
   }
 
   return {

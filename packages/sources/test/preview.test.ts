@@ -1,4 +1,4 @@
-import { revision } from "@notablia/feed";
+import { READER, revision } from "@notablia/feed";
 import { describe, expect, it } from "vitest";
 import {
   type FetchResult,
@@ -75,6 +75,41 @@ describe("previewing a source", () => {
     expect(versions).toHaveLength(1);
     expect(versions[0]?.items).toEqual([
       expect.objectContaining({ item_id: "a", position: 0, kind: "concept", policy: "memorize" }),
+    ]);
+  });
+
+  it("KIND-3, DATA-5: stores each kind's content and the reader that read the feed", async () => {
+    const { store, versions } = memoryStore();
+    const quote = {
+      kind: "quote",
+      id: "q",
+      policy: "resurface",
+      text: "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",
+      work: {
+        type: "book" as const,
+        title: "The Principles of Psychology",
+        author: "William James",
+      },
+      "x-page": 369,
+    };
+    const body = await feedBody({
+      items: [{ ...quote, url: "https://example.com/q", revision: await revision(quote) }],
+    });
+    await previewSource("u1", URL_TEXT, { store, fetchFeed: served(body) });
+    expect(versions[0]?.reader).toBe(READER);
+    expect(versions[0]?.items).toEqual([
+      {
+        item_id: "q",
+        position: 0,
+        revision: await revision(quote),
+        kind: "quote",
+        content: {
+          text: quote.text,
+          work: { type: "book", title: "The Principles of Psychology", author: "William James" },
+        },
+        policy: "resurface",
+        url: "https://example.com/q",
+      },
     ]);
   });
 
