@@ -46,12 +46,23 @@ interface ItemRowV1 {
   url: string | null;
 }
 
+/** A setting the user changed (SET-2, SET-4). */
+export interface SettingRow {
+  name: string;
+  value: number;
+  /** When the user changed it, by this device's clock or the account's. */
+  changedAt: Date;
+  /** Whether the change still has to be sent to the account (SET-4). */
+  unsent: boolean;
+}
+
 export type DeviceDb = Dexie & {
   sources: EntityTable<SourceRow, "feedId">;
   // Keyed by [feedId, itemId].
   items: Table<ItemRow, [string, string]>;
   reviews: EntityTable<ReviewEvent, "id">;
   cards: EntityTable<Card, "cardId">;
+  settings: EntityTable<SettingRow, "name">;
 };
 
 function open(): DeviceDb {
@@ -86,6 +97,8 @@ function open(): DeviceDb {
           event.utcOffset ??= utcOffset(event.ratedAt);
         });
     });
+  // Version 3: the settings the user changed (SET-2).
+  db.version(3).stores({ settings: "name" });
   return db;
 }
 

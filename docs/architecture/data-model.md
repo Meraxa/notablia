@@ -122,8 +122,9 @@ A user's settings ([Settings](./settings.md)), one row per setting the user chan
 | `value` | `jsonb` | Its value |
 | `changed_at` | `timestamptz` | When the user changed it, by the device's clock (SET-2) |
 
-`save_settings(changes)` stores each change only if it is more recent than the stored one, and refuses a name it doesn't know or a value out of range (SET-1, SET-5).
-Users execute it as themselves, so row-level security applies.
+`save_settings(changes)` stores each change only if it is more recent than the stored one, and refuses a name it doesn't know or a value out of range (SET-1, SET-5). It returns all of the user's settings afterwards, so one call sends and reads.
+A change dated in the future counts as made now: a device whose clock is ahead can't block later changes.
+Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-8).
 
 ### `source_previews`
 
