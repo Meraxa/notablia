@@ -103,6 +103,8 @@ describe("App", () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByText(messages.offline.offline);
+    // Lets React run its effects, one of which starts listening for "online".
+    await act(async () => {});
 
     await act(async () => window.dispatchEvent(new Event("online")));
     expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
@@ -160,6 +162,8 @@ describe("starting from the device's data", () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByRole("button", { name: messages.nav.account });
+    // Lets React run its effects, one of which starts listening for "online".
+    await act(async () => {});
     expect(syncSources).not.toHaveBeenCalled();
     expect(syncSettingsNow).not.toHaveBeenCalled();
     await act(async () => window.dispatchEvent(new Event("online")));

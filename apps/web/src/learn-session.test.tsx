@@ -65,9 +65,19 @@ function renderApp() {
   );
 }
 
+/**
+ * Waits until `term` is shown and ready for the keys: Show answer has focus.
+ * Focus moves in the same effects that start listening for the keys, so a
+ * key pressed earlier could be lost, as it can't for a person.
+ */
+async function showing(term: string) {
+  await screen.findByRole("heading", { level: 1, name: term });
+  await focused(screen.getByRole("button", { name: m.showAnswer }));
+}
+
 async function learn() {
   fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
-  await screen.findByRole("heading", { level: 1, name: "Term 0" });
+  await showing("Term 0");
 }
 
 const key = (name: string) => fireEvent.keyDown(window, { key: name });
@@ -133,7 +143,7 @@ describe("a session", () => {
     await learn();
     key(" ");
     key("4");
-    await screen.findByRole("heading", { level: 1, name: "Term 1" });
+    await showing("Term 1");
     key(" ");
     fireEvent.click(screen.getByRole("button", { name: /^Easy/ }));
 
@@ -240,7 +250,7 @@ describe("Keep going (SCH-13, SCH-18)", () => {
     renderApp();
     await learn();
     for (let i = 0; i < 5; i++) {
-      await screen.findByRole("heading", { level: 1, name: `Term ${i}` });
+      await showing(`Term ${i}`);
       key(" ");
       key("4");
     }
