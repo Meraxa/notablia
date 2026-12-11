@@ -50,6 +50,8 @@ export interface Preview {
   author: string | null;
   homepage: string | null;
   itemCount: number;
+  /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
+  policyCounts: Record<string, number>;
   skippedCount: number;
   alreadySubscribed: boolean;
 }
@@ -142,7 +144,15 @@ export async function previewSource(
     author: feed.source.author ?? null,
     homepage: feed.source.homepage ?? null,
     itemCount: learnable.length,
+    policyCounts: countByPolicy(learnable),
     skippedCount: skipped,
     alreadySubscribed: await store.isSubscribed(userId, feedId),
   };
+}
+
+/** How many items have each policy (SRC-6). */
+function countByPolicy(items: readonly { policy: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { policy } of items) counts[policy] = (counts[policy] ?? 0) + 1;
+  return counts;
 }

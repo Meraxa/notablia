@@ -15,9 +15,10 @@ export const KINDS: readonly Kind[] = [concept, quote] as unknown as readonly Ki
 
 /**
  * The reader: goes up whenever notablia learns a new kind or policy, so feeds
- * read before are read again (DATA-5). 1 learned concepts, 2 adds quotes.
+ * read before are read again (DATA-5). 1 learned concepts, 2 adds quotes,
+ * 3 adds reference concepts.
  */
-export const READER = 2;
+export const READER = 3;
 
 export function kindOf(kind: string): Kind | undefined {
   return KINDS.find((k) => k.kind === kind);

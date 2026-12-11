@@ -26,6 +26,30 @@ describe("FEED-8: the subset that renders", () => {
     expect(code?.textContent).toBe("if (a) {\n  b();\n}");
   });
 
+  it("renders a table with its header row and column alignment", () => {
+    const root = html(
+      "| Rating | Key | Means |\n| :--- | :---: | ---: |\n| **Again** | `1` | You forgot |\n| Good | 3 | [Ratings](https://example.com/) |",
+    );
+    const headers = [...root.querySelectorAll("table thead th")];
+    expect(headers.map((th) => th.textContent)).toEqual(["Rating", "Key", "Means"]);
+    expect(headers.every((th) => th.getAttribute("scope") === "col")).toBe(true);
+    const rows = root.querySelectorAll("table tbody tr");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.querySelector("td strong")?.textContent).toBe("Again");
+    expect(rows[0]?.querySelector("td code")?.textContent).toBe("1");
+    expect(rows[1]?.querySelector("td a")?.getAttribute("href")).toBe("https://example.com/");
+    const [left, center, right] = rows[0]?.querySelectorAll("td") ?? [];
+    expect(left?.className).toContain("text-left");
+    expect(center?.className).toContain("text-center");
+    expect(right?.className).toContain("text-right");
+  });
+
+  it("keeps a table's cells as text, never as HTML (FEED-9)", () => {
+    const root = html('| a |\n| - |\n| <b onclick="x()">b</b> ![i](https://example.com/i.png) |');
+    expect(root.querySelector("table b, table img, [onclick]")).toBeNull();
+    expect(root.querySelector("td")?.textContent).toBe('<b onclick="x()">b</b> i');
+  });
+
   it("renders bulleted and numbered lists, keeping a list's start", () => {
     const root = html("- a\n- b\n\n3. c\n4. d");
     expect(root.querySelectorAll("ul > li")).toHaveLength(2);
@@ -98,11 +122,10 @@ describe("FEED-9: everything else is plain text", () => {
     expect(root.textContent).toBe("Look: a diagram");
   });
 
-  it("shows headings and tables as their text", () => {
-    const root = html("# A *heading*\n\n| a | b |\n| - | - |\n| 1 | 2 |");
-    expect(root.querySelector("h1, h2, table")).toBeNull();
+  it("shows headings as their text", () => {
+    const root = html("# A *heading*");
+    expect(root.querySelector("h1, h2")).toBeNull();
     expect(root.textContent).toContain("A heading");
-    expect(root.textContent).toContain("| 1 | 2 |");
   });
 
   it("puts no attribute from the body on any element", () => {

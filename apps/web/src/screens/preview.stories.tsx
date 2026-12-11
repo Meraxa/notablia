@@ -12,7 +12,8 @@ const sample: SourcePreview = {
   title: "How notablia works",
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
-  itemCount: 12,
+  itemCount: 19,
+  policyCounts: { memorize: 13, resurface: 3, reference: 3 },
   skippedCount: 0,
   alreadySubscribed: false,
 };
@@ -29,7 +30,7 @@ function story(state: PreviewState, extra: { adding?: boolean; error?: string } 
   );
 }
 
-/** The sample feed (SRC-6, SRC-10). */
+/** The sample feed, its items counted by policy (SRC-6, SRC-10). */
 export const Sample = story({ kind: "ready", preview: sample });
 
 /** Some items can't be learned yet (SRC-6, FEED-5). */
@@ -42,6 +43,7 @@ export const Skipped = story({
     author: "Tim Groß",
     homepage: "https://example.com/",
     itemCount: 46,
+    policyCounts: { memorize: 46 },
     skippedCount: 2,
   },
 });

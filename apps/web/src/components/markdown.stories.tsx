@@ -38,7 +38,12 @@ export const Links = story(
   "Read [Scheduling](https://docs.notablia.dev/architecture/scheduling/) for the details. An [http link](http://example.com/) and a [script](javascript:alert(1)) show as text.",
 );
 
-/** HTML, images, headings and tables show as their text (FEED-9). */
+/** A table with a header row and aligned columns; long cells wrap instead of scrolling (FEED-8). */
+export const Table = story(
+  "Undo things in git:\n\n| Command | Does | Safe after a push |\n| :--- | :--- | :---: |\n| `git restore <file>` | Discard changes in a file | yes |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged | no |\n| `git revert <commit>` | Undo a pushed commit with a new commit | yes |\n| `git commit --amend` | Change the last commit | no |",
+);
+
+/** HTML, images and headings show as their text (FEED-9). */
 export const PlainText = story(
-  '# A heading\n\nA <b onclick="alert(1)">bold</b> word and ![a diagram](https://example.com/d.png).\n\n| a | b |\n| - | - |\n| 1 | 2 |',
+  '# A heading\n\nA <b onclick="alert(1)">bold</b> word and ![a diagram](https://example.com/d.png).',
 );

@@ -51,8 +51,14 @@ export const SAMPLE_FEED = readFileSync(
 );
 export const SAMPLE = JSON.parse(SAMPLE_FEED) as {
   source: { title: string };
-  items: unknown[];
+  items: { policy: string }[];
 };
+
+/** The sample's items by policy, as the preview counts them (SRC-6). */
+export const SAMPLE_POLICIES = SAMPLE.items.reduce<Record<string, number>>((counts, { policy }) => {
+  counts[policy] = (counts[policy] ?? 0) + 1;
+  return counts;
+}, {});
 
 /**
  * Sends the app's previews of `address` to `served` instead: the source

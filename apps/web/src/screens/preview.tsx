@@ -58,7 +58,9 @@ export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
               <Heading variant="title">{preview.title}</Heading>
               {preview.author && <Text>{m.by(preview.author)}</Text>}
               <div className="grid gap-1">
-                <Text weight="semibold">{m.items(preview.itemCount + preview.skippedCount)}</Text>
+                <Text weight="semibold">
+                  {m.items(preview.itemCount + preview.skippedCount, preview.policyCounts)}
+                </Text>
                 {preview.skippedCount > 0 && (
                   <Text tone="muted">{m.skipped(preview.skippedCount)}</Text>
                 )}

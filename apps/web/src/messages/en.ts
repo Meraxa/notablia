@@ -120,7 +120,19 @@ export const en = {
   preview: {
     loading: "Loading the feed…",
     by: (author: string) => `by ${author}`,
-    items: (count: number) => `${items(count)}.`,
+    /** "19 items: 13 to memorize, 3 to resurface, 3 for reference." (SRC-6) */
+    items: (count: number, byPolicy: Readonly<Record<string, number>>) => {
+      const parts = (
+        [
+          ["memorize", "to memorize"],
+          ["resurface", "to resurface"],
+          ["reference", "for reference"],
+        ] as const
+      )
+        .filter(([policy]) => (byPolicy[policy] ?? 0) > 0)
+        .map(([policy, words]) => `${byPolicy[policy]} ${words}`);
+      return parts.length ? `${items(count)}: ${parts.join(", ")}.` : `${items(count)}.`;
+    },
     skipped: (count: number) => `${count} of them can't be learned yet.`,
     alreadyHave: "You already have this source.",
     add: "Add",

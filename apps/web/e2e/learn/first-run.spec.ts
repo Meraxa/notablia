@@ -13,6 +13,7 @@ import {
   previewSampleFrom,
   SAMPLE,
   SAMPLE_FEED,
+  SAMPLE_POLICIES,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
@@ -51,7 +52,9 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
 
   // SRC-6: the preview, loaded on its own screen.
   await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
-  await expect(page.getByText(messages.preview.items(SAMPLE.items.length))).toBeVisible();
+  await expect(
+    page.getByText(messages.preview.items(SAMPLE.items.length, SAMPLE_POLICIES)),
+  ).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 

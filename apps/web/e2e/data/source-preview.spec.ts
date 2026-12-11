@@ -121,6 +121,7 @@ test("SRC-6, SRC-8: a preview stores the version and describes it", async () => 
     title: `E2E feed ${run}`,
     author: "E2E",
     itemCount: 2,
+    policyCounts: { memorize: 2 },
     skippedCount: 1,
     alreadySubscribed: false,
   });
