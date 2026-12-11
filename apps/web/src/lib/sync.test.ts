@@ -20,10 +20,12 @@ import {
   holdFetches,
   isLoaded,
   markLoaded,
+  saveBeforeSignOut,
   syncActivity,
   syncAfterAnswer,
   syncEvents,
   syncEventsNow,
+  syncLine,
   UPLOAD_BATCH,
   uploadEvents,
 } from "./sync";
@@ -357,5 +359,57 @@ describe("DEV-4: upgrading a database from version 5", () => {
     v5.close();
     expect(await unsavedReviewCount()).toBe(2);
     expect(await isLoaded()).toBe(false);
+  });
+});
+
+describe("ACC-11: saving before signing out", () => {
+  it("uploads what isn't saved, and says whether all of it is", async () => {
+    const account = new Account();
+    await rateHere(at(1));
+    expect(await saveBeforeSignOut(account)).toBe(true);
+    expect(account.events).toHaveLength(1);
+    expect(await unsavedReviewCount()).toBe(0);
+  });
+
+  it("says no when the upload fails, and keeps the events", async () => {
+    const account = new Account();
+    account.save = () => Promise.reject(new Error("unreachable"));
+    await rateHere(at(1));
+    expect(await saveBeforeSignOut(account)).toBe(false);
+    expect(await unsavedReviewCount()).toBe(1);
+  });
+
+  it("tries nothing offline", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const account = new Account();
+    await rateHere(at(1));
+    expect(await saveBeforeSignOut(account)).toBe(false);
+    expect(account.saves).toEqual([]);
+  });
+});
+
+describe("SYNC-11: which status line", () => {
+  const idle = { running: false, failed: false };
+  it("is saved once nothing is unsaved, even offline or after a failure", () => {
+    expect(syncLine(0, false, { running: false, failed: true })).toEqual({ kind: "saved" });
+  });
+
+  it("is offline without a connection", () => {
+    expect(syncLine(12, false, idle)).toEqual({ kind: "offline", count: 12 });
+  });
+
+  it("is failed after a failed sync, until the next one runs", () => {
+    expect(syncLine(12, true, { running: false, failed: true })).toEqual({
+      kind: "failed",
+      count: 12,
+    });
+    expect(syncLine(12, true, { running: true, failed: true })).toEqual({
+      kind: "saving",
+      count: 12,
+    });
+  });
+
+  it("is saving while reviews wait for the next sync", () => {
+    expect(syncLine(3, true, idle)).toEqual({ kind: "saving", count: 3 });
   });
 });

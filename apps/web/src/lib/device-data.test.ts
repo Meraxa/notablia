@@ -4,7 +4,6 @@ import { DATABASE_NAME, deviceDb } from "./db";
 import {
   claimDeviceFor,
   clearAccountData,
-  hasLocalData,
   hasStoredSession,
   recordReview,
   SESSION_STORAGE_KEY,
@@ -12,6 +11,7 @@ import {
   unsavedReviewCount,
 } from "./device-data";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
+import { isLoaded, markLoaded } from "./sync";
 
 const scheduler = await createScheduler();
 const alice = { id: "a", name: "Alice", email: "alice@example.com" };
@@ -58,7 +58,7 @@ describe("clearAccountData (ACC-10)", () => {
     await deviceDb().sources.put(source);
     await clearAccountData();
     expect((await indexedDB.databases()).map((db) => db.name)).not.toContain(DATABASE_NAME);
-    expect(await hasLocalData()).toBe(false);
+    expect(await deviceDb().sources.count()).toBe(0);
   });
 });
 
@@ -67,7 +67,7 @@ describe("claimDeviceFor (ACC-8)", () => {
     await claimDeviceFor(alice);
     await deviceDb().sources.put(source);
     await claimDeviceFor({ ...alice, name: "Alice B." });
-    expect(await hasLocalData()).toBe(true);
+    expect(await deviceDb().sources.count()).toBe(1);
     expect(storedAccount()).toEqual({ ...alice, name: "Alice B." });
   });
 
@@ -76,7 +76,7 @@ describe("claimDeviceFor (ACC-8)", () => {
     await deviceDb().sources.put(source);
     localStorage.setItem("notablia.settings", "{}");
     await claimDeviceFor({ id: "b", name: "Bob", email: "bob@example.com" });
-    expect(await hasLocalData()).toBe(false);
+    expect(await deviceDb().sources.count()).toBe(0);
     expect(localStorage.getItem("notablia.settings")).toBeNull();
     expect(storedAccount()?.id).toBe("b");
   });
@@ -85,7 +85,7 @@ describe("claimDeviceFor (ACC-8)", () => {
     await deviceDb().sources.put(source);
     localStorage.setItem("notablia.account", "not json");
     await claimDeviceFor(alice);
-    expect(await hasLocalData()).toBe(false);
+    expect(await deviceDb().sources.count()).toBe(0);
     expect(storedAccount()).toEqual(alice);
   });
 
@@ -106,13 +106,16 @@ describe("what the device needs to start offline (DEV-9)", () => {
     expect(storedAccount()).toEqual(alice);
   });
 
-  it("knows whether a session and a source are on the device", async () => {
+  it("knows whether a session is on the device and the account's data is loaded (SYNC-9)", async () => {
     expect(hasStoredSession()).toBe(false);
-    expect(await hasLocalData()).toBe(false);
+    expect(await isLoaded()).toBe(false);
     localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+    // Sources alone don't make a device loaded: the history may still be missing.
     await deviceDb().sources.put(source);
+    expect(await isLoaded()).toBe(false);
+    await markLoaded();
     expect(hasStoredSession()).toBe(true);
-    expect(await hasLocalData()).toBe(true);
+    expect(await isLoaded()).toBe(true);
   });
 });
 

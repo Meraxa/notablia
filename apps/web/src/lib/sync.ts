@@ -9,6 +9,8 @@ import {
 } from "@notablia/scheduler";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type SyncRow } from "./db";
+import { unsavedReviewCount } from "./device-data";
+import { syncSources } from "./downloads";
 import { oneAtATime } from "./one-at-a-time";
 
 // Learning events between the device and the account (SYNC-1 to SYNC-8).
@@ -307,4 +309,46 @@ export function holdFetches(): () => void {
     sessions--;
     if (sessions === 0) void syncEventsNow();
   };
+}
+
+/**
+ * Loads the account's data onto a device that hasn't loaded it (SYNC-9): the
+ * sources (DEV-5), then all events, then marks the device as loaded. Rejects
+ * when either fails (SYNC-10); what arrived stays, and **Try again** goes on.
+ */
+export async function loadAccount(db: DeviceDb = deviceDb()): Promise<void> {
+  await syncSources();
+  await runOnce();
+  await markLoaded(db);
+}
+
+/**
+ * Uploads what the backend hasn't confirmed before signing out (ACC-11).
+ * Resolves to whether nothing is left unsaved; offline it tries nothing.
+ */
+export async function saveBeforeSignOut(
+  api: EventsApi = eventsApi,
+  db: DeviceDb = deviceDb(),
+): Promise<boolean> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+  try {
+    await uploadEvents(api, db);
+  } catch {
+    return false;
+  }
+  return (await unsavedReviewCount(db)) === 0;
+}
+
+/** The Account screen's line on where this device's progress stands (SYNC-11). */
+export type SyncLine = { kind: "saved" } | { kind: "saving" | "offline" | "failed"; count: number };
+
+/**
+ * Which line fits: saved once nothing is unsaved; otherwise offline, failed
+ * after a failed sync, or saving, also while a sync is about to start.
+ */
+export function syncLine(unsaved: number, online: boolean, activity: SyncActivity): SyncLine {
+  if (unsaved === 0) return { kind: "saved" };
+  if (!online) return { kind: "offline", count: unsaved };
+  if (activity.failed && !activity.running) return { kind: "failed", count: unsaved };
+  return { kind: "saving", count: unsaved };
 }

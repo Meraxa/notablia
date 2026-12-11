@@ -147,7 +147,7 @@ A component joins it in the pull request that adds it.
 
 | Component | Use for | Not for | Since |
 | --- | --- | --- | --- |
-| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest, `icon` for an icon without text (with an `aria-label`), such as Back and Account, `google` only inside `GoogleSignInButton`; `asChild` for a link that looks like a button | Navigation between destinations (the tab bar and side rail) | UI foundations |
+| `Button` (`ui/button.tsx`) | Every action. `primary` for the one main action of a screen, `secondary` for the rest, `icon` for an icon without text (with an `aria-label`), such as Back and Account, `google` only inside `GoogleSignInButton`; `asChild` for a link that looks like a button; `aria-disabled` instead of `disabled` while it is busy with its own action, such as **Sign out** saving first, so it keeps the focus | Navigation between destinations (the tab bar and side rail) | UI foundations |
 | `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label`; `aria-invalid` gives it the `danger` border | Longer text | UI foundations |
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |

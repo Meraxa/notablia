@@ -85,11 +85,6 @@ export function hasStoredSession(): boolean {
   return localStorage.getItem(`${SESSION_STORAGE_KEY}:session`) !== null;
 }
 
-/** Whether the device holds a source to learn from: the app can start without the backend (DEV-9). */
-export async function hasLocalData(): Promise<boolean> {
-  return (await deviceDb().sources.count()) > 0;
-}
-
 /**
  * Keeps a rating: its review event and the card's new state, in one
  * transaction (DEV-2). Events are only ever added (DEV-3): an event whose ID

@@ -26,7 +26,7 @@ test.afterAll(async () => {
   await deleteFeeds([sample.url]);
 });
 
-test("DEV-1, DEV-9: after adding the sample feed, the app starts and learns offline", async ({
+test("DEV-1, DEV-9, ACC-11: after adding the sample feed, the app starts and learns offline, and saves once back online", async ({
   context,
   page,
 }) => {
@@ -57,4 +57,21 @@ test("DEV-1, DEV-9: after adding the sample feed, the app starts and learns offl
   // The ratings and feedback were kept: started again, still offline, nothing is left for today.
   await page.reload();
   await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+
+  // SYNC-11, ACC-11: offline, they wait on the device, and signing out warns.
+  const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES_PER_DAY;
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await expect(page.getByText(messages.sync.offline(answers))).toBeVisible();
+  await page.getByRole("button", { name: messages.signedIn.signOut }).click();
+  await expect(page.getByRole("alertdialog")).toContainText(messages.signOutWarning.body(answers));
+  await page.getByRole("button", { name: messages.dialog.cancel }).click();
+
+  // SYNC-1, SYNC-8: back online, they reach the account, and signing out asks nothing.
+  await context.setOffline(false);
+  await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: messages.signedIn.signOut }).click();
+  await expect(
+    page.getByRole("button", { name: messages.signIn.continueWithGoogle }),
+  ).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });

@@ -3,6 +3,9 @@ import type { Interval, NextReview } from "@notablia/scheduler";
 /** "1 card", "12 cards". */
 const cards = (count: number) => (count === 1 ? "1 card" : `${count} cards`);
 
+/** "1 review", "12 reviews": ratings and feedback on quotes (SYNC-11). */
+const reviews = (count: number) => (count === 1 ? "1 review" : `${count} reviews`);
+
 /** "1 item", "12 items". */
 const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 
@@ -59,6 +62,25 @@ export const en = {
   signedIn: {
     signedInAs: "Signed in as",
     signOut: "Sign out",
+    // ACC-11: signing out saves what hasn't reached the account first.
+    saving: "Saving your progress…",
+  },
+  // SYNC-11: where this device's progress stands, on the Account screen.
+  sync: {
+    saved: "All your progress is saved to your account.",
+    saving: (count: number) => `Saving ${reviews(count)} to your account…`,
+    offline: (count: number) =>
+      `You're offline. ${reviews(count)} will be saved to your account when you're back online.`,
+    failed: (count: number) =>
+      `${reviews(count)} couldn't be saved to your account yet. notablia tries again in a few minutes.`,
+  },
+  // SYNC-9, SYNC-10: the first start on a device.
+  firstLoad: {
+    loading: "Loading your sources and progress from your account…",
+    once: "This happens once on each device. Afterwards, notablia works offline.",
+    failed: "Couldn't load your sources and progress",
+    checkConnection: "Check your connection and try again.",
+    tryAgain: "Try again",
   },
   today: {
     empty: "Nothing to learn yet",

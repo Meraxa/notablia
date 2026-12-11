@@ -8,12 +8,12 @@ import {
   type User,
 } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { claimDeviceFor, hasLocalData, hasStoredSession, storedAccount } from "@/lib/device-data";
+import { claimDeviceFor, hasStoredSession, storedAccount } from "@/lib/device-data";
 import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
 import { syncSettingsNow } from "@/lib/settings";
-import { EVERY_MS, syncEventsNow } from "@/lib/sync";
+import { EVERY_MS, isLoaded, syncEventsNow } from "@/lib/sync";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -66,7 +66,7 @@ export default function App({ initialFailure = null }: AppProps) {
   // backend, then the session, and shows the screen that fits (DEV-11).
   const start = useCallback(async () => {
     const account = storedAccount();
-    if (account && hasStoredSession() && (await hasLocalData())) {
+    if (account && hasStoredSession() && (await isLoaded())) {
       setState({ kind: "signedIn", user: account });
       void verify();
       return;

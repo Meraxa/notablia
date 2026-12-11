@@ -7,6 +7,7 @@ import { clearAccountData, SESSION_STORAGE_KEY } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { checkBackend } from "./lib/reachability";
 import { syncSettingsNow } from "./lib/settings";
+import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 
 vi.mock("./lib/auth", () => ({
@@ -35,12 +36,16 @@ beforeEach(async () => {
   vi.mocked(checkSession).mockReset();
   vi.mocked(syncSources).mockClear();
   vi.mocked(syncSettingsNow).mockClear();
+  // The account has no learning events (SYNC-5).
+  vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
+  vi.spyOn(eventsApi, "save").mockResolvedValue();
 });
 
-/** A device that was signed in and holds a source: it can start without the backend. */
+/** A device that was signed in and loaded the account's data: it can start without the backend (DEV-9). */
 async function deviceWithData() {
   localStorage.setItem("notablia.account", JSON.stringify(you));
   localStorage.setItem(`${SESSION_STORAGE_KEY}:session`, "{}");
+  await markLoaded();
   await deviceDb().sources.put({
     feedId: "f1",
     url: "https://example.com/learn.json",

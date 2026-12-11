@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
 import { LearnSession } from "@/learn-session";
@@ -8,10 +8,18 @@ import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
 import { saveSetting } from "@/lib/settings";
 import { type PreviewFailure, previewSource, SAMPLE_FEED_URL, subscribe } from "@/lib/sources";
-import { useSettings, useStartData, useUnsavedReviewCount } from "@/lib/use-device-data";
+import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
+import {
+  useLoaded,
+  useSettings,
+  useStartData,
+  useSyncActivity,
+  useUnsavedReviewCount,
+} from "@/lib/use-device-data";
 import { messages } from "@/messages/en";
 import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
+import { FirstLoad } from "@/screens/first-load";
 import { Preview, type PreviewState } from "@/screens/preview";
 import { Sources } from "@/screens/sources";
 import { Today } from "@/screens/today";
@@ -51,6 +59,17 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const settings = useSettings();
   const unsavedReviews = useUnsavedReviewCount();
   const online = useOnline();
+  const activity = useSyncActivity();
+  // A device that hasn't loaded the account's data loads it first (SYNC-9).
+  const loaded = useLoaded();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const load = useCallback(() => {
+    setLoadFailed(false);
+    loadAccount().catch(() => setLoadFailed(true));
+  }, []);
+  useEffect(() => {
+    if (loaded === false) load();
+  }, [loaded, load]);
   // Kept while the user moves between destinations, until the app closes (SEARCH-15).
   const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
 
@@ -141,6 +160,10 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     screens.open("add");
   }
 
+  if (loaded === undefined) return null;
+  // The first load has no tab bar (SYNC-9, SYNC-10).
+  if (!loaded) return <FirstLoad failed={loadFailed} onTryAgain={load} />;
+
   // Sessions run full-screen, without the tab bar or the rail.
   return (
     <MoveFocus.Provider value={screens.moved || navigated}>
@@ -194,6 +217,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         <Account
           email={user.email}
           unsavedReviews={unsavedReviews}
+          sync={syncLine(unsavedReviews, online, activity)}
+          onSaveProgress={() => saveBeforeSignOut()}
           onSignOut={onSignOut}
           onInstall={onInstall}
           settings={settings}
