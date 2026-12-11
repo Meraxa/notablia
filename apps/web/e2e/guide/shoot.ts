@@ -3,11 +3,11 @@ import { type Page, test } from "@playwright/test";
 
 type ShootOptions = {
   /** The guide folder whose images/ get the file. */
-  folder?: "getting-started" | "sources" | "learning";
+  folder?: "getting-started" | "sources" | "learning" | "content" | "account";
   /**
    * What the image shows: `card` the account card, `content` a signed-in
-   * screen down to its last element, `screen` the whole phone screen, for a
-   * session that fills it.
+   * screen down to its last element, without the tab bar, `screen` the whole
+   * phone screen, such as a destination with its tab bar or a session.
    */
   area?: "card" | "content" | "screen";
 };
@@ -19,8 +19,10 @@ export async function shoot(
   { folder = "getting-started", area = "card" }: ShootOptions = {},
 ) {
   await page.evaluate(() => document.fonts.ready);
-  // A focus ring from the test's keyboard isn't part of what the guide shows.
+  // A focus ring from the test's keyboard and a hover from its last click
+  // aren't part of what the guide shows.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
   const web = path.dirname(test.info().config.configFile ?? "");
   const file = path.join(web, "../../docs/guide", folder, "images", `${name}.png`);
   if (area === "screen") {
@@ -33,7 +35,11 @@ export async function shoot(
       ? await page.locator("main section").first().boundingBox()
       : await page.evaluate(() => {
           // The screen's frame fills the height; its content ends earlier.
-          const parts = [...document.querySelectorAll("main > div > *")];
+          // Beside the tab bar, the screen sits in the navigation's frame.
+          const frame =
+            document.querySelector("main nav")?.nextElementSibling?.firstElementChild ??
+            document.querySelector("main > div");
+          const parts = [...(frame?.children ?? [])];
           const boxes = parts.map((part) => part.getBoundingClientRect());
           const top = Math.min(...boxes.map((b) => b.top));
           const bottom = Math.max(...boxes.map((b) => b.bottom));

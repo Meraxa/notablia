@@ -7,7 +7,13 @@ import type { Page } from "@playwright/test";
 type BackendModule = typeof import("../src/lib/backend");
 
 /** A test user of e2e/global-setup.ts; `E2E` is shared by the tests that look only at their own data. */
-export type TestUser = "E2E" | "E2E_OTHER" | "E2E_FIRST_RUN" | "E2E_OFFLINE" | "E2E_DOWNLOAD";
+export type TestUser =
+  | "E2E"
+  | "E2E_OTHER"
+  | "E2E_FIRST_RUN"
+  | "E2E_OFFLINE"
+  | "E2E_DOWNLOAD"
+  | "E2E_SETTINGS";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];

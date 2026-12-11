@@ -4,7 +4,6 @@ title: Resurfacing quotes
 description: Book and podcast quotes come back a few at a time, at random; tell notablia which ones you want more or less often.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M4a
 ---
 
 # Resurfacing quotes
@@ -41,7 +40,7 @@ Below it are three choices:
 The keys 1, 2 and 3 do the same.
 Your choice is final, and the quote is done for today.
 
-See a quote card in the [prototype of a session](../../prototypes/M4a/session.html#quote).
+![A quote card in a session: the quote with a line beside it, the book and its author, the author's note, Open in source, and the buttons Less often, Fine and More often under the question How often should this quote come back?](./images/quote.png)
 
 ## Where quotes come from
 

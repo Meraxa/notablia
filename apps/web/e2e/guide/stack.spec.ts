@@ -11,12 +11,12 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
-import { learnAll } from "../learn";
 import { offerInstall, shoot } from "./shoot";
 
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
-// "Answer exercises and rate yourself" and "Add a source by URL". The test
+// "Answer exercises and rate yourself", "The Today screen", "Run a session",
+// "Resurfacing quotes", "Settings", "Add a source by URL". The test
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -71,17 +71,18 @@ test("sign-in screen", async ({ page }) => {
   await shoot(page, "install");
 });
 
-test("first source and session", async ({ page }) => {
+test("first source, sessions and settings", async ({ page }) => {
   await previewSampleFrom(page, sample);
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
   await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
-  await shoot(page, "start-empty", { area: "content" });
+  await shoot(page, "today-empty", { area: "screen" });
 
   await page.getByRole("button", { name: messages.nav.account }).click();
   await expect(page.getByRole("button", { name: messages.signedIn.signOut })).toBeVisible();
-  await shoot(page, "account", { area: "content" });
+  await shoot(page, "account", { area: "screen" });
+  await shoot(page, "settings", { folder: "account", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
   await page.getByRole("button", { name: messages.today.addSample }).click();
@@ -89,18 +90,57 @@ test("first source and session", async ({ page }) => {
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  await shoot(page, "start", { area: "content" });
+  await shoot(page, "today", { area: "screen" });
+  await shoot(page, "today", { folder: "learning", area: "screen" });
+
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
+  await shoot(page, "sources", { area: "screen" });
+  await page.getByRole("button", { name: messages.nav.today }).click();
 
   await page.getByRole("button", { name: messages.today.learn }).click();
   await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeVisible();
   await shoot(page, "session", { area: "screen" });
   await page.getByRole("button", { name: messages.session.showAnswer }).click();
   await shoot(page, "answer", { folder: "learning", area: "screen" });
-
-  // Each card rated Good twice, until the done screen.
   await page.keyboard.press("3");
-  await learnAll(page);
+
+  // Each card rated Good twice and each quote answered with Fine. The first
+  // quote and the end of the first session are shot on the way.
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const fine = page.getByRole("button", { name: messages.session.feedback.fine });
+  const done = page.getByRole("heading", { level: 1, name: messages.done.title });
+  const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
+  let quoteShot = false;
+  let sessionDoneShot = false;
+  for (let step = 0; step < 200; step++) {
+    await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
+    if (await done.isVisible()) break;
+    if (await sessionDone.isVisible()) {
+      if (!sessionDoneShot)
+        await shoot(page, "session-done", { folder: "learning", area: "screen" });
+      sessionDoneShot = true;
+      await page.getByRole("button", { name: messages.done.keepGoing }).click();
+      continue;
+    }
+    if (await fine.isVisible()) {
+      // Before the shot, which takes the focus ring away.
+      await expect(fine).toBeFocused();
+      if (!quoteShot) await shoot(page, "quote", { folder: "content", area: "screen" });
+      quoteShot = true;
+      const quote = (await page.locator("blockquote").textContent()) ?? "";
+      await page.keyboard.press("2");
+      await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
+      continue;
+    }
+    await expect(show).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await page.keyboard.press("3");
+  }
+  expect(quoteShot && sessionDoneShot).toBe(true);
   await shoot(page, "done", { area: "screen" });
+  await shoot(page, "done", { folder: "learning", area: "screen" });
 });
 
 test("a source added by URL", async ({ page }) => {

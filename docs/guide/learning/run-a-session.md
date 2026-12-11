@@ -4,7 +4,6 @@ title: Run a session
 description: Learn in rounds of 20 cards, and how notablia mixes reviews, new items and quotes into a session.
 status: draft
 tags: [guide, learning]
-x-notablia-planned: M4a
 ---
 
 # Run a session
@@ -29,8 +28,6 @@ notablia puts the session together as you go:
 Every card counts towards the session's 20, also a card that comes back in its first steps, and a quote.
 A due card is never left out for a quote: quotes that don't fit into this session wait for the next one.
 
-See it in the [prototype of a session](../../prototypes/M4a/session.html).
-
 ## Answer each card
 
 - **A flip card:** recall what the term means, select **Show answer** and rate yourself with **Again**, **Hard**, **Good** or **Easy** (see [Answer exercises and rate yourself](./answer-and-rate.md)).
@@ -45,7 +42,9 @@ A session ends when it reaches its size, or when nothing is left for today.
 - **Nothing is left:** notablia says "Done for today", how many cards you went through and when your next review is due.
   Select **Back to Today**.
 
-See both in the [prototype of the done screen](../../prototypes/M4a/done.html).
+![The done screen after a full session: Session done, You went through 20 cards, 3 more are waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
+
+![The done screen with nothing left: Done for today, You went through 3 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
 
 ## Stop early
 

@@ -47,6 +47,7 @@ Only a setting changed on both devices loses one change, the older one, which is
 
 - Unit tests of the app check defaults and ranges (SET-1), that a change applies at once and offline (SET-3), when changes are sent (SET-4), and the merge in both directions (SET-5).
 - End-to-end tests against the local stack check that `save_settings` keeps the more recent change and refuses values out of range (SET-1, SET-2, SET-5), and that a user reads and writes only their own settings.
+- An end-to-end test in the app checks that a change shows at once and reaches the account, and that a later change on the account reaches the device at its next start (SET-3 to SET-5).
 
 ## Not chosen
 
