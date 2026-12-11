@@ -4,7 +4,6 @@ title: Learning policies
 description: "Memorize, resurface and reference: what each policy means for when and how items come back."
 status: draft
 tags: [guide, content]
-x-notablia-planned: M4b
 ---
 
 # Learning policies

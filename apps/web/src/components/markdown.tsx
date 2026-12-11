@@ -93,12 +93,14 @@ const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } 
 
 /**
  * A pipe table (FEED-8): as wide as the card at most, its cells wrapping like
- * a code block instead of scrolling. The first row is the header.
+ * a code block instead of scrolling. The first row is the header. Cells break
+ * between words, and inside a word only when it is wider than the table, so a
+ * narrow column keeps its words whole.
  */
 function table(node: Table, defs: Definitions, key: number): ReactNode {
   const [head, ...body] = node.children;
   const cell = (column: number) =>
-    `border-b border-line py-1.5 pr-4 align-top last:pr-0 ${ALIGN[node.align?.[column] ?? "left"]}`;
+    `border-b border-line py-1.5 pr-4 align-top wrap-break-word last:pr-0 ${ALIGN[node.align?.[column] ?? "left"]}`;
   return (
     <table key={key} className="w-full border-collapse text-sm leading-normal">
       {head ? (
