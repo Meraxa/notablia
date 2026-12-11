@@ -19,10 +19,10 @@
     "tokens:sync": "cp apps/web/src/styles/tokens.css docs/prototypes/tokens.css"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "lefthook": "2.2.4",
+    "lefthook": "2.3.2",
     "markdownlint-cli2": "0.24.2",
     "typescript": "7.0.2"
   }
