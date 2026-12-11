@@ -9,12 +9,18 @@ const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
 
-/** "Next review in 10 min.", "Next review tomorrow.", "Next review in 3 days." (SCH-8, SCH-13). */
-const nextReview = (next: NextReview) => {
-  if (next.when === "tomorrow") return "Next review tomorrow.";
-  if (next.when === "later") return `Next review in ${next.days} days.`;
-  return `Next review in ${interval(next.in)}.`;
+/** "Next review in 10 min", "Next review tomorrow", "Next review in 3 days" (SCH-13, SEARCH-13). */
+const nextReviewLine = (next: NextReview) => {
+  if (next.when === "tomorrow") return "Next review tomorrow";
+  if (next.when === "later") return `Next review in ${next.days} days`;
+  return `Next review in ${interval(next.in)}`;
 };
+
+/** The same as a sentence (SCH-8, SCH-13). */
+const nextReview = (next: NextReview) => `${nextReviewLine(next)}.`;
+
+/** The policies' names (Learning policies in the guide). */
+const policies = { memorize: "Memorize", resurface: "Resurface", reference: "Reference" } as const;
 
 /**
  * Every text the app shows (DS-9). Components read them from here and never
@@ -33,6 +39,7 @@ export const en = {
   nav: {
     main: "Main",
     today: "Today",
+    search: "Search",
     sources: "Sources",
     back: "Back",
     account: "Account",
@@ -165,6 +172,39 @@ export const en = {
     nextReview,
     keepGoing: "Keep going",
     backToToday: "Back to Today",
+  },
+  search: {
+    field: "Search your items",
+    // SEARCH-4: the filter's name for screen readers, and its choices.
+    filter: "Policy",
+    filters: { all: "All", ...policies },
+    policies,
+    /** A result's source and policy: "Security notes · Reference" (SEARCH-11). */
+    detail: (source: string, policy: keyof typeof policies) => `${source} · ${policies[policy]}`,
+    // SEARCH-8, SEARCH-9: the lists before a query.
+    recent: "Recently opened",
+    referenceItems: "Reference items",
+    hint: "Search your items by a word from their term, text or source.",
+    results: "Results",
+    count: (count: number) => items(count),
+    nothing: "Nothing matches your search. Try fewer words or another filter.",
+    noSources: "Add a source to search its items.",
+    addSource: "Add a source",
+    showMore: "Show more",
+    // SEARCH-13: an opened item's status.
+    status: {
+      new: "New, not learned yet",
+      due: "Due now",
+      later: nextReviewLine,
+      notBack: "Hasn't come back yet",
+      cameBack: (daysAgo: number) =>
+        daysAgo === 0
+          ? "Came back today"
+          : daysAgo === 1
+            ? "Came back yesterday"
+            : `Came back ${daysAgo} days ago`,
+      reference: "For reference, never in sessions",
+    },
   },
   signOutWarning: {
     title: "Sign out?",

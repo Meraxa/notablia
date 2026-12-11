@@ -23,6 +23,25 @@ async function openStory(page: Page, id: string, theme: string, width: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** The focused control: one, with a visible focus ring (DS-12) and big enough to touch (DS-13). */
+async function expectUsable(page: Page, reach: string) {
+  const focused = page.locator(":focus");
+  await expect(focused, reach).toHaveCount(1);
+
+  const outline = await focused.evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline, "the focus ring is visible (DS-12)").not.toBe("none");
+
+  // DS-13's one exception, permitted by the owner on 2026-12-06: a link
+  // inside a sentence of learning content (the Markdown renderer) is as
+  // big as its text, as WCAG 2.5.8 allows for inline targets. Its focus
+  // ring and keyboard reach are still checked above.
+  const inline = await focused.evaluate((el) => el.matches("[data-markdown] a"));
+  if (inline) return;
+  const box = await focused.boundingBox();
+  expect(box?.height ?? 0, "touch target height (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
+  expect(box?.width ?? 0, "touch target width (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
+}
+
 for (const id of Object.keys(meta.stories)) {
   for (const [themeName, ladleTheme] of Object.entries(THEMES)) {
     for (const width of WIDTHS) {
@@ -43,27 +62,43 @@ for (const id of Object.keys(meta.stories)) {
 
   test(`${id} · keyboard`, async ({ page }) => {
     await openStory(page, id, "light", 390);
+    // Controls with tabindex="-1" are out of the Tab order on purpose, such as
+    // the options of a radio group that aren't chosen; the arrow keys reach
+    // them, which the loop over radio groups below checks. Extended with the
+    // owner's permission on 2026-12-11 for Search's policy filter (SEARCH-4).
     const focusable = page.locator(
-      "button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])",
+      ":is(button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]):not([tabindex='-1'])",
     );
+    const skipped = page.locator(
+      ":is(button, a[href], input, select, textarea)[tabindex='-1']:not([role=radio], [aria-hidden=true])",
+    );
+    expect(await skipped.count(), "only a radio group's options leave the Tab order").toBe(0);
     const count = await focusable.count();
     for (let i = 0; i < count; i++) {
       await page.keyboard.press("Tab");
-      const focused = page.locator(":focus");
-      await expect(focused, "Tab reaches every control").toHaveCount(1);
+      await expectUsable(page, "Tab reaches every control");
+    }
 
-      const outline = await focused.evaluate((el) => getComputedStyle(el).outlineStyle);
-      expect(outline, "the focus ring is visible (DS-12)").not.toBe("none");
-
-      // DS-13's one exception, permitted by the owner on 2026-12-06: a link
-      // inside a sentence of learning content (the Markdown renderer) is as
-      // big as its text, as WCAG 2.5.8 allows for inline targets. Its focus
-      // ring and keyboard reach are still checked above.
-      const inline = await focused.evaluate((el) => el.matches("[data-markdown] a"));
-      if (inline) continue;
-      const box = await focused.boundingBox();
-      expect(box?.height ?? 0, "touch target height (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
-      expect(box?.width ?? 0, "touch target width (DS-13)").toBeGreaterThanOrEqual(MIN_TARGET);
+    // Each radio group: from its chosen option, the arrow keys reach every option.
+    const groups = page.locator("[role=radiogroup]");
+    for (let g = 0; g < (await groups.count()); g++) {
+      const radios = groups.nth(g).locator("[role=radio]:not([disabled])");
+      const options = await radios.count();
+      // Into the group from the control before it, as a keyboard user would.
+      await groups.nth(g).locator("[role=radio][aria-checked=true]").focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      const focusedText = () => page.evaluate(() => document.activeElement?.textContent ?? "");
+      const reached = new Set<string>();
+      for (let i = 0; i < options; i++) {
+        const before = await focusedText();
+        await page.keyboard.press("ArrowRight");
+        // Radix moves focus a moment after the key press.
+        await expect.poll(focusedText, { message: "an arrow key moves focus" }).not.toBe(before);
+        await expectUsable(page, "the arrow keys reach every option of a radio group");
+        reached.add(await focusedText());
+      }
+      expect(reached.size, "the arrow keys reach every option of a radio group").toBe(options);
     }
   });
 }

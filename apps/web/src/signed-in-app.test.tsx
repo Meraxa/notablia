@@ -276,6 +276,132 @@ describe("the destinations", () => {
   });
 });
 
+describe("the Search tab", () => {
+  async function withNotes() {
+    await deviceDb().sources.put({
+      feedId: "a",
+      url: "https://example.com/a.json",
+      versionId: "v1",
+      title: "Security notes",
+      author: null,
+      homepage: null,
+      itemCount: 3,
+      addedAt: new Date(),
+    });
+    const concept = (
+      itemId: string,
+      term: string,
+      body: string,
+      policy: string,
+      position: number,
+    ) => ({
+      feedId: "a",
+      itemId,
+      position,
+      revision: `sha256:${itemId}`,
+      kind: "concept",
+      policy,
+      content: { term, body },
+      url: `https://example.com/${itemId}`,
+    });
+    await deviceDb().items.bulkPut([
+      concept(
+        "git",
+        "git: undo things",
+        "| Command | Does |\n| --- | --- |\n| `git restore` | Discard changes |",
+        "reference",
+        0,
+      ),
+      concept("http", "HTTP status codes", "403 means Forbidden.", "reference", 1),
+      concept("access", "Broken access control", "Acting outside your permissions.", "memorize", 2),
+    ]);
+  }
+
+  const result = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+
+  it("offers Add a source without sources (SEARCH-10)", async () => {
+    renderApp();
+    await screen.findByText(messages.today.empty);
+    fireEvent.click(button(messages.nav.search));
+    expect(await screen.findByText(messages.search.noSources)).toBeDefined();
+    fireEvent.click(button(messages.search.addSource));
+    expect(screen.getByLabelText(messages.addSource.feedAddress)).toBeDefined();
+  });
+
+  it("shows the reference items on a first visit, then finds items as the user types (SEARCH-3, SEARCH-7, SEARCH-8)", async () => {
+    await withNotes();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    expect(await screen.findByText(messages.search.hint)).toBeDefined();
+    expect(result("git: undo things")).toBeDefined();
+    expect(result("HTTP status codes")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Broken access control/ })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(messages.search.field), { target: { value: "forbid" } });
+    expect(await screen.findByText(messages.search.count(1))).toBeDefined();
+    expect(result("HTTP status codes")).toBeDefined();
+    fireEvent.change(screen.getByLabelText(messages.search.field), {
+      target: { value: "kubernetes" },
+    });
+    expect(await screen.findByText(messages.search.nothing)).toBeDefined();
+  });
+
+  it("opens one result at a time, with its status, and records it as recently opened (SEARCH-11 to SEARCH-13)", async () => {
+    await withNotes();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.click(await screen.findByRole("button", { name: /git: undo things/ }));
+    expect(result("git: undo things").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(messages.search.status.reference)).toBeDefined();
+    expect(screen.getByRole("cell", { name: "Discard changes" })).toBeDefined();
+
+    fireEvent.click(result("HTTP status codes"));
+    expect(result("git: undo things").getAttribute("aria-expanded")).toBe("false");
+    expect(result("HTTP status codes").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(result("HTTP status codes"));
+    expect(result("HTTP status codes").getAttribute("aria-expanded")).toBe("false");
+    await waitFor(async () =>
+      expect((await deviceDb().searchHistory.toArray()).map((row) => row.itemId).sort()).toEqual([
+        "git",
+        "http",
+      ]),
+    );
+    // Opening records nothing else (SEARCH-14).
+    expect(await deviceDb().cards.count()).toBe(0);
+    expect(await deviceDb().reviews.count()).toBe(0);
+  });
+
+  it("filters by policy, and lists a policy's items with nothing typed (SEARCH-4, SEARCH-9)", async () => {
+    await withNotes();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.click(await screen.findByRole("radio", { name: messages.search.filters.memorize }));
+    expect(await screen.findByText(messages.search.count(1))).toBeDefined();
+    expect(result("Broken access control")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /git: undo things/ })).toBeNull();
+  });
+
+  it("keeps the query, the filter and the open result while the user is on another destination (SEARCH-15)", async () => {
+    await withNotes();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.change(await screen.findByLabelText(messages.search.field), {
+      target: { value: "http" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /HTTP status codes/ }));
+    fireEvent.click(button(messages.nav.today));
+    fireEvent.click(button(messages.nav.search));
+    expect(((await screen.findByLabelText(messages.search.field)) as HTMLInputElement).value).toBe(
+      "http",
+    );
+    expect(
+      (await screen.findByRole("button", { name: /HTTP status codes/ })).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("true");
+  });
+});
+
 describe("the Account screen", () => {
   it("shows the settings with their defaults, and a change applies at once (SET-1, SET-3, SET-6)", async () => {
     renderApp();

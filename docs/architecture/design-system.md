@@ -151,6 +151,8 @@ A component joins it in the pull request that adds it.
 | `Input` (`ui/input.tsx`) | Single-line text fields, always with a `Label`; `aria-invalid` gives it the `danger` border | Longer text | UI foundations |
 | `Label` (`ui/label.tsx`) | The visible name of a form field | Headings or hints | UI foundations |
 | `AlertDialog` (`ui/alert-dialog.tsx`) | Confirming an action that can't be undone, such as signing out with unsaved reviews | Information that needs no decision | UI foundations |
+| `SegmentedControl` (`ui/segmented-control.tsx`) | One choice out of a few, side by side, such as Search's policy filter: a radio group, moved through with the arrow keys, the chosen one in `accent-soft` | More than about four choices, or a choice that starts an action (use `Button`) | M4b |
+| `Disclosure` (`ui/disclosure.tsx`) | A button that opens content in place below it and closes it again, with `aria-expanded` and a turning chevron; only `SearchResult` uses it so far | Moving to another screen, dialogs | M4b |
 | `NavItem` (`ui/nav-item.tsx`) | A destination in the tab bar or the side rail: its icon above its name, `accent` and `aria-current="page"` when current. Only `Navigation` uses it | Actions (use `Button`) | M4a |
 | `Wordmark` (`wordmark.tsx`) | The app's name as a screen's heading: large on the account card, `sm` in the Today screen's header | Other headings | UI foundations |
 | `AccountCard` (`account-card.tsx`) | The frame of the screens before the device has an account's data (checking, sign-in, offline): the same header (wordmark and tagline), footer (invite note) and body height on each, so moving between them changes only the body. The Install button (APP-2) appears at the end of the body. `tests/account-layout.spec.ts` checks that nothing else moves. | Signed-in screens (use `Screen`) | M2 |
@@ -170,7 +172,8 @@ A component joins it in the pull request that adds it.
 | `Markdown` (`markdown.tsx`) | Learning content written in Markdown, such as a concept's explanation, in the content serif: the subset of FEED-8, everything else as plain text, never as HTML. Its links sit inside sentences (the DS-13 exception) | UI text (use `Text`) | M3 |
 | `FlipCard` (`flip-card.tsx`) | A card to recall, built on `Card`: the source, the term and, once turned over, the explanation and **Open in source**. It fills the height it is given | Content that isn't recalled | M3 |
 | `RatingButtons` (`rating-buttons.tsx`) | Again, Hard, Good and Easy, each with when the card comes back (SCH-1, SCH-2) | Other choices | M3 |
-| `QuoteCard` (`quote-card.tsx`) | A quote to read again, built on `Card`: the source, the quote in the content serif, the book or podcast with its author, the author's note and **Open in source**. It fills the height it is given | Content that is recalled (use `FlipCard`) | M4a |
+| `QuoteCard` (`quote-card.tsx`) | A quote to read again, built on `Card`: the source, the quote in the content serif, the book or podcast with its author, the author's note and **Open in source**. It fills the height it is given. Its `QuoteContent` (the quote, the work and the note) is shared with `SearchResult` | Content that is recalled (use `FlipCard`) | M4a |
+| `SearchResult` (`search-result.tsx`) | A search result, built on `Disclosure`: its headline in the content serif, its source and policy, and, opened in place, its content as on its card, its status line and **Open in source** | Rows that only show a name and a detail (use `ListRow`) | M4b |
 | `FeedbackButtons` (`feedback-buttons.tsx`) | **Less often**, **Fine** and **More often** under a quote, with the question they answer (RES-6) | Ratings (use `RatingButtons`) | M4a |
 
 ## Rules
@@ -223,7 +226,7 @@ The checks hold the line for people and agents alike, but only while nobody work
 | `tokens.test.ts`: both themes define every color role, the contrast of every pairing, the prototype copy is identical, and every role has a class | DS-4, DS-5, DS-11 | CI |
 | `stories.test.ts`: every component in `components/` has a story | DS-8 | CI |
 | `tests/stories.spec.ts` (Playwright, in the Playwright container): screenshots of every story in Sunrise and Midnight, 390 and 1280 pixels wide, compared pixel by pixel | DS-16 | CI |
-| The same spec: axe (WCAG 2.2 A and AA) on every screenshot, and for every story a keyboard pass that reaches each control and checks its focus ring and 44-pixel target size; later axe on every end-to-end screen | DS-10, DS-12, DS-13 | CI |
+| The same spec: axe (WCAG 2.2 A and AA) on every screenshot, and for every story a keyboard pass that reaches each control with Tab, and each option of a radio group with the arrow keys, and checks its focus ring and 44-pixel target size; later axe on every end-to-end screen | DS-10, DS-12, DS-13 | CI |
 | The same spec: with reduced motion, no element in a story has an animation or transition | DS-14 | CI |
 | The `ui-review` skill on each pull request that touches the UI | DS-7, DS-8, DS-15, DS-16, and what no tool can judge | Review |
 

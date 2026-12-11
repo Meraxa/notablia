@@ -1,13 +1,15 @@
-import { CircleUserRound, Library, Sun } from "lucide-react";
+import { CircleUserRound, Library, Search, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavItem } from "@/components/ui/nav-item";
 import { messages } from "@/messages/en";
 
 /** The app's destinations (docs/architecture/design-system.md). */
-export type Destination = "today" | "sources" | "account";
+export type Destination = "today" | "search" | "sources" | "account";
 
+// The two used every day first (design-system.md).
 const DESTINATIONS = [
   { id: "today", icon: Sun },
+  { id: "search", icon: Search },
   { id: "sources", icon: Library },
   { id: "account", icon: CircleUserRound },
 ] as const;

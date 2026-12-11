@@ -22,5 +22,8 @@ function Story({ start }: { start: Destination }) {
 /** Today is current. */
 export const OnToday = () => <Story start="today" />;
 
+/** Search is current. */
+export const OnSearch = () => <Story start="search" />;
+
 /** Account is current. */
 export const OnAccount = () => <Story start="account" />;
