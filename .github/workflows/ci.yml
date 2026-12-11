@@ -57,9 +57,15 @@ jobs:
   # Every Ladle story in both themes at 390 and 1280 px: screenshots, axe and
   # keyboard checks (DS-10, DS-12, DS-13, DS-16). The image must match the
   # pinned @playwright/test version, and locally `pnpm test:stories` uses it too.
+  # The stories in three shards side by side: each one is a few hundred
+  # tests that mostly wait for their page.
   stories:
-    name: stories
+    name: stories (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
@@ -82,12 +88,12 @@ jobs:
         run: pnpm --filter @notablia/web ladle:build
       - name: Check the stories
         working-directory: apps/web
-        run: node_modules/.bin/playwright test
+        run: node_modules/.bin/playwright test --shard=${{ matrix.shard }}/3
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: stories-report
+          name: stories-report-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 14
 
