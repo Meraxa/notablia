@@ -39,7 +39,7 @@ Only a setting changed on both devices loses one change, the older one, which is
 
 ## Storage
 
-- The backend keeps one row per user and changed setting in `settings` ([Data model](./data-model.md)). The database function `save_settings` stores each setting only if its change is more recent than the stored one, and checks its range, so a device that was offline for days can't undo a later change.
+- The backend keeps one row per user and changed setting in `settings` ([Data model](./data-model.md)). The database function `save_settings` stores each setting only if its change is more recent than the stored one, and checks its range, so a device that was offline for days can't undo a later change. It returns the account's settings, so the app sends its changes and reads the account's in one call.
 - The device keeps the same in its `settings` table, with a mark for changes not yet sent ([Device data](./device-data.md)).
 - Signing out deletes the device's settings with everything else (ACC-10); the account's stay.
 
@@ -47,6 +47,7 @@ Only a setting changed on both devices loses one change, the older one, which is
 
 - Unit tests of the app check defaults and ranges (SET-1), that a change applies at once and offline (SET-3), when changes are sent (SET-4), and the merge in both directions (SET-5).
 - End-to-end tests against the local stack check that `save_settings` keeps the more recent change and refuses values out of range (SET-1, SET-2, SET-5), and that a user reads and writes only their own settings.
+- An end-to-end test in the app checks that a change shows at once and reaches the account, and that a later change on the account reaches the device at its next start (SET-3 to SET-5).
 
 ## Not chosen
 

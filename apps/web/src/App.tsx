@@ -12,6 +12,7 @@ import { claimDeviceFor, hasLocalData, hasStoredSession, storedAccount } from "@
 import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
+import { syncSettingsNow } from "@/lib/settings";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -41,6 +42,10 @@ export default function App({ initialFailure = null }: AppProps) {
     await claimDeviceFor(user);
     setState((current) => (current.kind === "signedIn" ? { kind: "signedIn", user } : current));
     void syncSources().catch(() => {
+      // The next start or the next "online" event tries again.
+    });
+    // Unsent changes go to the account, and the account's come back (SET-4, SET-5).
+    void syncSettingsNow().catch(() => {
       // The next start or the next "online" event tries again.
     });
   }, []);

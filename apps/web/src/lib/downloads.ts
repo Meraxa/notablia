@@ -1,5 +1,6 @@
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
+import { oneAtATime } from "./one-at-a-time";
 
 // Getting items onto the device (DEV-5 to DEV-8).
 // docs/architecture/device-data.md, "Getting items onto the device".
@@ -42,7 +43,12 @@ interface ItemRecord {
   position: number;
   revision: string;
   url: string | null;
-  item_revisions: { kind: string; content: { term?: string; body?: string } } | null;
+  policy: string;
+  item_revisions: { kind: string; content: unknown } | null;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The Data API, read with the user's session (DATA-2, DATA-3). */
@@ -78,22 +84,23 @@ export const dataApi: SourcesApi = {
     const records = rows<ItemRecord>(
       await backend()
         .from("feed_version_items")
-        .select("item_id, position, revision, url, item_revisions(kind, content)")
+        .select("item_id, position, revision, policy, url, item_revisions(kind, content)")
         .eq("version_id", versionId)
         .order("position")
         .range(offset, offset + limit - 1),
     );
-    return records.flatMap(({ item_id, position, revision, url, item_revisions }) =>
-      item_revisions?.kind === "concept"
+    // Every kind is kept, also those this app doesn't learn yet (KIND-4, KIND-5).
+    return records.flatMap(({ item_id, position, revision, policy, url, item_revisions }) =>
+      item_revisions && isObject(item_revisions.content)
         ? [
             {
               feedId,
               itemId: item_id,
               position,
               revision,
-              kind: "concept" as const,
-              term: item_revisions.content.term ?? "",
-              body: item_revisions.content.body ?? "",
+              kind: item_revisions.kind,
+              policy,
+              content: item_revisions.content,
               url,
             },
           ]
@@ -146,32 +153,6 @@ export async function downloadSources(
   }
   if (arrived > 0) await keep();
   return arrived;
-}
-
-/**
- * Runs `run` one at a time. A call while it runs starts one more run once it
- * is done, so that run sees what changed meanwhile, such as a source that
- * was just added; calls during that wait share it.
- */
-export function oneAtATime(run: () => Promise<number>): () => Promise<number> {
-  let running: Promise<number> | undefined;
-  let waiting: Promise<number> | undefined;
-  const start = (): Promise<number> => {
-    if (!running) {
-      running = run().finally(() => {
-        running = undefined;
-      });
-      return running;
-    }
-    waiting ??= running
-      .catch(() => 0)
-      .then(() => {
-        waiting = undefined;
-        return start();
-      });
-    return waiting;
-  };
-  return start;
 }
 
 /** Downloads what is missing: at start, back online and after adding a source (DEV-5). */

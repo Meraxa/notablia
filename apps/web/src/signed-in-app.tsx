@@ -1,19 +1,23 @@
 import { type ReactNode, useRef, useState } from "react";
+import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
 import { LearnSession } from "@/learn-session";
 import type { User } from "@/lib/auth";
 import { syncSources } from "@/lib/downloads";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
+import { saveSetting } from "@/lib/settings";
 import { type PreviewFailure, previewSource, SAMPLE_FEED_URL, subscribe } from "@/lib/sources";
-import { useStartData, useUnsavedReviewCount } from "@/lib/use-device-data";
+import { useSettings, useStartData, useUnsavedReviewCount } from "@/lib/use-device-data";
 import { messages } from "@/messages/en";
 import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
 import { Preview, type PreviewState } from "@/screens/preview";
-import { Start } from "@/screens/start";
+import { Sources } from "@/screens/sources";
+import { Today } from "@/screens/today";
 
-type ScreenName = "start" | "account" | "add" | "preview" | "session";
+/** A destination's own screen, or a screen opened from it. */
+type ScreenName = "destination" | "add" | "preview" | "session";
 
 type SignedInAppProps = {
   user: User;
@@ -29,13 +33,21 @@ function failureMessage(failure: PreviewFailure): string {
 }
 
 /**
- * The signed-in app: the start screen, and from there the Account screen
- * (ACC-6), adding a source (SRC-6 to SRC-11) and sessions (SCH-9). Ending a
- * session goes back through the browser's history, like **Back**.
+ * The signed-in app: the destinations Today, Sources and Account (ACC-6) in
+ * the tab bar or rail, adding a source from Today or Sources (SRC-6 to
+ * SRC-11), and full-screen sessions from Today (SCH-9). Ending a session goes
+ * back through the browser's history, like **Back**.
  */
 export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
-  const screens = useScreens<ScreenName>("start");
-  const data = useStartData();
+  const screens = useScreens<ScreenName>("destination");
+  const [destination, setDestination] = useState<Destination>("today");
+  // Once the user picked a destination, its screen takes focus like an opened one.
+  const [navigated, setNavigated] = useState(false);
+  // Keep going starts a new session in place of the done screen (SCH-18).
+  const [round, setRound] = useState(0);
+  // Sessions read their own data; Today is read again once they end.
+  const data = useStartData(user.id, screens.screen === "session");
+  const settings = useSettings();
   const unsavedReviews = useUnsavedReviewCount();
   const online = useOnline();
 
@@ -112,20 +124,40 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     screens.home();
   }
 
-  return <MoveFocus.Provider value={screens.moved}>{current()}</MoveFocus.Provider>;
+  // Selecting a destination leaves a screen opened from one, such as Add a source.
+  function select(next: Destination) {
+    request.current++;
+    setChecking(false);
+    screens.home();
+    setDestination(next);
+    setNavigated(true);
+  }
+
+  function openAdd() {
+    setCheckError(null);
+    screens.open("add");
+  }
+
+  // Sessions run full-screen, without the tab bar or the rail.
+  return (
+    <MoveFocus.Provider value={screens.moved || navigated}>
+      {screens.screen === "session" ? (
+        <LearnSession
+          key={round}
+          account={user.id}
+          onLeave={screens.back}
+          onKeepGoing={() => setRound(round + 1)}
+        />
+      ) : (
+        <Navigation current={destination} onSelect={select}>
+          {current()}
+        </Navigation>
+      )}
+    </MoveFocus.Provider>
+  );
 
   function current(): ReactNode {
     switch (screens.screen) {
-      case "account":
-        return (
-          <Account
-            email={user.email}
-            unsavedReviews={unsavedReviews}
-            onSignOut={onSignOut}
-            onInstall={onInstall}
-            onBack={screens.back}
-          />
-        );
       case "add":
         return (
           <AddSource
@@ -138,8 +170,6 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
           />
         );
-      case "session":
-        return <LearnSession onLeave={screens.back} />;
       case "preview":
         return (
           <Preview
@@ -151,18 +181,44 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           />
         );
       default:
-        return data ? (
-          <Start
-            data={data}
-            onAccount={() => screens.open("account")}
-            onAddSample={() => void addSample()}
-            onAddSource={() => {
-              setCheckError(null);
-              screens.open("add");
-            }}
-            onLearn={() => screens.open("session")}
-          />
-        ) : null;
+        return destinationScreen();
     }
+  }
+
+  function destinationScreen(): ReactNode {
+    if (destination === "account") {
+      return (
+        <Account
+          email={user.email}
+          unsavedReviews={unsavedReviews}
+          onSignOut={onSignOut}
+          onInstall={onInstall}
+          settings={settings}
+          onSettingChange={(name, value) => void saveSetting(name, value)}
+          offline={!online}
+        />
+      );
+    }
+    if (!data) return null;
+    if (destination === "sources") {
+      return (
+        <Sources
+          sources={data.sources}
+          onAddSample={() => void addSample()}
+          onAddSource={openAdd}
+        />
+      );
+    }
+    return (
+      <Today
+        data={data}
+        onAddSample={() => void addSample()}
+        onAddSource={openAdd}
+        onLearn={() => {
+          setRound(round + 1);
+          screens.open("session");
+        }}
+      />
+    );
   }
 }

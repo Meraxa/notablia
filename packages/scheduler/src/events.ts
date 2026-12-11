@@ -11,6 +11,12 @@ export interface ReviewEvent {
   rating: Rating;
   shownAt: Date;
   ratedAt: Date;
+  /**
+   * The device's offset from UTC when it was rated, in minutes east of UTC
+   * (60 in Berlin in winter), so every device puts it on the same learning
+   * day (DEV-13).
+   */
+  utcOffset: number;
 }
 
 /** A UUIDv7 (RFC 9562): 48 bits of Unix milliseconds, then random bits. */
@@ -37,11 +43,15 @@ export function rateAndRecord(
     rating: Rating;
     shownAt: Date;
     ratedAt: Date;
+    utcOffset: number;
   },
 ): { card: Card; event: ReviewEvent } {
-  const { skillId, revision, rating, shownAt, ratedAt } = input;
+  const { skillId, revision, rating, shownAt, ratedAt, utcOffset } = input;
   const card = scheduler.rate(input.card ?? scheduler.newCard(skillId, ratedAt), rating, ratedAt);
-  return { card, event: { id: uuidv7(ratedAt), skillId, revision, rating, shownAt, ratedAt } };
+  return {
+    card,
+    event: { id: uuidv7(ratedAt), skillId, revision, rating, shownAt, ratedAt, utcOffset },
+  };
 }
 
 /**

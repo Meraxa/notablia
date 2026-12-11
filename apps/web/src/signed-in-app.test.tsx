@@ -82,7 +82,7 @@ describe("adding the sample feed", () => {
     downloadsOnSubscribe();
     renderApp();
 
-    fireEvent.click(await screen.findByRole("button", { name: messages.start.addSample }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
     expect(previewSource).toHaveBeenCalledWith("https://docs.notablia.dev/sample/learn.json");
     expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
     expect(await screen.findByText(sample.title)).toBeDefined();
@@ -93,17 +93,18 @@ describe("adding the sample feed", () => {
     );
 
     fireEvent.click(button(messages.preview.add));
-    expect(await screen.findByText(messages.start.yourSources)).toBeDefined();
+    // Back on Today, where Add the sample feed was opened (SRC-9).
+    expect(await screen.findByText(messages.today.nothingNow)).toBeDefined();
     expect(subscribe).toHaveBeenCalledWith(sample);
-    const sources = screen.getByRole("list");
-    expect(within(sources).getByText(sample.title)).toBeDefined();
-    expect(within(sources).getByText(messages.start.items(12))).toBeDefined();
+    fireEvent.click(button(messages.nav.sources));
+    expect(await screen.findByText(sample.title)).toBeDefined();
+    expect(screen.getByText(messages.sources.items(12))).toBeDefined();
   });
 
   it("says so on the preview when it can't be loaded", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: false, error: "failed" });
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.start.addSample }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
     expect(await screen.findByText(messages.addSource.errors.failed)).toBeDefined();
     expect(screen.queryByRole("button", { name: messages.preview.add })).toBeNull();
   });
@@ -112,7 +113,7 @@ describe("adding the sample feed", () => {
 describe("adding a source by URL", () => {
   async function openAddSource() {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.start.addByUrl }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
   }
 
   it("shows an error below the field with its reason and keeps the address (SRC-13)", async () => {
@@ -217,16 +218,19 @@ describe("adding a source by URL", () => {
   });
 });
 
-describe("the Account screen", () => {
-  it("opens from the header and Back returns to the start screen (ACC-6)", async () => {
+describe("the destinations", () => {
+  it("opens Sources and Account from the tab bar, and marks the current one (ACC-6)", async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    await screen.findByText(messages.today.empty);
+    expect(button(messages.nav.today).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(button(messages.nav.sources));
+    expect(screen.getByText(messages.sources.empty)).toBeDefined();
+    expect(button(messages.nav.sources).getAttribute("aria-current")).toBe("page");
+    expect(button(messages.nav.today).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(button(messages.nav.account));
     expect(screen.getByText("you@gmail.com")).toBeDefined();
-    await act(async () => {
-      fireEvent.click(button(messages.nav.back));
-      await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
-    });
-    expect(screen.getByText(messages.start.empty)).toBeDefined();
+    fireEvent.click(button(messages.nav.today));
+    expect(screen.getByText(messages.today.empty)).toBeDefined();
   });
 
   it("moves focus to the heading of each screen it opens, but not on the first one", async () => {
@@ -235,10 +239,47 @@ describe("the Account screen", () => {
     expect(document.activeElement).toBe(document.body);
     fireEvent.click(account);
     await focused(screen.getByRole("heading", { level: 1, name: messages.nav.account }));
+    fireEvent.click(button(messages.nav.today));
+    await focused(await screen.findByRole("heading", { level: 1, name: messages.app.name }));
+  });
+
+  it("returns from Add a source to Sources, where it was opened (SRC-9)", async () => {
+    vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
+    downloadsOnSubscribe();
+    renderApp();
+    await screen.findByText(messages.today.empty);
+    fireEvent.click(button(messages.nav.sources));
+    fireEvent.click(button(messages.sources.addSample));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
+    expect(await screen.findByText(messages.sources.items(12))).toBeDefined();
+    expect(button(messages.nav.sources).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("leaves Add a source when another destination is selected", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
+    expect(screen.getByLabelText(messages.addSource.feedAddress)).toBeDefined();
     await act(async () => {
-      fireEvent.click(button(messages.nav.back));
+      fireEvent.click(button(messages.nav.account));
       await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
     });
-    await focused(screen.getByRole("heading", { level: 1, name: messages.app.name }));
+    expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
+    expect(screen.getByText("you@gmail.com")).toBeDefined();
+  });
+});
+
+describe("the Account screen", () => {
+  it("shows the settings with their defaults, and a change applies at once (SET-1, SET-3, SET-6)", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    const size = await screen.findByRole("group", {
+      name: messages.settings["session-size"].label,
+    });
+    expect(within(size).getByText("20")).toBeDefined();
+    fireEvent.click(
+      within(size).getByRole("button", { name: messages.settings["session-size"].more }),
+    );
+    expect(await within(size).findByText("21")).toBeDefined();
+    expect((await deviceDb().settings.get("session-size"))?.value).toBe(21);
   });
 });

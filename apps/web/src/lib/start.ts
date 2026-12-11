@@ -1,7 +1,16 @@
-import { type Card, type NewItem, type NextReview, nextReview, today } from "@notablia/scheduler";
+import {
+  type Card,
+  type NewItem,
+  type NextReview,
+  nextReview,
+  quotesForToday,
+  today,
+} from "@notablia/scheduler";
 import { type DeviceDb, deviceDb, type ItemRow, recallSkill, type SourceRow } from "./db";
+import { learns, quoteContent, skillOf } from "./kinds";
+import { readSettings } from "./settings";
 
-// What the start screen shows, read from the local database (SCH-8, DEV-9).
+// What the Today and Sources screens show, read from the local database (SCH-8, SRC-9, DEV-9).
 
 export interface StartSource {
   feedId: string;
@@ -14,6 +23,8 @@ export interface StartData {
   sources: StartSource[];
   due: number;
   newToday: number;
+  /** Today's quotes left (RES-7); null while the user has no quotes. */
+  quotes: number | null;
   /** With nothing left today, when the next review comes; null without any. */
   next: NextReview | null;
 }
@@ -24,8 +35,10 @@ export function deviceTimeZone(): string {
 }
 
 /**
- * The items whose skill has no card yet, with their place in the order new
- * items are introduced (SCH-6). Items of a source no longer on the device are left out.
+ * The items to memorize whose skill has no card yet, with their place in the
+ * order new items are introduced (SCH-6). Items of a source no longer on the
+ * device, items this app doesn't learn (KIND-5) and quotes, which come
+ * through the daily draw (SCH-7), are left out.
  */
 export function newItemsOf(
   sources: readonly SourceRow[],
@@ -37,29 +50,65 @@ export function newItemsOf(
   return items.flatMap((item) => {
     const skillId = recallSkill(item.feedId, item.itemId);
     const sourceOrder = order.get(item.feedId);
-    return sourceOrder === undefined || rated.has(skillId)
+    return sourceOrder === undefined ||
+      rated.has(skillId) ||
+      !learns(item) ||
+      item.policy !== "memorize"
       ? []
       : [{ skillId, sourceOrder, position: item.position }];
   });
 }
 
+/** The skill IDs of the quotes the app shows, of sources on the device. */
+export function quotesOf(sources: readonly SourceRow[], items: readonly ItemRow[]): string[] {
+  const present = new Set(sources.map((source) => source.feedId));
+  return items.flatMap((item) =>
+    present.has(item.feedId) && learns(item) && quoteContent(item) ? [skillOf(item)] : [],
+  );
+}
+
+/**
+ * Today's counts (SCH-8) with the user's settings (SET-3) and today's quotes
+ * (RES-1 to RES-8), whose draw the account's ID seeds (RES-5).
+ */
 export async function readStart(
   now: Date,
+  account: string,
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events] = await Promise.all([
+  const [sources, items, cards, events, feedback, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
+    db.resurfaceEvents.toArray(),
+    readSettings(db),
   ]);
-  const newItems = newItemsOf(sources, items, cards);
-  const counts = today({ cards, newItems, events, now, timeZone });
+  const quotes = quotesOf(sources, items);
+  const left = quotesForToday({
+    quotes,
+    events: feedback,
+    account,
+    now,
+    timeZone,
+    perDay: settings["quotes-per-day"],
+  }).left.length;
+  const counts = today({
+    cards,
+    newItems: newItemsOf(sources, items, cards),
+    events,
+    now,
+    timeZone,
+    newPerDay: settings["new-per-day"],
+    quotesLeft: left,
+    quoteCount: quotes.length,
+  });
   return {
     sources: sources.map(({ feedId, title, itemCount }) => ({ feedId, title, itemCount })),
     due: counts.due,
     newToday: counts.newToday,
+    quotes: quotes.length > 0 ? counts.quotes : null,
     next: counts.nextAt ? nextReview(counts.nextAt, now, timeZone) : null,
   };
 }

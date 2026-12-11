@@ -21,6 +21,7 @@ const event = (skillId: string, ratedAt: string): ReviewEvent => ({
   rating: 3,
   shownAt: at(ratedAt),
   ratedAt: at(ratedAt),
+  utcOffset: 60,
 });
 
 describe("SCH-6: new items in order", () => {

@@ -109,7 +109,7 @@ There is no right or wrong: each day, a few of them come back at random, and the
 | RES-2 | A quote the user saw on one of the last 7 learning days is not drawn. |
 | RES-3 | The draw is random, weighted by how long ago the quote was last seen, times its feedback factor: a quote seen 60 days ago is twice as likely as one seen 30 days ago. A quote never seen counts as seen 30 days ago. |
 | RES-4 | A quote's feedback factor starts at 1. **More often** doubles it and **Less often** halves it, within ⅛ and 4. **Fine** keeps it. |
-| RES-5 | The draw uses only the resurface events from before the learning day started (SCH-4), and a random number generator seeded with the account and the day. It is the same all day, and on every device that has the same events. |
+| RES-5 | The draw uses only the resurface events from before the learning day started (SCH-4). Each quote gets a random number computed from the account, the day and the quote, and the draw takes quotes in the order of these numbers scaled by their weights. It is the same all day, and on every device that has the same events. |
 | RES-6 | A quote is shown with **Less often**, **Fine** and **More often**; the keys 1 to 3 do the same. The choice is a resurface event: its own ID (UUIDv7), the skill, the item's revision, the feedback, when the quote was shown and when the feedback was given, and the device's offset from UTC (DEV-13). There is no undo. |
 | RES-7 | A drawn quote is done for the day once it has feedback. Today's quotes are the drawn ones that aren't done. |
 | RES-8 | When **Quotes per day** changes, today's draw is made again with the new number. Quotes already done today count towards it. |
@@ -118,8 +118,10 @@ There is no right or wrong: each day, a few of them come back at random, and the
 The weight grows with time and never reaches certainty, so the daily few stay a surprise.
 
 **Why RES-5:** the draw doesn't change during the day when events from another device arrive (M5), and two devices with the same events draw the same quotes.
+A quote's random number doesn't depend on the other quotes, so a quote that arrives with a download during the day takes its own place in the order and doesn't reshuffle the others.
+Ordering by random numbers scaled by the weights is a weighted draw without replacement (Efraimidis and Spirakis).
 
-**Why RES-8:** the draw takes quotes one after another from the same random sequence, so a higher number adds quotes to the day's draw and a lower one cuts it, without reshuffling what was already there.
+**Why RES-8:** the draw takes quotes in a fixed order for the day, so a higher number adds quotes to the day's draw and a lower one cuts it, without reshuffling what was already there.
 
 ## How the rules are checked
 

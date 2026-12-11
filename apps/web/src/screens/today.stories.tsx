@@ -1,0 +1,56 @@
+import { Navigation } from "@/components/navigation";
+import type { StartData } from "@/lib/start";
+import { Today } from "./today";
+
+export default { title: "Screens / Today" };
+
+const noop = () => {};
+const sample = { feedId: "f1", title: "How notablia works", itemCount: 15 };
+
+// As in the app, Today sits in the navigation.
+function story(data: StartData) {
+  return () => (
+    <Navigation current="today" onSelect={noop}>
+      <Today data={data} onAddSample={noop} onAddSource={noop} onLearn={noop} />
+    </Navigation>
+  );
+}
+
+/** Right after the first sign-in (SRC-10). */
+export const Empty = story({ sources: [], due: 0, newToday: 0, quotes: null, next: null });
+
+/** The first day with the sample feed: new items and quotes (SCH-8). */
+export const FirstDay = story({ sources: [sample], due: 0, newToday: 10, quotes: 3, next: null });
+
+/** A later day (SCH-8). */
+export const LaterDay = story({ sources: [sample], due: 12, newToday: 10, quotes: 3, next: null });
+
+/** Sources without quotes: no quote count. */
+export const NoQuotes = story({
+  sources: [sample],
+  due: 4,
+  newToday: 10,
+  quotes: null,
+  next: null,
+});
+
+/** Only one quote left. */
+export const OneQuote = story({ sources: [sample], due: 0, newToday: 0, quotes: 1, next: null });
+
+/** Everything done for today (SCH-8). */
+export const NothingLeft = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "tomorrow" },
+});
+
+/** A learning card comes back later today. */
+export const NothingLeftSoon = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "today", in: { amount: 10, unit: "min" } },
+});

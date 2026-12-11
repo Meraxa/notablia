@@ -6,16 +6,25 @@ export default { title: "Components / Screen" };
 
 const noop = () => {};
 
-/** The start screen's header: the wordmark and the Account button. */
-export const Start = () => (
-  <Screen onAccount={noop}>
+/** The Today screen's header: the wordmark. */
+export const Today = () => (
+  <Screen wordmark>
     <Card>
-      <Text>The start screen's content.</Text>
+      <Text>The Today screen's content.</Text>
     </Card>
   </Screen>
 );
 
-/** Every other screen: Back and the screen's name. */
+/** A destination's header: its name. */
+export const Destination = () => (
+  <Screen title="Sources">
+    <Card>
+      <Text>The screen's content.</Text>
+    </Card>
+  </Screen>
+);
+
+/** A screen opened from a destination: Back and the screen's name. */
 export const WithBack = () => (
   <Screen title="Add a source" onBack={noop}>
     <Card>

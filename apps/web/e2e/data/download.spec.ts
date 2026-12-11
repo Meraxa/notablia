@@ -119,8 +119,8 @@ test("DEV-5: a subscribed source and its items download to the device", async ({
     itemId: "item-1",
     position: 1,
     kind: "concept",
-    term: `Term 1 ${run}`,
-    body: "Body **1**",
+    policy: "memorize",
+    content: { term: `Term 1 ${run}`, body: "Body **1**" },
     url: "https://example.com/1",
   });
 });
