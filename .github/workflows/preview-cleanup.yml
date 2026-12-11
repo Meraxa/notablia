@@ -1,33 +1,36 @@
 name: Preview cleanup
 
-# Deletes the Amplify preview backend branch (its database and users) when its
-# git branch is deleted. Amplify keeps them otherwise, and the plan limits how
-# many branches an account may have.
+# Removes what the preview environment keeps of git branches and pull requests
+# that are gone: their preview URLs, which Amplify limits to 48, and their
+# backend branches with their databases and users (scripts/preview-cleanup.sh).
+# It sweeps everything each time, because a preview build that finishes after
+# its branch was deleted creates them again.
 on:
   delete:
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
-    inputs:
-      branch:
-        description: Git branch whose preview backend to delete
-        required: true
 
 permissions:
   id-token: write # GitHub's OIDC token, exchanged for the cleanup role
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: preview-cleanup-${{ github.event_name == 'delete' && github.event.ref || inputs.branch }}
+  group: preview-cleanup
 
 jobs:
   cleanup:
     name: cleanup
-    if: github.event_name == 'workflow_dispatch' || github.event.ref_type == 'branch'
+    if: github.event_name != 'delete' || github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
     env:
-      GIT_BRANCH: ${{ github.event_name == 'delete' && github.event.ref || inputs.branch }}
       AWS_AMPLIFY_TELEMETRY: "0"
       CI: "true"
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           # Created by infra/ (NotabliaGitHubAccess); trusted only for main of this repository.
@@ -43,15 +46,5 @@ jobs:
           sudo ./aws/install --update
           aws --version
 
-      - name: Delete the preview backend branch
-        run: |
-          name=$(aws amplifygen3 branch list --app notablia --env preview --output json \
-            | jq -r --arg git "$GIT_BRANCH" '.branches[] | select(.GitBranchName == $git) | .BranchName')
-          if [ -z "$name" ]; then
-            echo "No preview backend branch for git branch '$GIT_BRANCH'."
-            exit 0
-          fi
-          # The git branch is gone, so its backend goes too, even when the
-          # preview environment's active deployment still uses it.
-          aws amplifygen3 branch delete --app notablia --env preview --name "$name" \
-            --yes --allow-deployed-branch
+      - name: Remove the previews of gone branches and pull requests
+        run: scripts/preview-cleanup.sh
