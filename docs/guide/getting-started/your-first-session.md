@@ -20,7 +20,7 @@ On your first day nothing is due for review yet, so all of it is new.
 Select **Learn**.
 The session fills the screen:
 
-![A session: End session at the top left, 10 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
+![A session: End session at the top left, 13 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
 
 ## Recall, then turn the card over
 
@@ -57,7 +57,7 @@ notablia then says how many more are waiting today: select **Keep going** for an
 
 When no card is left for today, notablia says that you're done for today and when your next review is due:
 
-![The done screen: Done for today, You rated 20 cards, Next review tomorrow, and the Back to start button](./images/done.png)
+![The done screen: Done for today, You went through 3 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
 
 Select **Back to Today**.
 
