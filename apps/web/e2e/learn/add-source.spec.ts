@@ -33,15 +33,13 @@ test.afterAll(async () => {
   await deleteFeeds([feed.url, broken.url, page404.url]);
 });
 
-/** Opens Add a source from the start screen, which may or may not list sources already. */
+/** Opens Add a source from the Sources tab, which may or may not list sources already. */
 async function openAddSource(page: Page) {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
-  await page
-    .getByRole("button", { name: messages.start.addByUrl })
-    .or(page.getByRole("button", { name: messages.start.addSource, exact: true }))
-    .click();
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: messages.sources.addSource, exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: messages.addSource.title }),
   ).toBeVisible();
@@ -61,7 +59,7 @@ test.describe
       await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 
       const row = page.getByRole("listitem").filter({ hasText: title });
-      await expect(row).toContainText(messages.start.items(3));
+      await expect(row).toContainText(messages.sources.items(3));
     });
 
     test("SRC-8: can't be added again, and Back returns to the address", async ({ page }) => {

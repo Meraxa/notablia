@@ -7,15 +7,25 @@ import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
 
 type DoneProps = {
-  /** How many cards were rated in the session. */
-  rated: number;
-  /** When the next card is due; null without any. */
+  /** How many cards the session showed (SCH-17). */
+  shown: number;
+  /**
+   * With the session at its size and more left today, how much more: the
+   * screen offers **Keep going** (SCH-18). Null when nothing is left today.
+   */
+  waiting: number | null;
+  /** With nothing left today, when the next card is due; null without any. */
   next: NextReview | null;
+  onKeepGoing: () => void;
   onBack: () => void;
 };
 
-/** The end of a session: how many cards were rated and when the next review is (SCH-13). */
-export function Done({ rated, next, onBack }: DoneProps) {
+/**
+ * The end of a session (SCH-13): how many cards it showed and either how many
+ * more are waiting today, with **Keep going**, or that the day is done and
+ * when the next review is. Both offer **Back to Today**.
+ */
+export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
   const m = messages.done;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
@@ -25,13 +35,27 @@ export function Done({ rated, next, onBack }: DoneProps) {
       className="mx-auto grid w-full max-w-md content-center justify-items-center gap-3 py-12 text-center"
     >
       <Heading level={1} variant="display">
-        {m.title}
+        {waiting === null ? m.title : m.sessionDone}
       </Heading>
-      <Text>{m.rated(rated)}</Text>
-      {next && <Text tone="muted">{m.nextReview(next)}</Text>}
-      <Button variant="primary" className="mt-2" onClick={onBack}>
-        {m.backToStart}
-      </Button>
+      <Text>{m.wentThrough(shown)}</Text>
+      {waiting === null ? (
+        <>
+          {next && <Text tone="muted">{m.nextReview(next)}</Text>}
+          <Button variant="primary" className="mt-2" onClick={onBack}>
+            {m.backToToday}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Text tone="muted">{m.waiting(waiting)}</Text>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Button variant="primary" onClick={onKeepGoing}>
+              {m.keepGoing}
+            </Button>
+            <Button onClick={onBack}>{m.backToToday}</Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -65,7 +65,7 @@ GitHub Actions runs on every pull request and on pushes to `main`:
 - `stories`: builds the Ladle catalogue and runs the Playwright story checks in the Playwright container. On failure it uploads the report as the `stories-report` artifact.
 - `e2e`: starts the local stack in a step of its own, then runs the end-to-end tests against it. The tests don't start the stack themselves there: the dev server that `local run` starts outlives it, and the step would never end. CI doesn't sign in with Google, so a placeholder stands in for the client secret. On failure the job prints the stack's output and uploads the report as the `e2e-report` artifact.
 - `semantic-title`: the pull request title.
-- `Preview cleanup`: deletes a deleted branch's preview database (see [Environments](./environments.md)).
+- `Preview cleanup`: removes the preview URLs and databases of deleted branches and closed pull requests, after each branch deletion and every night (see [Environments](./environments.md)).
 - `Docs`: deploys the docs site to GitHub Pages on every push to `main` (see [Docs site](../architecture/docs-site.md)).
 
 Dependabot proposes weekly updates for npm packages and GitHub Actions.

@@ -24,6 +24,7 @@ function rating(skillId: string, at: Date) {
     rating: RATINGS.good,
     shownAt: at,
     ratedAt: at,
+    utcOffset: 60,
   });
 }
 

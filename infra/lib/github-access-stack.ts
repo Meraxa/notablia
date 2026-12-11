@@ -32,7 +32,8 @@ export class GitHubAccessStack extends Stack {
     // only `main` of this repository may assume the role.
     const cleanupRole = new iam.Role(this, "PreviewCleanupRole", {
       roleName: `${props.amplifyApp}-github-preview-cleanup`,
-      description: "Deletes the preview backend branch of a deleted git branch",
+      description:
+        "Removes the preview URLs and backend branches of gone git branches and pull requests",
       assumedBy: new iam.OpenIdConnectPrincipal(provider, {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
@@ -41,8 +42,9 @@ export class GitHubAccessStack extends Stack {
       }),
     });
 
-    // Exactly the operations `aws amplifygen3 branch list|delete` calls, on
-    // the preview environment only.
+    // Exactly the operations scripts/preview-cleanup.sh calls through
+    // `aws amplifygen3 branch list|delete` and `deployment list|get|disable`,
+    // on the preview environment only.
     const preview = `arn:${this.partition}:amplifygen3:${this.region}:${this.account}:app/${props.amplifyApp}/environment/preview`;
     cleanupRole.addToPolicy(
       new iam.PolicyStatement({
@@ -52,6 +54,8 @@ export class GitHubAccessStack extends Stack {
           "amplifygen3:ListAliases",
           "amplifygen3:GetAlias",
           "amplifygen3:GetDeployment",
+          "amplifygen3:ListDeploymentsForEnvironment",
+          "amplifygen3:DeleteAlias",
         ],
         resources: [preview, `${preview}/*`],
       }),

@@ -1,38 +1,48 @@
 import {
   type Card,
+  type Feedback,
   type Interval,
   interval,
   introducedToday,
   newItemsForToday,
   nextCard,
   type Pick,
+  quotesForToday,
   type Rating,
   rateAndRecord,
+  recordFeedback,
+  recordQuote,
   recordRating,
   type Scheduler,
   type Session,
   startSession,
 } from "@notablia/scheduler";
-import { type DeviceDb, deviceDb, recallSkill } from "./db";
+import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
+import { conceptContent, learns, type QuoteContent, quoteContent, skillOf } from "./kinds";
+import { readSettings } from "./settings";
 import { newItemsOf } from "./start";
 
-// A session on the device (SCH-9 to SCH-15, DEV-7).
-// docs/architecture/scheduling.md, "Sessions".
+// A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
+// docs/architecture/scheduling.md, "Sessions" and "Resurfacing".
 
-/** What a card shows: the item's term and body, and where it comes from. */
-export interface SessionItem {
+interface ItemBase {
   skillId: string;
   revision: string;
+  /** The source's title. */
   source: string;
-  term: string;
-  body: string;
   url: string | null;
 }
 
+/** What a card shows: a concept to recall, or a quote to read again. */
+export type SessionItem =
+  | (ItemBase & { kind: "concept"; term: string; body: string })
+  | (ItemBase & { kind: "quote" } & QuoteContent);
+
 /**
  * A running session: the scheduler's order, and the items and cards it uses.
- * Items are read when it starts, so a download meanwhile doesn't change it (DEV-7).
+ * Items, settings and today's quotes are read when it starts, so a download or
+ * a change of settings meanwhile doesn't change it (DEV-7, SET-3).
  */
 export interface Learning {
   scheduler: Scheduler;
@@ -43,53 +53,71 @@ export interface Learning {
   cards: ReadonlyMap<string, Card>;
 }
 
-/** The card to show, and when it would come back with each rating (SCH-2). */
-export interface Shown {
-  pick: Pick;
-  item: SessionItem;
-  intervals: Record<Rating, Interval>;
+/** The card to show; a concept with when it would come back with each rating (SCH-2). */
+export type Shown =
+  | { pick: Pick; item: SessionItem & { kind: "concept" }; intervals: Record<Rating, Interval> }
+  | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
+
+/** The item as a session shows it, or null when this app doesn't learn it (KIND-5). */
+function sessionItem(row: ItemRow, source: string): SessionItem | null {
+  const base = { skillId: skillOf(row), revision: row.revision, source, url: row.url };
+  const concept = conceptContent(row);
+  if (concept) return { ...base, kind: "concept", ...concept };
+  const quote = quoteContent(row);
+  return quote ? { ...base, kind: "quote", ...quote } : null;
 }
 
-/** A session with every due card and today's remaining new items (SCH-9). */
+/**
+ * A session of **Cards per session** cards from every due card, today's
+ * remaining new items and today's quotes (SCH-9, RES-1 to RES-8). The
+ * account's ID seeds the daily draw of quotes (RES-5).
+ */
 export async function openSession(
   scheduler: Scheduler,
   now: Date,
   timeZone: string,
+  account: string,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const [sources, rows, stored, events] = await Promise.all([
+  const [sources, rows, stored, events, feedback, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
+    db.resurfaceEvents.toArray(),
+    readSettings(db),
   ]);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
   const items = new Map<string, SessionItem>();
   for (const row of rows) {
     const source = titles.get(row.feedId);
-    if (source === undefined) continue;
-    const skillId = recallSkill(row.feedId, row.itemId);
-    items.set(skillId, {
-      skillId,
-      revision: row.revision,
-      source,
-      term: row.term,
-      body: row.body,
-      url: row.url,
-    });
+    // Items this app doesn't learn stay on the device, out of sessions (KIND-5).
+    const item = source !== undefined && learns(row) ? sessionItem(row, source) : null;
+    if (item) items.set(item.skillId, item);
   }
   // A card whose item left the device, with a new version of its source, isn't shown.
-  const cards = stored.filter((card) => items.has(card.cardId));
+  const cards = stored.filter((card) => items.get(card.cardId)?.kind === "concept");
   const fresh = newItemsForToday(
     newItemsOf(sources, rows, stored),
     introducedToday(events, now, timeZone),
+    settings["new-per-day"],
   );
+  const quotes = quotesForToday({
+    quotes: [...items.values()].flatMap((item) => (item.kind === "quote" ? [item.skillId] : [])),
+    events: feedback,
+    account,
+    now,
+    timeZone,
+    perDay: settings["quotes-per-day"],
+  });
   return {
     scheduler,
     timeZone,
     session: startSession({
       cards,
       newItems: fresh.map((item) => item.skillId),
+      quotes: quotes.left,
+      size: settings["session-size"],
       now,
       timeZone,
     }),
@@ -98,11 +126,12 @@ export async function openSession(
   };
 }
 
-/** The card to show now, or null when the session is done (SCH-10, SCH-11). */
+/** The card to show now, or null when the session is done (SCH-9 to SCH-11). */
 export function showNext(learning: Learning, now: Date): Shown | null {
   const pick = nextCard(learning.session, now);
   const item = pick && learning.items.get(pick.skillId);
   if (!pick || !item) return null;
+  if (item.kind === "quote") return { pick, item, intervals: null };
   const card = learning.cards.get(pick.skillId) ?? learning.scheduler.newCard(pick.skillId, now);
   const intervals = {} as Record<Rating, Interval>;
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {
@@ -112,8 +141,9 @@ export function showNext(learning: Learning, now: Date): Shown | null {
 }
 
 /**
- * Rates the shown card: keeps its review event and new state on the device
- * (SCH-15, DEV-2), and returns the session after it.
+ * Rates the shown card: keeps its review event, with the device's offset from
+ * UTC (DEV-13), and its new state on the device (SCH-15, DEV-2), and returns
+ * the session after it.
  */
 export async function rateShown(
   learning: Learning,
@@ -128,9 +158,33 @@ export async function rateShown(
     card: learning.cards.get(shown.pick.skillId),
     rating,
     ...times,
+    utcOffset: utcOffset(times.ratedAt),
   });
   await recordReview(event, card, db);
   const cards = new Map(learning.cards);
   cards.set(card.cardId, card);
   return { ...learning, session: recordRating(learning.session, shown.pick, card), cards };
+}
+
+/**
+ * Keeps the feedback on the shown quote as a resurface event (RES-6, DEV-13),
+ * which makes it done for today (RES-7), and returns the session after it.
+ */
+export async function giveFeedback(
+  learning: Learning,
+  shown: Shown,
+  feedback: Feedback,
+  times: { shownAt: Date; givenAt: Date },
+  db: DeviceDb = deviceDb(),
+): Promise<Learning> {
+  const event = recordFeedback({
+    skillId: shown.pick.skillId,
+    revision: shown.item.revision,
+    feedback,
+    ...times,
+    utcOffset: utcOffset(times.givenAt),
+  });
+  // Events are only ever added (DEV-3): an ID already stored fails.
+  await db.resurfaceEvents.add(event);
+  return { ...learning, session: recordQuote(learning.session, shown.pick) };
 }

@@ -4,7 +4,6 @@ title: The Today screen
 description: "What notablia shows when you open it: cards to review, new items and quotes, and how to start a session."
 status: draft
 tags: [guide, learning]
-x-notablia-planned: M4a
 ---
 
 # The Today screen
@@ -22,7 +21,7 @@ Today counts what is left to learn today:
 | **10 new** | New items you can still start today, up to your daily limit |
 | **3 quotes** | Today's quotes that you haven't seen yet. It appears once you have quotes. |
 
-See it in the [prototype of the Today screen](../../prototypes/M4a/today.html).
+![Today: 0 to review, 10 new, 3 quotes, the Learn button, and the tab bar with Today, Sources and Account](./images/today.png)
 
 The counts go down as you learn.
 New items are limited by **New items per day** and quotes by **Quotes per day**, both in [Settings](../account/settings.md).

@@ -96,22 +96,24 @@ describe("DOCS-4: links", () => {
 
 describe("DOCS-5: planned pages", () => {
   it("shows the notice with the milestone and a link to the milestones", () => {
-    expect(find(page("/guide/learning/today-screen/"), /(Planned: [^<]*<a href="[^"]*">)/)).toBe(
-      'Planned: this page describes a feature that arrives with milestone M4a. See <a href="/milestones/">',
+    expect(
+      find(page("/guide/content/learning-policies/"), /(Planned: [^<]*<a href="[^"]*">)/),
+    ).toBe(
+      'Planned: this page describes a feature that arrives with milestone M4b. See <a href="/milestones/">',
     );
   });
 
   it("marks the sidebar entry as planned", () => {
     const entry = find(
       sidebar(page("/")),
-      /(<a href="\/guide\/learning\/today-screen\/"[\s\S]*?<\/a>)/,
+      /(<a href="\/guide\/content\/learning-policies\/"[\s\S]*?<\/a>)/,
     );
     expect(
       entry
         ?.replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .trim(),
-    ).toBe("The Today screen Planned");
+    ).toBe("Learning policies Planned");
   });
 
   it("shows no notice on a page without the key", () => {

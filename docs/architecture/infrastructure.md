@@ -29,7 +29,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 
 | Stack | Contains |
 | --- | --- |
-| `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches of the preview environment. |
+| `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches and preview URLs of the preview environment, and read its deployments. |
 | `NotabliaBudget` | A monthly AWS Budgets limit of $10. It emails the owner when half of it is spent and when the forecast passes it. It leaves out the yearly domain registration and taxes, which would otherwise alert every December. It warns and stops nothing. The address is passed in at deploy time (`NOTABLIA_BUDGET_EMAIL`), because the repository is public. |
 | `NotabliaSources` | The source function (Node.js 24, arm64) with its function URL and its logs (kept for a month), and an IAM role with `amplifygen3:Connect` on the backend branches of the production and preview environments, so its signed requests are `service_role`. The backends it serves and the app origins it answers are set in `infra/bin/notablia.ts` ([Sources](./sources.md)). Its URL is the output `SourcesUrl`. |
 

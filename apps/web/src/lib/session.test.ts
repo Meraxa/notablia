@@ -1,10 +1,23 @@
 import { createScheduler, NEW_ITEMS_PER_DAY, RATINGS, type Rating } from "@notablia/scheduler";
-import { beforeEach, describe, expect, it } from "vitest";
-import { deviceDb, recallSkill } from "./db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deviceDb, recallSkill, resurfaceSkill } from "./db";
 import { clearAccountData } from "./device-data";
-import { type Learning, openSession, rateShown, showNext } from "./session";
+import {
+  giveFeedback,
+  type Learning,
+  openSession,
+  rateShown,
+  type Shown,
+  showNext,
+} from "./session";
+import { changeSetting } from "./settings";
+
+/** What a shown card says first: a concept's term or a quote's text. */
+const titleOf = (shown: Shown | null | undefined) =>
+  shown?.item.kind === "quote" ? shown.item.text : shown?.item.term;
 
 const TZ = "Europe/Berlin";
+const ACCOUNT = "account-1";
 const start = new Date("2026-12-06T10:00:00Z");
 const scheduler = await createScheduler();
 const minutes = (from: Date, count: number) => new Date(from.getTime() + count * 60_000);
@@ -26,21 +39,48 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
       itemId: `i${position}`,
       position,
       revision: `sha256:${feedId}${position}`,
-      kind: "concept" as const,
-      term: `${title} ${position}`,
-      body: `Body ${position}`,
+      kind: "concept",
+      policy: "memorize",
+      content: { term: `${title} ${position}`, body: `Body ${position}` },
       url: `https://example.com/${position}`,
     })),
   );
 }
 
-/** Rates every card shown with `rating`, a minute apart, until the session is done. */
+/** Quotes for a source: `count` of them, after its concepts. */
+async function addQuotes(feedId: string, count: number, from = 100) {
+  await deviceDb().items.bulkPut(
+    Array.from({ length: count }, (_, i) => ({
+      feedId,
+      itemId: `q${i}`,
+      position: from + i,
+      revision: `sha256:${feedId}q${i}`,
+      kind: "quote",
+      policy: "resurface",
+      content: {
+        text: `Quote ${i}`,
+        work: { type: "book", title: "A book", author: "An author" },
+        note: "A note",
+      },
+      url: null,
+    })),
+  );
+}
+
+/**
+ * Rates every card shown with `rating` and answers every quote with Fine, a
+ * minute apart, until the session is done.
+ */
 async function rateAll(learning: Learning, rating: Rating, from: Date) {
   let at = from;
   const terms: string[] = [];
   for (let shown = showNext(learning, at); shown; shown = showNext(learning, at)) {
-    terms.push(shown.item.term);
-    learning = await rateShown(learning, shown, rating, { shownAt: at, ratedAt: minutes(at, 1) });
+    terms.push(titleOf(shown) ?? "");
+    const times = { shownAt: at, ratedAt: minutes(at, 1), givenAt: minutes(at, 1) };
+    learning =
+      shown.item.kind === "quote"
+        ? await giveFeedback(learning, shown, "fine", times)
+        : await rateShown(learning, shown, rating, times);
     at = minutes(at, 1);
     if (terms.length > 100) throw new Error("the session doesn't end");
   }
@@ -53,7 +93,7 @@ describe("SCH-9: a session's cards", () => {
   it("starts with today's new items: sources in the order added, each in feed order, at most 10", async () => {
     await addSource("b", "Second", 8, new Date("2026-12-02T00:00:00Z"));
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
-    const learning = await openSession(scheduler, start, TZ);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     expect(learning.session.newItems).toHaveLength(NEW_ITEMS_PER_DAY);
     expect(learning.session.newItems.slice(0, 4)).toEqual([
       recallSkill("a", "i0"),
@@ -62,6 +102,7 @@ describe("SCH-9: a session's cards", () => {
       recallSkill("b", "i0"),
     ]);
     expect(showNext(learning, start)?.item).toEqual({
+      kind: "concept",
       skillId: recallSkill("a", "i0"),
       revision: "sha256:a0",
       source: "First",
@@ -73,39 +114,39 @@ describe("SCH-9: a session's cards", () => {
 
   it("leaves out the new items already introduced today (SCH-7)", async () => {
     await addSource("a", "First", 12, start);
-    const first = await openSession(scheduler, start, TZ);
+    const first = await openSession(scheduler, start, TZ, ACCOUNT);
     const shown = showNext(first, start);
     if (!shown) throw new Error("no card");
     await rateShown(first, shown, RATINGS.easy, { shownAt: start, ratedAt: start });
-    const again = await openSession(scheduler, minutes(start, 5), TZ);
+    const again = await openSession(scheduler, minutes(start, 5), TZ, ACCOUNT);
     expect(again.session.newItems).toHaveLength(NEW_ITEMS_PER_DAY - 1);
     expect(again.session.newItems[0]).toBe(recallSkill("a", "i1"));
   });
 
   it("keeps the items it started with when a download replaces them (DEV-7)", async () => {
     await addSource("a", "First", 2, start);
-    const learning = await openSession(scheduler, start, TZ);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     await deviceDb().items.put({
       feedId: "a",
       itemId: "i0",
       position: 0,
       revision: "sha256:new",
       kind: "concept",
-      term: "Changed",
-      body: "Changed",
+      policy: "memorize",
+      content: { term: "Changed", body: "Changed" },
       url: null,
     });
-    expect(showNext(learning, start)?.item.term).toBe("First 0");
+    expect(titleOf(showNext(learning, start))).toBe("First 0");
   });
 
   it("skips cards whose item is no longer on the device", async () => {
     await addSource("a", "First", 1, start);
-    const first = await openSession(scheduler, start, TZ);
+    const first = await openSession(scheduler, start, TZ, ACCOUNT);
     const shown = showNext(first, start);
     if (!shown) throw new Error("no card");
     await rateShown(first, shown, RATINGS.again, { shownAt: start, ratedAt: start });
     await deviceDb().items.clear();
-    const later = await openSession(scheduler, minutes(start, 5), TZ);
+    const later = await openSession(scheduler, minutes(start, 5), TZ, ACCOUNT);
     expect(showNext(later, minutes(start, 5))).toBeNull();
   });
 });
@@ -113,7 +154,7 @@ describe("SCH-9: a session's cards", () => {
 describe("SCH-2: the rating buttons' intervals", () => {
   it("shows a new card's learning steps", async () => {
     await addSource("a", "First", 1, start);
-    const intervals = showNext(await openSession(scheduler, start, TZ), start)?.intervals;
+    const intervals = showNext(await openSession(scheduler, start, TZ, ACCOUNT), start)?.intervals;
     expect(intervals?.[RATINGS.again]).toEqual({ amount: 1, unit: "min" });
     expect(intervals?.[RATINGS.hard]).toEqual({ amount: 6, unit: "min" });
     expect(intervals?.[RATINGS.good]).toEqual({ amount: 10, unit: "min" });
@@ -123,9 +164,15 @@ describe("SCH-2: the rating buttons' intervals", () => {
 });
 
 describe("SCH-15: rating keeps a review event and the card", () => {
-  it("stores the event with its ID, skill, revision, rating and times, and the card's new state", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stores the event with its ID, skill, revision, rating, times and UTC offset (DEV-13), and the card's new state", async () => {
+    // A device in Berlin in winter: one hour ahead of UTC.
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60);
     await addSource("a", "First", 1, start);
-    const learning = await openSession(scheduler, start, TZ);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     const shown = showNext(learning, start);
     if (!shown) throw new Error("no card");
     const ratedAt = minutes(start, 1);
@@ -141,10 +188,11 @@ describe("SCH-15: rating keeps a review event and the card", () => {
       rating: RATINGS.good,
       shownAt: start,
       ratedAt,
+      utcOffset: 60,
     });
     const card = await deviceDb().cards.get(recallSkill("a", "i0"));
     expect(card?.dueAt).toEqual(minutes(ratedAt, 10));
-    expect(after.session.rated).toBe(1);
+    expect(after.session.shown).toBe(1);
   });
 });
 
@@ -152,7 +200,7 @@ describe("a whole first session", () => {
   it("brings each new card back until it is remembered twice in a row, then ends (SCH-10, SCH-11)", async () => {
     await addSource("a", "First", 3, start);
     const { learning, terms } = await rateAll(
-      await openSession(scheduler, start, TZ),
+      await openSession(scheduler, start, TZ, ACCOUNT),
       RATINGS.good,
       start,
     );
@@ -160,14 +208,152 @@ describe("a whole first session", () => {
     // Good on a new card: 10 min, then to review. Each card comes back once.
     expect(terms.filter((term) => term === "First 0")).toHaveLength(2);
     expect(terms).toHaveLength(6);
-    expect(learning.session.rated).toBe(6);
+    expect(learning.session.shown).toBe(6);
     const cards = await deviceDb().cards.toArray();
     expect(cards.every((card) => card.scheduleStatus === "review")).toBe(true);
   });
 
   it("ends at once with Easy", async () => {
     await addSource("a", "First", 2, start);
-    const { terms } = await rateAll(await openSession(scheduler, start, TZ), RATINGS.easy, start);
+    const { terms } = await rateAll(
+      await openSession(scheduler, start, TZ, ACCOUNT),
+      RATINGS.easy,
+      start,
+    );
     expect(terms).toEqual(["First 0", "First 1"]);
+  });
+});
+
+describe("KIND-5: items this app doesn't learn", () => {
+  it("leaves them out of the session, but keeps them on the device", async () => {
+    await addSource("a", "First", 1, start);
+    await deviceDb().items.bulkPut([
+      {
+        feedId: "a",
+        itemId: "vocab",
+        position: 1,
+        revision: "sha256:v",
+        kind: "vocab",
+        policy: "memorize",
+        content: { word: "Haus" },
+        url: null,
+      },
+      {
+        feedId: "a",
+        itemId: "resurfaced-concept",
+        position: 2,
+        revision: "sha256:c",
+        kind: "concept",
+        policy: "resurface",
+        content: { term: "Term", body: "Body" },
+        url: null,
+      },
+    ]);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.newItems).toEqual([recallSkill("a", "i0")]);
+    expect([...learning.items.keys()]).toEqual([recallSkill("a", "i0")]);
+    expect(await deviceDb().items.count()).toBe(3);
+  });
+});
+
+describe("SCH-9, SCH-10: quotes in a session", () => {
+  it("mixes today's quotes in after every four cards", async () => {
+    await addSource("a", "First", 8, start);
+    await addQuotes("a", 5);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.quotes).toHaveLength(3);
+    const { terms } = await rateAll(learning, RATINGS.easy, start);
+    expect(terms.map((term) => (term.startsWith("Quote") ? "quote" : "card"))).toEqual([
+      "card",
+      "card",
+      "card",
+      "card",
+      "quote",
+      "card",
+      "card",
+      "card",
+      "card",
+      "quote",
+      "quote",
+    ]);
+  });
+
+  it("shows a quote with its work and note, and no intervals", async () => {
+    await addSource("a", "First", 0, start);
+    await addQuotes("a", 1);
+    const shown = showNext(await openSession(scheduler, start, TZ, ACCOUNT), start);
+    expect(shown).toMatchObject({
+      intervals: null,
+      item: {
+        kind: "quote",
+        skillId: resurfaceSkill("a", "q0"),
+        source: "First",
+        text: "Quote 0",
+        work: { type: "book", title: "A book", author: "An author" },
+        note: "A note",
+      },
+    });
+  });
+
+  it("aren't new items (SCH-7)", async () => {
+    await addSource("a", "First", 0, start);
+    await addQuotes("a", 12);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.newItems).toEqual([]);
+  });
+});
+
+describe("RES-6, RES-7: feedback on a quote", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a resurface event, and the quote is done for today", async () => {
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60);
+    await addSource("a", "First", 0, start);
+    await addQuotes("a", 1);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    const shown = showNext(learning, start);
+    if (!shown) throw new Error("no quote");
+    const givenAt = minutes(start, 1);
+    const after = await giveFeedback(learning, shown, "more", { shownAt: start, givenAt });
+    expect(await deviceDb().resurfaceEvents.toArray()).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+        skillId: resurfaceSkill("a", "q0"),
+        revision: "sha256:aq0",
+        feedback: "more",
+        shownAt: start,
+        givenAt,
+        utcOffset: 60,
+      },
+    ]);
+    expect(after.session.shown).toBe(1);
+    expect(showNext(after, givenAt)).toBeNull();
+    const again = await openSession(scheduler, minutes(start, 5), TZ, ACCOUNT);
+    expect(again.session.quotes).toEqual([]);
+  });
+});
+
+describe("SET-3: settings shape the session", () => {
+  it("takes Cards per session as its size", async () => {
+    await changeSetting("session-size", 5);
+    await addSource("a", "First", 10, start);
+    const { terms } = await rateAll(
+      await openSession(scheduler, start, TZ, ACCOUNT),
+      RATINGS.easy,
+      start,
+    );
+    expect(terms).toHaveLength(5);
+  });
+
+  it("takes New items per day and Quotes per day", async () => {
+    await changeSetting("new-per-day", 2);
+    await changeSetting("quotes-per-day", 1);
+    await addSource("a", "First", 10, start);
+    await addQuotes("a", 5);
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.newItems).toHaveLength(2);
+    expect(learning.session.quotes).toHaveLength(1);
   });
 });

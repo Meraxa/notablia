@@ -16,6 +16,7 @@ const TEST_USERS = [
   { email: "e2e-first-run@example.com", name: "E2E first run", env: "E2E_FIRST_RUN" },
   { email: "e2e-offline@example.com", name: "E2E offline", env: "E2E_OFFLINE" },
   { email: "e2e-download@example.com", name: "E2E download", env: "E2E_DOWNLOAD" },
+  { email: "e2e-settings@example.com", name: "E2E settings", env: "E2E_SETTINGS" },
 ];
 
 function user(args: string[], password?: string) {

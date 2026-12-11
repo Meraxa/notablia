@@ -1,0 +1,52 @@
+import { Card } from "@/components/card";
+import { Heading } from "@/components/heading";
+import { List, ListRow } from "@/components/list";
+import { Screen } from "@/components/screen";
+import { Text } from "@/components/text";
+import { Button } from "@/components/ui/button";
+import type { StartSource } from "@/lib/start";
+import { messages } from "@/messages/en";
+
+type SourcesProps = {
+  /** In the order they were added. */
+  sources: readonly StartSource[];
+  onAddSample: () => void;
+  onAddSource: () => void;
+};
+
+/**
+ * The Sources screen: the user's sources in the order they were added, each
+ * with its number of items, and **Add a source** (SRC-9). Without sources it
+ * offers the sample feed too (SRC-10).
+ */
+export function Sources({ sources, onAddSample, onAddSource }: SourcesProps) {
+  const m = messages.sources;
+  return (
+    <Screen title={messages.nav.sources}>
+      <Card>
+        <Heading hidden>{m.yourSources}</Heading>
+        {sources.length > 0 ? (
+          <List>
+            {sources.map((source) => (
+              <ListRow
+                key={source.feedId}
+                title={source.title}
+                detail={m.items(source.itemCount)}
+              />
+            ))}
+          </List>
+        ) : (
+          <>
+            <Text tone="muted">{m.empty}</Text>
+            <Button variant="primary" className="w-full" onClick={onAddSample}>
+              {m.addSample}
+            </Button>
+          </>
+        )}
+        <Button className="w-full" onClick={onAddSource}>
+          {m.addSource}
+        </Button>
+      </Card>
+    </Screen>
+  );
+}
