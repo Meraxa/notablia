@@ -55,7 +55,7 @@ test.describe
       await field(page).fill(feed.url);
       await check(page).click();
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
-      await expect(page.getByText(messages.preview.items(3))).toBeVisible();
+      await expect(page.getByText(messages.preview.items(3, { memorize: 3 }))).toBeVisible();
       await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 
       const row = page.getByRole("listitem").filter({ hasText: title });

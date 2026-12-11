@@ -22,6 +22,7 @@ const sample: SourcePreview = {
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
   itemCount: 12,
+  policyCounts: { memorize: 12 },
   skippedCount: 0,
   alreadySubscribed: false,
 };
@@ -87,7 +88,7 @@ describe("adding the sample feed", () => {
     expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
     expect(await screen.findByText(sample.title)).toBeDefined();
     expect(screen.getByText(messages.preview.by("notablia"))).toBeDefined();
-    expect(screen.getByText(messages.preview.items(12))).toBeDefined();
+    expect(screen.getByText(messages.preview.items(12, { memorize: 12 }))).toBeDefined();
     expect(screen.getByRole("link", { name: /docs\.notablia\.dev/ }).getAttribute("href")).toBe(
       "https://docs.notablia.dev/",
     );
@@ -162,12 +163,19 @@ describe("adding a source by URL", () => {
   it("counts items that can't be learned yet (SRC-6)", async () => {
     vi.mocked(previewSource).mockResolvedValue({
       ok: true,
-      preview: { ...sample, itemCount: 12, skippedCount: 2 },
+      preview: {
+        ...sample,
+        itemCount: 12,
+        policyCounts: { memorize: 9, reference: 3 },
+        skippedCount: 2,
+      },
     });
     await openAddSource();
     fireEvent.change(field(), { target: { value: sample.url } });
     fireEvent.click(button(messages.addSource.check));
-    expect(await screen.findByText(messages.preview.items(14))).toBeDefined();
+    expect(
+      await screen.findByText(messages.preview.items(14, { memorize: 9, reference: 3 })),
+    ).toBeDefined();
     expect(screen.getByText(messages.preview.skipped(2))).toBeDefined();
   });
 

@@ -127,7 +127,7 @@ A body is Markdown, of which the app renders a safe subset with notablia's own s
 
 | ID | Rule |
 | --- | --- |
-| FEED-8 | The app renders paragraphs, line breaks, emphasis, strong emphasis, inline code, code blocks, bulleted and numbered lists, block quotes, links and tables (GitHub Flavored Markdown's pipe tables, with their column alignment). A table wider than the screen scrolls sideways inside its own frame. |
+| FEED-8 | The app renders paragraphs, line breaks, emphasis, strong emphasis, inline code, code blocks, bulleted and numbered lists, block quotes, links and tables (GitHub Flavored Markdown's pipe tables, with their column alignment). A table is at most as wide as its card: its cells wrap, like a code block, instead of scrolling. |
 | FEED-9 | Anything else, such as raw HTML, images and headings, is shown as its plain text. Nothing in a body can run scripts, load resources or style the page. |
 | FEED-10 | Links in a body open in a new tab. A link that doesn't use `https` is shown as plain text. |
 

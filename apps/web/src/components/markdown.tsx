@@ -1,6 +1,8 @@
-import type { Definition, Nodes, PhrasingContent, Root, RootContent } from "mdast";
+import type { Definition, Nodes, PhrasingContent, Root, RootContent, Table } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { toString as plainText } from "mdast-util-to-string";
+import { gfmTable } from "micromark-extension-gfm-table";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/external-link";
 
@@ -89,6 +91,44 @@ function inline(nodes: readonly PhrasingContent[], defs: Definitions): ReactNode
   });
 }
 
+const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
+
+/**
+ * A pipe table (FEED-8): as wide as the card at most, its cells wrapping like
+ * a code block instead of scrolling. The first row is the header.
+ */
+function table(node: Table, defs: Definitions, key: number): ReactNode {
+  const [head, ...body] = node.children;
+  const cell = (column: number) =>
+    `border-b border-line py-1.5 pr-4 align-top last:pr-0 ${ALIGN[node.align?.[column] ?? "left"]}`;
+  return (
+    <table key={key} className="w-full border-collapse text-sm leading-normal">
+      {head ? (
+        <thead>
+          <tr>
+            {head.children.map((c, column) => (
+              <th key={at(c)} scope="col" className={`font-semibold ${cell(column)}`}>
+                {inline(c.children, defs)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      ) : null}
+      <tbody>
+        {body.map((r) => (
+          <tr key={at(r)}>
+            {r.children.map((c, column) => (
+              <td key={at(c)} className={cell(column)}>
+                {inline(c.children, defs)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
   return nodes.map((node) => {
     const key = at(node);
@@ -127,13 +167,15 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
             {blocks(node.children, defs)}
           </blockquote>
         );
+      case "table":
+        return table(node, defs, key);
       case "html":
         return <p key={key}>{node.value}</p>;
       // Definitions only give reference links their address.
       case "definition":
       case "thematicBreak":
         return null;
-      // Headings, tables and anything else show their plain text (FEED-9).
+      // Headings and anything else show their plain text (FEED-9).
       default: {
         const text = plainText(node);
         return text ? <p key={key}>{text}</p> : null;
@@ -148,7 +190,10 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
  * inside sentences, so they are exempt from the 44-pixel target size (DS-13).
  */
 export function Markdown({ children }: { children: string }) {
-  const root = fromMarkdown(children);
+  const root = fromMarkdown(children, {
+    extensions: [gfmTable()],
+    mdastExtensions: [gfmTableFromMarkdown()],
+  });
   return (
     <div
       data-markdown=""

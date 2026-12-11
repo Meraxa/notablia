@@ -65,6 +65,8 @@ describe("KIND-1, KIND-2: kinds are defined once", () => {
   it("learns an item only with a policy its kind allows", () => {
     expect(isLearnable({ kind: "concept", policy: "memorize" })).toBe(true);
     expect(isLearnable({ kind: "quote", policy: "resurface" })).toBe(true);
+    expect(isLearnable({ kind: "concept", policy: "reference" })).toBe(true);
+    expect(isLearnable({ kind: "quote", policy: "reference" })).toBe(false);
     expect(isLearnable({ kind: "concept", policy: "resurface" })).toBe(false);
     expect(isLearnable({ kind: "quote", policy: "memorize" })).toBe(false);
     expect(isLearnable({ kind: "vocab", policy: "memorize" })).toBe(false);

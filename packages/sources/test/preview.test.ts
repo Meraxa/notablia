@@ -56,6 +56,46 @@ const served =
 const URL_TEXT = "https://Example.com/learn.json#x";
 
 describe("previewing a source", () => {
+  it("SRC-6: counts the learnable items by policy", async () => {
+    const concept = (id: string, policy: string) => ({
+      kind: "concept",
+      id,
+      policy,
+      term: id,
+      body: "Body",
+    });
+    const quote = {
+      kind: "quote",
+      id: "q",
+      policy: "resurface",
+      text: "Text",
+      work: { type: "book", title: "Book", author: "Ada" },
+    };
+    const items = [
+      concept("a", "memorize"),
+      concept("b", "reference"),
+      concept("c", "reference"),
+      quote,
+    ];
+    const body = JSON.stringify({
+      format: 1,
+      source: { title: "Notes", language: "en" },
+      items: await Promise.all(
+        items.map(async (item) => ({ ...item, revision: await revision(item) })),
+      ),
+    });
+    const result = await previewSource("u1", URL_TEXT, {
+      store: memoryStore().store,
+      fetchFeed: served(body),
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      itemCount: 4,
+      policyCounts: { memorize: 1, reference: 2, resurface: 1 },
+      skippedCount: 0,
+    });
+  });
+
   it("SRC-6, SRC-7, SRC-8: stores the version under the normalized URL and describes it", async () => {
     const { store, versions } = memoryStore();
     const result = await previewSource("u1", URL_TEXT, {
@@ -69,6 +109,7 @@ describe("previewing a source", () => {
       author: "Ada",
       homepage: null,
       itemCount: 1,
+      policyCounts: { memorize: 1 },
       skippedCount: 1,
       alreadySubscribed: false,
     });

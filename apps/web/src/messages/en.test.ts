@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { messages } from "./en";
+
+describe("SRC-6: the preview's count", () => {
+  it("splits the items by policy, in the order memorize, resurface, reference", () => {
+    expect(messages.preview.items(19, { reference: 3, memorize: 13, resurface: 3 })).toBe(
+      "19 items: 13 to memorize, 3 to resurface, 3 for reference.",
+    );
+  });
+
+  it("leaves out policies without items", () => {
+    expect(messages.preview.items(1, { memorize: 0, reference: 1 })).toBe(
+      "1 item: 1 for reference.",
+    );
+  });
+
+  it("counts items that can't be learned yet in the total only", () => {
+    expect(messages.preview.items(2, {})).toBe("2 items.");
+  });
+});

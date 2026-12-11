@@ -18,6 +18,8 @@ export interface SourcePreview {
   homepage: string | null;
   /** Items that can be learned. */
   itemCount: number;
+  /** The items that can be learned, by policy (SRC-6). */
+  policyCounts: Readonly<Record<string, number>>;
   /** Items left out of learning (FEED-5). */
   skippedCount: number;
   alreadySubscribed: boolean;

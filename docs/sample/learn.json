@@ -125,6 +125,33 @@
       "revision": "sha256:f191734ca6d11812ff8af502e7e4a4b51755b537a83d226a4d1b8bca4eefda80"
     },
     {
+      "id": "cheat-sheets/ratings",
+      "kind": "concept",
+      "policy": "reference",
+      "term": "The four ratings at a glance",
+      "body": "| Rating | Key | Choose it when |\n| --- | --- | --- |\n| **Again** | 1 | You forgot |\n| **Hard** | 2 | You remembered with real effort |\n| **Good** | 3 | You remembered after a moment's thought |\n| **Easy** | 4 | You knew it at once |\n\n**Again** brings a card back within minutes. The others space it out further, **Easy** the furthest.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:37894a705932a538606a72cba2073ade41945552e7782db750ce0b702044fe70"
+    },
+    {
+      "id": "cheat-sheets/policies",
+      "kind": "concept",
+      "policy": "reference",
+      "term": "Learning policies compared",
+      "body": "| Policy | For | Comes back | Right or wrong |\n| --- | --- | --- | --- |\n| **Memorize** | What you want to recall | Just before you would forget it | Yes |\n| **Resurface** | What you want to meet again | Now and then, at random | No |\n| **Reference** | What you want to look up | Never: you find it with Search | No |",
+      "url": "https://docs.notablia.dev/guide/content/learning-policies/",
+      "revision": "sha256:36d3d66b42245091bca8d4f815a96b1b8d1dd7b8122bc97b512cf84a5a2a0e93"
+    },
+    {
+      "id": "cheat-sheets/feed-fields",
+      "kind": "concept",
+      "policy": "reference",
+      "term": "Feed item fields",
+      "body": "Every item in a `learn.json` feed has these fields, besides the content of its kind:\n\n| Field | Holds |\n| --- | --- |\n| `id` | The item's ID, unique in its feed and never changed |\n| `kind` | `concept` or `quote` |\n| `policy` | `memorize`, `resurface` or `reference`, one its kind allows |\n| `url` | The page the item comes from (optional) |\n| `revision` | The fingerprint of its learning content |",
+      "url": "https://docs.notablia.dev/architecture/feed-format/",
+      "revision": "sha256:77b54a3d1a9a5f05e10a76e3e016faad0b476c99a6e81439c35b69376d792742"
+    },
+    {
       "id": "quotes/james-overlook",
       "kind": "quote",
       "policy": "resurface",
