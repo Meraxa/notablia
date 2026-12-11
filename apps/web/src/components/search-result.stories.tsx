@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { Card } from "./card";
+import { type ResultContent, SearchResult } from "./search-result";
+
+export default { title: "Components / Search result" };
+
+const cheatSheet: ResultContent = {
+  kind: "concept",
+  body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |",
+};
+
+const quote: ResultContent = {
+  kind: "quote",
+  text: "Everywhere means nowhere. When a person spends all his time in foreign travel, he ends by having many acquaintances, but no friends.",
+  work: { type: "book", title: "Moral Letters to Lucilius", author: "Seneca" },
+  note: "Letter 2. A few sources read well beat many skimmed.",
+};
+
+function Story(
+  props: Omit<Parameters<typeof SearchResult>[0], "open" | "onOpenChange"> & { start: boolean },
+) {
+  const { start, ...result } = props;
+  const [open, setOpen] = useState(start);
+  return (
+    <div className="max-w-md">
+      <Card>
+        <ul>
+          <li className="group/item">
+            <SearchResult {...result} open={open} onOpenChange={setOpen} />
+          </li>
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+const url = "https://docs.notablia.dev/guide/content/reference-items/";
+
+/** A reference item, closed. */
+export const Closed = () => (
+  <Story
+    start={false}
+    headline="git: undo things"
+    source="Security notes"
+    policy="reference"
+    content={cheatSheet}
+    status="For reference, never in sessions"
+    url={url}
+  />
+);
+
+/** A reference item, opened: its table, status and Open in source. */
+export const OpenReference = () => (
+  <Story
+    start
+    headline="git: undo things"
+    source="Security notes"
+    policy="reference"
+    content={cheatSheet}
+    status="For reference, never in sessions"
+    url={url}
+  />
+);
+
+/** An item to memorize, opened, with when it comes back. */
+export const OpenMemorize = () => (
+  <Story
+    start
+    headline="Spaced repetition"
+    source="How notablia works"
+    policy="memorize"
+    content={{
+      kind: "concept",
+      body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+    }}
+    status="Next review in 8 days"
+    url={null}
+  />
+);
+
+/** A quote, opened, with a long headline cut short. */
+export const OpenQuote = () => (
+  <Story
+    start
+    headline={quote.kind === "quote" ? quote.text : ""}
+    source="How notablia works"
+    policy="resurface"
+    content={quote}
+    status="Came back 3 days ago"
+    url={url}
+  />
+);

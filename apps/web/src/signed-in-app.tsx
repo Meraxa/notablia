@@ -15,6 +15,7 @@ import { AddSource } from "@/screens/add-source";
 import { Preview, type PreviewState } from "@/screens/preview";
 import { Sources } from "@/screens/sources";
 import { Today } from "@/screens/today";
+import { INITIAL_SEARCH, type SearchState, SearchTab } from "@/search-tab";
 
 /** A destination's own screen, or a screen opened from it. */
 type ScreenName = "destination" | "add" | "preview" | "session";
@@ -33,8 +34,8 @@ function failureMessage(failure: PreviewFailure): string {
 }
 
 /**
- * The signed-in app: the destinations Today, Sources and Account (ACC-6) in
- * the tab bar or rail, adding a source from Today or Sources (SRC-6 to
+ * The signed-in app: the destinations Today, Search, Sources and Account
+ * (ACC-6) in the tab bar or rail, adding a source from Today or Sources (SRC-6 to
  * SRC-11), and full-screen sessions from Today (SCH-9). Ending a session goes
  * back through the browser's history, like **Back**.
  */
@@ -50,6 +51,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const settings = useSettings();
   const unsavedReviews = useUnsavedReviewCount();
   const online = useOnline();
+  // Kept while the user moves between destinations, until the app closes (SEARCH-15).
+  const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
 
   const [url, setUrl] = useState("");
   const [checking, setChecking] = useState(false);
@@ -198,6 +201,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           offline={!online}
         />
       );
+    }
+    if (destination === "search") {
+      return <SearchTab state={searchState} onStateChange={setSearchState} onAddSource={openAdd} />;
     }
     if (!data) return null;
     if (destination === "sources") {
