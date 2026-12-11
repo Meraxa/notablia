@@ -16,7 +16,8 @@ import { offerInstall, shoot } from "./shoot";
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
-// "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL". The test
+// "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL",
+// "Learn offline and on several devices". The test
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -165,4 +166,60 @@ test("a source added by URL", async ({ page }) => {
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await expect(page.getByRole("heading", { name: "Notes on security" })).toBeVisible();
   await shoot(page, "preview", { folder: "sources", area: "content" });
+});
+
+test("a new device and the status line", async ({ context, page }) => {
+  // The first start waits for the account's history (SYNC-9): it is held back
+  // here until the shot is taken.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route(
+    (url) => url.pathname.endsWith("/learning_events"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await previewSampleFrom(page, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_SYNC")).toBeNull();
+  await page.reload();
+  await expect(page.getByText(messages.firstLoad.loading)).toBeVisible();
+  await shoot(page, "first-load", { folder: "learning", area: "screen" });
+  release();
+  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Three answers that haven't reached the account: their upload is held
+  // back, and then the device goes offline (SYNC-11).
+  await context.route(
+    (url) => url.pathname.endsWith("/save_learning_events"),
+    () => new Promise(() => {}),
+  );
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const fine = page.getByRole("button", { name: messages.session.feedback.fine });
+  for (let answered = 0; answered < 3; answered++) {
+    await expect(show.or(fine)).toBeVisible();
+    if (await fine.isVisible()) {
+      const quote = (await page.locator("blockquote").textContent()) ?? "";
+      await page.keyboard.press("2");
+      await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
+      continue;
+    }
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await page.keyboard.press("3");
+  }
+  await expect(show.or(fine)).toBeVisible();
+  await page.getByRole("button", { name: messages.session.endSession }).click();
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await context.setOffline(true);
+  await expect(page.getByText(messages.sync.offline(3))).toBeVisible();
+  await shoot(page, "account-sync", { folder: "learning", area: "screen" });
 });

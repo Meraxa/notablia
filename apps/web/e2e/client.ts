@@ -14,7 +14,8 @@ export type TestUser =
   | "E2E_OFFLINE"
   | "E2E_DOWNLOAD"
   | "E2E_SETTINGS"
-  | "E2E_SEARCH";
+  | "E2E_SEARCH"
+  | "E2E_SYNC";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];
