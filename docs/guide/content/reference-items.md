@@ -4,7 +4,6 @@ title: Reference items
 description: Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.
 status: draft
 tags: [guide, content, search]
-x-notablia-planned: M4b
 ---
 
 # Reference items
@@ -16,6 +15,8 @@ They never come up in a session, and you find them with **Search** when you need
 Search finds every item in your sources: reference items, the items you memorize and your quotes.
 It runs on your device, so it works offline too.
 
+![Search before anything was opened: the field Search your items, the filter All, Memorize, Resurface and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
+
 ## Look something up
 
 1. Select the **Search** tab.
@@ -25,7 +26,7 @@ It runs on your device, so it works offline too.
    It shows the whole item, where it comes from, and **Open in source**.
    Select it again to close it. Opening another result closes the one that was open.
 
-See it in the [prototype of Search](../../prototypes/M4b/search.html).
+![Search for "ratings glance": 1 item, The four ratings at a glance opened in place with its table of ratings, keys and when to choose them, For reference, never in sessions, and Open in source](./images/search-result.png)
 
 ### What a search finds
 

@@ -21,9 +21,9 @@ You add a source by its address, and notablia keeps its items on your device.
    ![The Add a source screen: the Feed address field with its hint and an address, and the Check button](./images/add-source.png)
 
 3. Select **Check**.
-   notablia loads the feed and shows its title, its author and how many items it holds, by [learning policy](../content/learning-policies.md), such as "19 items: 13 to memorize, 3 to resurface, 3 for reference." (see the [prototype of the preview](../../prototypes/M4b/preview.html)):
+   notablia loads the feed and shows its title, its author and how many items it holds, by [learning policy](../content/learning-policies.md), such as "19 items: 13 to memorize, 3 to resurface, 3 for reference.":
 
-   ![The preview of a feed: its address, Notes on security by Sam Example, 3 items, a link to its homepage, and the buttons Back and Add](./images/preview.png)
+   ![The preview of a feed: its address, Notes on security by Sam Example, 3 items: 3 to memorize, a link to its homepage, and the buttons Back and Add](./images/preview.png)
 
 4. If it is the feed you want, select **Add**.
    Otherwise select **Back** and correct the address.

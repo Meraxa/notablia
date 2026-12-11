@@ -43,6 +43,11 @@ export const Table = story(
   "Undo things in git:\n\n| Command | Does | Safe after a push |\n| :--- | :--- | :---: |\n| `git restore <file>` | Discard changes in a file | yes |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged | no |\n| `git revert <commit>` | Undo a pushed commit with a new commit | yes |\n| `git commit --amend` | Change the last commit | no |",
 );
 
+/** A table whose short columns keep their words whole next to a long one. */
+export const TableShortColumns = story(
+  "| Rating | Key | Choose it when |\n| --- | --- | --- |\n| **Again** | 1 | You forgot |\n| **Hard** | 2 | You remembered with real effort |\n| **Good** | 3 | You remembered after a moment's thought |\n| **Easy** | 4 | You knew it at once |",
+);
+
 /** HTML, images and headings show as their text (FEED-9). */
 export const PlainText = story(
   '# A heading\n\nA <b onclick="alert(1)">bold</b> word and ![a diagram](https://example.com/d.png).',

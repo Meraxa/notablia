@@ -1,0 +1,57 @@
+// Searching offline in a production build (docs/architecture/search.md, "How
+// the rules are checked"): the sample feed's reference items are found,
+// opened and remembered on the device, without the backend.
+import { NEW_ITEMS_PER_DAY } from "@notablia/scheduler";
+import { expect, type Page, test } from "@playwright/test";
+import { messages } from "../../src/messages/en";
+import { deleteFeeds, previewSampleFrom, SAMPLE_FEED, type ServedFeed, serveFeed } from "../feeds";
+import { signInBuild } from "./sign-in";
+
+const CHEAT_SHEET = "The four ratings at a glance";
+let sample: ServedFeed;
+
+test.beforeAll(async () => {
+  sample = await serveFeed(SAMPLE_FEED);
+});
+
+test.afterAll(async () => {
+  await sample.close();
+  await deleteFeeds([sample.url]);
+});
+
+const result = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^${name}`) });
+
+test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline and is recently opened after a restart", async ({
+  context,
+  page,
+}) => {
+  await previewSampleFrom(context, sample);
+  await signInBuild(context, page, "E2E_SEARCH");
+  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+
+  // A first visit: the hint and the reference items (SEARCH-8).
+  await page.getByRole("button", { name: messages.nav.search }).click();
+  await expect(page.getByText(messages.search.hint)).toBeVisible();
+  await expect(result(page, CHEAT_SHEET)).toBeVisible();
+
+  // Every word a prefix (SEARCH-2); the cheat sheet opens in place with its table (SEARCH-11).
+  await page.getByLabel(messages.search.field).fill("ratings glan");
+  await expect(page.getByText(messages.search.count(1))).toBeVisible();
+  await result(page, CHEAT_SHEET).click();
+  await expect(result(page, CHEAT_SHEET)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("cell", { name: "You forgot" })).toBeVisible();
+  await expect(page.getByText(messages.search.status.reference)).toBeVisible();
+
+  // Started again, still offline: it is under Recently opened (SEARCH-12, DEV-1).
+  await page.reload();
+  await page.getByRole("button", { name: messages.nav.search }).click();
+  await expect(page.getByRole("heading", { name: messages.search.recent })).toBeVisible();
+  await expect(result(page, CHEAT_SHEET)).toBeVisible();
+  // The only result: the history holds just the one item opened.
+  await expect(page.locator("[aria-expanded]")).toHaveCount(1);
+});

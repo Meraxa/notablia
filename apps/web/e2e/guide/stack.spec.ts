@@ -16,7 +16,7 @@ import { offerInstall, shoot } from "./shoot";
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
-// "Resurfacing quotes", "Settings", "Add a source by URL". The test
+// "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL". The test
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -96,6 +96,16 @@ test("first source, sessions and settings", async ({ page }) => {
   await page.getByRole("button", { name: messages.nav.sources }).click();
   await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
   await shoot(page, "sources", { area: "screen" });
+
+  // "Reference items": Search on a first visit, then a cheat sheet opened.
+  await page.getByRole("button", { name: messages.nav.search }).click();
+  await expect(page.getByText(messages.search.hint)).toBeVisible();
+  await shoot(page, "search", { folder: "content", area: "screen" });
+  await page.getByLabel(messages.search.field).fill("ratings glance");
+  const cheatSheet = page.getByRole("button", { name: /^The four ratings at a glance/ });
+  await cheatSheet.click();
+  await expect(page.getByRole("cell", { name: "You forgot" })).toBeVisible();
+  await shoot(page, "search-result", { folder: "content", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
   await page.getByRole("button", { name: messages.today.learn }).click();
