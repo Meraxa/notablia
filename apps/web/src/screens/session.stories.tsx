@@ -1,5 +1,5 @@
 import type { Interval, Rating } from "@notablia/scheduler";
-import { Session, type SessionCard } from "./session";
+import { Session, type SessionCard, type SessionQuote } from "./session";
 
 export default { title: "Screens / Session" };
 
@@ -23,18 +23,60 @@ function story(props: { card?: SessionCard; left?: number; revealed: boolean; ra
     <div className="grid min-h-dvh">
       <Session
         step={0}
-        card={props.card ?? card}
-        intervals={intervals}
+        shown={{
+          kind: "card",
+          card: props.card ?? card,
+          intervals,
+          revealed: props.revealed,
+          onReveal: noop,
+          onRate: noop,
+        }}
         left={props.left ?? 10}
-        revealed={props.revealed}
-        rating={props.rating ?? false}
-        onReveal={noop}
-        onRate={noop}
+        busy={props.rating ?? false}
         onEnd={noop}
       />
     </div>
   );
 }
+
+const quote: SessionQuote = {
+  source: "How notablia works",
+  text: "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",
+  work: { type: "book", title: "The Principles of Psychology", author: "William James" },
+  note: "Deciding what *not* to keep is half of note-taking.",
+  url: "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
+};
+
+function quoteStory(props: { quote?: SessionQuote; busy?: boolean }) {
+  return () => (
+    <div className="grid min-h-dvh">
+      <Session
+        step={0}
+        shown={{ kind: "quote", quote: props.quote ?? quote, onFeedback: noop }}
+        left={6}
+        busy={props.busy ?? false}
+        onEnd={noop}
+      />
+    </div>
+  );
+}
+
+/** A quote with Less often, Fine and More often (RES-6). */
+export const Quote = quoteStory({});
+
+/** A podcast quote without an author or a note. */
+export const PodcastQuote = quoteStory({
+  quote: {
+    source: "Podcast notes",
+    text: "You don't remember what you read. You remember what you recall.",
+    work: { type: "podcast", title: "Episode 12: Why we forget", author: null },
+    note: null,
+    url: null,
+  },
+});
+
+/** While the feedback is being stored. */
+export const StoringFeedback = quoteStory({ busy: true });
 
 /** The first card of a first session (SCH-12). */
 export const Front = story({ revealed: false });

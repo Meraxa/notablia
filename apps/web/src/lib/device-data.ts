@@ -107,9 +107,11 @@ export async function recordReview(
 }
 
 /**
- * Reviews on this device that haven't reached the account in the cloud
- * (ACC-11). Until review events sync (M5), that is every review (DEV-4).
+ * Reviews and feedback on quotes on this device that haven't reached the
+ * account in the cloud (ACC-11). Until events sync (M5), that is all of them (DEV-4).
  */
-export function unsavedReviewCount(): Promise<number> {
-  return deviceDb().reviews.count();
+export async function unsavedReviewCount(): Promise<number> {
+  const db = deviceDb();
+  const [reviews, feedback] = await Promise.all([db.reviews.count(), db.resurfaceEvents.count()]);
+  return reviews + feedback;
 }

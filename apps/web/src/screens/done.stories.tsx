@@ -10,23 +10,49 @@ const Page = ({ children }: { children: ReactNode }) => (
   <div className="grid min-h-dvh">{children}</div>
 );
 
-/** A first session (SCH-13). */
+/** The session reached its size and more is waiting (SCH-13, SCH-18). */
+export const KeepGoing = () => (
+  <Page>
+    <Done shown={20} waiting={12} next={null} onKeepGoing={noop} onBack={noop} />
+  </Page>
+);
+
+/** One more is waiting. */
+export const OneMore = () => (
+  <Page>
+    <Done shown={5} waiting={1} next={null} onKeepGoing={noop} onBack={noop} />
+  </Page>
+);
+
+/** Nothing is left today (SCH-13). */
 export const Tomorrow = () => (
   <Page>
-    <Done rated={14} next={{ when: "tomorrow" }} onBack={noop} />
+    <Done shown={14} waiting={null} next={{ when: "tomorrow" }} onKeepGoing={noop} onBack={noop} />
   </Page>
 );
 
 /** A card comes back later today. */
 export const Soon = () => (
   <Page>
-    <Done rated={6} next={{ when: "today", in: { amount: 25, unit: "min" } }} onBack={noop} />
+    <Done
+      shown={6}
+      waiting={null}
+      next={{ when: "today", in: { amount: 25, unit: "min" } }}
+      onKeepGoing={noop}
+      onBack={noop}
+    />
   </Page>
 );
 
 /** The next review is days away. */
 export const Later = () => (
   <Page>
-    <Done rated={1} next={{ when: "later", days: 3 }} onBack={noop} />
+    <Done
+      shown={1}
+      waiting={null}
+      next={{ when: "later", days: 3 }}
+      onKeepGoing={noop}
+      onBack={noop}
+    />
   </Page>
 );

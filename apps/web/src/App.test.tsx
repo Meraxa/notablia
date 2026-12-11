@@ -18,7 +18,10 @@ vi.mock("./lib/auth", () => ({
 
 vi.mock("./lib/reachability", () => ({ checkBackend: vi.fn() }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn().mockResolvedValue(0) }));
-vi.mock("./lib/settings", () => ({ syncSettingsNow: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./lib/settings", async (original) => ({
+  ...(await original<typeof import("./lib/settings")>()),
+  syncSettingsNow: vi.fn().mockResolvedValue(undefined),
+}));
 
 const you = { id: "u1", name: "You", email: "you@gmail.com" };
 const accountButton = () => screen.getByRole("button", { name: messages.nav.account });
@@ -70,7 +73,7 @@ describe("App", () => {
   it("shows the start screen, whose Account button shows the email address (ACC-6)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    expect(await screen.findByText(messages.start.empty)).toBeDefined();
+    expect(await screen.findByText(messages.today.empty)).toBeDefined();
     fireEvent.click(accountButton());
     expect(await screen.findByText("you@gmail.com")).toBeDefined();
     expect(screen.getByRole("button", { name: messages.signedIn.signOut })).toBeDefined();
@@ -100,6 +103,8 @@ describe("App", () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByText(messages.offline.offline);
+    // Lets React run its effects, one of which starts listening for "online".
+    await act(async () => {});
 
     await act(async () => window.dispatchEvent(new Event("online")));
     expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
@@ -157,6 +162,8 @@ describe("starting from the device's data", () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
     await screen.findByRole("button", { name: messages.nav.account });
+    // Lets React run its effects, one of which starts listening for "online".
+    await act(async () => {});
     expect(syncSources).not.toHaveBeenCalled();
     expect(syncSettingsNow).not.toHaveBeenCalled();
     await act(async () => window.dispatchEvent(new Event("online")));

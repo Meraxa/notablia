@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
+import { changeSetting } from "./lib/settings";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
@@ -21,9 +22,9 @@ vi.mock("./lib/start", async (original) => {
   const actual = await original<typeof import("./lib/start")>();
   return {
     ...actual,
-    // Only the session's call, which passes its time zone; the start screen's own data still reads.
+    // Only the session's call, which passes its time zone; Today's own data still reads.
     readStart: (...args: Parameters<typeof actual.readStart>) =>
-      failing.start && args[1] !== undefined
+      failing.start && args[2] !== undefined
         ? Promise.reject(new Error("unreadable"))
         : actual.readStart(...args),
   };
@@ -64,14 +65,24 @@ function renderApp() {
   );
 }
 
+/**
+ * Waits until `term` is shown and ready for the keys: Show answer has focus.
+ * Focus moves in the same effects that start listening for the keys, so a
+ * key pressed earlier could be lost, as it can't for a person.
+ */
+async function showing(term: string) {
+  await screen.findByRole("heading", { level: 1, name: term });
+  await focused(screen.getByRole("button", { name: m.showAnswer }));
+}
+
 async function learn() {
-  fireEvent.click(await screen.findByRole("button", { name: messages.start.learn }));
-  await screen.findByRole("heading", { level: 1, name: "Term 0" });
+  fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+  await showing("Term 0");
 }
 
 const key = (name: string) => fireEvent.keyDown(window, { key: name });
 
-/** Goes back through the browser's history, as Back to start and End session do. */
+/** Goes back through the browser's history, as Back to Today and End session do. */
 async function leave(button: HTMLElement) {
   await act(async () => {
     fireEvent.click(button);
@@ -132,17 +143,17 @@ describe("a session", () => {
     await learn();
     key(" ");
     key("4");
-    await screen.findByRole("heading", { level: 1, name: "Term 1" });
+    await showing("Term 1");
     key(" ");
     fireEvent.click(screen.getByRole("button", { name: /^Easy/ }));
 
     const title = await screen.findByRole("heading", { level: 1, name: messages.done.title });
     await focused(title);
-    expect(screen.getByText(messages.done.rated(2))).toBeDefined();
+    expect(screen.getByText(messages.done.wentThrough(2))).toBeDefined();
     expect(screen.getByText(/^Next review in \d+ days\.$/)).toBeDefined();
 
-    await leave(screen.getByRole("button", { name: messages.done.backToStart }));
-    expect(screen.getByText(messages.start.nothingNow)).toBeDefined();
+    await leave(screen.getByRole("button", { name: messages.done.backToToday }));
+    expect(await screen.findByText(messages.today.nothingNow)).toBeDefined();
   });
 
   it("keeps every rating when ended early (SCH-14)", async () => {
@@ -155,8 +166,8 @@ describe("a session", () => {
 
     await leave(screen.getByRole("button", { name: m.endSession }));
     expect(await deviceDb().reviews.count()).toBe(1);
-    expect(await screen.findByText(messages.start.new)).toBeDefined();
-    expect(screen.getByText("2")).toBeDefined();
+    expect(await screen.findByText(messages.today.new)).toBeDefined();
+    expect(await screen.findByText("2")).toBeDefined();
   });
 
   it("ignores the space bar on End session, which ends the session instead", async () => {
@@ -183,10 +194,10 @@ describe("a session", () => {
     await addSource(1);
     failing.open = true;
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.start.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
     expect(await screen.findByText(m.failed)).toBeDefined();
     await leave(screen.getByRole("button", { name: messages.nav.back }));
-    expect(screen.getByRole("button", { name: messages.start.learn })).toBeDefined();
+    expect(screen.getByRole("button", { name: messages.today.learn })).toBeDefined();
   });
 
   it("doesn't show a stored card again when what follows can't be read", async () => {
@@ -198,5 +209,58 @@ describe("a session", () => {
     key("4");
     expect(await screen.findByText(m.failed)).toBeDefined();
     expect(await deviceDb().reviews.count()).toBe(1);
+  });
+});
+
+describe("quotes in a session", () => {
+  it("shows a quote with Less often, Fine and More often, and keeps the answer given with a key (RES-6)", async () => {
+    await addSource(0);
+    await deviceDb().items.put({
+      feedId: "f1",
+      itemId: "q0",
+      position: 0,
+      revision: "sha256:q0",
+      kind: "quote",
+      policy: "resurface",
+      content: {
+        text: "Everywhere means nowhere.",
+        work: { type: "book", title: "Moral Letters to Lucilius", author: "Seneca" },
+      },
+      url: null,
+    });
+    renderApp();
+    expect(await screen.findByText(messages.today.quotes(1))).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: m.quote });
+    expect(screen.getByText("Everywhere means nowhere.")).toBeDefined();
+    expect(screen.getByText("Moral Letters to Lucilius")).toBeDefined();
+    await focused(screen.getByRole("button", { name: m.feedback.fine }));
+
+    key("3");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    const [event] = await deviceDb().resurfaceEvents.toArray();
+    expect(event).toMatchObject({ skillId: "f1/q0/resurface", feedback: "more" });
+  });
+});
+
+describe("Keep going (SCH-13, SCH-18)", () => {
+  it("ends a session at its size with how many more are waiting, and starts another one", async () => {
+    await changeSetting("session-size", 5);
+    await addSource(8);
+    renderApp();
+    await learn();
+    for (let i = 0; i < 5; i++) {
+      await showing(`Term ${i}`);
+      key(" ");
+      key("4");
+    }
+    const title = await screen.findByRole("heading", { level: 1, name: messages.done.sessionDone });
+    await focused(title);
+    expect(screen.getByText(messages.done.wentThrough(5))).toBeDefined();
+    expect(screen.getByText(messages.done.waiting(3))).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: messages.done.keepGoing }));
+    await screen.findByRole("heading", { level: 1, name: "Term 5" });
+    expect(screen.getByText(m.left(3))).toBeDefined();
   });
 });
