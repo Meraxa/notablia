@@ -1,8 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { unsavedReviewCount } from "./device-data";
 import { readSettings, type Settings } from "./settings";
 import { readStart, type StartData } from "./start";
+import { isLoaded, onSyncActivity, type SyncActivity, syncActivity } from "./sync";
 
 /** Reviews and feedback not yet saved to the account, kept current as they are added (ACC-11, DEV-4). */
 export function useUnsavedReviewCount(): number {
@@ -41,4 +42,14 @@ export function useStartData(account: string, paused = false): StartData | undef
 /** The settings on this device, kept current as they change (SET-3); undefined while they load. */
 export function useSettings(): Settings | undefined {
   return useLiveQuery(() => readSettings(), []);
+}
+
+/** Whether a sync is running and whether the last one failed (SYNC-11). */
+export function useSyncActivity(): SyncActivity {
+  return useSyncExternalStore(onSyncActivity, syncActivity);
+}
+
+/** Whether the device has loaded the account's data (SYNC-9); undefined while it reads. */
+export function useLoaded(): boolean | undefined {
+  return useLiveQuery(() => isLoaded(), []);
 }

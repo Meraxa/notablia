@@ -4,6 +4,7 @@ import { deviceDb } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { previewSource, type SourcePreview, subscribe } from "./lib/sources";
+import { eventsApi, isLoaded, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
@@ -68,6 +69,10 @@ async function focused(element: Element) {
 
 beforeEach(async () => {
   await clearAccountData();
+  await markLoaded();
+  // The account has no learning events; nothing reaches the network (SYNC-5).
+  vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
+  vi.spyOn(eventsApi, "save").mockResolvedValue();
   vi.mocked(previewSource).mockReset();
   vi.mocked(subscribe).mockReset();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
@@ -75,7 +80,11 @@ beforeEach(async () => {
   history.replaceState(null, "");
 });
 
-afterEach(() => online.mockRestore());
+afterEach(() => {
+  online.mockRestore();
+  vi.mocked(eventsApi.fetch).mockRestore();
+  vi.mocked(eventsApi.save).mockRestore();
+});
 
 describe("adding the sample feed", () => {
   it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, SRC-10)", async () => {
@@ -415,5 +424,47 @@ describe("the Account screen", () => {
     );
     expect(await within(size).findByText("21")).toBeDefined();
     expect((await deviceDb().settings.get("session-size"))?.value).toBe(21);
+  });
+});
+
+describe("SYNC-9, SYNC-10: the first load on a device", () => {
+  beforeEach(async () => {
+    await clearAccountData();
+  });
+
+  it("says it is loading, without the tab bar, and shows Today once the account's data is on the device", async () => {
+    let fetched: () => void = () => {};
+    vi.mocked(eventsApi.fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          fetched = () => resolve([]);
+        }),
+    );
+    renderApp();
+    expect(await screen.findByText(messages.firstLoad.loading)).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    await waitFor(() => expect(syncSources).toHaveBeenCalled());
+    await act(async () => fetched());
+    expect(await screen.findByText(messages.today.empty)).toBeDefined();
+    expect(screen.getByRole("navigation")).toBeDefined();
+    expect(await isLoaded()).toBe(true);
+  });
+
+  it("says so when loading fails, and Try again loads again", async () => {
+    const fetch = vi.mocked(eventsApi.fetch).mockRejectedValueOnce(new Error("offline"));
+    renderApp();
+    expect(await screen.findByText(messages.firstLoad.failed)).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(await isLoaded()).toBe(false);
+
+    fetch.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: messages.firstLoad.tryAgain }));
+    expect(await screen.findByText(messages.today.empty)).toBeDefined();
+  });
+
+  it("fails when the sources can't be downloaded either", async () => {
+    vi.mocked(syncSources).mockRejectedValueOnce(new Error("offline"));
+    renderApp();
+    expect(await screen.findByText(messages.firstLoad.failed)).toBeDefined();
   });
 });

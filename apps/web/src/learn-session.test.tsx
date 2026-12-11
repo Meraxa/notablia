@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { changeSetting } from "./lib/settings";
+import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
@@ -99,6 +100,10 @@ beforeEach(async () => {
   failing.open = false;
   failing.start = false;
   await clearAccountData();
+  await markLoaded();
+  // The account has no learning events; nothing reaches the network (SYNC-5).
+  vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
+  vi.spyOn(eventsApi, "save").mockResolvedValue();
   history.replaceState(null, "");
 });
 

@@ -7,12 +7,17 @@ import { Stepper } from "@/components/stepper";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { SETTINGS, type SettingName, type Settings } from "@/lib/settings";
+import type { SyncLine } from "@/lib/sync";
 import { messages } from "@/messages/en";
 
 type AccountProps = {
   email: string;
   /** Reviews and feedback on this device that haven't reached the account yet (ACC-11). */
   unsavedReviews: number;
+  /** Where this device's progress stands (SYNC-11). */
+  sync: SyncLine;
+  /** Saves the unsaved reviews before signing out; resolves to whether all are saved (ACC-11). */
+  onSaveProgress: () => Promise<boolean>;
   onSignOut: () => void;
   /** Opens the browser's install dialog; null without an offer (APP-2, APP-3). */
   onInstall: (() => void) | null;
@@ -23,14 +28,23 @@ type AccountProps = {
   offline: boolean;
 };
 
+/** The status line's text (SYNC-11). */
+function syncText(line: SyncLine): string {
+  const m = messages.sync;
+  return line.kind === "saved" ? m.saved : m[line.kind](line.count);
+}
+
 /**
- * The Account screen: the account's email address and a sign-out button
- * (ACC-6), which asks first when unsaved reviews would be lost (ACC-11), the
+ * The Account screen: the account's email address, whether this device's
+ * progress is saved to it (SYNC-11), and a sign-out button (ACC-6), which
+ * saves unsaved reviews first and asks only when that fails (ACC-11), the
  * Install button (APP-2), and the settings, saved as they change (SET-6).
  */
 export function Account({
   email,
   unsavedReviews,
+  sync,
+  onSaveProgress,
   onSignOut,
   onInstall,
   settings,
@@ -38,7 +52,19 @@ export function Account({
   offline,
 }: AccountProps) {
   const [warning, setWarning] = useState(false);
+  const [saving, setSaving] = useState(false);
   const m = messages.settings;
+
+  async function signOut() {
+    if (saving) return;
+    if (unsavedReviews === 0) return onSignOut();
+    setSaving(true);
+    const saved = await onSaveProgress();
+    setSaving(false);
+    if (saved) onSignOut();
+    else setWarning(true);
+  }
+
   return (
     <Screen title={messages.nav.account}>
       <Card>
@@ -47,11 +73,14 @@ export function Account({
           <Text tone="muted">{messages.signedIn.signedInAs}</Text>
           <Text weight="semibold">{email}</Text>
         </div>
-        <Button
-          className="w-full"
-          onClick={() => (unsavedReviews > 0 ? setWarning(true) : onSignOut())}
-        >
-          {messages.signedIn.signOut}
+        <div role="status">
+          <Text tone="muted" size="sm">
+            {syncText(sync)}
+          </Text>
+        </div>
+        {/* Busy, not disabled: the button keeps the focus, and the warning gives it back on Cancel (DS-12). */}
+        <Button className="w-full" aria-disabled={saving} onClick={() => void signOut()}>
+          {saving ? messages.signedIn.saving : messages.signedIn.signOut}
         </Button>
         {onInstall && (
           <Button className="w-full" onClick={onInstall}>
