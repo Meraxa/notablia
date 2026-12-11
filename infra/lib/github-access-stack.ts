@@ -17,7 +17,8 @@ export interface GitHubAccessStackProps extends StackProps {
 
 /**
  * Lets GitHub Actions workflows on the default branch reach AWS through
- * OpenID Connect, so CI holds no long-lived AWS keys.
+ * OpenID Connect, so CI holds no long-lived AWS keys: one role removes
+ * previews, one deploys the source function.
  */
 export class GitHubAccessStack extends Stack {
   constructor(scope: Construct, id: string, props: GitHubAccessStackProps) {
@@ -28,18 +29,22 @@ export class GitHubAccessStack extends Stack {
       clientIds: ["sts.amazonaws.com"],
     });
 
-    // Workflows triggered by a branch deletion run on the default branch, so
-    // only `main` of this repository may assume the role.
-    const cleanupRole = new iam.Role(this, "PreviewCleanupRole", {
-      roleName: `${props.amplifyApp}-github-preview-cleanup`,
-      description:
-        "Removes the preview URLs and backend branches of gone git branches and pull requests",
-      assumedBy: new iam.OpenIdConnectPrincipal(provider, {
+    // Only workflows on `main` of this repository may assume the roles:
+    // workflows triggered by a branch deletion run on the default branch, and
+    // only reviewed code is deployed.
+    const fromMain = () =>
+      new iam.OpenIdConnectPrincipal(provider, {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           "token.actions.githubusercontent.com:sub": `${props.subjectPrefix}:ref:refs/heads/main`,
         },
-      }),
+      });
+
+    const cleanupRole = new iam.Role(this, "PreviewCleanupRole", {
+      roleName: `${props.amplifyApp}-github-preview-cleanup`,
+      description:
+        "Removes the preview URLs and backend branches of gone git branches and pull requests",
+      assumedBy: fromMain(),
     });
 
     // Exactly the operations scripts/preview-cleanup.sh calls through
@@ -62,5 +67,27 @@ export class GitHubAccessStack extends Stack {
     );
 
     new CfnOutput(this, "PreviewCleanupRoleArn", { value: cleanupRole.roleArn });
+
+    // `cdk deploy NotabliaSources` from .github/workflows/deploy-sources.yml.
+    // The role may only use the roles of the CDK bootstrap (default qualifier)
+    // in this account and region, as the CDK CLI does: reading the deployed
+    // stack, uploading the function's code and deploying through
+    // CloudFormation. It can't change IAM or any resource itself.
+    const deployRole = new iam.Role(this, "SourcesDeployRole", {
+      roleName: `${props.amplifyApp}-github-sources-deploy`,
+      description: "Deploys the source function (NotabliaSources) from main",
+      assumedBy: fromMain(),
+    });
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["sts:AssumeRole", "sts:TagSession"],
+        resources: ["deploy", "file-publishing", "lookup"].map(
+          (role) =>
+            `arn:${this.partition}:iam::${this.account}:role/cdk-hnb659fds-${role}-role-${this.account}-${this.region}`,
+        ),
+      }),
+    );
+
+    new CfnOutput(this, "SourcesDeployRoleArn", { value: deployRole.roleArn });
   }
 }

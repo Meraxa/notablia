@@ -1,0 +1,55 @@
+name: Deploy the source function
+
+# Deploys NotabliaSources, the source function, when a change that can alter
+# it lands on main (docs/development/environments.md, "The CDK stack").
+# Production and previews share the function, and Amplify deploys the app
+# from the same push at the same time, so a function change must keep working
+# with the app that is already live. NotabliaGitHubAccess and NotabliaBudget
+# are deployed by the owner only.
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/**
+      - packages/sources/**
+      - packages/feed/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-sources.yml
+  workflow_dispatch:
+
+permissions:
+  id-token: write # GitHub's OIDC token, exchanged for the deploy role
+  contents: read
+
+# One deployment at a time, each to the end: CloudFormation can't run two
+# updates of the stack at once, and a cancelled one rolls back.
+concurrency:
+  group: deploy-sources
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The function's packages and the stack, checked again on the merged code.
+      - name: Test
+        run: pnpm --filter @notablia/feed --filter @notablia/sources --filter @notablia/infra test
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          # Created by infra/ (NotabliaGitHubAccess); trusted only for main of this repository.
+          role-to-assume: ${{ vars.AWS_SOURCES_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Deploy NotabliaSources
+        working-directory: infra
+        run: pnpm exec cdk deploy NotabliaSources --ci --require-approval never

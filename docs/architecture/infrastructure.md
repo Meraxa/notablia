@@ -29,13 +29,16 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 
 | Stack | Contains |
 | --- | --- |
-| `NotabliaGitHubAccess` | GitHub's OpenID Connect provider, and the role `notablia-github-preview-cleanup`. Only workflows on `main` of this repository can assume it, and it can only list and delete backend branches and preview URLs of the preview environment, and read its deployments. |
+| `NotabliaGitHubAccess` | GitHub's OpenID Connect provider and two roles, which only workflows on `main` of this repository can assume. `notablia-github-preview-cleanup` can only list and delete backend branches and preview URLs of the preview environment, and read its deployments. `notablia-github-sources-deploy` deploys `NotabliaSources` ([Environments](../development/environments.md#the-cdk-stack)): it can only assume the deploy, file-publishing and lookup roles of the CDK bootstrap, as the CDK CLI does. |
 | `NotabliaBudget` | A monthly AWS Budgets limit of $10. It emails the owner when half of it is spent and when the forecast passes it. It leaves out the yearly domain registration and taxes, which would otherwise alert every December. It warns and stops nothing. The address is passed in at deploy time (`NOTABLIA_BUDGET_EMAIL`), because the repository is public. |
 | `NotabliaSources` | The source function (Node.js 24, arm64) with its function URL and its logs (kept for a month), and an IAM role with `amplifygen3:Connect` on the backend branches of the production and preview environments, so its signed requests are `service_role`. The backends it serves and the app origins it answers are set in `infra/bin/notablia.ts` ([Sources](./sources.md)). Its URL is the output `SourcesUrl`. |
 
-The role's ARN is stored in the repository variable `AWS_PREVIEW_CLEANUP_ROLE_ARN`, so the public workflow files hold no account ID.
+The roles' ARNs are stored in the repository variables `AWS_PREVIEW_CLEANUP_ROLE_ARN` and `AWS_SOURCES_DEPLOY_ROLE_ARN`, so the public workflow files hold no account ID.
 
-The role trusts tokens whose `sub` claim is `<prefix>:ref:refs/heads/main`.
+The CDK bootstrap's CloudFormation role has administrator access, so the deploy role can deploy whatever CDK code reaches `main`, including changes to other stacks.
+The workflow deploys only `NotabliaSources`, and `main` takes only reviewed pull requests, the same boundary as Amplify's production deployments.
+
+Each role trusts tokens whose `sub` claim is `<prefix>:ref:refs/heads/main`.
 The repository uses GitHub's immutable subjects, so the prefix holds the owner and repository IDs (`repo:Meraxa@60232880/notablia@1467863961`) instead of their names.
 A renamed or transferred repository therefore keeps its access, and a new repository with the old name gets none.
 The prefix is set in `infra/bin/notablia.ts` and can be looked up with `gh api repos/Meraxa/notablia/actions/oidc/customization/sub`.

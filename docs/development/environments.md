@@ -75,7 +75,15 @@ An editor that forwards the port to another one, as VS Code can on WSL, makes ev
 ## The CDK stack
 
 The resources Amplify doesn't provide live in `infra/` (see [Infrastructure](../architecture/infrastructure.md)).
-Until a deployment pipeline exists, the owner deploys them from a machine:
+
+**`NotabliaSources` deploys from CI.** The workflow `.github/workflows/deploy-sources.yml` runs `cdk deploy NotabliaSources` when a push to `main` changes `infra/`, `packages/sources/`, `packages/feed/`, `pnpm-lock.yaml` or the workflow itself, after testing those packages again. It can also be started by hand on `main`.
+It runs at the same time as Amplify's deployment of the same push, and production and previews share the function. So:
+
+- **A function change keeps working with the app that is live**, and with the app of every open preview: it adds to the function's requests and answers, and removes nothing they still use.
+- **An app change that needs a new function lands in two pull requests**: the function change first, the app change after its deployment.
+- **A preview tests the function that is live**, not the function of its branch. A function change is tested by its unit tests and the end-to-end tests, which run it as a local server.
+
+The owner deploys the other stacks from a machine, since they hold the CI roles' own permissions and the budget's alert address:
 
 ```bash
 cd infra
@@ -98,4 +106,4 @@ After the first deployment of `NotabliaSources`, and whenever its URL changes, s
 scripts/setup-amplify.sh sources   # reads the stack's SourcesUrl output, sets VITE_SOURCES_URL on production and preview
 ```
 
-A change to the function itself needs only `cdk deploy`: production and previews share it.
+A change to the function itself needs only its deployment from CI.
