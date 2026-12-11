@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label>Feed:
+      <select id="feed">
+        <option value="sample">The sample feed</option>
+        <option value="security">Security notes</option>
+        <option value="books">Book notes, quotes only</option>
+      </select>
+    </label>
+    <label><input id="skipped" type="checkbox"> Some items can't be learned yet</label>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back>
+          <span class="visually-hidden">Back</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </a>
+        <h1>Add a source</h1>
+      </header>
+      <main class="card stack">
+        <p class="small muted" id="address"></p>
+        <h2 class="source-title" id="title">How notablia works</h2>
+        <p id="author"></p>
+        <p><strong id="count"></strong> <span id="skipped-note" hidden>2 of them can't be learned yet.</span></p>
+        <a class="link" id="homepage" href="https://docs.notablia.dev/" target="_blank" rel="noopener">
+          <span id="homepage-text">docs.notablia.dev</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3"/></svg>
+        </a>
+        <div class="actions">
+          <a class="button" href="sources.html" data-back>Back</a>
+          <a class="button primary" href="sources.html">Add</a>
+        </div>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main">
+      <a href="today.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>Today</a>
+      <a href="search.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search</a>
+      <a href="sources.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>Sources</a>
+      <a href="account.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>Account</a>
+    </nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    // SRC-6: the count, split by policy in the order memorize, resurface, reference,
+    // leaving out policies without items.
+    const FEEDS = {
+      sample: { url: "https://docs.notablia.dev/sample/learn.json", title: "How notablia works", author: "notablia", homepage: "docs.notablia.dev", memorize: 13, resurface: 3, reference: 3 },
+      security: { url: "https://example.com/security/learn.json", title: "Security notes", author: "Sam Example", homepage: "example.com", memorize: 41, resurface: 0, reference: 7 },
+      books: { url: "https://example.com/books/learn.json", title: "Book notes", author: "Sam Example", homepage: "example.com", memorize: 0, resurface: 212, reference: 0 },
+    };
+    const PARTS = [["memorize", "to memorize"], ["resurface", "to resurface"], ["reference", "for reference"]];
+    const $ = (id) => document.getElementById(id);
+    function update() {
+      const feed = FEEDS[$("feed").value];
+      const total = feed.memorize + feed.resurface + feed.reference;
+      const parts = PARTS.filter(([p]) => feed[p] > 0).map(([p, words]) => `${feed[p]} ${words}`);
+      $("address").textContent = feed.url;
+      $("title").textContent = feed.title;
+      $("author").textContent = `by ${feed.author}`;
+      $("count").textContent = `${total} ${total === 1 ? "item" : "items"}: ${parts.join(", ")}.`;
+      $("homepage-text").textContent = feed.homepage;
+      $("homepage").href = `https://${feed.homepage}/`;
+      $("skipped-note").hidden = !$("skipped").checked;
+    }
+    $("feed").addEventListener("change", update);
+    $("skipped").addEventListener("change", update);
+    update();
+  </script>
+</body>
+</html>

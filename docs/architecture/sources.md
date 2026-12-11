@@ -74,7 +74,7 @@ Any other port would let anyone use the function to find out which services a pu
 
 | ID | Rule |
 | --- | --- |
-| SRC-6 | A preview shows the feed's title, its author if it has one, its homepage if it has one, and the number of items. Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." |
+| SRC-6 | A preview shows the feed's title, its author if it has one, its homepage if it has one, and the number of items, split by policy in the order memorize, resurface, reference and leaving out policies without items: "19 items: 13 to memorize, 3 to resurface, 3 for reference." Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." |
 | SRC-7 | A URL is compared in normalized form: lowercase scheme and host, no default port, no fragment. A user can subscribe to a normalized URL once. |
 | SRC-8 | A preview of a URL the user already has says "You already have this source." and offers **Back** instead of **Add**. |
 | SRC-9 | Selecting **Add** subscribes the user to the version the preview showed, and the app returns to the screen **Add a source** was opened from: the Sources screen, where the source is listed, or the Today screen for a first source. |

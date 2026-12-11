@@ -13,4 +13,5 @@
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 * [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
 * [Settings](./settings.md) - The settings a user can change, their limits, and how they are kept on the account and on every device, also offline.
+* [Search](./search.md) - How the app searches the items on the device - what matches, in which order results come, what an opened result shows, and the history of recently opened items.
 * [Device data](./device-data.md) - What the app keeps on the device so learning works offline, how it gets there, and how the app starts from it.

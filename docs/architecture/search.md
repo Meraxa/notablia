@@ -1,0 +1,88 @@
+---
+type: Explanation
+title: Search
+description: How the app searches the items on the device - what matches, in which order results come, what an opened result shows, and the history of recently opened items.
+status: draft
+tags: [architecture, search, offline]
+---
+
+# Search
+
+Search finds every item the app learns, whatever its policy, and is the only way to reach reference items ([Item kinds](./item-kinds.md#policies)).
+It reads only the local database, so it works offline like the rest of learning ([Device data](./device-data.md), DEV-1).
+[Reference items](../guide/content/reference-items.md) in the user guide describes what users see.
+
+## What is searched
+
+Each item the app learns (KIND-5) has a name, which results are sorted by, and searchable text:
+
+| Kind | Name | Searchable text |
+| --- | --- | --- |
+| `concept` | `term` | `term`, the plain text of `body`, the source's title |
+| `quote` | `work.title` | the plain text of `text`, `work.title`, `work.author`, the plain text of `note`, the source's title |
+
+The plain text of a Markdown field is its text without Markdown syntax, so `**git**` is found as `git` and a table's cells as words.
+Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its searchable text and how it looks as a result (KIND-2).
+
+## Rules
+
+### Matching
+
+| ID | Rule |
+| --- | --- |
+| SEARCH-1 | Search covers every item on the device that the app learns (KIND-5), of every policy. Items of a kind or policy the running app doesn't know are left out. |
+| SEARCH-2 | A query and an item's text are compared after Unicode NFD, removing combining marks, and lowercasing, so case and accents don't matter. |
+| SEARCH-3 | A query is split into words at every character that isn't a letter or a digit. An item matches when each word of the query is the start of a word of its searchable text. An empty query matches every item. |
+| SEARCH-4 | The policy filter is **All**, **Memorize**, **Resurface** or **Reference**. Anything but **All** keeps only items of that policy. |
+| SEARCH-5 | Results whose name matches the whole query come first, then the other matches. Within each group, results are sorted by name, then by feed and item ID, with `Intl.Collator` for English, ignoring case and accents. |
+| SEARCH-6 | Results update as the user types. For 10,000 items, the results of a keystroke show within 100 ms on a mid-range phone. |
+| SEARCH-7 | A result list shows 50 results; **Show more** adds 50. The number of results is announced to screen readers when it changes ("12 items", "Nothing matches your search."). |
+
+### Before a query
+
+| ID | Rule |
+| --- | --- |
+| SEARCH-8 | With an empty query and the filter **All**, Search shows **Recently opened**: the history (SEARCH-12), newest first. When the history is empty, it shows a hint and the reference items from A to Z. |
+| SEARCH-9 | With an empty query and any other filter, Search shows every item of that policy, sorted by SEARCH-5. |
+| SEARCH-10 | Without any source on the device, Search says "Add a source to search its items." and offers **Add a source**, which opens the Add a source screen ([Sources](./sources.md)). |
+
+### Results
+
+| ID | Rule |
+| --- | --- |
+| SEARCH-11 | A result shows the item's name or, for a quote, its first line, with the source's title and the policy. Selecting it opens it in place: its content as on its card, its status (SEARCH-13) and **Open in source**. Selecting it again closes it, and opening another result closes the one that was open. A result is a disclosure button with `aria-expanded`. |
+| SEARCH-12 | Opening a result records it in the device's search history with the time. The history keeps the 10 most recently opened items, each once. An item that is no longer on the device drops out of it. The list on screen doesn't reorder while it is shown; it shows the new order the next time it appears. |
+| SEARCH-13 | An opened item shows one line of status from its policy. **Memorize:** "New, not learned yet" without a card; "Due now" when its card is due (SCH-5); otherwise when it is due, in the words of SCH-13 ("Next review in 10 min", "Next review tomorrow", "Next review in 8 days"). **Resurface:** "Hasn't come back yet" without a resurface event; otherwise when it was last shown, by learning day ("Came back today", "Came back yesterday", "Came back 3 days ago"). **Reference:** "For reference, never in sessions". |
+| SEARCH-14 | Opening, searching and closing record no event and change no card, draw or count. |
+| SEARCH-15 | The query, the filter and the open result stay while the user moves between destinations, until the app is closed. |
+
+**Why prefix matching, without typo tolerance:** results are predictable, `git` never finds "digit", and no search library or index has to be kept in sync with the items.
+A personal collection of a few thousand items is searched fast enough by checking each one (SEARCH-6).
+
+**Why the history stays on the device:** it is a convenience, not learning progress.
+Syncing it would add a table and sync work before M5, for a list that is quickly rebuilt.
+
+**Why the list doesn't reorder on screen (SEARCH-12):** opening the third recent item would otherwise move it to the top under the user's finger.
+
+## Storage
+
+- The device keeps the history in its `searchHistory` table ([Device data](./device-data.md)). It is not an event (DEV-12) and is never sent to the account.
+- Signing out deletes it with everything else (ACC-10).
+- The searchable text of each item is built in memory when Search first opens, and again when a download changes the items (DEV-6). Nothing is stored for it.
+
+## How the rules are checked
+
+- Unit tests of the app check matching and normalization (SEARCH-2, SEARCH-3), the filter (SEARCH-4), the order (SEARCH-5), the lists before a query (SEARCH-8, SEARCH-9), the history (SEARCH-12), each status line (SEARCH-13), and that unknown kinds and policies are left out (SEARCH-1).
+- A unit test searches 10,000 generated items and checks the time of one query (SEARCH-6).
+- Ladle stories of the Search screen and its result show every state in both themes; axe and the keyboard checks cover the disclosure buttons and the announced count (SEARCH-7, SEARCH-11).
+- An end-to-end test adds the sample feed, goes offline, searches for a reference item, opens it, and finds it under **Recently opened** after a restart (SEARCH-8, SEARCH-11, SEARCH-12, DEV-1).
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| Full-text search in PostgreSQL through the Data API | Search would need a connection, and offline is how notablia is used. |
+| A search library with fuzzy matching, such as MiniSearch | Typo tolerance finds surprising results, and its index has to be rebuilt or stored with every download. Can be revisited if collections grow. |
+| A substring match | `git` would find "digit", `it` almost everything. |
+| A screen of its own for an opened item | Long tables fit in place, and closing a result keeps the list where it was. |
+| Changing an item's policy in the app | The source decides the policy ([Item kinds](./item-kinds.md#policies)). A personal override touches scheduling and sync and is its own feature. |

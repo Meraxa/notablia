@@ -106,7 +106,7 @@ Five principles hold the picture together:
 | Review event | One answer or rating. It goes into a per-user log that only grows and is never edited. |
 | Accepted copy | The version of a source that a user's devices currently use. |
 | Pending update | The difference between a source's newest feed and the user's accepted copy, waiting for the user to accept it. |
-| Session | A short round of cards, 20 by default, that mixes items from all policies. |
+| Session | A short round of cards, 20 by default, that mixes memorize and resurface items. Reference items never come up in one. |
 
 ## Learning policies
 

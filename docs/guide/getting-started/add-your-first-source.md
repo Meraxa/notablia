@@ -20,7 +20,7 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
    ![The empty Today screen: Nothing to learn yet, with the buttons Add the sample feed and Add a source by URL, and the tab bar with Today, Sources and Account](./images/today-empty.png)
 
 2. Select **Add the sample feed**.
-   notablia loads the feed and shows what it holds: its title, **How notablia works**, its author and the number of items:
+   notablia loads the feed and shows what it holds: its title, **How notablia works**, its author and the number of items by policy:
 
    ![The preview of the sample feed: its address, How notablia works by notablia, 16 items, a link to docs.notablia.dev, and the buttons Back and Add](./images/preview-sample.png)
 

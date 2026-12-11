@@ -18,7 +18,7 @@ The backend's source function, the app and, later, the Astro integration, the `l
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns two kinds so far: the **concept**, with the policy **memorize**, and the **quote**, with the policy **resurface**.
+Format 1 learns two kinds so far: the **concept**, with the policy **memorize** or **reference**, and the **quote**, with the policy **resurface**.
 Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M8 vocabulary, M9 lists, comparisons, commands, images and podcast clips.
 
 ```json
@@ -73,7 +73,7 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | `term` | yes | The concept's name, the front of its flip card. Plain text, at most 200 characters. |
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
 
-Policies: `memorize`.
+Policies: `memorize`, or `reference` for a cheat sheet that is only looked up ([Search](./search.md)). A reference concept's `term` names the sheet and its `body` usually holds a table or a list.
 
 ### Quote
 
@@ -127,9 +127,11 @@ A body is Markdown, of which the app renders a safe subset with notablia's own s
 
 | ID | Rule |
 | --- | --- |
-| FEED-8 | The app renders paragraphs, line breaks, emphasis, strong emphasis, inline code, code blocks, bulleted and numbered lists, block quotes and links. |
-| FEED-9 | Anything else, such as raw HTML, images, headings and tables, is shown as its plain text. Nothing in a body can run scripts, load resources or style the page. |
+| FEED-8 | The app renders paragraphs, line breaks, emphasis, strong emphasis, inline code, code blocks, bulleted and numbered lists, block quotes, links and tables (GitHub Flavored Markdown's pipe tables, with their column alignment). A table wider than the screen scrolls sideways inside its own frame. |
+| FEED-9 | Anything else, such as raw HTML, images and headings, is shown as its plain text. Nothing in a body can run scripts, load resources or style the page. |
 | FEED-10 | Links in a body open in a new tab. A link that doesn't use `https` is shown as plain text. |
+
+**Why tables:** a cheat sheet is mostly a table ([Item kinds](./item-kinds.md#policies)). A table is still only text in cells, laid out by the app.
 
 **Why Markdown, not HTML:** the app decides how everything looks, and a feed can't inject markup.
 Sanitizing HTML would be a security rule that has to be right every time.
@@ -182,6 +184,7 @@ An agent that writes items, whether in a git repository with a skill or through 
 ## The sample feed
 
 The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts, and adds a few book quotes about learning and memory from works in the public domain, so a new user meets quotes too.
+Three reference concepts hold tables to look up: **The four ratings at a glance**, **Learning policies compared** and **Feed item fields**, so Search has something to find from the first source on.
 
 - It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
 - It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
