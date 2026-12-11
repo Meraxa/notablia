@@ -70,7 +70,7 @@ async function readyOffline(page: Page) {
 async function today(page: Page): Promise<string> {
   await page.getByRole("button", { name: messages.nav.today }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  return page.getByRole("main").locator("section").first().innerText();
+  return (await page.getByRole("main").locator("section").first().textContent()) ?? "";
 }
 
 /**
