@@ -4,7 +4,6 @@ title: Learn offline and on several devices
 description: Learn without a connection, and continue on another device where you left off.
 status: draft
 tags: [guide, learning, sync, offline]
-x-notablia-planned: M5
 ---
 
 # Learn offline and on several devices
@@ -30,7 +29,7 @@ You need a connection only to sign in, to add a source, and for the first start 
 If loading fails, for example because the connection dropped, the Today screen says "Couldn't load your sources and progress".
 Select **Try again** once you're back online.
 
-See it in the [prototype of the Today screen](../../prototypes/M5/today.html): choose the first start in the yellow bar.
+![The Today screen on a new device: the notablia wordmark and "Loading your sources and progress from your account…" with "This happens once on each device. Afterwards, notablia works offline.", without the tab bar](./images/first-load.png)
 
 ## What reaches your other devices
 
@@ -61,7 +60,7 @@ The Account screen shows one line below your email address:
 
 Feedback on a quote counts as a review in these lines.
 
-See it in the [prototype of the Account screen](../../prototypes/M5/account.html): choose the states in the yellow bar.
+![The Account screen offline: below the email address, "You're offline. 3 reviews will be saved to your account when you're back online.", then Sign out and the Settings](./images/account-sync.png)
 
 ## Learn on two devices at the same time
 

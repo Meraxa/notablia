@@ -17,7 +17,7 @@ They belong to your account, so your phone and your desk learn the same way.
 | **Quotes per day** | How many quotes come back each day (see [Resurfacing quotes](../content/resurfacing-quotes.md)) | 0 to 10 | 3 |
 | **Cards per session** | How many cards a session has before it offers **Keep going** (see [Run a session](../learning/run-a-session.md)) | 5 to 100 | 20 |
 
-![The Account screen: Signed in as and the email address, Sign out, and the Settings New items per day 10, Quotes per day 3 and Cards per session 20, each with − and +](./images/settings.png)
+![The Account screen: Signed in as and the email address, whether your progress is saved, Sign out, and the Settings New items per day 10, Quotes per day 3 and Cards per session 20, each with − and +](./images/settings.png)
 
 ## Change a setting
 

@@ -443,7 +443,9 @@ describe("SYNC-9, SYNC-10: the first load on a device", () => {
     renderApp();
     expect(await screen.findByText(messages.firstLoad.loading)).toBeDefined();
     expect(screen.queryByRole("navigation")).toBeNull();
+    // The events are fetched after the sources and the upload; resolve the fetch once it runs.
     await waitFor(() => expect(syncSources).toHaveBeenCalled());
+    await waitFor(() => expect(eventsApi.fetch).toHaveBeenCalled());
     await act(async () => fetched());
     expect(await screen.findByText(messages.today.empty)).toBeDefined();
     expect(screen.getByRole("navigation")).toBeDefined();

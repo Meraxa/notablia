@@ -38,7 +38,7 @@ As you have no sources yet, it offers to add one (see [Add your first source](./
 Your account now exists.
 The **Account** tab opens the Account screen, which shows the email address you are signed in with and your [Settings](../account/settings.md):
 
-![The Account screen: Signed in as and the email address, the Sign out button, the Settings with New items per day, Quotes per day and Cards per session, and the tab bar](./images/account.png)
+![The Account screen: Signed in as and the email address, the line "All your progress is saved to your account.", the Sign out button, the Settings with New items per day, Quotes per day and Cards per session, and the tab bar](./images/account.png)
 
 Signing in again later works the same way and opens the same account.
 
