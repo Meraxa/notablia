@@ -53,6 +53,6 @@ Only a setting changed on both devices loses one change, the older one, which is
 
 | Option | Why not |
 | --- | --- |
-| Settings only on the device until M5 | The phone and the desk would learn with different limits, and the user would have to set everything twice. |
+| Settings only on the device | The phone and the desk would learn with different limits, and the user would have to set everything twice. |
 | The whole set of settings as one value, the newest winning | A change on one device would undo another device's change to a different setting. |
 | Settings as events in the review log | A setting has no history worth replaying; the newest value per setting is all that counts. |

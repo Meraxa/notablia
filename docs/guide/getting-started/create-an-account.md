@@ -56,7 +56,7 @@ Select **Sign out** on the Account screen.
 
 - Only this device is signed out. Your other devices stay signed in.
 - notablia removes your data from this device, so nothing of yours stays on a shared device. Your account keeps it, and signing in again brings it back.
-- If you have reviews that haven't been saved to your account yet, notablia asks first. If you sign out anyway, those reviews are lost.
+- If you have reviews that haven't been saved to your account yet, notablia saves them first. It asks only if that fails, for example offline. If you sign out anyway, those reviews are lost (see [Learn offline and on several devices](../learning/offline-and-devices.md#sign-out)).
 
 ## Next steps
 

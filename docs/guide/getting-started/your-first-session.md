@@ -71,7 +71,7 @@ Every rating you made is kept, and the cards you didn't reach wait for your next
 ## Learn offline
 
 Your sources and your progress are on your device, so sessions work without a connection, for example on a train.
-Until notablia syncs your progress between devices, it is stored only on this device: if you sign out, it is lost (see [Create an account](./create-an-account.md#sign-out)).
+Your progress is also saved to your account, so you can continue on another device (see [Learn offline and on several devices](../learning/offline-and-devices.md)).
 
 ## Next steps
 

@@ -60,7 +60,7 @@ Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its search
 A personal collection of a few thousand items is searched fast enough by checking each one (SEARCH-6).
 
 **Why the history stays on the device:** it is a convenience, not learning progress.
-Syncing it would add a table and sync work before M5, for a list that is quickly rebuilt.
+Syncing it would add a table and sync work for a list that is quickly rebuilt.
 
 **Why the list doesn't reorder on screen (SEARCH-12):** opening the third recent item would otherwise move it to the top under the user's finger.
 

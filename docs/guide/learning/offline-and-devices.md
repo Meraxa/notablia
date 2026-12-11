@@ -3,12 +3,77 @@ type: How-to
 title: Learn offline and on several devices
 description: Learn without a connection, and continue on another device where you left off.
 status: draft
-tags: [guide, learning]
+tags: [guide, learning, sync, offline]
 x-notablia-planned: M5
 ---
 
 # Learn offline and on several devices
 
-Learn without a connection, and continue on another device where you left off.
+notablia keeps your sources and your progress on each device you use, so you learn without a connection, for example on a train.
+Your progress is also saved to your account, so you can continue on another device where you left off: on the phone in the morning, at the desk in the evening.
 
-This page is planned for milestone M5 and is written when that milestone starts. See [Milestones](../../milestones.md).
+## Learn offline
+
+Once notablia has loaded your account on a device, everything works offline: the Today screen, sessions, Search and Settings.
+What you do offline is saved on the device and reaches your account the next time you're online.
+
+You need a connection only to sign in, to add a source, and for the first start on each device.
+
+## Continue on another device
+
+1. Open notablia on the other device and sign in with the same Google account (see [Create an account](../getting-started/create-an-account.md)).
+2. The first time, notablia loads your sources and your progress from your account.
+   The Today screen says "Loading your sources and progress from your account…" until they are on the device.
+   This happens once on each device.
+3. The Today screen then shows what is due, as on your other device.
+
+If loading fails, for example because the connection dropped, the Today screen says "Couldn't load your sources and progress".
+Select **Try again** once you're back online.
+
+See it in the [prototype of the Today screen](../../prototypes/M5/today.html): choose the first start in the yellow bar.
+
+## What reaches your other devices
+
+notablia saves your progress to your account on its own while the app is open: when you open it, a few seconds after each answer, when you come back to it, every few minutes, and when a session ends.
+There is nothing to start by hand.
+
+| What | Reaches your other devices |
+| --- | --- |
+| Your ratings and your feedback on quotes | Yes, with all the progress they make |
+| Your sources | Yes |
+| Your [settings](../account/settings.md) | Yes |
+| Recently opened in [Search](../content/reference-items.md) | No, each device keeps its own |
+| A session you're in the middle of | No, a session stays on the device you started it on |
+
+A session that is running doesn't change when progress from another device arrives.
+It keeps its cards, and the other device's progress counts from your next session on.
+
+## See whether your progress is saved
+
+The Account screen shows one line below your email address:
+
+| Line | Means |
+| --- | --- |
+| "All your progress is saved to your account." | Your other devices can get everything you did here. |
+| "Saving 12 reviews to your account…" | notablia is sending your latest answers. |
+| "You're offline. 12 reviews will be saved to your account when you're back online." | Your answers wait on this device until you're online. |
+| "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." | Sending failed; notablia tries again on its own. |
+
+Feedback on a quote counts as a review in these lines.
+
+See it in the [prototype of the Account screen](../../prototypes/M5/account.html): choose the states in the yellow bar.
+
+## Learn on two devices at the same time
+
+You can learn on two devices without waiting for one to finish.
+Everything you do on either one counts.
+
+- **A card you review on both devices** before they synced keeps both reviews, in the order you made them. Its next review is planned from both.
+- **New items per day and quotes per day** count across your devices: ten new items a day means ten in total.
+  Only when both devices are offline at the same time can they each start new items, so you may get a few more that day.
+
+## Sign out
+
+When you sign out, notablia first saves what hasn't reached your account yet, and says "Saving your progress…" meanwhile.
+It asks only if that fails, for example offline: "12 reviews haven't been saved to your account yet. If you sign out now, they are lost." with **Sign out anyway** and **Cancel**.
+[Create an account](../getting-started/create-an-account.md#sign-out) describes what else signing out does.

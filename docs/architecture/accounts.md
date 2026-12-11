@@ -31,7 +31,7 @@ The app sets `authMode: "token"` explicitly. Without it, the client would use th
 
 ## How sign-out works
 
-1. If the device holds reviews that haven't reached the cloud, the app asks first (ACC-11). Until reviews sync (milestone M5), every review on the device counts (DEV-4).
+1. If the device holds reviews that haven't reached the account (DEV-4), the app uploads them first, and asks only when that fails (ACC-11).
 2. The client sends the sign-out to the backend and drops the session it keeps, even when the request fails.
 3. If the request can't reach the backend, the app keeps the session token in `localStorage` (`notablia.pending-sign-out`) and sends the sign-out again at each start and whenever the browser reports that it is back online, until the backend answers (ACC-12). The app's client notices the failed request through the client's `global.fetch` option.
 4. The app deletes the account's data from the device (ACC-10): every IndexedDB database, every Cache Storage cache except the service worker's app shell (`workbox-precache-*`), and every `localStorage` key that starts with `notablia.`, except the pending sign-out.
@@ -68,15 +68,14 @@ The client keeps the session under `notablia-auth:session` (its `storageKey` opt
 | --- | --- |
 | ACC-9 | Signing out ends the session of this device only. Other devices stay signed in. |
 | ACC-10 | Signing out deletes the account's data from the device: the local database and any cached user content. The cached app shell stays, so the sign-in screen still opens offline. |
-| ACC-11 | If the device holds reviews that haven't reached the account in the cloud, signing out asks first: "N reviews haven't been saved to your account yet. If you sign out now, they are lost." with **Sign out anyway** and **Cancel**. Without unsaved reviews, signing out asks nothing. |
+| ACC-11 | If the device holds reviews that haven't reached the account (DEV-4), **Sign out** first uploads them (SYNC-1) and says "Saving your progress…" meanwhile. If that fails or there is no connection, it asks: "N reviews haven't been saved to your account yet. If you sign out now, they are lost." with **Sign out anyway** and **Cancel**. Without unsaved reviews, or once they are saved, signing out asks nothing. |
 | ACC-12 | Signing out without a connection signs the device out at once (ACC-10). The app keeps only what it needs to end the session on the backend, and ends it on the next connection. |
 
 **Why ACC-10:** a shared or lent device keeps nothing of the account.
 Local data mirrors the account in the cloud, so signing in again brings it back.
 Only reviews that never reached the cloud can be lost, and ACC-11 makes that a deliberate choice.
 
-**Until reviews sync** (milestone M5, [Several devices](../milestones.md)), no review reaches the cloud, so ACC-11 asks on every sign-out after a session, and signing out loses review history.
-This is accepted for the personal phase.
+Reviews reach the account while the app is open ([Sync](./sync.md)), so ACC-11 asks only when the device has been offline since its last reviews, or the upload fails.
 
 ### Environments
 
@@ -133,7 +132,7 @@ These settings live outside the repository, like Amplify's:
 - **Inviting someone happens in Google Cloud.** A new user is added to the test-user list in the Google Cloud console, not in notablia.
 - **Anyone on the test-user list gets an account.** There is no second gate in notablia.
 - **Open registration ends Google's gate.** Publishing the consent screen lets every Google account sign in, so ACC-2 no longer limits who gets an account.
-- **Review history isn't safe before M5.** Signing out deletes reviews that only exist on the device.
+- **Signing out anyway loses unsaved reviews.** Reviews that never reached the account are deleted with the device's data.
 
 ## Not chosen
 

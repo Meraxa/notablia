@@ -9,7 +9,7 @@ tags: [architecture, postgres, data-model, row-level-security]
 # Data model
 
 The backend stores what a user's devices need to agree on: which sources the user has, and which version of each the user accepted.
-Scheduling runs on the device ([Technology stack](./stack.md)), and review events stay on the device until milestone M5 ([Device data](./device-data.md)).
+Scheduling runs on the device ([Technology stack](./stack.md)); the account keeps the learning events, which every device replays ([Sync](./sync.md)).
 
 The tables are created together in one migration in `apps/web/migrations/`, each followed by its grants, row-level security and policies: the shared tables' policies read `subscriptions`, and `subscriptions` references `feeds` and `feed_versions`, so no order of separate files would work.
 `service_role` gets every privilege on new tables through the platform's default privileges and bypasses row-level security, so the migration grants only `authenticated`.
@@ -126,6 +126,31 @@ A user's settings ([Settings](./settings.md)), one row per setting the user chan
 A change dated in the future counts as made now: a device whose clock is ahead can't block later changes.
 Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-8).
 
+### `learning_events`
+
+A user's learning events ([Sync](./sync.md)): every rating (SCH-15) and every feedback on a quote (RES-6), from every device.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `owner_id` | `text` | The user; primary key together with `number`. Deleted with the user |
+| `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
+| `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
+| `kind` | `text` | `review` or `resurface` |
+| `skill_id` | `text` | The skill (SCH-15) or quote (RES-6) |
+| `revision` | `text` | The item's revision when it was answered |
+| `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty for a feedback |
+| `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty for a review |
+| `shown_at` | `timestamptz` | When the card or quote was shown, by the device's clock (SYNC-4) |
+| `answered_at` | `timestamptz` | When it was rated or the feedback was given, by the device's clock (SYNC-4) |
+| `utc_offset` | `smallint` | The device's offset from UTC then, in minutes east of UTC, −720 to 840 (DEV-13) |
+| `stored_at` | `timestamptz` | When the backend stored it |
+
+`save_learning_events(events)` stores up to 500 events of the caller in one transaction and returns their count.
+It skips events whose ID the user already has (SYNC-2), refuses the whole request when an event can't be read, and moves times later than now to now (SYNC-4).
+It numbers the new events after the user's highest number, in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
+Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-9).
+Devices read the table through the Data API, ordered by `number` (SYNC-5); the primary key serves that order.
+
 ### `source_previews`
 
 One row per preview a user asked for, so the source function can limit them (SRC-5).
@@ -158,6 +183,7 @@ Only `service_role` can execute them.
 | DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
+| DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user. |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
 | DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). From M5, a revision that a review event names is kept too. |
@@ -186,7 +212,6 @@ The same holds for hosted sources (M11), whose items an agent writes through not
 This page gets those rules with M11.
 
 Updating and deleting subscriptions comes with M6 (accepting updates, pausing and removing sources).
-Review events get their table with M5.
 
 ## How the rules are checked
 
@@ -195,6 +220,7 @@ Review events get their table with M5.
 - `aws amplifygen3 local db lint` reports no table without row-level security and no unindexed foreign key.
 - End-to-end tests against the local stack call the database functions as `service_role`: the same file read by a newer reader makes a new version (DATA-5), and versions, feeds and item revisions are deleted exactly when DATA-7 no longer keeps them.
 - Unit tests in `packages/sources` check that only items whose revision was recomputed reach the store (DATA-6).
+- End-to-end tests against the local stack check that a user reads only their own learning events and can't write, change or delete them except through `save_learning_events` (DATA-9), with the rules of [Sync](./sync.md).
 
 ## Not chosen
 
