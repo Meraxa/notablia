@@ -1,0 +1,310 @@
+import {
+  createScheduler,
+  type Feedback,
+  type Rating,
+  type ResurfaceEvent,
+  type ReviewEvent,
+  replay,
+  type Scheduler,
+} from "@notablia/scheduler";
+import { backend } from "./backend";
+import { type DeviceDb, deviceDb, type SyncRow } from "./db";
+import { oneAtATime } from "./one-at-a-time";
+
+// Learning events between the device and the account (SYNC-1 to SYNC-8).
+// docs/architecture/sync.md.
+
+/** At most this many events go up in one request (SYNC-1). */
+export const UPLOAD_BATCH = 500;
+/** Events come down in pages of this many (SYNC-5). */
+export const FETCH_PAGE = 1000;
+/** A sync follows an answer after this long, so a run of answers goes up together (SYNC-8). */
+export const AFTER_ANSWER_MS = 3000;
+/** While the app is open, it syncs this often (SYNC-8). */
+export const EVERY_MS = 5 * 60_000;
+
+/** An event as the account keeps it (data-model.md, "learning_events"). */
+export interface AccountEvent {
+  number: number;
+  id: string;
+  kind: string;
+  skill_id: string;
+  revision: string;
+  rating: number | null;
+  feedback: string | null;
+  shown_at: string;
+  answered_at: string;
+  utc_offset: number;
+}
+
+/** An event as it goes up to the account. */
+type Upload = Omit<AccountEvent, "number">;
+
+/** What syncing events needs from the backend, as the signed-in user. */
+export interface EventsApi {
+  /** Stores events; resolves once the backend has them (SYNC-1, SYNC-2). */
+  save(events: readonly Upload[]): Promise<void>;
+  /** The user's events numbered above `after`, in order, at most `limit` (SYNC-5). */
+  fetch(after: number, limit: number): Promise<AccountEvent[]>;
+}
+
+/** The Data API, as the signed-in user (DATA-9). */
+export const eventsApi: EventsApi = {
+  async save(events) {
+    const { error } = await backend().rpc("save_learning_events", { p_events: events });
+    if (error) throw new Error(error.message);
+  },
+  async fetch(after, limit) {
+    const { data, error } = await backend()
+      .from("learning_events")
+      .select(
+        "number, id, kind, skill_id, revision, rating, feedback, shown_at, answered_at, utc_offset",
+      )
+      .gt("number", after)
+      .order("number")
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as AccountEvent[];
+  },
+};
+
+const STATE_KEY = "events";
+
+async function readState(db: DeviceDb): Promise<SyncRow> {
+  return (await db.sync.get(STATE_KEY)) ?? { key: STATE_KEY, fetched: 0, loaded: false };
+}
+
+function reviewUpload(event: ReviewEvent): Upload {
+  return {
+    id: event.id,
+    kind: "review",
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: event.rating,
+    feedback: null,
+    shown_at: event.shownAt.toISOString(),
+    answered_at: event.ratedAt.toISOString(),
+    utc_offset: event.utcOffset,
+  };
+}
+
+function feedbackUpload(event: ResurfaceEvent): Upload {
+  return {
+    id: event.id,
+    kind: "resurface",
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: null,
+    feedback: event.feedback,
+    shown_at: event.shownAt.toISOString(),
+    answered_at: event.givenAt.toISOString(),
+    utc_offset: event.utcOffset,
+  };
+}
+
+/**
+ * Uploads the events the backend hasn't confirmed, oldest first, at most
+ * `UPLOAD_BATCH` at a time, and marks each batch as saved once the backend
+ * has it (SYNC-1). An event made while a batch is on its way goes with the next.
+ */
+export async function uploadEvents(
+  api: EventsApi = eventsApi,
+  db: DeviceDb = deviceDb(),
+): Promise<void> {
+  for (;;) {
+    const [reviews, feedback] = await Promise.all([
+      db.reviews.where("unsaved").equals(1).toArray(),
+      db.resurfaceEvents.where("unsaved").equals(1).toArray(),
+    ]);
+    // UUIDv7 IDs sort by when the events were made.
+    const batch = [...reviews.map(reviewUpload), ...feedback.map(feedbackUpload)]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, UPLOAD_BATCH);
+    if (batch.length === 0) return;
+    await api.save(batch);
+    const ids = batch.map((event) => event.id);
+    await db.transaction("rw", db.reviews, db.resurfaceEvents, async () => {
+      await db.reviews
+        .where("id")
+        .anyOf(ids)
+        .modify((event) => void delete event.unsaved);
+      await db.resurfaceEvents
+        .where("id")
+        .anyOf(ids)
+        .modify((event) => void delete event.unsaved);
+    });
+  }
+}
+
+const RATINGS = new Set<number>([1, 2, 3, 4]);
+const FEEDBACK = new Set<string>(["less", "fine", "more"]);
+
+/** An account event as the device keeps it; null for a kind this app doesn't know. */
+function toDevice(
+  event: AccountEvent,
+): { review: ReviewEvent } | { feedback: ResurfaceEvent } | null {
+  const common = {
+    id: event.id,
+    skillId: event.skill_id,
+    revision: event.revision,
+    shownAt: new Date(event.shown_at),
+    utcOffset: event.utc_offset,
+  };
+  const at = new Date(event.answered_at);
+  if (event.kind === "review" && event.rating !== null && RATINGS.has(event.rating)) {
+    return { review: { ...common, rating: event.rating as Rating, ratedAt: at } };
+  }
+  if (event.kind === "resurface" && event.feedback !== null && FEEDBACK.has(event.feedback)) {
+    return { feedback: { ...common, feedback: event.feedback as Feedback, givenAt: at } };
+  }
+  return null;
+}
+
+/**
+ * Adds one page of the account's events to the device's logs, rebuilds the
+ * cards of the skills they rated from the merged log (SCH-16), and remembers
+ * the highest number, in one transaction (SYNC-5, SYNC-6). Events the device
+ * already has, such as its own, change nothing.
+ */
+async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
+  const last = page.at(-1);
+  if (!last) return;
+  await db.transaction("rw", [db.reviews, db.resurfaceEvents, db.cards, db.sync], async () => {
+    const reviews: ReviewEvent[] = [];
+    const feedback: ResurfaceEvent[] = [];
+    for (const event of page) {
+      const device = toDevice(event);
+      if (device && "review" in device) reviews.push(device.review);
+      else if (device) feedback.push(device.feedback);
+    }
+    const knownReviews = await db.reviews.bulkGet(reviews.map((event) => event.id));
+    const newReviews = reviews.filter((_, i) => knownReviews[i] === undefined);
+    const knownFeedback = await db.resurfaceEvents.bulkGet(feedback.map((event) => event.id));
+    await db.reviews.bulkAdd(newReviews);
+    await db.resurfaceEvents.bulkAdd(feedback.filter((_, i) => knownFeedback[i] === undefined));
+    for (const skillId of new Set(newReviews.map((event) => event.skillId))) {
+      const card = replay(
+        scheduler,
+        skillId,
+        await db.reviews.where("skillId").equals(skillId).toArray(),
+      );
+      if (card) await db.cards.put(card);
+    }
+    const state = await readState(db);
+    await db.sync.put({ ...state, fetched: Math.max(state.fetched, last.number) });
+  });
+}
+
+/** Fetches the account's events after the highest number seen, page by page, and merges them (SYNC-5, SYNC-6). */
+export async function fetchEvents(
+  api: EventsApi = eventsApi,
+  db: DeviceDb = deviceDb(),
+): Promise<void> {
+  let scheduler: Scheduler | undefined;
+  for (;;) {
+    const { fetched } = await readState(db);
+    const page = await api.fetch(fetched, FETCH_PAGE);
+    if (page.length === 0) return;
+    scheduler ??= await createScheduler();
+    await mergePage(page, scheduler, db);
+    if (page.length < FETCH_PAGE) return;
+  }
+}
+
+/** Whether the device has loaded the account's data (SYNC-9). */
+export async function isLoaded(db: DeviceDb = deviceDb()): Promise<boolean> {
+  return (await readState(db)).loaded;
+}
+
+/** Marks the device as loaded: it starts from its own data from now on (SYNC-9, DEV-9). */
+export async function markLoaded(db: DeviceDb = deviceDb()): Promise<void> {
+  await db.transaction("rw", db.sync, async () => {
+    await db.sync.put({ ...(await readState(db)), loaded: true });
+  });
+}
+
+// Sessions hold fetches back (SYNC-7): a counter, since Keep going starts
+// the next session before the last one's screen is gone.
+let sessions = 0;
+
+/** What the Account screen shows of sync (SYNC-11). */
+export interface SyncActivity {
+  /** A sync is uploading or fetching. */
+  running: boolean;
+  /** The last sync failed, and none has succeeded since. */
+  failed: boolean;
+}
+
+let activity: SyncActivity = { running: false, failed: false };
+const listeners = new Set<() => void>();
+
+function setActivity(next: SyncActivity) {
+  activity = next;
+  for (const listener of listeners) listener();
+}
+
+/** For `useSyncExternalStore`: the current activity. */
+export function syncActivity(): SyncActivity {
+  return activity;
+}
+
+/** For `useSyncExternalStore`: calls `listener` whenever the activity changes. */
+export function onSyncActivity(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Uploads, then fetches unless a session runs (SYNC-1, SYNC-5, SYNC-7).
+ * Rejects when the backend can't be reached or refuses.
+ */
+export async function syncEvents(
+  api: EventsApi = eventsApi,
+  db: DeviceDb = deviceDb(),
+): Promise<void> {
+  setActivity({ ...activity, running: true });
+  try {
+    await uploadEvents(api, db);
+    if (sessions === 0) await fetchEvents(api, db);
+    setActivity({ running: false, failed: false });
+  } catch (error) {
+    setActivity({ running: false, failed: true });
+    throw error;
+  }
+}
+
+const runOnce = oneAtATime(() => syncEvents());
+
+/**
+ * Syncs, one sync at a time; a sync asked for while one runs follows it
+ * (SYNC-8). Offline, nothing is tried: the "online" event asks again.
+ */
+export function syncEventsNow(): Promise<void> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return Promise.resolve();
+  return runOnce().catch(() => {
+    // The next trigger tries again; the Account screen shows the failure (SYNC-11).
+  });
+}
+
+let afterAnswer: ReturnType<typeof setTimeout> | undefined;
+
+/** Syncs a few seconds after a rating or a feedback; more answers meanwhile wait for the same sync (SYNC-8). */
+export function syncAfterAnswer(): void {
+  clearTimeout(afterAnswer);
+  afterAnswer = setTimeout(() => void syncEventsNow(), AFTER_ANSWER_MS);
+}
+
+/**
+ * Holds fetches back while a session runs (SYNC-7). The returned function
+ * ends the hold; when the last session ends, the app syncs (SYNC-8).
+ */
+export function holdFetches(): () => void {
+  sessions++;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    sessions--;
+    if (sessions === 0) void syncEventsNow();
+  };
+}

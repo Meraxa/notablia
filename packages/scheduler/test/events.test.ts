@@ -7,7 +7,7 @@ import {
   replay,
   uuidv7,
 } from "../src/index.ts";
-import { at, later, MIN, scheduler } from "./helpers.ts";
+import { at, DAY, later, MIN, scheduler } from "./helpers.ts";
 
 describe("SCH-15: review events", () => {
   it("records the skill, revision, rating, both times and the UTC offset (DEV-13), with a UUIDv7", () => {
@@ -85,5 +85,51 @@ describe("SCH-16: replaying the events gives the stored card", () => {
 
   it("has no card without events", () => {
     expect(replay(scheduler, "feed/a/recall", [])).toBeUndefined();
+  });
+
+  it("SYNC-6: gives every device the same card from a merged log, whatever order it arrived in", () => {
+    const skillId = "feed/a/recall";
+    // Two devices rated the same card offline; their logs meet.
+    const phone = [RATINGS.good, RATINGS.again].map(
+      (rating, i) =>
+        rateAndRecord(scheduler, {
+          skillId,
+          revision: "sha256:abc",
+          card: undefined,
+          rating,
+          shownAt: later(at("2026-12-06T08:00:00Z"), i * DAY),
+          ratedAt: later(at("2026-12-06T08:00:00Z"), i * DAY),
+          utcOffset: 60,
+        }).event,
+    );
+    const desk = [RATINGS.hard, RATINGS.easy].map(
+      (rating, i) =>
+        rateAndRecord(scheduler, {
+          skillId,
+          revision: "sha256:abc",
+          card: undefined,
+          rating,
+          shownAt: later(at("2026-12-06T20:00:00Z"), i * DAY),
+          ratedAt: later(at("2026-12-06T20:00:00Z"), i * DAY),
+          utcOffset: -300,
+        }).event,
+    );
+    const merged = [...phone, ...desk];
+    const card = replay(scheduler, skillId, merged);
+    expect(card).toBeDefined();
+    expect(card).not.toEqual(replay(scheduler, skillId, phone));
+    for (const order of [
+      [...desk, ...phone],
+      [...merged].reverse(),
+      [desk[1], phone[0], desk[0], phone[1]],
+    ]) {
+      expect(
+        replay(
+          scheduler,
+          skillId,
+          order.filter((e) => e !== undefined),
+        ),
+      ).toEqual(card);
+    }
   });
 });

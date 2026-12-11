@@ -84,3 +84,14 @@ export function sessionId(page: Page) {
     return typeof claims.sid === "string" ? claims.sid : null;
   });
 }
+
+/** How many learning events the page's signed-in user has on the account (SYNC-1). */
+export function accountEventCount(page: Page) {
+  return page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    const { data, error } = await backend().from("learning_events").select("number");
+    if (error) throw new Error(error.message);
+    return data.length;
+  });
+}

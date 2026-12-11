@@ -128,6 +128,16 @@ test("SYNC-3: uploads at the same time are numbered one after the other, without
   expect(numbers).toEqual(Array.from({ length: 104 }, (_, i) => i + 1));
 });
 
+test("SYNC-2: a review's feedback and a feedback's rating may be null, as the app sends them", async () => {
+  await clean();
+  const at = "2026-12-03T09:00:00Z";
+  const result = await save(owner.client, [
+    { ...review(at), feedback: null },
+    { ...feedback(at), rating: null },
+  ]);
+  expect(result).toEqual({ stored: 2, code: undefined });
+});
+
 test("SYNC-4: a time later than now is stored as now", async () => {
   await clean();
   const future = review("2099-01-01T00:00:00Z");

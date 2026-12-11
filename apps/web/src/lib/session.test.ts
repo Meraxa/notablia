@@ -189,6 +189,8 @@ describe("SCH-15: rating keeps a review event and the card", () => {
       shownAt: start,
       ratedAt,
       utcOffset: 60,
+      // Not saved to the account until the backend confirms it (SYNC-1).
+      unsaved: 1,
     });
     const card = await deviceDb().cards.get(recallSkill("a", "i0"));
     expect(card?.dueAt).toEqual(minutes(ratedAt, 10));
@@ -348,6 +350,7 @@ describe("RES-6, RES-7: feedback on a quote", () => {
         shownAt: start,
         givenAt,
         utcOffset: 60,
+        unsaved: 1,
       },
     ]);
     expect(after.session.shown).toBe(1);
