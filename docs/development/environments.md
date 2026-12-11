@@ -21,7 +21,7 @@ Amplify deploys straight from git.
 
 - **A new branch starts empty.** Its database has every migration applied but no users and no data. An account from production doesn't sign in to a preview.
 - **Pull requests share their branch's database.** There is no separate backend per pull request.
-- **Branch databases are deleted with their git branch.** The `Preview cleanup` workflow runs when a branch is deleted, which GitHub does after every merge. To clean up by hand, run it with the branch name, or `aws amplifygen3 branch delete --name <backend-branch> --env preview`. The Basic plan allows 10 branches per account.
+- **Previews are removed once their branch or pull request is gone.** Amplify keeps two things per preview: its URLs (one per branch and one per pull request, at most 48 in the environment) and, per git branch, a backend branch with its own database (the Basic plan allows 10 per account). The `Preview cleanup` workflow runs `scripts/preview-cleanup.sh` when a branch is deleted, which GitHub does after every merge, every night, and by hand. It sweeps everything that belongs to a deleted git branch or a closed pull request, because a preview build that finishes after its branch was deleted creates them again. `AWS_PROFILE=notablia scripts/preview-cleanup.sh --dry-run` shows what it would remove.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.
