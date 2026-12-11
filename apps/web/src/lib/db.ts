@@ -56,6 +56,13 @@ export interface SettingRow {
   unsent: boolean;
 }
 
+/** An item opened in Search (SEARCH-12). */
+export interface HistoryRow {
+  feedId: string;
+  itemId: string;
+  openedAt: Date;
+}
+
 export type DeviceDb = Dexie & {
   sources: EntityTable<SourceRow, "feedId">;
   // Keyed by [feedId, itemId].
@@ -64,6 +71,8 @@ export type DeviceDb = Dexie & {
   resurfaceEvents: EntityTable<ResurfaceEvent, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
+  // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
+  searchHistory: Table<HistoryRow, [string, string]>;
 };
 
 function open(): DeviceDb {
@@ -102,6 +111,8 @@ function open(): DeviceDb {
   db.version(3).stores({ settings: "name" });
   // Version 4: the feedback on quotes (RES-6).
   db.version(4).stores({ resurfaceEvents: "id, skillId, givenAt" });
+  // Version 5: the items last opened in Search (SEARCH-12).
+  db.version(5).stores({ searchHistory: "[feedId+itemId], openedAt" });
   return db;
 }
 

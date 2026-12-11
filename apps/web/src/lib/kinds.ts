@@ -24,13 +24,22 @@ export interface QuoteContent {
  * app that knows it starts (KIND-5).
  */
 const LEARNS: Readonly<Record<string, readonly string[]>> = {
-  concept: ["memorize"],
+  concept: ["memorize", "reference"],
   quote: ["resurface"],
 };
 
-/** Whether this app learns the item (KIND-5). */
+/** Whether this app learns the item (KIND-5): it can show it, and Search finds it (SEARCH-1). */
 export function learns(item: Pick<ItemRow, "kind" | "policy">): boolean {
   return LEARNS[item.kind]?.includes(item.policy) ?? false;
+}
+
+/**
+ * Whether the item comes up in sessions and Today's counts: every item the app
+ * learns except reference items, which are only searched (KIND-8). Its cards
+ * stay when its policy changes; only this decides whether they are used.
+ */
+export function schedules(item: Pick<ItemRow, "kind" | "policy">): boolean {
+  return learns(item) && item.policy !== "reference";
 }
 
 /** The skill the app learns an item with: `recall` to memorize, `resurface` to resurface. */

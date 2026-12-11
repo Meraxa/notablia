@@ -1,10 +1,8 @@
 import type { Definition, Nodes, PhrasingContent, Root, RootContent, Table } from "mdast";
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { toString as plainText } from "mdast-util-to-string";
-import { gfmTable } from "micromark-extension-gfm-table";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/external-link";
+import { parseMarkdown } from "@/lib/markdown";
 
 // A body's Markdown, as React elements (FEED-8 to FEED-10). The body is
 // parsed into a syntax tree, and only the nodes FEED-8 lists become elements;
@@ -190,10 +188,7 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
  * inside sentences, so they are exempt from the 44-pixel target size (DS-13).
  */
 export function Markdown({ children }: { children: string }) {
-  const root = fromMarkdown(children, {
-    extensions: [gfmTable()],
-    mdastExtensions: [gfmTableFromMarkdown()],
-  });
+  const root = parseMarkdown(children);
   return (
     <div
       data-markdown=""

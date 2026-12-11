@@ -256,6 +256,28 @@ describe("KIND-5: items this app doesn't learn", () => {
   });
 });
 
+describe("KIND-8: reference items and policy changes", () => {
+  it("never shows a reference item, new or with a card, and shows the card again once it is memorized again", async () => {
+    await addSource("a", "First", 2, start);
+    await deviceDb().items.update(["a", "i1"], { policy: "reference" });
+    const first = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(first.session.newItems).toEqual([recallSkill("a", "i0")]);
+    const shown = showNext(first, start);
+    if (!shown) throw new Error("no card");
+    await rateShown(first, shown, RATINGS.again, { shownAt: start, ratedAt: start });
+
+    const later = minutes(start, 5);
+    await deviceDb().items.update(["a", "i0"], { policy: "reference" });
+    const asReference = await openSession(scheduler, later, TZ, ACCOUNT);
+    expect(showNext(asReference, later)).toBeNull();
+    expect(await deviceDb().cards.get(recallSkill("a", "i0"))).toBeDefined();
+
+    await deviceDb().items.update(["a", "i0"], { policy: "memorize" });
+    const again = await openSession(scheduler, later, TZ, ACCOUNT);
+    expect(showNext(again, later)?.pick.skillId).toBe(recallSkill("a", "i0"));
+  });
+});
+
 describe("SCH-9, SCH-10: quotes in a session", () => {
   it("mixes today's quotes in after every four cards", async () => {
     await addSource("a", "First", 8, start);
