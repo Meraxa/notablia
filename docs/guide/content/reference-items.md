@@ -1,14 +1,101 @@
 ---
-type: Explanation
+type: How-to
 title: Reference items
-description: Reference items are never scheduled; you find them by search.
+description: Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.
 status: draft
-tags: [guide, content]
+tags: [guide, content, search]
 x-notablia-planned: M4b
 ---
 
 # Reference items
 
-Reference items are never scheduled; you find them by search.
+Some notes aren't for memorizing, but you still want them close at hand: the git commands for undoing things, the HTTP status codes, a table of shortcuts.
+In notablia they are **reference items**.
+They never come up in a session, and you find them with **Search** when you need them.
 
-This page is planned for milestone M4b and is written when that milestone starts. See [Milestones](../../milestones.md).
+Search finds every item in your sources: reference items, the items you memorize and your quotes.
+It runs on your device, so it works offline too.
+
+## Look something up
+
+1. Select the **Search** tab.
+2. Type a few words into **Search your items**, such as `git undo`.
+   The results update as you type.
+3. Select a result to open it in place.
+   It shows the whole item, where it comes from, and **Open in source**.
+   Select it again to close it. Opening another result closes the one that was open.
+
+See it in the [prototype of Search](../../prototypes/M4b/search.html).
+
+### What a search finds
+
+An item matches when every word you type is the start of a word in it.
+`git und` finds "git: undo things", but `it` doesn't find "git".
+Capital letters and accents don't matter: `cafe` finds "Café".
+
+Search looks at:
+
+| Item | Searched |
+| --- | --- |
+| A concept or a reference item | Its term, its explanation and the name of its source |
+| A quote | The quote, the book or podcast, its author, the author's note and the name of its source |
+
+Results whose term matches come first, or a quote's book or podcast, then the rest.
+Each group is sorted from A to Z.
+
+### Filter by policy
+
+Above the results, choose which items to search:
+
+| Filter | Shows |
+| --- | --- |
+| **All** | Every item |
+| **Memorize** | Items you learn with flip cards |
+| **Resurface** | Quotes that come back now and then |
+| **Reference** | Reference items |
+
+[Learning policies](./learning-policies.md) explains the difference.
+With a filter other than **All** and nothing typed, Search lists every item of that policy from A to Z, so **Reference** lets you browse all your reference items.
+
+### Before you type
+
+With **All** and nothing typed, Search shows the last 10 items you opened, newest first, under **Recently opened**.
+This list is kept only on the device you use.
+
+The first time, nothing has been opened yet.
+Search then shows your reference items from A to Z, so you have something to browse.
+
+Long lists show 50 items at a time. **Show more** adds the next 50.
+
+## What an opened item shows
+
+| Part | Shows |
+| --- | --- |
+| The content | A concept's or reference item's term and explanation, or a quote with its book or podcast, author and note, in the reading font |
+| The source | The name of the source it comes from |
+| Its status | One line on where the item stands, see below |
+| **Open in source** | The note the item comes from, in a new tab |
+
+The status line depends on the item's policy:
+
+| Policy | Status, for example |
+| --- | --- |
+| Memorize | "Next review in 8 days", "Next review tomorrow", "Due now", or "New, not learned yet" |
+| Resurface | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
+| Reference | "For reference, never in sessions" |
+
+Opening an item in Search changes nothing about when it comes back.
+
+## When nothing matches
+
+Search says "Nothing matches your search." and suggests fewer words or another filter.
+Without any source, it says "Add a source to search its items." with **Add a source**.
+
+## Make an item a reference item
+
+Whether an item is a reference item is decided by its source, not in the app.
+In a feed, a concept gets the policy `reference` (see [the feed format](../authors/feed-format.md)).
+A concept's explanation can hold a table, which suits a cheat sheet.
+When you write your own notes, you choose the policy per page or per item, as described in [Write notes and concepts](../authors/write-notes-and-concepts.md).
+
+The sample feed has a few reference items, such as **The four ratings at a glance**, so you can try Search right after adding it.

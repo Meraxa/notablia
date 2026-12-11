@@ -9,4 +9,4 @@
 * [Podcast quotes](./podcast-quotes.md) - Podcast quotes resurface like book quotes, and can play the original clip.
 * [Vocabulary](./vocabulary.md) - Words are practised in both directions, by reading, listening and typing, with example sentences.
 * [Images, sounds and diagrams](./images-sounds-diagrams.md) - Items with pictures, audio and diagrams, including diagrams with hidden labels.
-* [Reference items](./reference-items.md) - Reference items are never scheduled; you find them by search.
+* [Reference items](./reference-items.md) - Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.

@@ -25,6 +25,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted | event ID |
 | `settings` | Each setting the user changed, with when, and whether the change still has to be sent (SET-2, SET-4) | name |
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted | review ID |
+| `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 
 `localStorage` keeps only what the app needs before the database opens: the session (`notablia-auth:session`), the account with its name and email address (`notablia.account`) and a pending sign-out ([Accounts](./accounts.md)).
@@ -35,7 +36,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen and Settings read and write only the local database. |
+| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, Search and Settings read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. |
 | DEV-3 | The `reviews` and `resurfaceEvents` tables only grow. No rating or feedback is changed or deleted, except by signing out (ACC-10). |
 | DEV-4 | Until events sync (M5), every review and every feedback on a quote counts as not saved to the account for the sign-out warning (ACC-11). |

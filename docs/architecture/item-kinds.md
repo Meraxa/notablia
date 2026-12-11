@@ -39,7 +39,7 @@ An item is made of shared fields and the content of its kind.
 
 | Kind | One item is | Policies | Skills | Milestone |
 | --- | --- | --- | --- | --- |
-| `concept` | A term and its explanation, such as a `##` section of a notes page | memorize | `recall` | M3 |
+| `concept` | A term and its explanation, such as a `##` section of a notes page, or a cheat sheet | memorize, reference | `recall` | M3; reference from M4b |
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
 | `vocab` | A word or phrase with its translation | worked out with M8 | one per direction | M8 |
 | `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M9 | worked out with M9 | M9 |
@@ -52,9 +52,12 @@ A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once
 | --- | --- | --- |
 | `memorize` | Scheduled with FSRS until recalled ([Scheduling](./scheduling.md)) | M3 |
 | `resurface` | Comes back now and then, without right or wrong ([Resurfacing](./scheduling.md#resurfacing)) | M4a |
-| `reference` | Never scheduled, only searchable | M4b |
+| `reference` | Never scheduled, only found by [Search](./search.md) | M4b |
 
 "Off" is not a policy in a feed: content that isn't learning material is simply not in it ([Vision](../vision.md#learning-policies)).
+
+A policy has no skills of its own: `reference` gives an item no skill, so it never gets a card or an event.
+Every item the app learns is found by [Search](./search.md), whatever its policy.
 
 ## The kind definition
 
@@ -68,7 +71,7 @@ It defines:
 - **its skills:** the names of the skills an item of the kind is learned through
 - **its TypeScript types**, for everything that reads the kind
 
-The app adds what only the app needs, in one folder per kind under `apps/web/src/kinds/`: the exercises of each skill, how the kind is shown on a card and in search, and their stories in the catalogue ([Design system](./design-system.md)).
+The app adds what only the app needs, in one folder per kind under `apps/web/src/kinds/`: the exercises of each skill, how the kind is shown on a card and as a search result, its name and searchable text ([Search](./search.md#what-is-searched)), and their stories in the catalogue ([Design system](./design-system.md)).
 
 ## Rules
 
@@ -81,9 +84,12 @@ The app adds what only the app needs, in one folder per kind under `apps/web/src
 | KIND-5 | The app learns an item only if it knows the item's kind and policy. Items the backend stores but the running app doesn't know yet, because the app hasn't updated, stay on the device and are left out of sessions until it has. |
 | KIND-6 | A new kind, a new policy, or a new optional field of a kind is an addition to format 1. Removing a field, making an optional field required, or changing what a field means needs a new format (FEED-4). |
 | KIND-7 | A skill's ID is `<feed ID>/<item ID>/<skill>`, with the skill's name from the kind. A skill name never changes once a kind is released, since progress belongs to it ([Scheduling](./scheduling.md#skills-and-cards)). |
+| KIND-8 | An item is scheduled by the policy of the version the user accepted. When a new version changes an item's policy, its skills' cards and events stay: an item that becomes `reference` leaves sessions and the Today screen's counts, and one that becomes `memorize` again goes on from its card as it was. |
 
 **Why KIND-2:** with one definition, the backend, the app, the source tooling and agents can't disagree about what a kind holds.
 The descriptions in the published schema are what an agent reads before it writes items ([Vision](../vision.md#authoring-you-type-agents-wire)), so they are kept with the fields they describe.
+
+**Why KIND-8:** progress belongs to the skill, not to the policy (KIND-7), so an author who moves a cheat sheet between memorize and reference loses nobody's history.
 
 **Why KIND-5:** the backend learns a new kind with a new deployment, while an installed app updates only at its next start (APP-7).
 In between, the app must neither fail on the new items nor drop them: they are learned as soon as the app knows how.
@@ -103,7 +109,7 @@ The MCP server for hosted sources (M11) offers every kind from its module and ne
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check that the feed schema, the published schema and the kind modules agree (KIND-2), and that a new kind, policy or optional field leaves existing feeds valid (KIND-6).
-- Unit tests of the app check that items of an unknown kind stay on the device and are left out of sessions (KIND-5).
+- Unit tests of the app check that items of an unknown kind stay on the device and are left out of sessions (KIND-5), and that an item whose policy changes keeps its card and leaves or rejoins sessions and the Today screen's counts (KIND-8).
 
 ## Not chosen
 

@@ -42,13 +42,14 @@ Without a source, Today says "Nothing to learn yet" and offers **Add the sample 
 
 ## Find your way around
 
-The tab bar at the bottom of the screen has three destinations:
+The tab bar at the bottom of the screen has four destinations:
 
 - **Today:** this screen.
+- **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
 - **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)).
 - **Account:** the account you're signed in with, **Sign out**, and your [Settings](../account/settings.md).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
 Sessions fill the whole screen, without either.
 
-Today works offline: everything it counts is on your device.
+Today and Search work offline: everything they show is on your device.
