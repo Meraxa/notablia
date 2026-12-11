@@ -64,7 +64,7 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 | ID | Rule |
 | --- | --- |
 | SCH-6 | New items are introduced in order: sources in the order they were added, and within a source in feed order. |
-| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated. Quotes are not new items: they come through the daily draw (RES-1). |
+| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated, on any device whose events this one has fetched ([Sync](./sync.md)). Quotes are not new items: they come through the daily draw (RES-1). |
 
 ### Sessions
 
@@ -96,7 +96,7 @@ A timer would cut cards off in the middle, or make the user hurry.
 Feedback on a quote is a resurface event (RES-6), which follows the same rules.
 
 **Why SCH-16:** the review log is the truth.
-When reviews from several devices meet in M5, the cards are rebuilt from the merged log, and settings such as personal parameters can change later without losing history.
+When reviews from several devices meet, the cards are rebuilt from the merged log (SYNC-6), and settings such as personal parameters can change later without losing history.
 
 ## Resurfacing
 
@@ -111,13 +111,13 @@ There is no right or wrong: each day, a few of them come back at random, and the
 | RES-4 | A quote's feedback factor starts at 1. **More often** doubles it and **Less often** halves it, within ⅛ and 4. **Fine** keeps it. |
 | RES-5 | The draw uses only the resurface events from before the learning day started (SCH-4). Each quote gets a random number computed from the account, the day and the quote, and the draw takes quotes in the order of these numbers scaled by their weights. It is the same all day, and on every device that has the same events. |
 | RES-6 | A quote is shown with **Less often**, **Fine** and **More often**; the keys 1 to 3 do the same. The choice is a resurface event: its own ID (UUIDv7), the skill, the item's revision, the feedback, when the quote was shown and when the feedback was given, and the device's offset from UTC (DEV-13). There is no undo. |
-| RES-7 | A drawn quote is done for the day once it has feedback. Today's quotes are the drawn ones that aren't done. |
+| RES-7 | A drawn quote is done for the day once it has feedback, given on this device or fetched from another one ([Sync](./sync.md)). Today's quotes are the drawn ones that aren't done. |
 | RES-8 | When **Quotes per day** changes, today's draw is made again with the new number. Quotes already done today count towards it. |
 
 **Why RES-2 and RES-3:** a quote comes back now and then, not every few days, and the longer it hasn't come back, the more likely it is to.
 The weight grows with time and never reaches certainty, so the daily few stay a surprise.
 
-**Why RES-5:** the draw doesn't change during the day when events from another device arrive (M5), and two devices with the same events draw the same quotes.
+**Why RES-5:** the draw doesn't change during the day when events from another device arrive (SYNC-6), and two devices with the same events draw the same quotes.
 A quote's random number doesn't depend on the other quotes, so a quote that arrives with a download during the day takes its own place in the order and doesn't reshuffle the others.
 Ordering by random numbers scaled by the weights is a weighted draw without replacement (Efraimidis and Spirakis).
 

@@ -1,0 +1,113 @@
+---
+type: Explanation
+title: Sync
+description: How reviews and feedback on quotes reach the account and every other device, how a new device loads them, and what the user sees of it.
+status: draft
+tags: [architecture, sync, offline, events]
+---
+
+# Sync
+
+A user learns offline on the phone and at the desk and continues on either where they left off.
+Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15) and each feedback on a quote (RES-6).
+This page describes how those events reach the account and the user's other devices.
+[Learn offline and on several devices](../guide/learning/offline-and-devices.md) in the user guide describes what users see.
+
+## What syncs
+
+| Data | How it reaches other devices |
+| --- | --- |
+| Reviews and feedback on quotes | As events, by the rules on this page |
+| Sources | Through the account's subscriptions, which every device downloads (DEV-5) |
+| Settings | Per setting, the most recent change winning (SET-4, SET-5) |
+| Recently opened in Search | Not at all: each device keeps its own (SEARCH-12) |
+| A session that is running | Not at all: a session belongs to the device it started on |
+
+## Rules
+
+### Uploading
+
+| ID | Rule |
+| --- | --- |
+| SYNC-1 | The app uploads every event the backend hasn't confirmed yet, oldest first, at most 500 in one request. An event counts as saved to the account once the backend has confirmed it. |
+| SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, or a missing field), and stores none of it. |
+| SYNC-3 | The backend numbers each user's events 1, 2, 3, … in the order it stores them. One user's uploads are stored one after another, so once a device has read an event, no event with a lower number appears later. |
+| SYNC-4 | A time later than the moment the backend stores the event counts as that moment: a device whose clock is ahead can't push its events into the future. |
+
+### Fetching
+
+| ID | Rule |
+| --- | --- |
+| SYNC-5 | A device fetches the user's events numbered above the highest number it has seen, in order and in pages of 1,000, and remembers the highest number. It never fetches by time. |
+| SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction. A skill's events are replayed in the order they happened, then by ID. |
+| SYNC-7 | The app doesn't fetch while a session runs, so a session keeps its cards and its quotes, like a download (DEV-7). It uploads during a session, and fetches when the session ends. |
+
+### When
+
+| ID | Rule |
+| --- | --- |
+| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating or a feedback, when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
+
+### A new device
+
+| ID | Rule |
+| --- | --- |
+| SYNC-9 | On a device that hasn't loaded the account's data yet, such as after signing in, the Today screen says "Loading your sources and progress from your account…" and shows no tab bar, until the sources (DEV-5) and all events are on the device. Then the device counts as loaded, and the Today screen shows what is due. |
+| SYNC-10 | If that first load fails, the Today screen says "Couldn't load your sources and progress" and "Check your connection and try again." with **Try again**. |
+
+### What the user sees
+
+| ID | Rule |
+| --- | --- |
+| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. A feedback on a quote counts as a review in these lines. There is no **Sync now**: syncing needs nothing from the user. |
+| SYNC-12 | Nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
+
+**Why events:** two devices that learned offline can't conflict.
+Merging their logs is taking both, an event sent twice is still one event (SYNC-2), and replaying a skill's events gives every device the same card (SYNC-6).
+
+**Why numbers, not times (SYNC-3, SYNC-5):** a device that comes back after days offline uploads events with old times.
+A fetch by time would miss them on every device that had already fetched past those times.
+The number says when the backend stored an event, which only grows.
+
+**Why the limits work across devices:** the number of new items a day (SCH-7) and the quotes done today (RES-7) are counted from the event log.
+Once both devices have synced, they count each other's events, so ten new items a day means ten in total.
+Two devices learning offline at the same time can each introduce new items before they sync; the limit catches up with the next sync.
+
+**Why SYNC-7:** a session that drops or adds cards while it runs would change its count of cards left under the user's eyes.
+Both reviews of a card that was reviewed on two devices count, in the order they happened.
+
+**Why SYNC-9 waits:** a first session before the history arrives would show cards as new that were learned elsewhere, and their reviews would start a second history next to the first.
+The wait happens once per device; afterwards the device starts offline (DEV-9).
+
+## Storage
+
+- The backend keeps the events in `learning_events`, numbered per user, and stores them only through the database function `save_learning_events` ([Data model](./data-model.md)). Devices read them through the Data API.
+- The device marks each event the backend hasn't confirmed, and keeps the highest number it has fetched and whether it is loaded in its `sync` table ([Device data](./device-data.md)).
+- Signing out deletes the device's copy (ACC-10); the account's stays, and signing in again loads it (SYNC-9).
+
+## How the rules are checked
+
+- End-to-end tests against the local stack call `save_learning_events` as two users and signed out: an event sent twice is stored once (SYNC-2), numbers follow the order of storing without gaps (SYNC-3), a time in the future is stored as now (SYNC-4), a malformed event fails its whole request (SYNC-2), and each user reads only their own events (DATA-9).
+- Unit tests of the app with `fake-indexeddb` check what is uploaded and marked as saved (SYNC-1), paging and the highest number (SYNC-5), the merge and the rebuilt cards (SYNC-6), that no fetch runs during a session (SYNC-7), when syncs run and that only one runs at a time (SYNC-8), and each status line (SYNC-11).
+- Unit tests in `packages/scheduler` check that replaying a merged log gives the same card on every device, whatever order the events arrived in (SYNC-6).
+- An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, both come back online, and both end up with the same cards, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).
+- An end-to-end test signs out with unsaved reviews online and sees no warning, then offline and sees it (ACC-11).
+
+## Trade-offs
+
+- **A card can be reviewed on two devices.** Two devices that are offline at the same time both show a due card, and both reviews count. The next interval comes from both.
+- **The daily limits can be passed for a day** while two devices learn offline at the same time.
+- **A device whose clock is behind** puts its events in the past. Their order on the user's other devices follows those times.
+- **The log only grows.** A review takes a few hundred bytes, so years of daily learning stay a few megabytes.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| Syncing card states, the newest one winning | The reviews of one of two offline devices would be lost, and FSRS would schedule from a history that is missing reviews. |
+| Fetching events by time | Events uploaded late with old times would be missed (see SYNC-3). |
+| A sync engine, such as PowerSync, ElectricSQL, Replicache or Dexie Cloud | Each adds a service or a second database next to the backend's PostgreSQL, for one log that only grows. |
+| Pushing events to open devices at once, over a socket | A second channel and a service for little gain: syncing when the app becomes visible covers moving from one device to the other. |
+| Fetching before every session, with the session waiting | Learning would wait for the network (DEV-1), and SYNC-8 already syncs when the app becomes visible. |
+| A **Sync now** button | Syncing runs on its own often enough; a button would suggest that the user has to think about it. |
+| Syncing Recently opened | A table and sync work for a short list that is quickly rebuilt (see [Search](./search.md)). |

@@ -23,6 +23,9 @@ Today counts what is left to learn today:
 
 ![Today: 0 to review, 10 new, 3 quotes, the Learn button, and the tab bar with Today, Search, Sources and Account](./images/today.png)
 
+The counts include what you did on your other devices ([Learn offline and on several devices](./offline-and-devices.md)).
+On the first start on a device, Today loads your sources and progress from your account before it shows them.
+
 The counts go down as you learn.
 New items are limited by **New items per day** and quotes by **Quotes per day**, both in [Settings](../account/settings.md).
 
@@ -47,7 +50,7 @@ The tab bar at the bottom of the screen has four destinations:
 - **Today:** this screen.
 - **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
 - **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)).
-- **Account:** the account you're signed in with, **Sign out**, and your [Settings](../account/settings.md).
+- **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, and your [Settings](../account/settings.md).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
 Sessions fill the whole screen, without either.
