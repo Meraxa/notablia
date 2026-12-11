@@ -112,6 +112,34 @@ describe("KIND-5: items this app doesn't learn", () => {
   });
 });
 
+describe("KIND-8: reference items and policy changes", () => {
+  /** Gives item `itemId` of source `a` the policy `policy`, as a new version would. */
+  async function setPolicy(itemId: string, policy: string) {
+    await deviceDb().items.update(["a", itemId], { policy });
+  }
+
+  it("doesn't count reference items as new items", async () => {
+    await addSource("a", "Notes", 3, now);
+    await setPolicy("i1", "reference");
+    expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(2);
+  });
+
+  it("stops counting a card whose item becomes a reference item, and counts it again once it is memorized again", async () => {
+    await addSource("a", "Notes", 1, now);
+    await rate("a", "i0", new Date("2026-12-06T09:55:00Z"));
+    const later = new Date("2026-12-06T12:00:00Z");
+    expect((await readStart(later, ACCOUNT, TZ)).due).toBe(1);
+
+    await setPolicy("i0", "reference");
+    expect(await readStart(later, ACCOUNT, TZ)).toMatchObject({ due: 0, newToday: 0, next: null });
+    // The card stays on the device.
+    expect(await deviceDb().cards.get(recallSkill("a", "i0"))).toBeDefined();
+
+    await setPolicy("i0", "memorize");
+    expect(await readStart(later, ACCOUNT, TZ)).toMatchObject({ due: 1, newToday: 0 });
+  });
+});
+
 describe("SCH-8: quotes and settings on Today", () => {
   async function addQuotes(count: number) {
     await deviceDb().items.bulkPut(

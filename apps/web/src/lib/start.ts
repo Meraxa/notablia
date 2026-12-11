@@ -7,7 +7,7 @@ import {
   today,
 } from "@notablia/scheduler";
 import { type DeviceDb, deviceDb, type ItemRow, recallSkill, type SourceRow } from "./db";
-import { learns, quoteContent, skillOf } from "./kinds";
+import { quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
 
 // What the Today and Sources screens show, read from the local database (SCH-8, SRC-9, DEV-9).
@@ -37,8 +37,8 @@ export function deviceTimeZone(): string {
 /**
  * The items to memorize whose skill has no card yet, with their place in the
  * order new items are introduced (SCH-6). Items of a source no longer on the
- * device, items this app doesn't learn (KIND-5) and quotes, which come
- * through the daily draw (SCH-7), are left out.
+ * device, items this app doesn't learn (KIND-5), reference items (KIND-8) and
+ * quotes, which come through the daily draw (SCH-7), are left out.
  */
 export function newItemsOf(
   sources: readonly SourceRow[],
@@ -52,7 +52,7 @@ export function newItemsOf(
     const sourceOrder = order.get(item.feedId);
     return sourceOrder === undefined ||
       rated.has(skillId) ||
-      !learns(item) ||
+      !schedules(item) ||
       item.policy !== "memorize"
       ? []
       : [{ skillId, sourceOrder, position: item.position }];
@@ -63,8 +63,29 @@ export function newItemsOf(
 export function quotesOf(sources: readonly SourceRow[], items: readonly ItemRow[]): string[] {
   const present = new Set(sources.map((source) => source.feedId));
   return items.flatMap((item) =>
-    present.has(item.feedId) && learns(item) && quoteContent(item) ? [skillOf(item)] : [],
+    present.has(item.feedId) && schedules(item) && quoteContent(item) ? [skillOf(item)] : [],
   );
+}
+
+/**
+ * The cards Today counts: those of items to memorize on the device. A card
+ * whose item became a reference item, or left the device with a new version
+ * of its source, is kept but not counted (KIND-8), as a session doesn't show it.
+ */
+export function scheduledCards(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  cards: readonly Card[],
+): Card[] {
+  const present = new Set(sources.map((source) => source.feedId));
+  const memorized = new Set(
+    items.flatMap((item) =>
+      present.has(item.feedId) && schedules(item) && item.policy === "memorize"
+        ? [recallSkill(item.feedId, item.itemId)]
+        : [],
+    ),
+  );
+  return cards.filter((card) => memorized.has(card.cardId));
 }
 
 /**
@@ -95,7 +116,7 @@ export async function readStart(
     perDay: settings["quotes-per-day"],
   }).left.length;
   const counts = today({
-    cards,
+    cards: scheduledCards(sources, items, cards),
     newItems: newItemsOf(sources, items, cards),
     events,
     now,
