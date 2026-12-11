@@ -17,6 +17,7 @@ import {
   showNext,
 } from "@/lib/session";
 import { deviceTimeZone, readStart } from "@/lib/start";
+import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
 import { Session, type SessionShown } from "@/screens/session";
 import { SessionFailed } from "@/screens/session-failed";
@@ -95,6 +96,13 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     };
   }, [account]);
 
+  // Events from other devices wait until the session is done (SYNC-7); its
+  // end syncs (SYNC-8).
+  const running = state.kind === "loading" || state.kind === "showing";
+  useEffect(() => {
+    if (running) return holdFetches();
+  }, [running]);
+
   if (state.kind === "loading") return null;
   if (state.kind === "failed") return <SessionFailed onBack={onLeave} />;
   if (state.kind === "done") {
@@ -121,6 +129,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       setState({ ...showing, busy: false });
       return;
     }
+    syncAfterAnswer();
     setState(await advance(learning, showing.step + 1, account).catch(() => FAILED));
   }
 

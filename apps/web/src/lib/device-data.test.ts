@@ -120,7 +120,7 @@ describe("DEV-2, DEV-3: a rating is stored in one transaction, and only added", 
   it("stores the review event and the card's new state together", async () => {
     const { event, card } = rating("f1/a/recall", new Date("2026-12-06T10:00:00Z"));
     await recordReview(event, card);
-    expect(await deviceDb().reviews.get(event.id)).toEqual(event);
+    expect(await deviceDb().reviews.get(event.id)).toEqual({ ...event, unsaved: 1 });
     expect(await deviceDb().cards.get("f1/a/recall")).toEqual(card);
   });
 

@@ -186,7 +186,8 @@ export async function giveFeedback(
     ...times,
     utcOffset: utcOffset(times.givenAt),
   });
-  // Events are only ever added (DEV-3): an ID already stored fails.
-  await db.resurfaceEvents.add(event);
+  // Events are only ever added (DEV-3): an ID already stored fails. Not
+  // saved to the account until the backend confirms it (SYNC-1).
+  await db.resurfaceEvents.add({ ...event, unsaved: 1 });
   return { ...learning, session: recordQuote(learning.session, shown.pick) };
 }

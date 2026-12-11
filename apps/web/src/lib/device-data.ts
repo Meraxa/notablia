@@ -101,17 +101,21 @@ export async function recordReview(
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
   await db.transaction("rw", db.reviews, db.cards, async () => {
-    await db.reviews.add(event);
+    // Not saved to the account until the backend confirms it (SYNC-1).
+    await db.reviews.add({ ...event, unsaved: 1 });
     await db.cards.put(card);
   });
 }
 
 /**
- * Reviews and feedback on quotes on this device that haven't reached the
- * account in the cloud (ACC-11). Until events sync (M5), that is all of them (DEV-4).
+ * Reviews and feedback on quotes on this device that the backend hasn't
+ * confirmed yet (DEV-4), for the sign-out warning (ACC-11) and the Account
+ * screen (SYNC-11).
  */
-export async function unsavedReviewCount(): Promise<number> {
-  const db = deviceDb();
-  const [reviews, feedback] = await Promise.all([db.reviews.count(), db.resurfaceEvents.count()]);
+export async function unsavedReviewCount(db: DeviceDb = deviceDb()): Promise<number> {
+  const [reviews, feedback] = await Promise.all([
+    db.reviews.where("unsaved").equals(1).count(),
+    db.resurfaceEvents.where("unsaved").equals(1).count(),
+  ]);
   return reviews + feedback;
 }

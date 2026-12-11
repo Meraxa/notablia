@@ -56,6 +56,21 @@ export interface SettingRow {
   unsent: boolean;
 }
 
+/** A rating as the device keeps it: `unsaved` while the backend hasn't confirmed it (SYNC-1). */
+export type ReviewRow = ReviewEvent & { unsaved?: 1 };
+
+/** A feedback on a quote as the device keeps it, marked like a rating (SYNC-1). */
+export type FeedbackRow = ResurfaceEvent & { unsaved?: 1 };
+
+/** Where sync stands on this device (SYNC-5, SYNC-9). */
+export interface SyncRow {
+  key: "events";
+  /** The highest event number fetched from the account. */
+  fetched: number;
+  /** Whether the device has loaded the account's data. */
+  loaded: boolean;
+}
+
 /** An item opened in Search (SEARCH-12). */
 export interface HistoryRow {
   feedId: string;
@@ -67,12 +82,13 @@ export type DeviceDb = Dexie & {
   sources: EntityTable<SourceRow, "feedId">;
   // Keyed by [feedId, itemId].
   items: Table<ItemRow, [string, string]>;
-  reviews: EntityTable<ReviewEvent, "id">;
-  resurfaceEvents: EntityTable<ResurfaceEvent, "id">;
+  reviews: EntityTable<ReviewRow, "id">;
+  resurfaceEvents: EntityTable<FeedbackRow, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
   searchHistory: Table<HistoryRow, [string, string]>;
+  sync: EntityTable<SyncRow, "key">;
 };
 
 function open(): DeviceDb {
@@ -113,6 +129,25 @@ function open(): DeviceDb {
   db.version(4).stores({ resurfaceEvents: "id, skillId, givenAt" });
   // Version 5: the items last opened in Search (SEARCH-12).
   db.version(5).stores({ searchHistory: "[feedId+itemId], openedAt" });
+  // Version 6: events the backend hasn't confirmed are marked `unsaved`
+  // (SYNC-1); the events from before had never reached it. The `sync` table
+  // keeps where fetching stands (SYNC-5, SYNC-9).
+  db.version(6)
+    .stores({
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      sync: "key",
+    })
+    .upgrade(async (tx) => {
+      for (const table of ["reviews", "resurfaceEvents"]) {
+        await tx
+          .table(table)
+          .toCollection()
+          .modify((event: { unsaved?: 1 }) => {
+            event.unsaved = 1;
+          });
+      }
+    });
   return db;
 }
 

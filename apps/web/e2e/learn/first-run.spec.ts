@@ -7,7 +7,7 @@ import { NEW_ITEMS_PER_DAY, QUOTES_PER_DAY } from "@notablia/scheduler";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
-import { signIn } from "../client";
+import { accountEventCount, signIn } from "../client";
 import {
   deleteFeeds,
   previewSampleFrom,
@@ -97,11 +97,14 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
   await page.getByRole("button", { name: messages.done.backToToday }).click();
   await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
 
-  // ACC-11: the ratings and the feedback aren't saved to the account yet, so signing out warns.
+  // SYNC-1, SYNC-8: the ratings and the feedback reach the account, once
+  // each, so signing out asks nothing (ACC-11).
+  const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES_PER_DAY;
+  await expect.poll(() => accountEventCount(page), { timeout: 15_000 }).toBe(answers);
   await page.getByRole("button", { name: messages.nav.account }).click();
   await page.getByRole("button", { name: messages.signedIn.signOut }).click();
-  await expect(page.getByRole("alertdialog")).toContainText(
-    messages.signOutWarning.body(2 * NEW_ITEMS_PER_DAY + QUOTES_PER_DAY),
-  );
-  await page.getByRole("button", { name: messages.dialog.cancel }).click();
+  await expect(
+    page.getByRole("button", { name: messages.signIn.continueWithGoogle }),
+  ).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });

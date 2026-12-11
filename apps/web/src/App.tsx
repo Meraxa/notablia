@@ -13,6 +13,7 @@ import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
 import { syncSettingsNow } from "@/lib/settings";
+import { EVERY_MS, syncEventsNow } from "@/lib/sync";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -48,6 +49,8 @@ export default function App({ initialFailure = null }: AppProps) {
     void syncSettingsNow().catch(() => {
       // The next start or the next "online" event tries again.
     });
+    // Learning events go up and come down: at start and back online (SYNC-8).
+    void syncEventsNow();
   }, []);
 
   // Asks the backend about a session the app already started from (DEV-10):
@@ -89,6 +92,21 @@ export default function App({ initialFailure = null }: AppProps) {
     window.addEventListener("online", recheck);
     return () => window.removeEventListener("online", recheck);
   }, [signedIn, verify]);
+
+  // While signed in, events also sync when the app becomes visible again and
+  // every few minutes (SYNC-8).
+  useEffect(() => {
+    if (!signedIn) return;
+    const visible = () => {
+      if (document.visibilityState === "visible") void syncEventsNow();
+    };
+    document.addEventListener("visibilitychange", visible);
+    const every = setInterval(() => void syncEventsNow(), EVERY_MS);
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+      clearInterval(every);
+    };
+  }, [signedIn]);
 
   // Back online, the offline page checks again by itself (APP-6).
   const offline = state.kind === "offline";

@@ -1,0 +1,361 @@
+import {
+  createScheduler,
+  type ResurfaceEvent,
+  type ReviewEvent,
+  rateAndRecord,
+  replay,
+  uuidv7,
+} from "@notablia/scheduler";
+import { Dexie } from "dexie";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeDeviceDb, DATABASE_NAME, deviceDb } from "./db";
+import { clearAccountData, recordReview, unsavedReviewCount } from "./device-data";
+import {
+  type AccountEvent,
+  AFTER_ANSWER_MS,
+  type EventsApi,
+  eventsApi,
+  FETCH_PAGE,
+  fetchEvents,
+  holdFetches,
+  isLoaded,
+  markLoaded,
+  syncActivity,
+  syncAfterAnswer,
+  syncEvents,
+  syncEventsNow,
+  UPLOAD_BATCH,
+  uploadEvents,
+} from "./sync";
+
+const scheduler = await createScheduler();
+const SKILL = "f/a/recall";
+const QUOTE = "f/q/resurface";
+
+/** The backend's rules for events (SYNC-2, SYNC-3, SYNC-5), in memory. */
+class Account implements EventsApi {
+  events: AccountEvent[] = [];
+  saves: string[][] = [];
+  fetches: number[] = [];
+
+  async save(events: readonly Omit<AccountEvent, "number">[]) {
+    this.saves.push(events.map((event) => event.id));
+    const fresh = events.filter((event) => !this.events.some((e) => e.id === event.id));
+    for (const event of fresh) this.events.push({ ...event, number: this.events.length + 1 });
+  }
+
+  async fetch(after: number, limit: number) {
+    this.fetches.push(after);
+    return this.events.filter((event) => event.number > after).slice(0, limit);
+  }
+
+  /** An event from another device. */
+  add(event: Omit<AccountEvent, "number">) {
+    this.events.push({ ...event, number: this.events.length + 1 });
+  }
+}
+
+/** A rating made on this device at `at`, kept as the app keeps it. */
+async function rateHere(at: Date, rating: 1 | 2 | 3 | 4 = 3, skillId = SKILL) {
+  const db = deviceDb();
+  const { card, event } = rateAndRecord(scheduler, {
+    skillId,
+    revision: "sha256:a",
+    card: await db.cards.get(skillId),
+    rating,
+    shownAt: at,
+    ratedAt: at,
+    utcOffset: 60,
+  });
+  await recordReview(event, card);
+  return event;
+}
+
+/** A rating made on another device, as the account returns it. */
+function ratedElsewhere(at: Date, rating = 3, skillId = SKILL): Omit<AccountEvent, "number"> {
+  return {
+    id: uuidv7(at),
+    kind: "review",
+    skill_id: skillId,
+    revision: "sha256:a",
+    rating,
+    feedback: null,
+    shown_at: at.toISOString(),
+    answered_at: at.toISOString(),
+    utc_offset: -300,
+  };
+}
+
+const at = (minutes: number) => new Date(Date.UTC(2026, 11, 10, 8, minutes));
+
+beforeEach(() => clearAccountData());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("SYNC-1: uploading", () => {
+  it("uploads the events the backend hasn't confirmed, oldest first, and marks them as saved", async () => {
+    const account = new Account();
+    const second = await rateHere(at(2), 3, "f/b/recall");
+    const first = await rateHere(at(1));
+    const quote: ResurfaceEvent = {
+      id: uuidv7(at(3)),
+      skillId: QUOTE,
+      revision: "sha256:q",
+      feedback: "more",
+      shownAt: at(3),
+      givenAt: at(3),
+      utcOffset: 60,
+    };
+    await deviceDb().resurfaceEvents.add({ ...quote, unsaved: 1 });
+    expect(await unsavedReviewCount()).toBe(3);
+
+    await uploadEvents(account);
+    expect(account.saves).toEqual([[first.id, second.id, quote.id]]);
+    expect(account.events.map((e) => [e.kind, e.rating, e.feedback])).toEqual([
+      ["review", 3, null],
+      ["review", 3, null],
+      ["resurface", null, "more"],
+    ]);
+    expect(await unsavedReviewCount()).toBe(0);
+
+    await uploadEvents(account);
+    expect(account.saves).toHaveLength(1);
+  });
+
+  it(`sends at most ${UPLOAD_BATCH} events in one request`, async () => {
+    const account = new Account();
+    const events: ReviewEvent[] = Array.from({ length: UPLOAD_BATCH + 20 }, (_, i) => ({
+      id: uuidv7(new Date(at(0).getTime() + i)),
+      skillId: `f/${i}/recall`,
+      revision: "sha256:a",
+      rating: 3,
+      shownAt: at(0),
+      ratedAt: at(0),
+      utcOffset: 0,
+    }));
+    await deviceDb().reviews.bulkAdd(events.map((event) => ({ ...event, unsaved: 1 as const })));
+    await uploadEvents(account);
+    expect(account.saves.map((ids) => ids.length)).toEqual([UPLOAD_BATCH, 20]);
+    expect(await unsavedReviewCount()).toBe(0);
+  });
+
+  it("keeps an event made while a batch is on its way for the next batch", async () => {
+    const account = new Account();
+    await rateHere(at(1));
+    let later: ReviewEvent | undefined;
+    const save = account.save.bind(account);
+    account.save = async (events) => {
+      later ??= await rateHere(at(2));
+      await save(events);
+    };
+    await uploadEvents(account);
+    expect(account.saves[1]).toEqual([later?.id]);
+    expect(await unsavedReviewCount()).toBe(0);
+  });
+
+  it("keeps the events marked when the backend can't be reached, and says so (SYNC-11)", async () => {
+    const account = new Account();
+    account.save = () => Promise.reject(new Error("offline"));
+    await rateHere(at(1));
+    await expect(syncEvents(account)).rejects.toThrow("offline");
+    expect(await unsavedReviewCount()).toBe(1);
+    expect(syncActivity()).toEqual({ running: false, failed: true });
+    await syncEvents(new Account());
+    expect(syncActivity()).toEqual({ running: false, failed: false });
+  });
+});
+
+describe("SYNC-5, SYNC-6: fetching and merging", () => {
+  it(`fetches after the highest number seen, in pages of ${FETCH_PAGE}`, async () => {
+    const account = new Account();
+    for (let i = 0; i < 2 * FETCH_PAGE + 5; i++) {
+      account.add(ratedElsewhere(new Date(at(0).getTime() + i), 3, `f/${i % 50}/recall`));
+    }
+    await fetchEvents(account);
+    expect(account.fetches).toEqual([0, FETCH_PAGE, 2 * FETCH_PAGE]);
+    expect(await deviceDb().reviews.count()).toBe(2 * FETCH_PAGE + 5);
+
+    account.add(ratedElsewhere(at(30)));
+    await fetchEvents(account);
+    expect(account.fetches.at(-1)).toBe(2 * FETCH_PAGE + 5);
+    expect(await deviceDb().reviews.count()).toBe(2 * FETCH_PAGE + 6);
+  });
+
+  it("rebuilds a card from the reviews of both devices, in the order they happened", async () => {
+    const account = new Account();
+    const mine = [await rateHere(at(10), 3)];
+    await uploadEvents(account);
+    // The other device rated the same card earlier and later, offline.
+    account.add(ratedElsewhere(at(5), 1));
+    account.add(ratedElsewhere(at(20), 4));
+    await fetchEvents(account);
+
+    const reviews = await deviceDb().reviews.toArray();
+    expect(reviews).toHaveLength(3);
+    expect(reviews.map((r) => r.ratedAt.getTime()).sort()).toEqual(
+      [at(5), at(10), at(20)].map((d) => d.getTime()),
+    );
+    // Fetched events are saved already; this device's own wasn't added twice.
+    expect(await unsavedReviewCount()).toBe(0);
+    expect(mine[0] && (await deviceDb().reviews.get(mine[0].id))).toBeDefined();
+    expect(await deviceDb().cards.get(SKILL)).toEqual(replay(scheduler, SKILL, reviews));
+  });
+
+  it("adds feedback on quotes from other devices, and leaves kinds it doesn't know out", async () => {
+    const account = new Account();
+    account.add({
+      ...ratedElsewhere(at(1)),
+      kind: "resurface",
+      skill_id: QUOTE,
+      rating: null,
+      feedback: "less",
+    });
+    account.add({ ...ratedElsewhere(at(2)), kind: "highlight" });
+    await fetchEvents(account);
+    expect(await deviceDb().resurfaceEvents.toArray()).toEqual([
+      expect.objectContaining({
+        skillId: QUOTE,
+        feedback: "less",
+        givenAt: at(1),
+        utcOffset: -300,
+      }),
+    ]);
+    expect(await deviceDb().reviews.count()).toBe(0);
+    expect(account.fetches).toEqual([0]);
+    await fetchEvents(account);
+    expect(account.fetches).toEqual([0, 2]);
+  });
+
+  it("gives both devices the same card, whatever order the events reached each one", async () => {
+    const account = new Account();
+    const events = [at(1), at(2), at(3), at(4)].map((time, i) => ratedElsewhere(time, (i % 4) + 1));
+    for (const event of [events[2], events[0], events[3], events[1]]) {
+      if (event) account.add(event);
+    }
+    await fetchEvents(account);
+    const card = await deviceDb().cards.get(SKILL);
+
+    await clearAccountData();
+    const inOrder = new Account();
+    for (const event of events) inOrder.add(event);
+    await fetchEvents(inOrder);
+    expect(await deviceDb().cards.get(SKILL)).toEqual(card);
+  });
+});
+
+describe("SYNC-7: sessions", () => {
+  it("uploads but doesn't fetch while a session runs, and syncs when it ends", async () => {
+    const account = new Account();
+    account.add(ratedElsewhere(at(1)));
+    await rateHere(at(2), 3, "f/b/recall");
+    const save = vi.spyOn(eventsApi, "save").mockImplementation((e) => account.save(e));
+    const fetch = vi.spyOn(eventsApi, "fetch").mockImplementation((a, l) => account.fetch(a, l));
+
+    const end = holdFetches();
+    await syncEvents();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await deviceDb().reviews.count()).toBe(1);
+
+    end();
+    end();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await vi.waitFor(async () => expect(await deviceDb().reviews.count()).toBe(2));
+  });
+
+  it("holds fetches until the last of two overlapping sessions ends", async () => {
+    const fetch = vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
+    vi.spyOn(eventsApi, "save").mockResolvedValue();
+    const first = holdFetches();
+    const second = holdFetches();
+    first();
+    await syncEvents();
+    expect(fetch).not.toHaveBeenCalled();
+    second();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  });
+});
+
+describe("SYNC-8: when", () => {
+  it("syncs once, a few seconds after a run of answers", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
+    vi.spyOn(eventsApi, "save").mockResolvedValue();
+    syncAfterAnswer();
+    await vi.advanceTimersByTimeAsync(AFTER_ANSWER_MS - 100);
+    syncAfterAnswer();
+    await vi.advanceTimersByTimeAsync(AFTER_ANSWER_MS - 100);
+    expect(fetch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries nothing offline", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const save = vi.spyOn(eventsApi, "save");
+    const fetch = vi.spyOn(eventsApi, "fetch");
+    await rateHere(at(1));
+    await syncEventsNow();
+    expect(save).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("runs one sync at a time; one asked for meanwhile follows it", async () => {
+    let release: () => void = () => {};
+    let running = 0;
+    let most = 0;
+    vi.spyOn(eventsApi, "save").mockResolvedValue();
+    const fetch = vi.spyOn(eventsApi, "fetch").mockImplementation(async () => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      running--;
+      return [];
+    });
+    const first = syncEventsNow();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const second = syncEventsNow();
+    const third = syncEventsNow();
+    release();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    release();
+    await Promise.all([first, second, third]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(most).toBe(1);
+  });
+});
+
+describe("SYNC-9: loaded", () => {
+  it("is false on a new device, and kept once marked", async () => {
+    expect(await isLoaded()).toBe(false);
+    await markLoaded();
+    expect(await isLoaded()).toBe(true);
+    await fetchEvents(new Account());
+    expect(await isLoaded()).toBe(true);
+  });
+});
+
+describe("DEV-4: upgrading a database from version 5", () => {
+  it("marks the events from before as not saved", async () => {
+    closeDeviceDb();
+    const v5 = new Dexie(DATABASE_NAME);
+    v5.version(5).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt",
+      cards: "cardId",
+      settings: "name",
+      resurfaceEvents: "id, skillId, givenAt",
+      searchHistory: "[feedId+itemId], openedAt",
+    });
+    await v5.table("reviews").put({ id: "r1", skillId: SKILL, ratedAt: at(1) });
+    await v5.table("resurfaceEvents").put({ id: "q1", skillId: QUOTE, givenAt: at(2) });
+    v5.close();
+    expect(await unsavedReviewCount()).toBe(2);
+    expect(await isLoaded()).toBe(false);
+  });
+});
