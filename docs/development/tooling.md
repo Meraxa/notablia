@@ -62,13 +62,16 @@ Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm instal
 GitHub Actions runs on every pull request and on pushes to `main`:
 
 - `check`: Biome, markdownlint, type-check, unit tests, the build, typos and the OKF validator. On pull requests it uploads the built docs site as the `docs-site` artifact.
-- `stories`: builds the Ladle catalogue and runs the Playwright story checks in the Playwright container. On failure it uploads the report as the `stories-report` artifact.
+- `stories`: builds the Ladle catalogue and runs the Playwright story checks in the Playwright container, in three shards. On failure each shard uploads its report as a `stories-report-<shard>` artifact.
 - `e2e`: starts the local stack in a step of its own, then runs the end-to-end tests against it. The tests don't start the stack themselves there: the dev server that `local run` starts outlives it, and the step would never end. CI doesn't sign in with Google, so a placeholder stands in for the client secret. On failure the job prints the stack's output and uploads the report as the `e2e-report` artifact.
 - `semantic-title`: the pull request title.
 - `Preview cleanup`: removes the preview URLs and databases of deleted branches and closed pull requests, after each branch deletion and every night (see [Environments](./environments.md)).
 - `Docs`: deploys the docs site to GitHub Pages on every push to `main` (see [Docs site](../architecture/docs-site.md)).
+- `Deploy the source function`: deploys `NotabliaSources` when a push to `main` changes it (see [Environments](./environments.md#the-cdk-stack)).
 
-Dependabot proposes weekly updates for npm packages and GitHub Actions.
+Every action is pinned to a full commit SHA, with its version in a comment, such as `actions/checkout@3d3c42e… # v7.0.1`.
+A tag can be moved to other code, and the workflows that deploy and clean up previews hold AWS roles through OpenID Connect; a SHA always names the code that was reviewed.
+Dependabot proposes weekly updates for npm packages and GitHub Actions, and updates the SHA and its comment together.
 
 ## Agents
 
