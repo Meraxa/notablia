@@ -1,11 +1,12 @@
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
 import { Screen } from "@/components/screen";
-import { type ResultContent, SearchResult } from "@/components/search-result";
+import { SearchResult } from "@/components/search-result";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { ShownContent } from "@/kinds";
 import type { PolicyFilter } from "@/lib/search";
 import { messages } from "@/messages/en";
 
@@ -15,7 +16,7 @@ export type ResultView = {
   headline: string;
   source: string;
   policy: "memorize" | "resurface" | "reference";
-  content: ResultContent;
+  content: ShownContent;
   status: string;
   url: string | null;
 };

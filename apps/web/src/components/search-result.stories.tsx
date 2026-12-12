@@ -1,15 +1,16 @@
 import { useState } from "react";
+import type { ShownContent } from "@/kinds";
 import { Card } from "./card";
-import { type ResultContent, SearchResult } from "./search-result";
+import { SearchResult } from "./search-result";
 
 export default { title: "Components / Search result" };
 
-const cheatSheet: ResultContent = {
+const cheatSheet: ShownContent = {
   kind: "concept",
   body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |",
 };
 
-const quote: ResultContent = {
+const quote: ShownContent = {
   kind: "quote",
   text: "Everywhere means nowhere. When a person spends all his time in foreign travel, he ends by having many acquaintances, but no friends.",
   work: { type: "book", title: "Moral Letters to Lucilius", author: "Seneca" },

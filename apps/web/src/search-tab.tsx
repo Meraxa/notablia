@@ -1,9 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
-import type { ResultContent } from "@/components/search-result";
+import { headline, type ShownContent, shownContent } from "@/kinds";
 import { deviceDb, type HistoryRow } from "@/lib/db";
-import { conceptContent, quoteContent } from "@/lib/kinds";
-import { markdownText } from "@/lib/markdown";
 import {
   browse,
   type ItemStatus,
@@ -53,13 +51,10 @@ function statusText(status: ItemStatus): string {
 }
 
 /** A result's headline and content, from its kind. */
-function shown(entry: SearchEntry): { headline: string; content: ResultContent } | null {
-  const concept = conceptContent(entry.item);
-  if (concept) return { headline: concept.term, content: { kind: "concept", body: concept.body } };
-  const quote = quoteContent(entry.item);
-  return quote
-    ? { headline: markdownText(quote.text), content: { kind: "quote", ...quote } }
-    : null;
+function shown(entry: SearchEntry): { headline: string; content: ShownContent } | null {
+  const line = headline(entry.item);
+  const content = shownContent(entry.item);
+  return line !== null && content !== null ? { headline: line, content } : null;
 }
 
 type SearchTabProps = {

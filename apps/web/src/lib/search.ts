@@ -6,6 +6,7 @@ import {
   nextReview,
   type ResurfaceEvent,
 } from "@notablia/scheduler";
+import { learns, searchable, skillOf } from "@/kinds";
 import {
   type DeviceDb,
   deviceDb,
@@ -14,8 +15,6 @@ import {
   recallSkill,
   type SourceRow,
 } from "./db";
-import { conceptContent, learns, quoteContent, skillOf } from "./kinds";
-import { markdownText } from "./markdown";
 
 // Search over the items on the device (docs/architecture/search.md).
 
@@ -52,24 +51,6 @@ export function wordsOf(text: string): string[] {
   return fold(text)
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 0);
-}
-
-/** The name and the searchable text of an item, from its kind; null for content the app can't read. */
-function searchable(item: ItemRow): { name: string; text: string[] } | null {
-  const concept = conceptContent(item);
-  if (concept) return { name: concept.term, text: [concept.term, markdownText(concept.body)] };
-  const quote = quoteContent(item);
-  if (!quote) return null;
-  const { title, author } = quote.work;
-  return {
-    name: title,
-    text: [
-      markdownText(quote.text),
-      title,
-      author ?? "",
-      quote.note ? markdownText(quote.note) : "",
-    ],
-  };
 }
 
 export function entryKey(feedId: string, itemId: string): string {
