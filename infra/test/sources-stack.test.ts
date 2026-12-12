@@ -13,6 +13,7 @@ beforeAll(() => {
     environments: ["production", "preview"],
     backends: ["https://prod.backend.example", "https://*.preview.example"],
     origins: ["https://notablia.dev"],
+    maxInstances: 5,
   });
   template = Template.fromStack(stack);
 }, 60_000);
@@ -23,6 +24,8 @@ describe("NotabliaSources", () => {
       Runtime: "nodejs24.x",
       Architectures: ["arm64"],
       Timeout: 30,
+      // At most five at once, whatever reaches the public URL.
+      ReservedConcurrentExecutions: 5,
       Environment: {
         Variables: {
           SOURCES_BACKENDS: "https://prod.backend.example,https://*.preview.example",
