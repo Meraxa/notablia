@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Updates – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="today.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1>Updates</h1>
+      </header>
+      <main>
+        <p class="note" role="status" id="notice" hidden></p>
+        <button class="primary wide" type="button" id="update-all" hidden>Update all</button>
+        <div id="list"></div>
+        <section class="card stack" id="done" aria-labelledby="done-text" hidden>
+          <p id="done-text">Everything is up to date.</p>
+          <a class="button wide" href="today.html">Back to Today</a>
+        </section>
+        <!-- UPD-14 -->
+        <p class="small muted" id="offline-note" hidden>You're offline. Updating needs a connection.</p>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="today"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const $ = (element) => document.getElementById(element);
+    const announce = (text) => {
+      $("notice").textContent = text;
+      $("notice").hidden = false;
+    };
+    function accept(ids) {
+      proto.set({ updated: [...proto.get().updated, ...ids] });
+      announce(ids.length === 1 ? `${SOURCES[ids[0]].title} is up to date.` : "Your sources are up to date.");
+      render();
+    }
+    // UPD-21: each source with its counts, Show changes and Update.
+    function render() {
+      const waiting = proto.withUpdate();
+      const offline = proto.get().offline;
+      $("update-all").hidden = waiting.length < 2;
+      $("update-all").disabled = offline;
+      $("done").hidden = waiting.length > 0;
+      $("offline-note").hidden = !offline || waiting.length === 0;
+      $("list").innerHTML = waiting
+        .map((id) => {
+          const { title, update } = SOURCES[id];
+          const big = update.big === 0 ? "" : `<p class="small muted">${update.big === 1 ? "1 big change starts over." : `${update.big} big changes start over.`}</p>`;
+          return `<section class="card stack" aria-labelledby="title-${id}">
+            <h2 id="title-${id}" class="source-title">${title}</h2>
+            <p>${update.text}</p>
+            ${big}
+            <div class="actions">
+              <a class="button" href="changes.html?id=${id}">Show changes</a>
+              <button class="primary" type="button" data-update="${id}"${offline ? " disabled" : ""}>Update</button>
+            </div>
+          </section>`;
+        })
+        .join("");
+      for (const button of document.querySelectorAll("[data-update]")) {
+        button.addEventListener("click", () => accept([button.dataset.update]));
+      }
+    }
+    $("update-all").addEventListener("click", () => accept(proto.withUpdate()));
+    document.addEventListener("proto-change", render);
+    const notice = proto.takeNotice();
+    if (notice) announce(notice);
+    render();
+  </script>
+</body>
+</html>

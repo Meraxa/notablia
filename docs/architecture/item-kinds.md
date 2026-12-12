@@ -69,6 +69,7 @@ It defines:
 - **its revision:** which fields make up the revision and how each is normalized ([Revisions](./feed-format.md#revisions))
 - **its media fields:** which fields hold media, and whether each is an image or a sound ([Media](./media.md))
 - **its skills:** the names of the skills an item of the kind is learned through
+- **its tested fields:** the fields a learner recalls or reads, which decide whether a change is a big change ([Content updates](./content-updates.md))
 - **its TypeScript types**, for everything that reads the kind
 
 The app adds what only the app needs, in one folder per kind under `apps/web/src/kinds/`: the exercises of each skill, how the kind is shown on a card and as a search result, its name and searchable text ([Search](./search.md#what-is-searched)), and their stories in the catalogue ([Design system](./design-system.md)).
@@ -85,6 +86,7 @@ The app adds what only the app needs, in one folder per kind under `apps/web/src
 | KIND-6 | A new kind, a new policy, or a new optional field of a kind is an addition to format 1. Removing a field, making an optional field required, or changing what a field means needs a new format (FEED-4). |
 | KIND-7 | A skill's ID is `<feed ID>/<item ID>/<skill>`, with the skill's name from the kind. A skill name never changes once a kind is released, since progress belongs to it ([Scheduling](./scheduling.md#skills-and-cards)). |
 | KIND-8 | An item is scheduled by the policy of the version the user accepted. When a new version changes an item's policy, its skills' cards and events stay: an item that becomes `reference` leaves sessions and the Today screen's counts, and one that becomes `memorize` again goes on from its card as it was. |
+| KIND-9 | The fields a content update compares are the kind's content fields, in the order the kind defines them. The kind names its tested fields among them: for a concept, `term` and `body`. A kind with a skill has at least one tested field. |
 
 **Why KIND-2:** with one definition, the backend, the app, the source tooling and agents can't disagree about what a kind holds.
 The descriptions in the published schema are what an agent reads before it writes items ([Vision](../vision.md#authoring-you-type-agents-wire)), so they are kept with the fields they describe.

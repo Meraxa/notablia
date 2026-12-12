@@ -25,6 +25,8 @@ A quote has one skill, `resurface`: reading it again. It has no card; [Resurfaci
 Each memorize skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step). Its card ID is the skill ID.
 A skill without a card is **new**.
 
+The rules on this page cover the items of the sources the user has and hasn't paused: a paused source's items are left out of sessions, counts, new items and the draw of quotes (SRC-21), and so are items a source no longer holds (UPD-16).
+
 ## FSRS settings
 
 | Setting | Value | Why |
@@ -91,7 +93,7 @@ A timer would cut cards off in the middle, or make the user hurry.
 | ID | Rule |
 | --- | --- |
 | SCH-15 | Each rating is a review event: its own ID (UUIDv7), the skill, the item's revision, the rating, when the card was shown and when it was rated, and the device's offset from UTC (DEV-13). |
-| SCH-16 | A card's state can be rebuilt by replaying its skill's review events in order, with the same settings. The stored card state is a cache of that replay. |
+| SCH-16 | A card's state can be rebuilt by replaying its skill's review events in order, with the same settings. The replay starts after the skill's last reset event (UPD-11); a skill without review events after it is new. The stored card state is a cache of that replay. |
 
 Feedback on a quote is a resurface event (RES-6), which follows the same rules.
 
@@ -125,7 +127,7 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 
 ## How the rules are checked
 
-- Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
+- Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state, also after a reset event (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
 - Unit tests of the app check the Today screen's counts (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
 - End-to-end tests run a whole first session with the sample feed, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**.
 

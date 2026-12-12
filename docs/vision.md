@@ -8,7 +8,7 @@ tags: [vision, product, roadmap]
 
 # notablia vision
 
-Status: draft · Last updated: 2026-12-10
+Status: draft · Last updated: 2026-12-12
 
 This document describes why notablia exists, what it does, and how it fits together with the content that feeds it.
 It is written in the present tense and describes the desired state, not the current one.
@@ -196,22 +196,22 @@ flowchart LR
 flowchart TD
     newfeed["New feed version"] --> compare["Compare by item ID and revision"]
     accepted["Your accepted copy"] --> compare
-    compare --> popup["Update popup: update now or later"]
-    popup --> added["New: fresh progress"]
-    popup --> changed["Changed: progress kept, big changes can be reset"]
-    popup --> removed["Removed: progress parked"]
-    popup --> same["Unchanged: nothing happens"]
+    compare --> review["Today: update now or later"]
+    review --> added["New: fresh progress"]
+    review --> changed["Changed: progress kept, big changes can start over"]
+    review --> removed["Removed: progress parked"]
+    review --> same["Unchanged: nothing happens"]
 ```
 
 - **Revisions:** the source's build computes a hash of each item's learning-relevant content. Whitespace and other formatting are normalized first, so reformatting doesn't create a new revision.
-- **Detecting updates:** a scheduled function in the backend finds new feed versions by checking each feed's ETag, or finds them immediately when the source's CI notifies it. An upload through the CLI, or a change through the MCP server, counts as a new version right away.
-- **Where the comparison runs:** in the backend, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
-- **The update popup:**
-  - It appears when the app opens or returns to the Today screen, never during a session.
-  - It lists each source with counts of new, changed and removed items.
-  - It flags big changes, where the part being tested changed a lot, and offers to reset their progress.
-  - It offers "Update now", "Later" and "Show changes".
-  - Each source can instead be set to update automatically.
+- **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload through the CLI, or a change through the MCP server, counts as a new version right away.
+- **Where the comparison runs:** in shared code that the backend, the app and a source's build all use, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
+- **Showing updates:**
+  - A line on the Today screen names the sources with updates, with **Review** and **Later**. It never interrupts a session or stands in front of **Learn**.
+  - The Updates screen lists each source with counts of new, changed and removed items, and shows each change with its text before and now.
+  - It flags big changes, where the part being tested was mostly rewritten, and starts them over unless the user keeps their progress.
+  - Each source can instead be set to update automatically, keeping all progress.
+- **Pausing and removing:** a source can be paused for a week, a month or until the user resumes it. Removing a source keeps its progress, so adding it again brings it back.
 - **Outcomes:**
   - New items start with fresh progress and arrive at the daily limit for new items.
   - Changed items keep their progress.

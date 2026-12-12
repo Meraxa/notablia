@@ -19,12 +19,13 @@ Dexie's schema versions upgrade it when the app changes.
 
 | Table | Holds | Key |
 | --- | --- | --- |
-| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage and item count, and when it was added | feed ID |
+| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), and the version put off with **Later** (UPD-20) | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
 | `media` | The media files of the accepted versions, as blobs with their type (MEDIA-10) | SHA-256 |
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `settings` | Each setting the user changed, with when, and whether the change still has to be sent (SET-2, SET-4) | name |
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |
+| `resetEvents` | Every reset of a skill (UPD-11), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 | `sync` | One row: the highest event number fetched (SYNC-5), and whether the device has loaded the account's data (SYNC-9) | – |
@@ -39,14 +40,14 @@ Dexie's schema versions upgrade it when the app changes.
 | --- | --- |
 | DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, Search and Settings read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. |
-| DEV-3 | The `reviews` and `resurfaceEvents` tables only grow. No rating or feedback is changed or deleted, except by signing out (ACC-10). Only its mark as not yet saved changes (SYNC-1). |
-| DEV-4 | A review or a feedback on a quote counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
+| DEV-3 | The `reviews`, `resurfaceEvents` and `resetEvents` tables only grow. No rating, feedback or reset is changed or deleted, except by signing out (ACC-10). Only its mark as not yet saved changes (SYNC-1). |
+| DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
 ### Getting items onto the device
 
 | ID | Rule |
 | --- | --- |
-| DEV-5 | At every start with a connection, and when the browser reports that it is back online, the app reads the user's subscriptions and downloads the items of any accepted version it doesn't have yet. |
+| DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and stores each source's pause, switch, last update and pending update (UPD-7). |
 | DEV-6 | A download replaces a source's items in one transaction, so a session never sees half a source. |
 | DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. |
 | DEV-8 | Once the first source is on the device, the app asks the browser to keep its storage (`navigator.storage.persist()`), so the browser doesn't delete it when space runs low. |
@@ -69,7 +70,7 @@ Everything that records learning is stored so that it can sync.
 
 | ID | Rule |
 | --- | --- |
-| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and other learning actions, such as asking for a quote more or less often (RES-6). Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
+| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and other learning actions, such as asking for a quote more or less often (RES-6) or starting an item over (UPD-11). Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
 | DEV-13 | An event records when it happened by the device's clock, and the device's offset from UTC at that moment, so every device puts it on the same learning day (SCH-4). |
 | DEV-14 | Settings are not events. Each setting records when it was last changed. When two devices disagree, the most recent change of each setting wins. |
 
