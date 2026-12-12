@@ -35,6 +35,10 @@ new SourcesStack(app, "NotabliaSources", {
     "https://notablia.amplify.app",
     "https://*--notablia.amplify.app",
   ],
+  // A check takes up to 30 seconds and a preview up to 10 (SRC-4, UPD-2):
+  // five at once serve the invite-only phase, and cap what a flood of
+  // requests to the public URL can cost (sources.md).
+  maxInstances: 5,
   description: "notablia: the source function, which previews feeds and checks sources for updates",
 });
 

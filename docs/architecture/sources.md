@@ -50,6 +50,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **Who calls it:** the app sends the user's JWT, which it gets from the backend client, as `Authorization: Bearer`. The function checks the signature against the issuing backend's key set at `<backend URL>/auth/jwks` (ES256), and checks `exp`, and that `iss` and `aud` are that backend's URL.
 - **Which backend:** the function serves the production backend and the preview branches' backends. Each backend branch has the host `<branch>--notablia.backend.amplify.app` (`prod--notablia` for production), so the stack names them all with one pattern. The `*` in a pattern never matches `--`, so another app's hosts don't match. The issuer must match it, and the function writes to the backend that issued the token.
 - **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
+- **Concurrency:** at most five instances of the function run at once. A request beyond that gets 429 from Lambda itself, without CORS headers, so the app shows it as SRC-19. The stack sets the number.
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
 - **Updates:** `POST /check` checks the user's sources for new versions and answers 204 ([Content updates](./content-updates.md), UPD-1 to UPD-6, UPD-17), 429 `rate-limited` within a minute of the user's last check (UPD-24), or 401 under SRC-1.
@@ -68,6 +69,10 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 | SRC-3 | The function fetches only from public addresses, on port 443, the standard port for `https`. It refuses a host that resolves to a private, loopback, link-local or otherwise reserved address, and checks every redirect again. It follows at most 3 redirects. |
 | SRC-4 | A fetch gives up after 10 seconds in total, redirects and a slow or stalled body included, or when the body passes 5 MB once decompressed (FEED-3). |
 | SRC-5 | A user can preview at most 30 feeds per hour. The 31st request gets 429. Previews are counted in the database (`source_previews`), so every instance of the function sees the same count, and a user's parallel previews are counted one after another. |
+
+**Why the function runs at most five instances:** its URL is public, because the function checks the token itself (SRC-1), so anyone can send it requests, and Lambda bills every one, refused or not.
+Reserved concurrency puts a ceiling on how many run at once, and with it on the bill and on the account's concurrency they take, however many arrive.
+A check takes up to 30 seconds and a preview up to 10, so five serve the invite-only phase; open registration needs the number reviewed.
 
 **Why SRC-3:** the function runs inside AWS, so an unchecked URL could make it read internal addresses, such as the instance metadata service.
 Any other port would let anyone use the function to find out which services a public host runs, from AWS's addresses.
@@ -145,6 +150,7 @@ Deleting an account deletes the progress (M12).
 
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
+- **A flood of requests blocks real ones.** Whoever fills the five instances with requests makes previews and checks fail with SRC-19 until they stop. That is the price of the cost ceiling; the requests themselves end after the token check.
 - **Feeds must be public.** Private repositories upload with the CLI instead (M11).
 
 ## Not chosen
