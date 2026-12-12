@@ -18,17 +18,22 @@ const sample: StartSource = {
   paused: false,
   lastUpdate: null,
   failure: null,
+  update: null,
 };
 
 // As in the app, Today sits in the navigation.
-function story(data: Omit<StartData, "allPaused"> & { allPaused?: boolean }) {
+function story(
+  data: Omit<StartData, "allPaused" | "updates"> & { allPaused?: boolean; updates?: string[] },
+) {
   return () => (
     <Navigation current="today" onSelect={noop}>
       <Today
-        data={{ allPaused: false, ...data }}
+        data={{ allPaused: false, updates: [], ...data }}
         onAddSample={noop}
         onAddSource={noop}
         onLearn={noop}
+        onReview={noop}
+        onLater={noop}
       />
     </Navigation>
   );
@@ -81,4 +86,24 @@ export const AllPaused = story({
   quotes: 0,
   next: null,
   allPaused: true,
+});
+
+/** Two sources have updates: the line below the Learn card (UPD-19). */
+export const Updates = story({
+  sources: [sample],
+  due: 12,
+  newToday: 10,
+  quotes: 3,
+  next: null,
+  updates: ["How notablia works", "Security notes"],
+});
+
+/** One source has an update, and nothing is left today. */
+export const OneUpdate = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "tomorrow" },
+  updates: ["How notablia works"],
 });

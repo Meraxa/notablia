@@ -27,6 +27,12 @@ type SourceScreenProps = {
   /** Why the last change failed. */
   error: string | null;
   onBack: () => void;
+  /** Opens the changes view of the source's update (UPD-22). */
+  onShowChanges: () => void;
+  /** Accepts the source's update (UPD-12). */
+  onUpdate: () => void;
+  /** A note about what just happened, such as an accepted update (UPD-21). */
+  notice?: string | null;
   onAutoUpdateChange: (on: boolean) => void;
   onPause: (length: PauseLength) => void;
   onResume: () => void;
@@ -53,6 +59,9 @@ export function SourceScreen({
   busy,
   error,
   onBack,
+  onShowChanges,
+  onUpdate,
+  notice,
   onAutoUpdateChange,
   onPause,
   onResume,
@@ -72,6 +81,7 @@ export function SourceScreen({
   };
   return (
     <Screen title={source.title} onBack={onBack}>
+      {notice && <Notice>{notice}</Notice>}
       <Card>
         <Heading hidden>{m.about}</Heading>
         {source.author && <Text>{m.by(source.author)}</Text>}
@@ -81,6 +91,34 @@ export function SourceScreen({
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
       </Card>
+
+      {source.update && (
+        <Card>
+          <Heading variant="section">{m.updateAvailable}</Heading>
+          <div className="grid gap-1">
+            <Text>{messages.updates.counts(source.update)}</Text>
+            {source.update.big > 0 && (
+              <Text tone="muted" size="sm">
+                {messages.updates.big(source.update.big)}
+              </Text>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button className="flex-1" disabled={offline} onClick={whenFree(onShowChanges)}>
+              {messages.updates.showChanges}
+            </Button>
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={offline}
+              aria-disabled={busy || undefined}
+              onClick={whenFree(onUpdate)}
+            >
+              {messages.updates.update}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {source.paused && source.pausedUntil && (
         <Card>

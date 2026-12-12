@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
+import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
+import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import {
@@ -24,6 +25,11 @@ vi.mock("./lib/sources", async (original) => ({
   removeSubscription: vi.fn(),
 }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn() }));
+vi.mock("./lib/changes", async (original) => ({
+  ...(await original<typeof import("./lib/changes")>()),
+  loadChanges: vi.fn(),
+  acceptUpdate: vi.fn(),
+}));
 
 const sample: SourcePreview = {
   feedId: "f1",
@@ -89,6 +95,8 @@ beforeEach(async () => {
   vi.mocked(setAutoUpdate).mockReset().mockResolvedValue();
   vi.mocked(setPause).mockReset().mockResolvedValue();
   vi.mocked(removeSubscription).mockReset().mockResolvedValue();
+  vi.mocked(loadChanges).mockReset();
+  vi.mocked(acceptUpdate).mockReset();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
   online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   history.replaceState(null, "");
@@ -585,5 +593,147 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     fireEvent.click(screen.getByRole("switch", { name: messages.source.autoUpdate }));
     expect(await screen.findByText(messages.source.failed)).toBeDefined();
     expect(syncSources).not.toHaveBeenCalled();
+  });
+});
+
+describe("updates (UPD-18 to UPD-22)", () => {
+  const concept = (itemId: string, body: string): ItemRow => ({
+    feedId: "f1",
+    itemId,
+    position: 0,
+    revision: `sha256:${itemId}:${body}`,
+    kind: "concept",
+    policy: "memorize",
+    content: { term: itemId, body },
+    url: null,
+  });
+  const changes = describeChanges(
+    "f1",
+    "v1",
+    "v2",
+    [concept("Alpha", "The old explanation of alpha"), concept("Beta", "Beta")],
+    [
+      concept("Alpha", "Something else entirely, with none of the old words in it"),
+      concept("Beta", "Beta"),
+      concept("Gamma", "New"),
+    ],
+    new Set(["f1/Alpha/recall"]),
+  );
+
+  async function withUpdate() {
+    await deviceDb().sources.put({
+      feedId: "f1",
+      url: "https://example.com/learn.json",
+      versionId: "v1",
+      title: "Notes",
+      author: null,
+      homepage: null,
+      itemCount: 2,
+      addedAt: new Date(),
+      ...SOURCE_DEFAULTS,
+      update: { versionId: "v2", added: 1, changed: 1, removed: 0, big: 1 },
+    });
+    vi.mocked(loadChanges).mockResolvedValue(changes);
+    // Accepting clears the update, as reading the subscriptions would.
+    vi.mocked(acceptUpdate).mockImplementation(async () => {
+      await deviceDb().sources.update("f1", { versionId: "v2", update: null });
+      return true;
+    });
+  }
+
+  it("names the source on Today and marks Sources; Later hides the line but keeps the mark", async () => {
+    await withUpdate();
+    renderApp();
+    expect(await screen.findByText(messages.today.updates(["Notes"]))).toBeDefined();
+    expect(screen.getByRole("button", { name: messages.nav.sourcesMarked })).toBeDefined();
+    fireEvent.click(button(messages.today.later));
+    await waitFor(() => expect(screen.queryByText(messages.today.updates(["Notes"]))).toBeNull());
+    expect(screen.getByRole("button", { name: messages.nav.sourcesMarked })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: messages.nav.sourcesMarked }));
+    expect(
+      await screen.findByText(messages.sources.detail(2, false, true), { exact: false }),
+    ).toBeDefined();
+  });
+
+  it("updates from the Updates screen, starting over the big changes", async () => {
+    await withUpdate();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.updates.title }),
+    ).toBeDefined();
+    expect(
+      screen.getByText(messages.updates.counts({ added: 1, changed: 1, removed: 0 })),
+    ).toBeDefined();
+    expect(screen.getByText(messages.updates.big(1))).toBeDefined();
+    fireEvent.click(button(messages.updates.update));
+    await waitFor(() => expect(acceptUpdate).toHaveBeenCalledWith(changes, new Set(["Alpha"])));
+    expect(await screen.findByText(messages.updates.upToDate("Notes"))).toBeDefined();
+    expect(await screen.findByText(messages.updates.allUpToDate)).toBeDefined();
+  });
+
+  it("shows the changes, lets the user keep a big change's progress, and returns once updated", async () => {
+    await withUpdate();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.updates.showChanges }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.changes.title("Notes") }),
+    ).toBeDefined();
+    expect(screen.getByRole("heading", { name: messages.changes.added(1) })).toBeDefined();
+    expect(screen.getByText(messages.changes.bigChange)).toBeDefined();
+
+    const keep = screen.getByRole("switch", { name: messages.changes.startOverFor("Alpha") });
+    expect(keep.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(keep);
+    fireEvent.click(button(messages.updates.update));
+    await waitFor(() => expect(acceptUpdate).toHaveBeenCalledWith(changes, new Set()));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.updates.title }),
+    ).toBeDefined();
+    expect(screen.getByText(messages.updates.upToDate("Notes"))).toBeDefined();
+  });
+
+  it("opens a changed item in place, before and now", async () => {
+    await withUpdate();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.updates.showChanges }));
+    fireEvent.click(await screen.findByRole("button", { name: /Alpha/ }));
+    expect(await screen.findByText("The old explanation of alpha")).toBeDefined();
+    expect(screen.getByText(messages.changes.before)).toBeDefined();
+    expect(screen.getByText(messages.changes.now)).toBeDefined();
+  });
+
+  it("says that showing changes and updating need a connection (UPD-14, UPD-22)", async () => {
+    await withUpdate();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    await screen.findByRole("heading", { level: 1, name: messages.updates.title });
+    online.mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    expect(await screen.findByText(messages.updates.offline)).toBeDefined();
+    expect((button(messages.updates.update) as HTMLButtonElement).disabled).toBe(true);
+    expect(loadChanges).not.toHaveBeenCalled();
+  });
+
+  it("says so when an update can't reach the account", async () => {
+    await withUpdate();
+    vi.mocked(acceptUpdate).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.updates.update }));
+    expect(await screen.findByText(messages.updates.failed)).toBeDefined();
+  });
+
+  it("updates from the source screen too", async () => {
+    await withUpdate();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sourcesMarked }));
+    fireEvent.click(await screen.findByRole("button", { name: /Notes/ }));
+    expect(await screen.findByText(messages.source.updateAvailable)).toBeDefined();
+    fireEvent.click(button(messages.updates.update));
+    await waitFor(() => expect(acceptUpdate).toHaveBeenCalled());
+    expect(await screen.findByText(messages.updates.upToDate("Notes"))).toBeDefined();
   });
 });

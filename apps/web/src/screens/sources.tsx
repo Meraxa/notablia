@@ -37,7 +37,7 @@ export function Sources({ sources, notice, onOpenSource, onAddSample, onAddSourc
               <ListRowButton
                 key={source.feedId}
                 title={source.title}
-                detail={m.detail(source.itemCount, source.paused)}
+                detail={m.detail(source.itemCount, source.paused, source.update !== null)}
                 onSelect={() => onOpenSource(source.feedId)}
               />
             ))}

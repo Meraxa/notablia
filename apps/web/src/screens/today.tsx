@@ -12,6 +12,10 @@ type TodayProps = {
   onAddSample: () => void;
   onAddSource: () => void;
   onLearn: () => void;
+  /** Opens the Updates screen (UPD-21). */
+  onReview: () => void;
+  /** Puts off the updates on the line (UPD-20). */
+  onLater: () => void;
 };
 
 /**
@@ -19,9 +23,11 @@ type TodayProps = {
  * feed and adding a source by URL (SRC-10). With sources it counts what is
  * left today: cards to review, new items and, once the user has quotes,
  * today's quotes, with **Learn**; or that nothing is left, whether every
- * source is paused (SRC-26), and when the next review comes (SCH-8).
+ * source is paused (SRC-26), and when the next review comes (SCH-8). Below
+ * it, a line names the sources with updates, with **Review** and **Later**
+ * (UPD-19, UPD-20).
  */
-export function Today({ data, onAddSample, onAddSource, onLearn }: TodayProps) {
+export function Today({ data, onAddSample, onAddSource, onLearn, onReview, onLater }: TodayProps) {
   const m = messages.today;
   if (data.sources.length === 0) {
     return (
@@ -63,6 +69,20 @@ export function Today({ data, onAddSample, onAddSource, onLearn }: TodayProps) {
           </>
         )}
       </Card>
+      {/* Below the Learn card, so it never moves the counts or Learn (UPD-19). */}
+      {data.updates.length > 0 && (
+        <Card>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex-1">
+              <Text>{m.updates(data.updates)}</Text>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={onReview}>{m.review}</Button>
+              <Button onClick={onLater}>{m.later}</Button>
+            </div>
+          </div>
+        </Card>
+      )}
     </Screen>
   );
 }

@@ -21,11 +21,12 @@ const sample: StartSource = {
   paused: false,
   lastUpdate: null,
   failure: null,
+  update: null,
 };
 
 function story(
   source: Partial<StartSource>,
-  extra: { offline?: boolean; busy?: boolean; error?: string } = {},
+  extra: { offline?: boolean; busy?: boolean; error?: string; notice?: string } = {},
 ) {
   return () => (
     <Navigation current="sources" onSelect={noop}>
@@ -36,6 +37,9 @@ function story(
         busy={extra.busy ?? false}
         error={extra.error ?? null}
         onBack={noop}
+        onShowChanges={noop}
+        onUpdate={noop}
+        notice={extra.notice ?? null}
         onAutoUpdateChange={noop}
         onPause={noop}
         onResume={noop}
@@ -83,3 +87,11 @@ export const Failed = story(
   {},
   { error: "notablia can't be reached right now. Please try again." },
 );
+
+/** An update waits, with a big change (UPD-21). */
+export const UpdateWaiting = story({
+  update: { versionId: "v2", added: 2, changed: 3, removed: 1, big: 1 },
+});
+
+/** Right after the update was accepted (UPD-21). */
+export const UpToDate = story({}, { notice: "How notablia works is up to date." });

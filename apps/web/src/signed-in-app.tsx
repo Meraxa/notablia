@@ -3,6 +3,13 @@ import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
 import { LearnSession } from "@/learn-session";
 import type { User } from "@/lib/auth";
+import {
+  acceptUpdate,
+  loadChanges,
+  putOff,
+  type SourceChanges,
+  startOverByDefault,
+} from "@/lib/changes";
 import { syncSources } from "@/lib/downloads";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
@@ -29,15 +36,17 @@ import {
 import { messages } from "@/messages/en";
 import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
+import { Changes, type ChangesState } from "@/screens/changes";
 import { FirstLoad } from "@/screens/first-load";
 import { Preview, type PreviewState } from "@/screens/preview";
 import { SourceScreen } from "@/screens/source";
 import { Sources } from "@/screens/sources";
 import { Today } from "@/screens/today";
+import { Updates } from "@/screens/updates";
 import { INITIAL_SEARCH, type SearchState, SearchTab } from "@/search-tab";
 
 /** A destination's own screen, or a screen opened from it. */
-type ScreenName = "destination" | "add" | "preview" | "session" | "source";
+type ScreenName = "destination" | "add" | "preview" | "session" | "source" | "updates" | "changes";
 
 type SignedInAppProps = {
   user: User;
@@ -126,6 +135,94 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     return true;
   }
 
+  // Updates (UPD-12, UPD-19 to UPD-22): which one is on its way, what just
+  // happened, and the changes view of one source.
+  const [updating, setUpdating] = useState<string | null>(null);
+  const [updatesNotice, setUpdatesNotice] = useState<string | null>(null);
+  const [changesFor, setChangesFor] = useState<string | null>(null);
+  const [changesState, setChangesState] = useState<ChangesState>({ kind: "loading" });
+  const [startOver, setStartOver] = useState<ReadonlySet<string>>(new Set());
+  const [changesError, setChangesError] = useState<string | null>(null);
+
+  function titleOf(feedId: string): string {
+    return data?.sources.find((source) => source.feedId === feedId)?.title ?? "";
+  }
+
+  function openUpdates() {
+    setUpdatesNotice(null);
+    screens.open("updates");
+  }
+
+  async function openChanges(feedId: string) {
+    const id = ++request.current;
+    setChangesFor(feedId);
+    setChangesError(null);
+    screens.open("changes");
+    if (!navigator.onLine) {
+      setChangesState({ kind: "offline" });
+      return;
+    }
+    setChangesState({ kind: "loading" });
+    try {
+      const changes = await loadChanges(feedId);
+      if (id !== request.current) return;
+      if (!changes) {
+        screens.back();
+        return;
+      }
+      setStartOver(startOverByDefault(changes));
+      setChangesState({ kind: "ready", changes });
+    } catch {
+      if (id === request.current) setChangesState({ kind: "failed" });
+    }
+  }
+
+  /**
+   * Accepts a source's update, starting over the items in `chosen`, or its
+   * big changes without the changes view (UPD-10, UPD-12). Says so with a
+   * notice; resolves to whether it went through.
+   */
+  async function update(
+    feedId: string,
+    changes?: SourceChanges,
+    chosen?: ReadonlySet<string>,
+  ): Promise<boolean> {
+    try {
+      const loaded = changes ?? (await loadChanges(feedId));
+      if (loaded) await acceptUpdate(loaded, chosen ?? startOverByDefault(loaded));
+      setUpdatesNotice(messages.updates.upToDate(titleOf(feedId)));
+      return true;
+    } catch {
+      setUpdatesNotice(messages.updates.failed);
+      return false;
+    }
+  }
+
+  async function updateOne(feedId: string) {
+    setUpdating(feedId);
+    await update(feedId);
+    setUpdating(null);
+  }
+
+  async function updateAll() {
+    setUpdating("all");
+    const waiting = (data?.sources ?? []).filter((source) => source.update);
+    let done = true;
+    for (const source of waiting) done = (await update(source.feedId)) && done;
+    if (done && waiting.length > 1) setUpdatesNotice(null);
+    setUpdating(null);
+  }
+
+  async function updateFromChanges() {
+    if (changesState.kind !== "ready" || !changesFor) return;
+    setUpdating(changesFor);
+    setChangesError(null);
+    const done = await update(changesFor, changesState.changes, startOver);
+    setUpdating(null);
+    if (done) screens.back();
+    else setChangesError(messages.updates.failed);
+  }
+
   async function removeSource(feedId: string, title: string) {
     if (!(await changeSource(() => removeSubscription(feedId)))) return;
     setSourcesNotice(messages.sources.removed(title));
@@ -201,6 +298,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     request.current++;
     setChecking(false);
     setSourcesNotice(null);
+    setUpdatesNotice(null);
     screens.home();
     setDestination(next);
     setNavigated(true);
@@ -226,7 +324,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           onKeepGoing={() => setRound(round + 1)}
         />
       ) : (
-        <Navigation current={destination} onSelect={select}>
+        <Navigation
+          current={destination}
+          onSelect={select}
+          sourcesMarked={data?.sources.some((source) => source.update !== null) ?? false}
+        >
           {current()}
         </Navigation>
       )}
@@ -256,9 +358,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             source={source}
             now={new Date()}
             offline={!online}
-            busy={changing}
+            busy={changing || updating !== null}
             error={changeError}
             onBack={screens.back}
+            onShowChanges={() => void openChanges(source.feedId)}
+            onUpdate={() => void updateOne(source.feedId)}
+            notice={updatesNotice}
             onAutoUpdateChange={(on) => void changeSource(() => setAutoUpdate(source.feedId, on))}
             onPause={(length: PauseLength) =>
               void changeSource(() => setPause(source.feedId, pauseUntil(length, new Date())))
@@ -268,6 +373,39 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           />
         );
       }
+      case "updates":
+        return (
+          <Updates
+            sources={(data?.sources ?? []).filter((source) => source.update !== null)}
+            offline={!online}
+            updating={updating}
+            notice={updatesNotice}
+            onBack={screens.back}
+            onShowChanges={(feedId) => void openChanges(feedId)}
+            onUpdate={(feedId) => void updateOne(feedId)}
+            onUpdateAll={() => void updateAll()}
+            onBackToToday={screens.home}
+          />
+        );
+      case "changes":
+        return (
+          <Changes
+            title={changesFor ? titleOf(changesFor) : ""}
+            state={changesState}
+            startOver={startOver}
+            onStartOverChange={(itemId, on) => {
+              const next = new Set(startOver);
+              if (on) next.add(itemId);
+              else next.delete(itemId);
+              setStartOver(next);
+            }}
+            offline={!online}
+            updating={updating !== null}
+            error={changesError}
+            onBack={screens.back}
+            onUpdate={() => void updateFromChanges()}
+          />
+        );
       case "preview":
         return (
           <Preview
@@ -323,6 +461,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           setRound(round + 1);
           screens.open("session");
         }}
+        onReview={openUpdates}
+        onLater={() => void putOff()}
       />
     );
   }

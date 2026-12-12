@@ -93,6 +93,7 @@ describe("SCH-8: the start screen's data", () => {
       quotes: null,
       next: null,
       allPaused: false,
+      updates: [],
     });
   });
 });
