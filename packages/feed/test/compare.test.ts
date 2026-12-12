@@ -260,9 +260,9 @@ describe("UPD-9: big changes", () => {
     "How many days it takes for retrievability to fall from 100% to 90%. It grows with every successful review.";
   const learned = concept("s", "Stability", body);
 
-  it("is no big change for a fixed typo or a small addition", () => {
-    const typo = concept("s", "Stability", body.replace("successful", "succesful"));
-    expect(isBigChange(changed(learned, typo), true)).toBe(false);
+  it("is no big change for a changed word or a small addition", () => {
+    const word = concept("s", "Stability", body.replace("successful", "correct"));
+    expect(isBigChange(changed(learned, word), true)).toBe(false);
     const added = concept("s", "Stability", `${body} Easy answers grow it most.`);
     expect(isBigChange(changed(learned, added), true)).toBe(false);
   });
