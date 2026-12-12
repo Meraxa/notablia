@@ -233,14 +233,171 @@ test("DATA-1: users write none of the shared tables", async () => {
   expect(remove.error?.code, "delete from feed_versions").toBe("42501");
 });
 
-test("DATA-3: users don't update or delete subscriptions yet", async () => {
-  const update = await owner
+/** A second version of a stored feed, as a check stores it. */
+async function storeVersion(stored: StoredFeed) {
+  const version = await admin
+    .from("feed_versions")
+    .insert({
+      feed_id: stored.feedId,
+      content_hash: `sha256:${randomUUID()}`,
+      reader: 1,
+      format: 1,
+      title: "Newer",
+      language: "en",
+      item_count: 0,
+      skipped_count: 0,
+    })
+    .select()
+    .single();
+  if (version.error) throw new Error(version.error.message);
+  return version.data.id as string;
+}
+
+async function ownSubscription(client: Client, feedId: string) {
+  const { data, error } = await client
+    .from("subscriptions")
+    .select("accepted_version_id, auto_update, paused_until, updated_at, updated_new")
+    .eq("feed_id", feedId)
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+test("DATA-3: a user accepts a newer version, and only if the copy is still the one they saw", async () => {
+  const newer = await storeVersion(subscribed);
+  // UPD-12: the update names the copy it compared; a stale one changes nothing.
+  const stale = await owner
+    .from("subscriptions")
+    .update({ accepted_version_id: newer })
+    .eq("feed_id", subscribed.feedId)
+    .eq("accepted_version_id", newer)
+    .select();
+  expect(stale.data).toEqual([]);
+  const accepted = await owner
+    .from("subscriptions")
+    .update({
+      accepted_version_id: newer,
+      updated_at: new Date().toISOString(),
+      updated_new: 3,
+      updated_changed: 2,
+      updated_removed: 1,
+    })
+    .eq("feed_id", subscribed.feedId)
+    .eq("accepted_version_id", subscribed.versionId)
+    .select();
+  expect(accepted.error).toBeNull();
+  expect(accepted.data).toHaveLength(1);
+  expect(await ownSubscription(owner, subscribed.feedId)).toMatchObject({
+    accepted_version_id: newer,
+    updated_new: 3,
+  });
+});
+
+test("DATA-3: the accepted version stays a version of the subscribed feed", async () => {
+  const wrong = await owner
+    .from("subscriptions")
+    .update({ accepted_version_id: unsubscribed.versionId })
+    .eq("feed_id", subscribed.feedId);
+  expect(wrong.error?.code).toBe("WRITE_CONFLICT");
+  const right = await owner
     .from("subscriptions")
     .update({ accepted_version_id: subscribed.versionId })
     .eq("feed_id", subscribed.feedId);
-  expect(update.error?.code).toBe("42501");
-  const remove = await owner.from("subscriptions").delete().eq("feed_id", subscribed.feedId);
-  expect(remove.error?.code).toBe("42501");
+  expect(right.error).toBeNull();
+});
+
+test("DATA-3: a user switches Update automatically and pauses their own subscription", async () => {
+  const until = "2026-12-19T12:00:00.000Z";
+  const paused = await owner
+    .from("subscriptions")
+    .update({ auto_update: true, paused_until: until })
+    .eq("feed_id", subscribed.feedId);
+  expect(paused.error).toBeNull();
+  expect(await ownSubscription(owner, subscribed.feedId)).toMatchObject({ auto_update: true });
+  // SRC-20: until the user resumes.
+  const open = await owner
+    .from("subscriptions")
+    .update({ paused_until: "infinity" })
+    .eq("feed_id", subscribed.feedId);
+  expect(open.error).toBeNull();
+  expect((await ownSubscription(owner, subscribed.feedId)).paused_until).toBe("infinity");
+  const resumed = await owner
+    .from("subscriptions")
+    .update({ auto_update: false, paused_until: null })
+    .eq("feed_id", subscribed.feedId);
+  expect(resumed.error).toBeNull();
+  expect(await ownSubscription(owner, subscribed.feedId)).toMatchObject({
+    auto_update: false,
+    paused_until: null,
+  });
+});
+
+test("DATA-3: the last update has its date and all its counts, or nothing", async () => {
+  // A check that fails on an update comes back as check_violation.
+  const partial = await owner
+    .from("subscriptions")
+    .update({ updated_at: new Date().toISOString(), updated_new: 1, updated_changed: null })
+    .eq("feed_id", subscribed.feedId);
+  expect(partial.error?.code).toBe("23514");
+  const negative = await owner
+    .from("subscriptions")
+    .update({ updated_new: -1, updated_changed: 0, updated_removed: 0 })
+    .eq("feed_id", subscribed.feedId);
+  expect(negative.error?.code).toBe("23514");
+  const whole = await owner
+    .from("subscriptions")
+    .update({
+      updated_at: new Date().toISOString(),
+      updated_new: 0,
+      updated_changed: 1,
+      updated_removed: 0,
+    })
+    .eq("feed_id", subscribed.feedId);
+  expect(whole.error).toBeNull();
+});
+
+test("DATA-3: a subscription never moves to another feed or user", async () => {
+  const ownerId = (await owner.auth.getSession()).data.session?.user.id;
+  const otherId = (await other.auth.getSession()).data.session?.user.id;
+  const feed = await owner
+    .from("subscriptions")
+    .update({ feed_id: unsubscribed.feedId })
+    .eq("feed_id", subscribed.feedId);
+  expect(feed.error?.code).toBe("42501");
+  const user = await owner
+    .from("subscriptions")
+    .update({ owner_id: otherId })
+    .eq("owner_id", ownerId);
+  expect(user.error?.code).toBe("42501");
+});
+
+test("DATA-3: a user changes and deletes only their own subscriptions", async () => {
+  const theirs = await other
+    .from("subscriptions")
+    .insert({ feed_id: unsubscribed.feedId, accepted_version_id: unsubscribed.versionId });
+  expect(theirs.error).toBeNull();
+
+  // Someone else's rows aren't visible to the owner, so nothing is changed or deleted.
+  const update = await owner
+    .from("subscriptions")
+    .update({ paused_until: "infinity" })
+    .eq("feed_id", unsubscribed.feedId)
+    .select();
+  expect(update.data ?? []).toEqual([]);
+  const remove = await owner
+    .from("subscriptions")
+    .delete()
+    .eq("feed_id", unsubscribed.feedId)
+    .select();
+  expect(remove.data ?? []).toEqual([]);
+  expect(await ownSubscription(other, unsubscribed.feedId)).toMatchObject({ paused_until: null });
+
+  // SRC-23: removing a source deletes the user's own subscription.
+  const removed = await owner.from("subscriptions").delete().eq("feed_id", mixed.feedId).select();
+  expect(removed.error).toBeNull();
+  expect(removed.data).toHaveLength(1);
+  const left = await owner.from("subscriptions").select("feed_id").eq("feed_id", mixed.feedId);
+  expect(left.data).toEqual([]);
 });
 
 test("DATA-4: signed out, nothing can be read or written", async () => {

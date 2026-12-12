@@ -180,7 +180,7 @@ The source function calls these database functions, so that what belongs togethe
 | --- | --- |
 | `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
 | `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
-| `feeds_to_check(owner)` | Returns the feeds of the user's subscriptions that UPD-2 fetches, and marks them as fetched now, so two checks at once don't fetch a feed twice. |
+| `feeds_to_check(owner, reader, limit)` | Returns up to `limit` feeds of the user's subscriptions that UPD-2 fetches, least recently fetched first, and marks them as fetched now, so two checks at once don't fetch a feed twice. The source function calls it for each batch it fetches, so a feed it doesn't reach stays due. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
 | `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview and every check. |
 
