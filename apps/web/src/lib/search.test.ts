@@ -6,6 +6,7 @@ import {
   type ItemRow,
   recallSkill,
   resurfaceSkill,
+  SOURCE_DEFAULTS,
   type SourceRow,
 } from "./db";
 import { clearAccountData } from "./device-data";
@@ -34,6 +35,7 @@ function source(feedId: string, title: string): SourceRow {
     homepage: null,
     itemCount: 0,
     addedAt: now,
+    ...SOURCE_DEFAULTS,
   };
 }
 

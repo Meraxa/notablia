@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { checkSession } from "./lib/auth";
-import { deviceDb } from "./lib/db";
+import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, SESSION_STORAGE_KEY } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { checkBackend } from "./lib/reachability";
@@ -55,6 +55,7 @@ async function deviceWithData() {
     homepage: null,
     itemCount: 1,
     addedAt: new Date(),
+    ...SOURCE_DEFAULTS,
   });
 }
 

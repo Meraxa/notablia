@@ -2,6 +2,7 @@ import {
   createScheduler,
   type Feedback,
   type Rating,
+  type ResetEvent,
   type ResurfaceEvent,
   type ReviewEvent,
   replay,
@@ -12,6 +13,7 @@ import { type DeviceDb, deviceDb, type SyncRow } from "./db";
 import { unsavedReviewCount } from "./device-data";
 import { syncSources } from "./downloads";
 import { oneAtATime } from "./one-at-a-time";
+import { checkForUpdates } from "./updates";
 
 // Learning events between the device and the account (SYNC-1 to SYNC-8).
 // docs/architecture/sync.md.
@@ -90,6 +92,21 @@ function reviewUpload(event: ReviewEvent): Upload {
   };
 }
 
+function resetUpload(event: ResetEvent): Upload {
+  const at = event.resetAt.toISOString();
+  return {
+    id: event.id,
+    kind: "reset",
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: null,
+    feedback: null,
+    shown_at: at,
+    answered_at: at,
+    utc_offset: event.utcOffset,
+  };
+}
+
 function feedbackUpload(event: ResurfaceEvent): Upload {
   return {
     id: event.id,
@@ -114,23 +131,32 @@ export async function uploadEvents(
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
   for (;;) {
-    const [reviews, feedback] = await Promise.all([
+    const [reviews, feedback, resets] = await Promise.all([
       db.reviews.where("unsaved").equals(1).toArray(),
       db.resurfaceEvents.where("unsaved").equals(1).toArray(),
+      db.resetEvents.where("unsaved").equals(1).toArray(),
     ]);
     // UUIDv7 IDs sort by when the events were made.
-    const batch = [...reviews.map(reviewUpload), ...feedback.map(feedbackUpload)]
+    const batch = [
+      ...reviews.map(reviewUpload),
+      ...feedback.map(feedbackUpload),
+      ...resets.map(resetUpload),
+    ]
       .sort((a, b) => a.id.localeCompare(b.id))
       .slice(0, UPLOAD_BATCH);
     if (batch.length === 0) return;
     await api.save(batch);
     const ids = batch.map((event) => event.id);
-    await db.transaction("rw", db.reviews, db.resurfaceEvents, async () => {
+    await db.transaction("rw", db.reviews, db.resurfaceEvents, db.resetEvents, async () => {
       await db.reviews
         .where("id")
         .anyOf(ids)
         .modify((event) => void delete event.unsaved);
       await db.resurfaceEvents
+        .where("id")
+        .anyOf(ids)
+        .modify((event) => void delete event.unsaved);
+      await db.resetEvents
         .where("id")
         .anyOf(ids)
         .modify((event) => void delete event.unsaved);
@@ -144,7 +170,7 @@ const FEEDBACK = new Set<string>(["less", "fine", "more"]);
 /** An account event as the device keeps it; null for a kind this app doesn't know. */
 function toDevice(
   event: AccountEvent,
-): { review: ReviewEvent } | { feedback: ResurfaceEvent } | null {
+): { review: ReviewEvent } | { feedback: ResurfaceEvent } | { reset: ResetEvent } | null {
   const common = {
     id: event.id,
     skillId: event.skill_id,
@@ -159,39 +185,62 @@ function toDevice(
   if (event.kind === "resurface" && event.feedback !== null && FEEDBACK.has(event.feedback)) {
     return { feedback: { ...common, feedback: event.feedback as Feedback, givenAt: at } };
   }
+  if (event.kind === "reset") {
+    const { shownAt: _shownAt, ...reset } = common;
+    return { reset: { ...reset, resetAt: at } };
+  }
   return null;
 }
 
 /**
+ * A skill's card rebuilt from the device's log (SCH-16), after its last reset
+ * (UPD-11): stored, or deleted when the skill is new again.
+ */
+export async function rebuildCard(
+  scheduler: Scheduler,
+  skillId: string,
+  db: DeviceDb = deviceDb(),
+): Promise<void> {
+  const [reviews, resets] = await Promise.all([
+    db.reviews.where("skillId").equals(skillId).toArray(),
+    db.resetEvents.where("skillId").equals(skillId).toArray(),
+  ]);
+  const card = replay(scheduler, skillId, reviews, resets);
+  if (card) await db.cards.put(card);
+  else await db.cards.delete(skillId);
+}
+
+/**
  * Adds one page of the account's events to the device's logs, rebuilds the
- * cards of the skills they rated from the merged log (SCH-16), and remembers
- * the highest number, in one transaction (SYNC-5, SYNC-6). Events the device
- * already has, such as its own, change nothing.
+ * cards of the skills they rated or started over from the merged log (SCH-16,
+ * UPD-11), and remembers the highest number, in one transaction (SYNC-5,
+ * SYNC-6). Events the device already has, such as its own, change nothing.
  */
 async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
   const last = page.at(-1);
   if (!last) return;
-  await db.transaction("rw", [db.reviews, db.resurfaceEvents, db.cards, db.sync], async () => {
+  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.cards, db.sync];
+  await db.transaction("rw", tables, async () => {
     const reviews: ReviewEvent[] = [];
     const feedback: ResurfaceEvent[] = [];
+    const resets: ResetEvent[] = [];
     for (const event of page) {
       const device = toDevice(event);
-      if (device && "review" in device) reviews.push(device.review);
-      else if (device) feedback.push(device.feedback);
+      if (!device) continue;
+      if ("review" in device) reviews.push(device.review);
+      else if ("feedback" in device) feedback.push(device.feedback);
+      else resets.push(device.reset);
     }
     const knownReviews = await db.reviews.bulkGet(reviews.map((event) => event.id));
     const newReviews = reviews.filter((_, i) => knownReviews[i] === undefined);
     const knownFeedback = await db.resurfaceEvents.bulkGet(feedback.map((event) => event.id));
+    const knownResets = await db.resetEvents.bulkGet(resets.map((event) => event.id));
+    const newResets = resets.filter((_, i) => knownResets[i] === undefined);
     await db.reviews.bulkAdd(newReviews);
     await db.resurfaceEvents.bulkAdd(feedback.filter((_, i) => knownFeedback[i] === undefined));
-    for (const skillId of new Set(newReviews.map((event) => event.skillId))) {
-      const card = replay(
-        scheduler,
-        skillId,
-        await db.reviews.where("skillId").equals(skillId).toArray(),
-      );
-      if (card) await db.cards.put(card);
-    }
+    await db.resetEvents.bulkAdd(newResets);
+    const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
+    for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
     const state = await readState(db);
     await db.sync.put({ ...state, fetched: Math.max(state.fetched, last.number) });
   });
@@ -315,11 +364,32 @@ export function holdFetches(): () => void {
  * Loads the account's data onto a device that hasn't loaded it (SYNC-9): the
  * sources (DEV-5), then all events, then marks the device as loaded. Rejects
  * when either fails (SYNC-10); what arrived stays, and **Try again** goes on.
+ * Once loaded, the device checks its sources for updates (UPD-1).
  */
 export async function loadAccount(db: DeviceDb = deviceDb()): Promise<void> {
   await syncSources();
   await runOnce();
   await markLoaded(db);
+  void refreshSources(db);
+}
+
+/**
+ * Brings the sources up to date: once the device has loaded the account's
+ * data, it asks the source function to check them (UPD-1, at most every 10
+ * minutes), then reads the subscriptions (DEV-5). Never rejects: the next
+ * start, visit or "online" event tries again.
+ */
+export async function refreshSources(
+  db: DeviceDb = deviceDb(),
+  check: () => Promise<boolean> = () => checkForUpdates(),
+  download: () => Promise<unknown> = syncSources,
+): Promise<void> {
+  try {
+    if (await isLoaded(db)) await check();
+    await download();
+  } catch {
+    // Tried again on the next occasion.
+  }
 }
 
 /**

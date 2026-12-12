@@ -9,7 +9,7 @@ import {
 import { Dexie } from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDeviceDb, DATABASE_NAME, deviceDb } from "./db";
-import { clearAccountData, recordReview, unsavedReviewCount } from "./device-data";
+import { clearAccountData, recordResets, recordReview, unsavedReviewCount } from "./device-data";
 import {
   type AccountEvent,
   AFTER_ANSWER_MS,
@@ -411,5 +411,59 @@ describe("SYNC-11: which status line", () => {
 
   it("is saving while reviews wait for the next sync", () => {
     expect(syncLine(3, true, idle)).toEqual({ kind: "saving", count: 3 });
+  });
+});
+
+describe("UPD-11: resets of skills", () => {
+  it("uploads a reset like the other events, in the order the events were made", async () => {
+    const account = new Account();
+    const rating = await rateHere(at(1));
+    const [reset] = await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(2));
+    await uploadEvents(account);
+    expect(account.events.map((event) => [event.id, event.kind])).toEqual([
+      [rating.id, "review"],
+      [reset?.id, "reset"],
+    ]);
+    expect(account.events[1]).toMatchObject({
+      skill_id: SKILL,
+      revision: "sha256:new",
+      rating: null,
+      feedback: null,
+      shown_at: at(2).toISOString(),
+      answered_at: at(2).toISOString(),
+    });
+    expect(await unsavedReviewCount()).toBe(0);
+  });
+
+  it("counts an unsaved reset as an unsaved review (DEV-4)", async () => {
+    await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(1));
+    expect(await unsavedReviewCount()).toBe(1);
+  });
+
+  it("makes a skill new again when a reset arrives from another device", async () => {
+    const account = new Account();
+    await rateHere(at(1));
+    expect(await deviceDb().cards.get(SKILL)).toBeDefined();
+    account.add({
+      ...ratedElsewhere(at(2)),
+      kind: "reset",
+      rating: null,
+      revision: "sha256:new",
+    });
+    await fetchEvents(account);
+    expect(await deviceDb().resetEvents.toArray()).toEqual([
+      expect.objectContaining({ skillId: SKILL, revision: "sha256:new", resetAt: at(2) }),
+    ]);
+    expect(await deviceDb().cards.get(SKILL)).toBeUndefined();
+  });
+
+  it("rebuilds a card from the ratings after the last reset, wherever they were made", async () => {
+    const account = new Account();
+    await rateHere(at(1), 1);
+    await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(2));
+    account.add(ratedElsewhere(at(3), 4));
+    await fetchEvents(account);
+    const after = (await deviceDb().reviews.toArray()).filter((event) => event.ratedAt > at(2));
+    expect(await deviceDb().cards.get(SKILL)).toEqual(replay(scheduler, SKILL, after));
   });
 });

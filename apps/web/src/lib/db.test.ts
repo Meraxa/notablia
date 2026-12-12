@@ -1,6 +1,6 @@
 import { Dexie } from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDeviceDb, DATABASE_NAME, deviceDb, utcOffset } from "./db";
+import { closeDeviceDb, DATABASE_NAME, deviceDb, SOURCE_DEFAULTS, utcOffset } from "./db";
 import { clearAccountData } from "./device-data";
 
 beforeEach(() => clearAccountData());
@@ -67,5 +67,37 @@ describe("KIND-4: upgrading a database from version 1", () => {
       },
     ]);
     expect(await deviceDb().reviews.get("r1")).toMatchObject({ rating: 3, utcOffset: 60 });
+  });
+});
+
+describe("UPD-7, SRC-20: upgrading a database from version 6", () => {
+  it("gives each source the state of a source nothing happened to", async () => {
+    closeDeviceDb();
+    const v6 = new Dexie(DATABASE_NAME);
+    v6.version(6).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      sync: "key",
+    });
+    const before = {
+      feedId: "f",
+      url: "https://example.com/learn.json",
+      versionId: "v1",
+      title: "Notes",
+      author: null,
+      homepage: null,
+      itemCount: 1,
+      addedAt: new Date("2026-12-06T10:00:00Z"),
+    };
+    await v6.table("sources").put(before);
+    v6.close();
+
+    expect(await deviceDb().sources.get("f")).toEqual({ ...before, ...SOURCE_DEFAULTS });
+    expect(await deviceDb().resetEvents.count()).toBe(0);
   });
 });

@@ -75,7 +75,7 @@ A source's CI can tell notablia about a new version directly with M7.
 | --- | --- |
 | UPD-5 | Comparing the accepted copy with the newest version goes by item ID within the source: an item only in the newest version is **new**, one only in the accepted copy is **removed**, and one in both with a different revision or policy is **changed**. Every other item is unchanged. Items that can't be learned yet (FEED-5) are in neither version, so they don't count. |
 | UPD-6 | A newer version without any new, changed or removed item, such as one that only changes the order, the items' links or the source's title, author or homepage, is accepted by the check for the calling user's subscriptions, without asking. |
-| UPD-7 | A subscription has an update when its feed's newest version differs from its accepted copy. The device keeps each update's version and counts with the source, so the Today line, the Sources mark and the Updates screen work offline. |
+| UPD-7 | A subscription has an update when its feed's newest version differs from its accepted copy. The device keeps each update's version and counts with the source, so the Today line, the Sources mark and the Updates screen work offline. It compares a version once, when it first reads it; its count of big changes follows the cards of that moment, and the changes view (UPD-22) counts them again. |
 | UPD-8 | The changes of a changed item are each field of its content that differs (KIND-9), with its old and its new value, and a changed policy, such as "To memorize → For reference". |
 
 ### Big changes and starting over

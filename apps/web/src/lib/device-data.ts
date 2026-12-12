@@ -1,5 +1,5 @@
-import type { Card, ReviewEvent } from "@notablia/scheduler";
-import { closeDeviceDb, type DeviceDb, deviceDb } from "./db";
+import { type Card, type ResetEvent, type ReviewEvent, recordReset } from "@notablia/scheduler";
+import { closeDeviceDb, type DeviceDb, deviceDb, utcOffset } from "./db";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
 
 // The account's data on this device (ACC-8, ACC-10, ACC-11, DEV-2 to DEV-4, DEV-9).
@@ -103,14 +103,36 @@ export async function recordReview(
 }
 
 /**
- * Reviews and feedback on quotes on this device that the backend hasn't
- * confirmed yet (DEV-4), for the sign-out warning (ACC-11) and the Account
- * screen (SYNC-11).
+ * Starts skills over (UPD-11): records a reset event for each, with the
+ * item's new revision, and deletes its card, in one transaction, so the skill
+ * is new again. Earlier events stay (DEV-3). Resolves to the events.
+ */
+export async function recordResets(
+  skills: readonly { skillId: string; revision: string }[],
+  at: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<ResetEvent[]> {
+  const events = skills.map(({ skillId, revision }) =>
+    recordReset({ skillId, revision, resetAt: at, utcOffset: utcOffset(at) }),
+  );
+  await db.transaction("rw", db.resetEvents, db.cards, async () => {
+    // Not saved to the account until the backend confirms it (SYNC-1).
+    await db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: 1 as const })));
+    await db.cards.bulkDelete(events.map((event) => event.skillId));
+  });
+  return events;
+}
+
+/**
+ * Reviews, feedback on quotes and resets on this device that the backend
+ * hasn't confirmed yet (DEV-4), for the sign-out warning (ACC-11) and the
+ * Account screen (SYNC-11), which count them all as reviews.
  */
 export async function unsavedReviewCount(db: DeviceDb = deviceDb()): Promise<number> {
-  const [reviews, feedback] = await Promise.all([
+  const [reviews, feedback, resets] = await Promise.all([
     db.reviews.where("unsaved").equals(1).count(),
     db.resurfaceEvents.where("unsaved").equals(1).count(),
+    db.resetEvents.where("unsaved").equals(1).count(),
   ]);
-  return reviews + feedback;
+  return reviews + feedback + resets;
 }

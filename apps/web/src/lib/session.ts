@@ -21,7 +21,7 @@ import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
-import { newItemsOf } from "./start";
+import { activeSources, newItemsOf } from "./start";
 
 // A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
 // docs/architecture/scheduling.md, "Sessions" and "Resurfacing".
@@ -79,14 +79,17 @@ export async function openSession(
   account: string,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const [sources, rows, stored, events, feedback, settings] = await Promise.all([
+  const [all, rows, stored, events, feedback, resets, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
+    db.resetEvents.toArray(),
     readSettings(db),
   ]);
+  // A paused source's items stay out of the session (SRC-21).
+  const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
   const items = new Map<string, SessionItem>();
   for (const row of rows) {
@@ -101,7 +104,7 @@ export async function openSession(
   const cards = stored.filter((card) => items.get(card.cardId)?.kind === "concept");
   const fresh = newItemsForToday(
     newItemsOf(sources, rows, stored),
-    introducedToday(events, now, timeZone),
+    introducedToday(events, now, timeZone, resets),
     settings["new-per-day"],
   );
   const quotes = quotesForToday({
