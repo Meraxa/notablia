@@ -12,6 +12,18 @@ export {
   type OtherItem,
 } from "./check.ts";
 export {
+  BIG_CHANGE_BELOW,
+  type ChangedItem,
+  type Comparison,
+  compareVersions,
+  type FieldChange,
+  isBigChange,
+  isSilent,
+  testedWords,
+  type VersionItem,
+  wordSimilarity,
+} from "./compare.ts";
+export {
   type ConceptContent,
   type ConceptItem,
   isLearnable,

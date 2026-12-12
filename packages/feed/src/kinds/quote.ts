@@ -66,6 +66,7 @@ export const quote: Kind<{ kind: "quote" } & QuoteContent> = {
   },
   required: ["text", "work"],
   skills: ["resurface"],
+  tested: ["text"],
   revisionContent: (item) => [
     item.kind,
     normalizeBody(item.text),
