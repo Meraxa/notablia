@@ -13,6 +13,8 @@ export const buttonVariants = cva(
         secondary: "border-line-strong bg-surface-raised text-foreground hover:bg-accent-soft",
         // An icon without visible text, such as Back or Account in a screen's header; give it an aria-label.
         icon: "size-11 border-transparent bg-transparent px-0 text-foreground hover:bg-accent-soft",
+        // A whole row of a list that opens something, such as a source on the Sources screen.
+        row: "-mx-2 w-full justify-start border-transparent bg-transparent px-2 py-2 text-left font-normal text-foreground hover:bg-accent-soft",
         // Google's sign-in button (Google's branding guidelines): pill, Google Sans Medium, Google's colors.
         google:
           "gap-3 rounded-full border-google-border bg-google-surface px-3 font-google text-sm font-medium text-google-text hover:shadow-sm",
@@ -30,8 +32,8 @@ export type ButtonProps = ComponentProps<"button"> &
 
 /**
  * A button: `primary` for the one main action of a screen, `secondary` for
- * everything else, `icon` for an icon without text, `google` only for the
- * Google sign-in button.
+ * everything else, `icon` for an icon without text, `row` for a list row that
+ * opens something (`ListRowButton`), `google` only for the Google sign-in button.
  */
 export function Button({ className, variant, asChild = false, type, ...props }: ButtonProps) {
   if (asChild) {

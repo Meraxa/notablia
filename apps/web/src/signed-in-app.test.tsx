@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
-import { previewSource, type SourcePreview, subscribe } from "./lib/sources";
+import {
+  previewSource,
+  removeSubscription,
+  type SourcePreview,
+  setAutoUpdate,
+  setPause,
+  subscribe,
+} from "./lib/sources";
 import { eventsApi, isLoaded, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
@@ -12,6 +19,9 @@ vi.mock("./lib/sources", async (original) => ({
   ...(await original<typeof import("./lib/sources")>()),
   previewSource: vi.fn(),
   subscribe: vi.fn(),
+  setAutoUpdate: vi.fn(),
+  setPause: vi.fn(),
+  removeSubscription: vi.fn(),
 }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn() }));
 
@@ -76,6 +86,9 @@ beforeEach(async () => {
   vi.spyOn(eventsApi, "save").mockResolvedValue();
   vi.mocked(previewSource).mockReset();
   vi.mocked(subscribe).mockReset();
+  vi.mocked(setAutoUpdate).mockReset().mockResolvedValue();
+  vi.mocked(setPause).mockReset().mockResolvedValue();
+  vi.mocked(removeSubscription).mockReset().mockResolvedValue();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
   online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   history.replaceState(null, "");
@@ -470,5 +483,107 @@ describe("SYNC-9, SYNC-10: the first load on a device", () => {
     vi.mocked(syncSources).mockRejectedValueOnce(new Error("offline"));
     renderApp();
     expect(await screen.findByText(messages.firstLoad.failed)).toBeDefined();
+  });
+});
+
+describe("the source screen (SRC-20 to SRC-25)", () => {
+  async function withSource() {
+    await deviceDb().sources.put({
+      feedId: "f1",
+      url: "https://example.com/learn.json",
+      versionId: "v1",
+      title: "Notes",
+      author: "notablia",
+      homepage: null,
+      itemCount: 2,
+      addedAt: new Date(),
+      ...SOURCE_DEFAULTS,
+    });
+  }
+
+  async function openSource() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sources }));
+    fireEvent.click(await screen.findByRole("button", { name: /Notes/ }));
+    await screen.findByRole("heading", { level: 1, name: "Notes" });
+  }
+
+  it("opens from its row on Sources, and Back returns there", async () => {
+    await withSource();
+    await openSource();
+    expect(screen.getByText(messages.source.by("notablia"))).toBeDefined();
+    expect(screen.getByText("https://example.com/learn.json")).toBeDefined();
+    fireEvent.click(button(messages.nav.back));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.nav.sources }),
+    ).toBeDefined();
+  });
+
+  it("asks how long to pause, pauses, and reads the subscriptions again (SRC-20, DEV-5)", async () => {
+    await withSource();
+    await openSource();
+    fireEvent.click(button(messages.source.pause));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: messages.source.pauseDialog.week }));
+    await waitFor(() => expect(setPause).toHaveBeenCalled());
+    const [feedId, until] = vi.mocked(setPause).mock.calls[0] as [string, Date];
+    expect(feedId).toBe("f1");
+    expect(until.getTime() - Date.now()).toBeGreaterThan(6.9 * 24 * 3_600_000);
+    await waitFor(() => expect(syncSources).toHaveBeenCalled());
+  });
+
+  it("resumes a paused source", async () => {
+    await withSource();
+    await deviceDb().sources.update("f1", { pausedUntil: new Date(Date.now() + 3_600_000) });
+    await openSource();
+    fireEvent.click(button(messages.source.resume));
+    await waitFor(() => expect(setPause).toHaveBeenCalledWith("f1", null));
+  });
+
+  it("switches Update automatically (UPD-17)", async () => {
+    await withSource();
+    await openSource();
+    fireEvent.click(screen.getByRole("switch", { name: messages.source.autoUpdate }));
+    await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", true));
+  });
+
+  it("asks before removing, and says on Sources that it was removed (SRC-23)", async () => {
+    await withSource();
+    vi.mocked(syncSources).mockImplementation(async () => {
+      await deviceDb().sources.delete("f1");
+      return 0;
+    });
+    await openSource();
+    fireEvent.click(button(messages.source.remove));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.source.removeDialog.confirm }),
+    );
+    await waitFor(() => expect(removeSubscription).toHaveBeenCalledWith("f1"));
+    expect(await screen.findByText(messages.sources.removed("Notes"))).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: messages.nav.sources })).toBeDefined();
+  });
+
+  it("disables every change offline, and says so (SRC-25)", async () => {
+    await withSource();
+    online.mockReturnValue(false);
+    await openSource();
+    expect(screen.getByText(messages.source.offline)).toBeDefined();
+    for (const name of [messages.source.pause, messages.source.remove]) {
+      expect((button(name) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(
+      (screen.getByRole("switch", { name: messages.source.autoUpdate }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("says so when a change can't reach the account, and changes nothing (SRC-19)", async () => {
+    await withSource();
+    vi.mocked(setAutoUpdate).mockRejectedValue(new Error("unreachable"));
+    await openSource();
+    fireEvent.click(screen.getByRole("switch", { name: messages.source.autoUpdate }));
+    expect(await screen.findByText(messages.source.failed)).toBeDefined();
+    expect(syncSources).not.toHaveBeenCalled();
   });
 });

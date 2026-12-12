@@ -18,8 +18,8 @@ type TodayProps = {
  * The Today screen, where the app opens. Without sources it offers the sample
  * feed and adding a source by URL (SRC-10). With sources it counts what is
  * left today: cards to review, new items and, once the user has quotes,
- * today's quotes, with **Learn**; or that nothing is left and when the next
- * review comes (SCH-8).
+ * today's quotes, with **Learn**; or that nothing is left, whether every
+ * source is paused (SRC-26), and when the next review comes (SCH-8).
  */
 export function Today({ data, onAddSample, onAddSource, onLearn }: TodayProps) {
   const m = messages.today;
@@ -47,6 +47,7 @@ export function Today({ data, onAddSample, onAddSource, onLearn }: TodayProps) {
         {nothingLeft ? (
           <div className="grid gap-1">
             <Text>{m.nothingNow}</Text>
+            {data.allPaused && <Text tone="muted">{m.allPaused}</Text>}
             {data.next && <Text tone="muted">{m.nextReview(data.next)}</Text>}
           </div>
         ) : (

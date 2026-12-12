@@ -1,4 +1,5 @@
 import { backend } from "./backend";
+import { PAUSED_INDEFINITELY } from "./db";
 
 // Adding a source: the preview from the source function and the subscription
 // through the Data API (docs/architecture/sources.md, "How adding a source works").
@@ -85,5 +86,58 @@ export async function subscribe(preview: SourcePreview): Promise<void> {
   const { error } = await backend()
     .from("subscriptions")
     .insert({ feed_id: preview.feedId, accepted_version_id: preview.versionId });
+  if (error) throw new Error(error.message);
+}
+
+/** A homepage's host name, for a link that uses https only (FEED-7); null otherwise. */
+export function homepageHost(homepage: string | null): string | null {
+  if (!homepage) return null;
+  try {
+    const url = new URL(homepage);
+    return url.protocol === "https:" ? url.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+// Changing a subscription: its switch, its pause and removing it (SRC-20 to
+// SRC-25, UPD-17). Each needs a connection, and reaches the user's other
+// devices at their next read of the subscriptions (DEV-5).
+
+/** How long a pause lasts (SRC-20). */
+export type PauseLength = "week" | "month" | "indefinitely";
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** When a pause chosen at `now` ends: 7 or 30 days later, or never (SRC-20). */
+export function pauseUntil(length: PauseLength, now: Date): Date {
+  if (length === "indefinitely") return PAUSED_INDEFINITELY;
+  return new Date(now.getTime() + (length === "week" ? 7 : 30) * DAY_MS);
+}
+
+/** A pause's end as PostgreSQL takes it: "infinity" until the user resumes. */
+function pauseValue(until: Date | null): string | null {
+  if (until === null) return null;
+  return until.getTime() === PAUSED_INDEFINITELY.getTime() ? "infinity" : until.toISOString();
+}
+
+async function changeSubscription(feedId: string, values: Record<string, unknown>) {
+  const { error } = await backend().from("subscriptions").update(values).eq("feed_id", feedId);
+  if (error) throw new Error(error.message);
+}
+
+/** Switches **Update automatically** (UPD-17). */
+export function setAutoUpdate(feedId: string, on: boolean): Promise<void> {
+  return changeSubscription(feedId, { auto_update: on });
+}
+
+/** Pauses a source until `until`, or resumes it with null (SRC-20, SRC-22). */
+export function setPause(feedId: string, until: Date | null): Promise<void> {
+  return changeSubscription(feedId, { paused_until: pauseValue(until) });
+}
+
+/** Removes a source; its progress stays with the account (SRC-23). */
+export async function removeSubscription(feedId: string): Promise<void> {
+  const { error } = await backend().from("subscriptions").delete().eq("feed_id", feedId);
   if (error) throw new Error(error.message);
 }

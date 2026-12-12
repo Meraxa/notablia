@@ -57,8 +57,8 @@ describe("SCH-8: the start screen's data", () => {
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
     const data = await readStart(now, ACCOUNT, TZ);
     expect(data.sources).toEqual([
-      { feedId: "a", title: "First", itemCount: 3 },
-      { feedId: "b", title: "Second", itemCount: 2 },
+      expect.objectContaining({ feedId: "a", title: "First", itemCount: 3 }),
+      expect.objectContaining({ feedId: "b", title: "Second", itemCount: 2 }),
     ]);
   });
 
@@ -217,5 +217,25 @@ describe("UPD-11: items started over", () => {
     );
     await rate("a", "i0", new Date("2026-12-06T09:00:00Z"));
     expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(9);
+  });
+});
+
+describe("SRC-20: a source as its screen shows it", () => {
+  it("counts its items by policy and says whether it is paused now", async () => {
+    await addSource("a", "Notes", 3, now);
+    await deviceDb().items.update(["a", "i2"], { policy: "reference" });
+    await deviceDb().sources.update("a", {
+      pausedUntil: new Date("2026-12-07T10:00:00Z"),
+      autoUpdate: true,
+    });
+    const [source] = (await readStart(now, ACCOUNT, TZ)).sources;
+    expect(source).toMatchObject({
+      url: "https://example.com/a.json",
+      policyCounts: { memorize: 2, reference: 1 },
+      autoUpdate: true,
+      paused: true,
+    });
+    const [later] = (await readStart(new Date("2026-12-07T10:00:00Z"), ACCOUNT, TZ)).sources;
+    expect(later?.paused).toBe(false);
   });
 });

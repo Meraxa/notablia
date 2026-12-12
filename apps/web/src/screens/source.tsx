@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { Card } from "@/components/card";
+import { ExternalLink } from "@/components/external-link";
+import { Heading } from "@/components/heading";
+import { Notice } from "@/components/notice";
+import { PauseDialog } from "@/components/pause-dialog";
+import { RemoveDialog } from "@/components/remove-dialog";
+import { Screen } from "@/components/screen";
+import { SwitchField } from "@/components/switch-field";
+import { Text } from "@/components/text";
+import { Button } from "@/components/ui/button";
+import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
+import { homepageHost, type PauseLength } from "@/lib/sources";
+import type { StartSource } from "@/lib/start";
+import { messages } from "@/messages/en";
+
+/** Failed checks show once they have failed for longer than this (UPD-23). */
+export const FAILURE_SHOWS_AFTER_MS = 24 * 60 * 60_000;
+
+type SourceScreenProps = {
+  source: StartSource;
+  now: Date;
+  /** Without a connection, nothing can be changed (SRC-25). */
+  offline: boolean;
+  /** A change is on its way to the account. */
+  busy: boolean;
+  /** Why the last change failed. */
+  error: string | null;
+  onBack: () => void;
+  onAutoUpdateChange: (on: boolean) => void;
+  onPause: (length: PauseLength) => void;
+  onResume: () => void;
+  onRemove: () => void;
+};
+
+/** Why the checks fail, in the words of SRC-13 to SRC-17 (UPD-23). */
+function failureReason(failure: FetchFailure): string {
+  const text = messages.source.failure[failure.error] ?? messages.source.failure["not-reachable"];
+  if (failure.error === "not-reachable" && failure.detail) return failure.detail;
+  return failure.detail && failure.error === "invalid" ? `${text} ${failure.detail}` : (text ?? "");
+}
+
+/**
+ * A source's screen, opened from the Sources screen: its author, homepage,
+ * address and items, whether it is paused, why its updates can't be checked,
+ * its last update, **Update automatically**, **Pause** or **Resume**, and
+ * **Remove** (docs/architecture/sources.md, "The source screen").
+ */
+export function SourceScreen({
+  source,
+  now,
+  offline,
+  busy,
+  error,
+  onBack,
+  onAutoUpdateChange,
+  onPause,
+  onResume,
+  onRemove,
+}: SourceScreenProps) {
+  const m = messages.source;
+  const [pausing, setPausing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const host = homepageHost(source.homepage);
+  const failing =
+    source.failure !== null &&
+    now.getTime() - source.failure.since.getTime() > FAILURE_SHOWS_AFTER_MS;
+  // Offline nothing can be used (SRC-25); while a change is on its way, the
+  // controls ignore more but keep the focus (aria-disabled, DS-12).
+  const whenFree = (action: () => void) => () => {
+    if (!busy) action();
+  };
+  return (
+    <Screen title={source.title} onBack={onBack}>
+      <Card>
+        <Heading hidden>{m.about}</Heading>
+        {source.author && <Text>{m.by(source.author)}</Text>}
+        {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
+        <Text tone="muted" size="sm">
+          {source.url}
+        </Text>
+        <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
+      </Card>
+
+      {source.paused && source.pausedUntil && (
+        <Card>
+          <div className="grid gap-1">
+            <Text weight="semibold">
+              {m.pausedUntil(
+                source.pausedUntil,
+                source.pausedUntil.getTime() === PAUSED_INDEFINITELY.getTime(),
+              )}
+            </Text>
+            <Text tone="muted">{m.pausedNote}</Text>
+          </div>
+        </Card>
+      )}
+
+      {failing && source.failure && (
+        <Card>
+          <div className="grid gap-1">
+            <Text>
+              {m.failingSince(source.failure.since)} {failureReason(source.failure)}
+            </Text>
+            <Text tone="muted">{m.itemsStay}</Text>
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <Heading hidden>{m.settings}</Heading>
+        {source.lastUpdate && (
+          <Text tone="muted" size="sm">
+            {m.lastUpdate(source.lastUpdate.at, source.lastUpdate)}
+          </Text>
+        )}
+        <SwitchField
+          label={m.autoUpdate}
+          hint={m.autoUpdateHint}
+          checked={source.autoUpdate}
+          onCheckedChange={onAutoUpdateChange}
+          disabled={offline}
+          busy={busy}
+        />
+        <div className="flex flex-wrap gap-2">
+          {source.paused ? (
+            <Button
+              className="flex-1"
+              disabled={offline}
+              aria-disabled={busy || undefined}
+              onClick={whenFree(onResume)}
+            >
+              {m.resume}
+            </Button>
+          ) : (
+            <Button
+              className="flex-1"
+              disabled={offline}
+              aria-disabled={busy || undefined}
+              onClick={whenFree(() => setPausing(true))}
+            >
+              {m.pause}
+            </Button>
+          )}
+          <Button
+            className="flex-1"
+            disabled={offline}
+            aria-disabled={busy || undefined}
+            onClick={whenFree(() => setRemoving(true))}
+          >
+            {m.remove}
+          </Button>
+        </div>
+        {offline && <Notice>{m.offline}</Notice>}
+        {error && <Notice>{error}</Notice>}
+      </Card>
+
+      <PauseDialog
+        open={pausing}
+        onOpenChange={setPausing}
+        title={source.title}
+        onPause={onPause}
+      />
+      <RemoveDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        title={source.title}
+        onRemove={onRemove}
+      />
+    </Screen>
+  );
+}

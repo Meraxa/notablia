@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { previewSource, sourcesEndpoint } from "./sources";
+import { PAUSED_INDEFINITELY } from "./db";
+import {
+  homepageHost,
+  pauseUntil,
+  previewSource,
+  removeSubscription,
+  setAutoUpdate,
+  setPause,
+  sourcesEndpoint,
+} from "./sources";
 
 vi.mock("./backend", () => ({ backend: vi.fn() }));
 
@@ -76,5 +85,76 @@ describe("previewSource", () => {
       error: "failed",
     });
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("SRC-20 to SRC-25, UPD-17: changing a subscription", () => {
+  /** A backend that records the change and answers with `error`. */
+  function changes(error: { message: string } | null = null) {
+    const calls: Array<{ op: string; values?: unknown; column: string; value: string }> = [];
+    const table = {
+      update: (values: unknown) => ({
+        eq: async (column: string, value: string) => {
+          calls.push({ op: "update", values, column, value });
+          return { error };
+        },
+      }),
+      delete: () => ({
+        eq: async (column: string, value: string) => {
+          calls.push({ op: "delete", column, value });
+          return { error };
+        },
+      }),
+    };
+    vi.mocked(backend).mockReturnValue({ from: () => table } as unknown as ReturnType<
+      typeof backend
+    >);
+    return calls;
+  }
+
+  it("switches Update automatically", async () => {
+    const calls = changes();
+    await setAutoUpdate("f1", true);
+    expect(calls).toEqual([
+      { op: "update", values: { auto_update: true }, column: "feed_id", value: "f1" },
+    ]);
+  });
+
+  it("pauses for a week, a month or until the user resumes, and resumes", async () => {
+    const now = new Date("2026-12-12T10:00:00Z");
+    expect(pauseUntil("week", now)).toEqual(new Date("2026-12-19T10:00:00Z"));
+    expect(pauseUntil("month", now)).toEqual(new Date("2027-01-11T10:00:00Z"));
+    expect(pauseUntil("indefinitely", now)).toBe(PAUSED_INDEFINITELY);
+
+    const calls = changes();
+    await setPause("f1", pauseUntil("week", now));
+    await setPause("f1", PAUSED_INDEFINITELY);
+    await setPause("f1", null);
+    expect(calls.map((call) => call.values)).toEqual([
+      { paused_until: "2026-12-19T10:00:00.000Z" },
+      { paused_until: "infinity" },
+      { paused_until: null },
+    ]);
+  });
+
+  it("removes a subscription", async () => {
+    const calls = changes();
+    await removeSubscription("f1");
+    expect(calls).toEqual([{ op: "delete", column: "feed_id", value: "f1" }]);
+  });
+
+  it("rejects when the backend refuses or can't be reached", async () => {
+    changes({ message: "offline" });
+    await expect(setAutoUpdate("f1", false)).rejects.toThrow("offline");
+    await expect(removeSubscription("f1")).rejects.toThrow("offline");
+  });
+});
+
+describe("FEED-7: a homepage link", () => {
+  it("names the host of an https homepage, and nothing else", () => {
+    expect(homepageHost("https://docs.notablia.dev/sample/")).toBe("docs.notablia.dev");
+    expect(homepageHost("http://example.com/")).toBeNull();
+    expect(homepageHost("not a url")).toBeNull();
+    expect(homepageHost(null)).toBeNull();
   });
 });

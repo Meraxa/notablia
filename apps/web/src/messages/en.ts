@@ -22,6 +22,30 @@ const nextReviewLine = (next: NextReview) => {
 /** The same as a sentence (SCH-8, SCH-13). */
 const nextReview = (next: NextReview) => `${nextReviewLine(next)}.`;
 
+const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+
+/** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
+const day = (date: Date) => dayMonth.format(date);
+
+/** "3 new, 2 changed, 1 removed", leaving out the parts that are zero (UPD-13, UPD-21). */
+const changeCounts = ({
+  added,
+  changed,
+  removed,
+}: {
+  added: number;
+  changed: number;
+  removed: number;
+}) =>
+  [
+    [added, "new"],
+    [changed, "changed"],
+    [removed, "removed"],
+  ]
+    .filter(([count]) => (count as number) > 0)
+    .map(([count, words]) => `${count} ${words}`)
+    .join(", ");
+
 /** The policies' names (Learning policies in the guide). */
 const policies = { memorize: "Memorize", resurface: "Resurface", reference: "Reference" } as const;
 
@@ -94,6 +118,7 @@ export const en = {
     learn: "Learn",
     nothingNow: "Nothing to learn right now.",
     nextReview,
+    allPaused: "All your sources are paused.",
   },
   sources: {
     yourSources: "Your sources",
@@ -101,6 +126,53 @@ export const en = {
     items,
     addSource: "Add a source",
     addSample: "Add the sample feed",
+    /** A row's detail: "48 items · Paused" (SRC-20). */
+    detail: (count: number, paused: boolean) =>
+      paused ? `${items(count)} · Paused` : items(count),
+    removed: (title: string) => `${title} was removed.`,
+  },
+  // The source screen (docs/architecture/sources.md, "The source screen").
+  source: {
+    about: "About this source",
+    settings: "Settings of this source",
+    by: (author: string) => `By ${author}`,
+    /** "Paused until 19 December", or until the user resumes (SRC-20). */
+    pausedUntil: (until: Date, indefinitely: boolean) =>
+      indefinitely ? "Paused until you resume" : `Paused until ${day(until)}`,
+    pausedNote: "Its items don't come up in your sessions until then.",
+    /** "Updated 12 December: 3 new, 2 changed, 1 removed." (UPD-13) */
+    lastUpdate: (at: Date, counts: { added: number; changed: number; removed: number }) =>
+      `Updated ${day(at)}: ${changeCounts(counts)}.`,
+    /** UPD-23 */
+    failingSince: (since: Date) =>
+      `notablia couldn't check this source for updates since ${day(since)}.`,
+    failure: {
+      "not-reachable": "notablia couldn't load the feed.",
+      "not-a-feed": "The address no longer serves a notablia feed.",
+      invalid: "The feed has errors.",
+      "newer-format": "This feed uses a newer format than notablia understands yet.",
+      "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
+    } as Readonly<Record<string, string>>,
+    itemsStay: "Your items stay as they are.",
+    autoUpdate: "Update automatically",
+    autoUpdateHint: "New versions are accepted without asking. Progress is always kept.",
+    pause: "Pause",
+    resume: "Resume",
+    remove: "Remove",
+    offline: "You're offline. Changing a source needs a connection.",
+    failed: "notablia can't be reached right now. Please try again.",
+    pauseDialog: {
+      title: (title: string) => `Pause ${title}?`,
+      body: "Its items leave your sessions until the pause ends. Your progress waits.",
+      week: "For a week",
+      month: "For a month",
+      indefinitely: "Until I resume",
+    },
+    removeDialog: {
+      title: (title: string) => `Remove ${title}?`,
+      body: "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back.",
+      confirm: "Remove",
+    },
   },
   settings: {
     title: "Settings",
