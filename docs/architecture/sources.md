@@ -138,8 +138,7 @@ Deleting an account deletes the progress (M12).
 - Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
 - End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
 - End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
-- Unit tests in `packages/scheduler` check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22).
-- Unit tests of the app check the pause's end moments, the offline state and the Today line when every source is paused (SRC-20, SRC-25, SRC-26).
+- Unit tests of the app check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22), the pause's end moments, the offline state and the Today line when every source is paused (SRC-20, SRC-25, SRC-26). The app leaves them out where it gathers what the scheduler gets, since only it knows each item's source.
 - An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
 
 ## Trade-offs

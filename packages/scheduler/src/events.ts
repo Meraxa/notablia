@@ -1,4 +1,5 @@
-// Review events (SCH-15) and rebuilding a card from them (SCH-16).
+// Review events (SCH-15), reset events (UPD-11) and rebuilding a card from
+// them (SCH-16).
 import type { Card, Rating, Scheduler } from "./scheduler.ts";
 
 /** One rating: the review log is the truth, card states are its cache (SCH-15, SCH-16). */
@@ -17,6 +18,46 @@ export interface ReviewEvent {
    * day (DEV-13).
    */
   utcOffset: number;
+}
+
+/**
+ * A skill started over (UPD-11): its card is rebuilt from the review events
+ * after it only, so the skill is new again. The earlier events stay.
+ */
+export interface ResetEvent {
+  /** UUIDv7, so IDs sort by creation time. */
+  id: string;
+  skillId: string;
+  /** The item's new revision, the one the user starts over with. */
+  revision: string;
+  resetAt: Date;
+  /** The device's offset from UTC when it was made, in minutes east of UTC (DEV-13). */
+  utcOffset: number;
+}
+
+/** Records starting a skill over (UPD-11). */
+export function recordReset(input: Omit<ResetEvent, "id">): ResetEvent {
+  return { id: uuidv7(input.resetAt), ...input };
+}
+
+/** Events in the order they happened, then by ID (SYNC-6). */
+function compareMoments(aAt: Date, aId: string, bAt: Date, bId: string): number {
+  return aAt.getTime() - bAt.getTime() || aId.localeCompare(bId);
+}
+
+/** A skill's last reset event, if it has one. */
+function lastReset(skillId: string, resets: readonly ResetEvent[]): ResetEvent | undefined {
+  let last: ResetEvent | undefined;
+  for (const reset of resets) {
+    if (reset.skillId !== skillId) continue;
+    if (!last || compareMoments(reset.resetAt, reset.id, last.resetAt, last.id) > 0) last = reset;
+  }
+  return last;
+}
+
+/** Whether a review happened after a reset, in the order of SYNC-6. */
+export function isAfter(event: ReviewEvent, reset: ResetEvent): boolean {
+  return compareMoments(event.ratedAt, event.id, reset.resetAt, reset.id) > 0;
 }
 
 /** A UUIDv7 (RFC 9562): 48 bits of Unix milliseconds, then random bits. */
@@ -57,16 +98,19 @@ export function rateAndRecord(
 /**
  * A skill's card rebuilt from its review events (SCH-16): in the order they
  * were rated, from a new card created at the first rating, as
- * `rateAndRecord` does. Undefined without events.
+ * `rateAndRecord` does. Only the events after the skill's last reset count
+ * (UPD-11). Undefined without such events: the skill is new.
  */
 export function replay(
   scheduler: Scheduler,
   skillId: string,
   events: readonly ReviewEvent[],
+  resets: readonly ResetEvent[] = [],
 ): Card | undefined {
+  const reset = lastReset(skillId, resets);
   const own = events
-    .filter((event) => event.skillId === skillId)
-    .sort((a, b) => a.ratedAt.getTime() - b.ratedAt.getTime() || a.id.localeCompare(b.id));
+    .filter((event) => event.skillId === skillId && (!reset || isAfter(event, reset)))
+    .sort((a, b) => compareMoments(a.ratedAt, a.id, b.ratedAt, b.id));
   const [first] = own;
   if (!first) return;
   let card = scheduler.newCard(skillId, first.ratedAt);
