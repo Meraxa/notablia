@@ -14,6 +14,7 @@ function memoryStore() {
   const previews = new Map<string, number>();
   const versions: VersionToStore[] = [];
   const subscribed = new Set<string>();
+  const cleanups = { count: 0 };
   const store: Store = {
     async recordPreview(userId, limit) {
       const count = previews.get(userId) ?? 0;
@@ -28,8 +29,17 @@ function memoryStore() {
     async isSubscribed(userId, feedId) {
       return subscribed.has(`${userId} ${feedId}`);
     },
+    async deleteUnusedFeedData() {
+      cleanups.count++;
+    },
+    // A preview never checks for updates.
+    feedsToCheck: async () => [],
+    recordFetch: async () => {},
+    pendingSubscriptions: async () => [],
+    versionItems: async () => [],
+    acceptVersion: async () => false,
   };
-  return { store, versions, subscribed, previews };
+  return { store, versions, subscribed, previews, cleanups };
 }
 
 async function feedBody(extra: Record<string, unknown> = {}) {
@@ -51,6 +61,7 @@ const served =
     ok: true,
     body,
     url,
+    validators: { etag: '"e1"', lastModified: null },
   });
 
 const URL_TEXT = "https://Example.com/learn.json#x";
@@ -117,6 +128,28 @@ describe("previewing a source", () => {
     expect(versions[0]?.items).toEqual([
       expect.objectContaining({ item_id: "a", position: 0, kind: "concept", policy: "memorize" }),
     ]);
+  });
+
+  it("UPD-3, DATA-7: stores the fetch's validators, and deletes unused feed data afterwards", async () => {
+    const { store, versions, cleanups } = memoryStore();
+    await previewSource("u1", URL_TEXT, { store, fetchFeed: served(await feedBody()) });
+    expect(versions[0]?.validators).toEqual({ etag: '"e1"', lastModified: null });
+    expect(cleanups.count).toBe(1);
+  });
+
+  it("DATA-7: a failed cleanup doesn't fail the preview", async () => {
+    const { store } = memoryStore();
+    const logged: string[] = [];
+    store.deleteUnusedFeedData = async () => {
+      throw new Error("database away");
+    };
+    const result = await previewSource("u1", URL_TEXT, {
+      store,
+      fetchFeed: served(await feedBody()),
+      log: (message) => logged.push(message),
+    });
+    expect(result.ok).toBe(true);
+    expect(logged).toEqual(["deleting unused feed data failed"]);
   });
 
   it("KIND-3, DATA-5: stores each kind's content and the reader that read the feed", async () => {

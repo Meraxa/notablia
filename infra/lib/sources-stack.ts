@@ -32,7 +32,7 @@ export class SourcesStack extends Stack {
     });
 
     const fn = new nodejs.NodejsFunction(this, "SourceFunction", {
-      description: "notablia: previews a feed when a user adds a source",
+      description: "notablia: previews feeds and checks sources for updates",
       entry: fileURLToPath(new URL("../functions/sources/lambda.ts", import.meta.url)),
       handler: "handler",
       runtime: lambda.Runtime.NODEJS_24_X,

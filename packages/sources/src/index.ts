@@ -1,6 +1,15 @@
-// @notablia/sources: adding a source by URL (docs/architecture/sources.md).
+// @notablia/sources: adding a source by URL and checking sources for updates
+// (docs/architecture/sources.md, content-updates.md).
 export { isPublicAddress } from "./address.ts";
-export { type DataApiClient, dataApiStore } from "./data-api.ts";
+export {
+  CHECK_BATCH,
+  CHECK_FETCH_BUDGET_MS,
+  type CheckDeps,
+  type CheckSummary,
+  checkSources,
+  describeFailure,
+} from "./check.ts";
+export { type DataApiClient, dataApiStore, PAGE_SIZE, type SelectOptions } from "./data-api.ts";
 export {
   FEED_PORT,
   type FetchOptions,
@@ -10,6 +19,7 @@ export {
   MAX_REDIRECTS,
   type Resolve,
   TIMEOUT_MS,
+  type Validators,
 } from "./fetch-feed.ts";
 export { type HandlerDeps, handleRequest } from "./handler.ts";
 export {
@@ -19,10 +29,16 @@ export {
   type PreviewError,
   type PreviewResult,
   previewSource,
-  type Store,
-  type StoredItem,
-  type VersionToStore,
 } from "./preview.ts";
+export { type FetchFeed, type ReadError, type ReadResult, readFeed } from "./read-feed.ts";
+export type {
+  FeedToCheck,
+  PendingSubscription,
+  Store,
+  StoredItem,
+  UpdateCounts,
+  VersionToStore,
+} from "./store.ts";
 export { type Caller, originMatcher, type TokenVerifier, tokenVerifier } from "./token.ts";
 export {
   type FetchPolicy,
