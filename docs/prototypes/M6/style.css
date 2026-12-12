@@ -54,9 +54,6 @@ h2 {
 .stack > * + * {
   margin-top: 0.75rem;
 }
-.stack > .visually-hidden + * {
-  margin-top: 0;
-}
 .muted {
   color: var(--text-muted);
 }
