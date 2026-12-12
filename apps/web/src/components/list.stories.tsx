@@ -1,4 +1,6 @@
-import { List, ListRow } from "./list";
+import { List, ListRow, ListRowButton } from "./list";
+
+const noop = () => {};
 
 export default { title: "Components / List" };
 
@@ -19,6 +21,21 @@ export const LongTitle = () => (
         detail="1,284 items"
       />
       <ListRow title="Short" detail="1 item" />
+    </List>
+  </div>
+);
+
+/** Rows that open their source, with what is going on with each (SRC-20). */
+export const Buttons = () => (
+  <div className="max-w-sm">
+    <List>
+      <ListRowButton title="How notablia works" detail="19 items" onSelect={noop} />
+      <ListRowButton title="Security notes" detail="48 items · Paused" onSelect={noop} />
+      <ListRowButton
+        title="A rather long feed title that needs two lines on a phone"
+        detail="1,284 items"
+        onSelect={noop}
+      />
     </List>
   </div>
 );

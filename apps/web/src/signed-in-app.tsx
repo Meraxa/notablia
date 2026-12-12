@@ -7,7 +7,17 @@ import { syncSources } from "@/lib/downloads";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
 import { saveSetting } from "@/lib/settings";
-import { type PreviewFailure, previewSource, SAMPLE_FEED_URL, subscribe } from "@/lib/sources";
+import {
+  type PauseLength,
+  type PreviewFailure,
+  pauseUntil,
+  previewSource,
+  removeSubscription,
+  SAMPLE_FEED_URL,
+  setAutoUpdate,
+  setPause,
+  subscribe,
+} from "@/lib/sources";
 import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
 import {
   useLoaded,
@@ -21,12 +31,13 @@ import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
 import { FirstLoad } from "@/screens/first-load";
 import { Preview, type PreviewState } from "@/screens/preview";
+import { SourceScreen } from "@/screens/source";
 import { Sources } from "@/screens/sources";
 import { Today } from "@/screens/today";
 import { INITIAL_SEARCH, type SearchState, SearchTab } from "@/search-tab";
 
 /** A destination's own screen, or a screen opened from it. */
-type ScreenName = "destination" | "add" | "preview" | "session";
+type ScreenName = "destination" | "add" | "preview" | "session" | "source";
 
 type SignedInAppProps = {
   user: User;
@@ -81,6 +92,45 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [addError, setAddError] = useState<string | null>(null);
   // A preview that arrives after the user left its screen is dropped.
   const request = useRef(0);
+  // The source screen (SRC-20 to SRC-25): which source, a change on its way, why one failed.
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [changeError, setChangeError] = useState<string | null>(null);
+  const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
+
+  function openSource(feedId: string) {
+    setSourceId(feedId);
+    setChangeError(null);
+    setSourcesNotice(null);
+    screens.open("source");
+  }
+
+  /**
+   * Sends a change of a source to the account, then reads the subscriptions,
+   * so the device shows it at once (DEV-5). Resolves to whether it succeeded.
+   */
+  async function changeSource(change: () => Promise<void>): Promise<boolean> {
+    setChanging(true);
+    setChangeError(null);
+    try {
+      await change();
+    } catch {
+      setChangeError(messages.source.failed);
+      setChanging(false);
+      return false;
+    }
+    await syncSources().catch(() => {
+      // The next start, visit or "online" event reads them.
+    });
+    setChanging(false);
+    return true;
+  }
+
+  async function removeSource(feedId: string, title: string) {
+    if (!(await changeSource(() => removeSubscription(feedId)))) return;
+    setSourcesNotice(messages.sources.removed(title));
+    screens.back();
+  }
 
   function leave() {
     request.current++;
@@ -150,6 +200,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function select(next: Destination) {
     request.current++;
     setChecking(false);
+    setSourcesNotice(null);
     screens.home();
     setDestination(next);
     setNavigated(true);
@@ -196,6 +247,27 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
           />
         );
+      case "source": {
+        const source = data?.sources.find((candidate) => candidate.feedId === sourceId);
+        // A source removed on another device leaves its screen with the next read (SRC-25).
+        if (!source) return destinationScreen();
+        return (
+          <SourceScreen
+            source={source}
+            now={new Date()}
+            offline={!online}
+            busy={changing}
+            error={changeError}
+            onBack={screens.back}
+            onAutoUpdateChange={(on) => void changeSource(() => setAutoUpdate(source.feedId, on))}
+            onPause={(length: PauseLength) =>
+              void changeSource(() => setPause(source.feedId, pauseUntil(length, new Date())))
+            }
+            onResume={() => void changeSource(() => setPause(source.feedId, null))}
+            onRemove={() => void removeSource(source.feedId, source.title)}
+          />
+        );
+      }
       case "preview":
         return (
           <Preview
@@ -235,6 +307,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       return (
         <Sources
           sources={data.sources}
+          notice={sourcesNotice}
+          onOpenSource={openSource}
           onAddSample={() => void addSample()}
           onAddSource={openAdd}
         />

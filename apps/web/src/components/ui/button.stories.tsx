@@ -44,3 +44,13 @@ export const Icon = () => (
     <LogIn aria-hidden="true" className="size-6" />
   </Button>
 );
+
+/** A whole list row that opens something (`ListRowButton`). */
+export const Row = () => (
+  <div className="max-w-sm px-4">
+    <Button variant="row">
+      <span>How notablia works</span>
+      <span className="ml-auto text-muted">19 items</span>
+    </Button>
+  </div>
+);

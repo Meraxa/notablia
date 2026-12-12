@@ -1,0 +1,85 @@
+import { Navigation } from "@/components/navigation";
+import { PAUSED_INDEFINITELY } from "@/lib/db";
+import type { StartSource } from "@/lib/start";
+import { SourceScreen } from "./source";
+
+export default { title: "Screens / Source" };
+
+const noop = () => {};
+const now = new Date("2026-12-12T10:00:00Z");
+
+const sample: StartSource = {
+  feedId: "f1",
+  title: "How notablia works",
+  itemCount: 19,
+  url: "https://docs.notablia.dev/sample/learn.json",
+  author: "notablia",
+  homepage: "https://docs.notablia.dev/",
+  policyCounts: { memorize: 13, resurface: 3, reference: 3 },
+  autoUpdate: false,
+  pausedUntil: null,
+  paused: false,
+  lastUpdate: null,
+  failure: null,
+};
+
+function story(
+  source: Partial<StartSource>,
+  extra: { offline?: boolean; busy?: boolean; error?: string } = {},
+) {
+  return () => (
+    <Navigation current="sources" onSelect={noop}>
+      <SourceScreen
+        source={{ ...sample, ...source }}
+        now={now}
+        offline={extra.offline ?? false}
+        busy={extra.busy ?? false}
+        error={extra.error ?? null}
+        onBack={noop}
+        onAutoUpdateChange={noop}
+        onPause={noop}
+        onResume={noop}
+        onRemove={noop}
+      />
+    </Navigation>
+  );
+}
+
+/** A source as it was added. */
+export const Default = story({});
+
+/** Updating automatically, with its last update (UPD-13, UPD-17). */
+export const UpdatesAutomatically = story({
+  autoUpdate: true,
+  lastUpdate: { at: new Date("2026-12-12T08:00:00Z"), added: 3, changed: 2, removed: 1 },
+});
+
+/** Paused for a week (SRC-20). */
+export const Paused = story({ paused: true, pausedUntil: new Date("2026-12-19T10:00:00Z") });
+
+/** Paused until the user resumes (SRC-20). */
+export const PausedIndefinitely = story({ paused: true, pausedUntil: PAUSED_INDEFINITELY });
+
+/** Checks have failed for more than a day (UPD-23). */
+export const Failing = story({
+  failure: {
+    error: "not-reachable",
+    detail: "The server answered 404 Not Found.",
+    since: new Date("2026-12-03T08:00:00Z"),
+  },
+});
+
+/** Without author or homepage. */
+export const Plain = story({ author: null, homepage: null });
+
+/** Offline: nothing can be changed (SRC-25). */
+export const Offline = story({}, { offline: true });
+
+/** A change is on its way: the controls keep the focus but ignore more. */
+export const Busy = story({ autoUpdate: true }, { busy: true });
+
+/** A change failed (SRC-19). */
+export const Failed = story(
+  {},
+  { error: "notablia can't be reached right now. Please try again." },
+);

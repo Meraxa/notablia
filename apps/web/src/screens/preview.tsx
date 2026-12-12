@@ -5,7 +5,7 @@ import { Notice } from "@/components/notice";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import type { SourcePreview } from "@/lib/sources";
+import { homepageHost, type SourcePreview } from "@/lib/sources";
 import { messages } from "@/messages/en";
 
 export type PreviewState =
@@ -22,17 +22,6 @@ type PreviewProps = {
   onAdd: () => void;
   onBack: () => void;
 };
-
-/** A homepage's host name, for a link that uses https only (FEED-7); null otherwise. */
-function homepageHost(homepage: string | null): string | null {
-  if (!homepage) return null;
-  try {
-    const url = new URL(homepage);
-    return url.protocol === "https:" ? url.hostname : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The preview of a feed before it is added (SRC-6): its title, author,

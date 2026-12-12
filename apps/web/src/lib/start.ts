@@ -6,16 +6,66 @@ import {
   quotesForToday,
   today,
 } from "@notablia/scheduler";
-import { type DeviceDb, deviceDb, type ItemRow, isPaused, recallSkill, type SourceRow } from "./db";
+import {
+  type DeviceDb,
+  deviceDb,
+  type FetchFailure,
+  type ItemRow,
+  isPaused,
+  type LastUpdate,
+  recallSkill,
+  type SourceRow,
+} from "./db";
 import { quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
 
 // What the Today and Sources screens show, read from the local database (SCH-8, SRC-9, DEV-9).
 
+/** A source as the Sources screen and the source screen show it (SRC-20 to SRC-25). */
 export interface StartSource {
   feedId: string;
   title: string;
   itemCount: number;
+  url: string;
+  author: string | null;
+  homepage: string | null;
+  /** The source's items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
+  policyCounts: Readonly<Record<string, number>>;
+  autoUpdate: boolean;
+  /** When the pause ends, `PAUSED_INDEFINITELY` until the user resumes, or null (SRC-20). */
+  pausedUntil: Date | null;
+  /** Whether it is paused now (SRC-21). */
+  paused: boolean;
+  lastUpdate: LastUpdate | null;
+  failure: FetchFailure | null;
+}
+
+/** The sources as the screens show them, with their items counted by policy. */
+export function startSources(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  now: Date,
+): StartSource[] {
+  const counts = new Map<string, Record<string, number>>();
+  for (const item of items) {
+    const own = counts.get(item.feedId) ?? {};
+    own[item.policy] = (own[item.policy] ?? 0) + 1;
+    counts.set(item.feedId, own);
+  }
+  return sources.map((source) => ({
+    feedId: source.feedId,
+    title: source.title,
+    itemCount: source.itemCount,
+    url: source.url,
+    author: source.author,
+    homepage: source.homepage,
+    policyCounts: counts.get(source.feedId) ?? {},
+    autoUpdate: source.autoUpdate,
+    pausedUntil: source.pausedUntil,
+    paused: isPaused(source, now),
+    lastUpdate: source.lastUpdate,
+    failure: source.failure,
+  }));
 }
 
 export interface StartData {
@@ -137,7 +187,7 @@ export async function readStart(
     quoteCount: quotes.length,
   });
   return {
-    sources: sources.map(({ feedId, title, itemCount }) => ({ feedId, title, itemCount })),
+    sources: startSources(sources, items, now),
     due: counts.due,
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,

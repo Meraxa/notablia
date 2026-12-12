@@ -1,11 +1,24 @@
 import { Navigation } from "@/components/navigation";
-import type { StartData } from "@/lib/start";
+import type { StartData, StartSource } from "@/lib/start";
 import { Today } from "./today";
 
 export default { title: "Screens / Today" };
 
 const noop = () => {};
-const sample = { feedId: "f1", title: "How notablia works", itemCount: 15 };
+const sample: StartSource = {
+  feedId: "f1",
+  title: "How notablia works",
+  itemCount: 15,
+  url: "https://docs.notablia.dev/sample/learn.json",
+  author: "notablia",
+  homepage: null,
+  policyCounts: { memorize: 15 },
+  autoUpdate: false,
+  pausedUntil: null,
+  paused: false,
+  lastUpdate: null,
+  failure: null,
+};
 
 // As in the app, Today sits in the navigation.
 function story(data: Omit<StartData, "allPaused"> & { allPaused?: boolean }) {
@@ -58,4 +71,14 @@ export const NothingLeftSoon = story({
   newToday: 0,
   quotes: 0,
   next: { when: "today", in: { amount: 10, unit: "min" } },
+});
+
+/** Every source is paused (SRC-26). */
+export const AllPaused = story({
+  sources: [{ ...sample, paused: true, pausedUntil: new Date("2026-12-19T10:00:00Z") }],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: null,
+  allPaused: true,
 });
