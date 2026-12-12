@@ -7,6 +7,9 @@ import { type FetchFeed, type ReadError, readFeed } from "./read-feed.ts";
 import type { FeedToCheck, Store } from "./store.ts";
 import { type FetchPolicy, parseFeedUrl, STRICT } from "./url.ts";
 
+/** UPD-24: a user's checks run at most this often. */
+export const CHECK_EVERY_SECONDS = 60;
+
 /** UPD-2: feeds fetched at a time. */
 export const CHECK_BATCH = 4;
 /**

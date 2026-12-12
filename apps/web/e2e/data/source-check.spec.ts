@@ -27,6 +27,7 @@ let token: string;
 let server: Server;
 let url: string;
 let feedId: string;
+let userId: string;
 const revisions = new Set<string>();
 
 /** What the served feed answers: a body with its ETag, or an HTTP status. */
@@ -72,7 +73,14 @@ async function makeDue() {
   if (error) throw new Error(error.message);
 }
 
+/** Lets the user's next check run, as a minute after the last one (UPD-24). */
+async function allowCheck() {
+  const { error } = await admin.from("source_checks").delete().eq("owner_id", userId);
+  if (error) throw new Error(error.message);
+}
+
 async function check() {
+  await allowCheck();
   const response = await call("/check", {});
   expect(response.status).toBe(204);
 }
@@ -146,6 +154,9 @@ test.beforeAll(async () => {
     .from("subscriptions")
     .insert({ feed_id: previewed.feedId, accepted_version_id: previewed.versionId });
   if (subscribed.error) throw new Error(subscribed.error.message);
+  const owner = await admin.from("subscriptions").select("owner_id").eq("feed_id", feedId).single();
+  if (owner.error) throw new Error(owner.error.message);
+  userId = (owner.data as { owner_id: string }).owner_id;
 });
 
 test.afterAll(async () => {
@@ -228,6 +239,16 @@ test("UPD-4: a failed fetch keeps the newest version and records why", async () 
     detail: "The server answered 500 Internal Server Error.",
   });
   expect(after.feed.failing_since).not.toBeNull();
+});
+
+test("UPD-24: a check within a minute of the last one is refused and fetches nothing", async () => {
+  await check();
+  await makeDue();
+  const fetches = ifNoneMatch.length;
+  const response = await call("/check", {});
+  expect(response.status).toBe(429);
+  expect(await response.json()).toEqual({ error: "rate-limited" });
+  expect(ifNoneMatch).toHaveLength(fetches);
 });
 
 test("SRC-1: a check without a valid token is refused", async () => {
