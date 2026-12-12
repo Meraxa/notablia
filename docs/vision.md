@@ -76,6 +76,7 @@ flowchart TD
     vocab["Vocabulary repo"] --> vfeed["Vocabulary feed"]
     private["Private notes repositories"] -->|"upload via CLI"| server
     agent["Agent: Claude Code, opencode, Codex"] -->|"write hosted sources via MCP"| server
+    common["notablia repo: common feeds"] -->|"add from the catalog"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
     server <-->|"content and review events"| app["notablia app: web, Android, iOS"]
@@ -93,8 +94,9 @@ Five principles hold the picture together:
 
 | Term | Meaning |
 | --- | --- |
-| Source | A place learning content comes from, owned by a user. The app subscribes to a public feed by URL, a private source uploads through the CLI, or an agent writes a hosted source through notablia's MCP server. |
-| Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server instead of built from a repository. |
+| Source | A place learning content comes from. The app subscribes to a public feed by URL, such as a common feed, a private source uploads through the CLI, or an agent writes a hosted source through notablia's MCP server. |
+| Common feed | A public feed that notablia itself publishes for anyone, written in git in the notablia repository. Users add one from a catalog in the app. |
+| Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server instead of built from a repository. It is stored like every other feed and can be exported as `learn.json`. |
 | Feed | A versioned snapshot of all items from one source (`learn.json`), checked against the feed schema. |
 | Item | The smallest learnable unit, such as a quote, a concept or a vocabulary entry. It has a stable ID, a kind, a policy and a revision. |
 | Item kind | What an item is: quote, concept, list, comparison, command or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
@@ -167,10 +169,16 @@ It mixes memorize items that are due, the day's resurface items, and new items u
 - Pronunciation audio is generated with text-to-speech during the build and shipped with the feed. The device's built-in speech is the fallback.
 - Progress is tracked per direction: recognizing a word (English → German) and producing it (German → English) are separate skills.
 
+### Common feeds
+
+- notablia publishes a few feeds of its own that anyone can add from a catalog in the app. The sample feed is the first one.
+- They are written in git in the notablia repository, by an agent with an item-writing skill, and reviewed in pull requests like any other change. The docs site publishes them.
+- For now only the owner writes them.
+
 ### Private and future sources
 
 - Private notes repositories build their feed with the same integration, and their CI uploads it through the CLI.
-- Hosted sources hold content that has no repository. An agent creates them and adds, changes and removes their items and media through notablia's MCP server, which offers the feed schema and every kind's description. Each change becomes a pending update that the user accepts in the app, like a change to any other source. Coding agents connect with a personal access token from the Account screen.
+- Hosted sources hold content that has no repository. An agent creates them and adds, changes and removes their items and media through notablia's MCP server, which offers the feed schema and every kind's description. Each change becomes a pending update that the user accepts in the app, like a change to any other source. Coding agents connect with a personal access token from the Account screen. A hosted source is stored like every other feed, so it can be exported as `learn.json`, for example to move it into a repository later.
 - Future adapters: Obsidian vaults, plain Markdown folders, and an Anki import that helps other users get started.
 
 ## Authoring: you type, agents wire
@@ -294,4 +302,5 @@ They are published at `docs.notablia.dev`.
 5. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
 6. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
 7. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M8), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
-8. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Personal access tokens serve coding agents first (M11).
+8. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Personal access tokens serve coding agents first (M7b).
+9. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions.
