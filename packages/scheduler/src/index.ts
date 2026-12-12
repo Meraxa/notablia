@@ -1,6 +1,14 @@
 // @notablia/scheduler: when memorize items and quotes come back (docs/architecture/scheduling.md).
 export { availableAt, DAY_START_HOUR, dayStart, isDue, learningDay } from "./days.ts";
-export { type ReviewEvent, rateAndRecord, replay, uuidv7 } from "./events.ts";
+export {
+  isAfter,
+  type ResetEvent,
+  type ReviewEvent,
+  rateAndRecord,
+  recordReset,
+  replay,
+  uuidv7,
+} from "./events.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
 export {
   introducedToday,

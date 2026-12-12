@@ -1,7 +1,7 @@
 // What the start screen shows (SCH-8), and when the next review comes, as the
 // start and done screens say it (SCH-8, SCH-13).
 import { dayStart, learningDay } from "./days.ts";
-import type { ReviewEvent } from "./events.ts";
+import type { ResetEvent, ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
 import { introducedToday, NEW_ITEMS_PER_DAY, type NewItem, newItemsForToday } from "./new-items.ts";
 import type { Card } from "./scheduler.ts";
@@ -36,6 +36,8 @@ export function today(input: {
   cards: readonly Card[];
   newItems: readonly NewItem[];
   events: readonly ReviewEvent[];
+  /** Reset events (UPD-11): a skill rated again after one counts as introduced again. */
+  resets?: readonly ResetEvent[];
   now: Date;
   timeZone: string;
   /** New items per day (SCH-7). */
@@ -43,12 +45,12 @@ export function today(input: {
   quotesLeft?: number;
   quoteCount?: number;
 }): Today {
-  const { cards, newItems, events, now, timeZone } = input;
+  const { cards, newItems, events, resets = [], now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY, quotesLeft: quotes = 0, quoteCount = 0 } = input;
   const due = dueCount(cards, now, timeZone);
   const newToday = newItemsForToday(
     newItems,
-    introducedToday(events, now, timeZone),
+    introducedToday(events, now, timeZone, resets),
     newPerDay,
   ).length;
   if (due + newToday + quotes > 0) return { due, newToday, quotes };
