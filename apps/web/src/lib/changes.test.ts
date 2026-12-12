@@ -1,0 +1,252 @@
+import { createScheduler } from "@notablia/scheduler";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type AcceptApi,
+  acceptUpdate,
+  describeChanges,
+  loadChanges,
+  putOff,
+  type SourceChanges,
+  startOverByDefault,
+} from "./changes";
+import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./db";
+import { clearAccountData, unsavedReviewCount } from "./device-data";
+import type { SourcesApi } from "./downloads";
+import { readStart } from "./start";
+
+const scheduler = await createScheduler();
+const now = new Date("2026-12-12T10:00:00Z");
+
+function concept(itemId: string, body: string, policy = "memorize", term = itemId): ItemRow {
+  return {
+    feedId: "f",
+    itemId,
+    position: 0,
+    revision: `sha256:${itemId}:${term}:${body}`,
+    kind: "concept",
+    policy,
+    content: { term, body },
+    url: null,
+  };
+}
+
+function quote(itemId: string, text: string, author?: string): ItemRow {
+  return {
+    feedId: "f",
+    itemId,
+    position: 0,
+    revision: `sha256:${itemId}:${text}:${author ?? ""}`,
+    kind: "quote",
+    policy: "resurface",
+    content: { text, work: { type: "book", title: "Walden", ...(author ? { author } : {}) } },
+    url: null,
+  };
+}
+
+const rewrite = "Something else entirely, with none of the old words in it";
+
+beforeEach(() => clearAccountData());
+
+describe("UPD-8 to UPD-10: describing what an update changes", () => {
+  const accepted = [
+    concept("a", "The old explanation of alpha"),
+    concept("b", "Beta, as it was"),
+    concept("c", "Gamma"),
+    concept("gone", "Away"),
+    quote("q", "A quote"),
+  ];
+  const newest = [
+    concept("a", rewrite),
+    concept("b", "Beta, as it was, and more"),
+    concept("c", "Gamma", "reference"),
+    concept("new", "Fresh"),
+    quote("q", "A quote", "Thoreau"),
+  ];
+  const changes = describeChanges("f", "v1", "v2", accepted, newest, new Set(["f/a/recall"]));
+
+  it("lists new and removed items with their headlines and content", () => {
+    expect(changes.added).toEqual([
+      { itemId: "new", headline: "new", content: { kind: "concept", body: "Fresh" } },
+    ]);
+    expect(changes.removed).toEqual([
+      { itemId: "gone", headline: "gone", content: { kind: "concept", body: "Away" } },
+    ]);
+    expect(changes).toMatchObject({ feedId: "f", fromVersionId: "v1", toVersionId: "v2" });
+  });
+
+  it("shows each changed field before and now, Markdown where the field is", () => {
+    const b = changes.changed.find((item) => item.itemId === "b");
+    expect(b?.fields).toEqual([
+      {
+        field: "body",
+        before: { text: "Beta, as it was", markdown: true },
+        after: { text: "Beta, as it was, and more", markdown: true },
+      },
+    ]);
+    const q = changes.changed.find((item) => item.itemId === "q");
+    expect(q?.fields).toEqual([
+      {
+        field: "work",
+        before: { text: "Walden", markdown: false },
+        after: { text: "Walden, Thoreau", markdown: false },
+      },
+    ]);
+    expect(q?.headline).toBe("A quote");
+  });
+
+  it("shows a changed policy, and offers no Start over for it", () => {
+    const c = changes.changed.find((item) => item.itemId === "c");
+    expect(c).toMatchObject({
+      fields: [],
+      policy: { before: "memorize", after: "reference" },
+      canStartOver: false,
+    });
+  });
+
+  it("offers Start over only where the user has a card, on by default for big changes", () => {
+    const a = changes.changed.find((item) => item.itemId === "a");
+    expect(a).toMatchObject({
+      big: true,
+      canStartOver: true,
+      skillId: "f/a/recall",
+      revision: newest[0]?.revision,
+    });
+    const b = changes.changed.find((item) => item.itemId === "b");
+    expect(b).toMatchObject({ big: false, canStartOver: false });
+    expect(startOverByDefault(changes)).toEqual(new Set(["a"]));
+  });
+});
+
+describe("UPD-22: loading the changes of a source", () => {
+  it("reads the newest version from the backend and compares it with the copy on the device", async () => {
+    await deviceDb().sources.put({
+      feedId: "f",
+      url: "https://example.com/learn.json",
+      versionId: "v1",
+      title: "Notes",
+      author: null,
+      homepage: null,
+      itemCount: 1,
+      addedAt: now,
+      ...SOURCE_DEFAULTS,
+      update: { versionId: "v2", added: 1, changed: 0, removed: 0, big: 0 },
+    });
+    await deviceDb().items.put(concept("a", "Alpha"));
+    const api: SourcesApi = {
+      subscriptions: async () => [],
+      items: async (_feedId, versionId, offset) =>
+        versionId === "v2" && offset === 0 ? [concept("a", "Alpha"), concept("b", "Beta")] : [],
+    };
+    const changes = await loadChanges("f", api);
+    expect(changes?.added.map((item) => item.itemId)).toEqual(["b"]);
+    expect(changes).toMatchObject({ fromVersionId: "v1", toVersionId: "v2" });
+    expect(await loadChanges("missing", api)).toBeNull();
+  });
+});
+
+describe("UPD-11 to UPD-13: accepting an update", () => {
+  function changesWithCard(): SourceChanges {
+    return describeChanges(
+      "f",
+      "v1",
+      "v2",
+      [concept("a", "The old explanation of alpha"), concept("b", "Beta")],
+      [concept("a", rewrite), concept("b", "Beta, longer"), concept("c", "New")],
+      new Set(["f/a/recall", "f/b/recall"]),
+    );
+  }
+
+  function api(accepts: boolean) {
+    const calls: unknown[][] = [];
+    const accept: AcceptApi = {
+      accept: async (...args) => {
+        calls.push(args);
+        return accepts;
+      },
+    };
+    return { accept, calls };
+  }
+
+  it("accepts from the compared copy with its counts, starts over the chosen items, and reads again", async () => {
+    await deviceDb().cards.put(scheduler.rate(scheduler.newCard("f/a/recall", now), 3, now));
+    const { accept, calls } = api(true);
+    const read = vi.fn(async () => 0);
+    const changes = changesWithCard();
+    expect(await acceptUpdate(changes, new Set(["a"]), now, accept, deviceDb(), read)).toBe(true);
+    expect(calls).toEqual([["f", "v1", "v2", { added: 1, changed: 2, removed: 0 }, now]]);
+    expect(await deviceDb().resetEvents.toArray()).toEqual([
+      expect.objectContaining({ skillId: "f/a/recall", revision: changes.changed[0]?.revision }),
+    ]);
+    expect(await deviceDb().cards.get("f/a/recall")).toBeUndefined();
+    expect(read).toHaveBeenCalled();
+  });
+
+  it("starts nothing over when another device accepted something else first", async () => {
+    const { accept } = api(false);
+    const read = vi.fn(async () => 0);
+    expect(
+      await acceptUpdate(changesWithCard(), new Set(["a", "b"]), now, accept, deviceDb(), read),
+    ).toBe(false);
+    expect(await deviceDb().resetEvents.count()).toBe(0);
+    expect(read).toHaveBeenCalled();
+  });
+
+  it("starts over only items that offer it", async () => {
+    const { accept } = api(true);
+    await acceptUpdate(
+      changesWithCard(),
+      new Set(["c", "b"]),
+      now,
+      accept,
+      deviceDb(),
+      async () => 0,
+    );
+    expect((await deviceDb().resetEvents.toArray()).map((event) => event.skillId)).toEqual([
+      "f/b/recall",
+    ]);
+    expect(await unsavedReviewCount()).toBe(1);
+  });
+
+  it("rejects when the backend can't be reached, and changes nothing", async () => {
+    const accept: AcceptApi = {
+      accept: async () => {
+        throw new Error("offline");
+      },
+    };
+    await expect(
+      acceptUpdate(changesWithCard(), new Set(["a"]), now, accept, deviceDb(), async () => 0),
+    ).rejects.toThrow("offline");
+    expect(await deviceDb().resetEvents.count()).toBe(0);
+  });
+});
+
+describe("UPD-19, UPD-20: the Today line and Later", () => {
+  it("names the sources with updates, and leaves out what Later put off until a newer version", async () => {
+    for (const [feedId, title] of [
+      ["f1", "First"],
+      ["f2", "Second"],
+    ] as const) {
+      await deviceDb().sources.put({
+        feedId,
+        url: `https://example.com/${feedId}.json`,
+        versionId: "v1",
+        title,
+        author: null,
+        homepage: null,
+        itemCount: 0,
+        addedAt: now,
+        ...SOURCE_DEFAULTS,
+        update: { versionId: "v2", added: 1, changed: 0, removed: 0, big: 0 },
+      });
+    }
+    expect((await readStart(now, "account")).updates).toEqual(["First", "Second"]);
+    await putOff();
+    expect((await readStart(now, "account")).updates).toEqual([]);
+    // The dot on Sources stays: the updates are still there.
+    expect((await readStart(now, "account")).sources.every((source) => source.update)).toBe(true);
+    await deviceDb().sources.update("f2", {
+      update: { versionId: "v3", added: 2, changed: 0, removed: 0, big: 0 },
+    });
+    expect((await readStart(now, "account")).updates).toEqual(["Second"]);
+  });
+});

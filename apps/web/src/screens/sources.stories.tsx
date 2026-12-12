@@ -7,7 +7,13 @@ export default { title: "Screens / Sources" };
 
 const noop = () => {};
 
-function source(feedId: string, title: string, itemCount: number, paused = false): StartSource {
+function source(
+  feedId: string,
+  title: string,
+  itemCount: number,
+  paused = false,
+  update = false,
+): StartSource {
   return {
     feedId,
     title,
@@ -21,11 +27,12 @@ function source(feedId: string, title: string, itemCount: number, paused = false
     paused,
     lastUpdate: null,
     failure: null,
+    update: update ? { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 } : null,
   };
 }
 
 const three = [
-  source("f1", "How notablia works", 15),
+  source("f1", "How notablia works", 15, false, true),
   source("f2", "Security notes", 48, true),
   source("f3", "Book notes", 212),
 ];

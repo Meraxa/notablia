@@ -13,6 +13,7 @@ import {
   type ItemRow,
   isPaused,
   type LastUpdate,
+  type PendingUpdate,
   recallSkill,
   type SourceRow,
 } from "./db";
@@ -38,6 +39,8 @@ export interface StartSource {
   paused: boolean;
   lastUpdate: LastUpdate | null;
   failure: FetchFailure | null;
+  /** The update waiting for it, or null (UPD-7). */
+  update: PendingUpdate | null;
 }
 
 /** The sources as the screens show them, with their items counted by policy. */
@@ -65,6 +68,7 @@ export function startSources(
     paused: isPaused(source, now),
     lastUpdate: source.lastUpdate,
     failure: source.failure,
+    update: source.update,
   }));
 }
 
@@ -79,6 +83,8 @@ export interface StartData {
   next: NextReview | null;
   /** Every source is paused (SRC-26). */
   allPaused: boolean;
+  /** The titles of the sources whose update the Today line names: not put off with Later (UPD-19, UPD-20). */
+  updates: string[];
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -193,5 +199,8 @@ export async function readStart(
     quotes: quotes.length > 0 ? counts.quotes : null,
     next: counts.nextAt ? nextReview(counts.nextAt, now, timeZone) : null,
     allPaused: sources.length > 0 && active.length === 0,
+    updates: sources.flatMap((source) =>
+      source.update && source.laterVersionId !== source.update.versionId ? [source.title] : [],
+    ),
   };
 }

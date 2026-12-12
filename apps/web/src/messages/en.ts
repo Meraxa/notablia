@@ -46,6 +46,13 @@ const changeCounts = ({
     .map(([count, words]) => `${count} ${words}`)
     .join(", ");
 
+/** What a policy does with an item, as the changes view says it (UPD-8). */
+const policyWords: Readonly<Record<string, string>> = {
+  memorize: "To memorize",
+  resurface: "To resurface",
+  reference: "For reference",
+};
+
 /** The policies' names (Learning policies in the guide). */
 const policies = { memorize: "Memorize", resurface: "Resurface", reference: "Reference" } as const;
 
@@ -68,6 +75,8 @@ export const en = {
     today: "Today",
     search: "Search",
     sources: "Sources",
+    /** The Sources destination while a source has an update (UPD-18). */
+    sourcesMarked: "Sources, updates available",
     back: "Back",
     account: "Account",
     opensInNewTab: "(opens in a new tab)",
@@ -119,6 +128,11 @@ export const en = {
     nothingNow: "Nothing to learn right now.",
     nextReview,
     allPaused: "All your sources are paused.",
+    /** "An update for How notablia works", "Updates for 2 sources" (UPD-19). */
+    updates: (titles: readonly string[]) =>
+      titles.length === 1 ? `An update for ${titles[0]}` : `Updates for ${titles.length} sources`,
+    review: "Review",
+    later: "Later",
   },
   sources: {
     yourSources: "Your sources",
@@ -126,13 +140,60 @@ export const en = {
     items,
     addSource: "Add a source",
     addSample: "Add the sample feed",
-    /** A row's detail: "48 items · Paused" (SRC-20). */
-    detail: (count: number, paused: boolean) =>
-      paused ? `${items(count)} · Paused` : items(count),
+    /** A row's detail: "48 items · Paused", "19 items · Update available" (SRC-20, UPD-18). */
+    detail: (count: number, paused: boolean, update = false) =>
+      [items(count), ...(update ? ["Update available"] : []), ...(paused ? ["Paused"] : [])].join(
+        " · ",
+      ),
     removed: (title: string) => `${title} was removed.`,
+  },
+  // The Updates screen (UPD-21).
+  updates: {
+    title: "Updates",
+    /** "3 new, 2 changed, 1 removed" */
+    counts: changeCounts,
+    big: (count: number) =>
+      count === 1 ? "1 big change starts over." : `${count} big changes start over.`,
+    showChanges: "Show changes",
+    update: "Update",
+    updateAll: "Update all",
+    updating: "Updating…",
+    upToDate: (title: string) => `${title} is up to date.`,
+    allUpToDate: "Everything is up to date.",
+    backToToday: "Back to Today",
+    offline: "You're offline. Updating needs a connection.",
+    failed: "notablia can't be reached right now. Please try again.",
+  },
+  // The changes view (UPD-22).
+  changes: {
+    title: (title: string) => `Changes in ${title}`,
+    loading: "Loading the changes…",
+    offline: "You're offline. Showing changes needs a connection.",
+    added: (count: number) => `New (${count})`,
+    changed: (count: number) => `Changed (${count})`,
+    removed: (count: number) => `Removed (${count})`,
+    removedNote: "Your progress on these items is kept. If one comes back, so does its progress.",
+    before: "Before",
+    now: "Now",
+    bigChange: "Big change",
+    startOver: "Start over",
+    /** The switch's name for screen readers: "Start over: Retrievability". */
+    startOverFor: (headline: string) => `Start over: ${headline}`,
+    policy: "Policy",
+    /** "To memorize → For reference" (UPD-8) */
+    policyChange: (before: string, after: string) =>
+      `${policyWords[before] ?? before} → ${policyWords[after] ?? after}`,
+    fields: {
+      term: "Term",
+      body: "Explanation",
+      text: "Quote",
+      work: "Book or podcast",
+      note: "Note",
+    } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
   source: {
+    updateAvailable: "Update available",
     about: "About this source",
     settings: "Settings of this source",
     by: (author: string) => `By ${author}`,

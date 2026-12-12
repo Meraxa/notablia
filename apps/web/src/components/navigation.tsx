@@ -17,6 +17,8 @@ const DESTINATIONS = [
 type NavigationProps = {
   current: Destination;
   onSelect: (destination: Destination) => void;
+  /** Sources has an update waiting (UPD-18). */
+  sourcesMarked?: boolean;
   /** The screen of the current destination. */
   children: ReactNode;
 };
@@ -25,7 +27,12 @@ type NavigationProps = {
  * The frame of the signed-in screens: the screen, and the destinations in a
  * tab bar at the bottom on phones or a narrow rail on the left from `md`.
  */
-export function Navigation({ current, onSelect, children }: NavigationProps) {
+export function Navigation({
+  current,
+  onSelect,
+  sourcesMarked = false,
+  children,
+}: NavigationProps) {
   return (
     // The rail comes first, as on screen from md; on phones the tab bar is
     // fixed at the bottom, so the order on screen is the same for both.
@@ -41,6 +48,9 @@ export function Navigation({ current, onSelect, children }: NavigationProps) {
                 icon={icon}
                 label={messages.nav[id]}
                 current={id === current}
+                {...(id === "sources" && sourcesMarked
+                  ? { marked: messages.nav.sourcesMarked }
+                  : {})}
                 onClick={() => onSelect(id)}
               />
             </li>
