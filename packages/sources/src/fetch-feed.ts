@@ -1,5 +1,6 @@
 // Fetches a feed: public addresses on port 443 only, every redirect checked
-// again, at most 3 redirects, 10 seconds and 5 MB (SRC-3, SRC-4).
+// again, at most 3 redirects, 10 seconds and 5 MB (SRC-3, SRC-4), and
+// conditionally for an update check (UPD-3).
 // docs/architecture/sources.md, "Who and what can be fetched"
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import http, { STATUS_CODES } from "node:http";
@@ -16,8 +17,17 @@ export const MAX_BYTES = 5 * 1024 * 1024;
 /** The port a feed may be fetched from (SRC-3): the standard one for https. */
 export const FEED_PORT = 443;
 
+/** The validators of a feed's last fetch, sent back by an update check (UPD-3). */
+export interface Validators {
+  etag: string | null;
+  lastModified: string | null;
+}
+
 export type FetchResult =
-  | { ok: true; body: string; url: URL }
+  /** The feed, where redirects led, and its validators for the next check. */
+  | { ok: true; notModified?: false; body: string; url: URL; validators: Validators }
+  /** UPD-3: the feed hasn't changed since the validators that were sent. */
+  | { ok: true; notModified: true }
   /** SRC-13: the reason is a sentence for the user. */
   | { ok: false; kind: "not-reachable"; reason: string }
   /** SRC-17 */
@@ -35,6 +45,8 @@ export interface FetchOptions {
   isAllowedPort?: (port: number) => boolean;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Fetches conditionally with these validators (UPD-3). */
+  validators?: Validators;
 }
 
 const systemResolve: Resolve = (hostname) =>
@@ -116,8 +128,16 @@ interface Answer {
   response: http.IncomingMessage;
 }
 
-function request(url: URL, lookup: LookupFunction, signal: AbortSignal): Promise<Answer> {
+function request(
+  url: URL,
+  lookup: LookupFunction,
+  signal: AbortSignal,
+  validators: Validators | undefined,
+): Promise<Answer> {
   const client = url.protocol === "https:" ? https : http;
+  const conditional: Record<string, string> = {};
+  if (validators?.etag) conditional["if-none-match"] = validators.etag;
+  if (validators?.lastModified) conditional["if-modified-since"] = validators.lastModified;
   return new Promise((resolve, reject) => {
     const req = client.get(
       url,
@@ -128,6 +148,7 @@ function request(url: URL, lookup: LookupFunction, signal: AbortSignal): Promise
           accept: "application/json",
           "accept-encoding": "gzip, deflate, br",
           "user-agent": "notablia-sources/1 (+https://docs.notablia.dev/)",
+          ...conditional,
         },
       },
       (response) => resolve({ response }),
@@ -195,13 +216,19 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
     }
     let answer: Answer;
     try {
-      answer = await request(url, checkedLookup(resolve, allowed), signal);
+      answer = await request(url, checkedLookup(resolve, allowed), signal, options.validators);
     } catch (error) {
       return { ok: false, kind: "not-reachable", reason: reasonFor(error, signal) };
     }
     const { response } = answer;
     const status = response.statusCode ?? 0;
     const location = response.headers.location;
+
+    // A 304 answers only a conditional request; to any other it is an error.
+    if (status === 304 && (options.validators?.etag || options.validators?.lastModified)) {
+      response.resume();
+      return { ok: true, notModified: true };
+    }
 
     if (status >= 300 && status < 400 && location) {
       response.resume();
@@ -240,7 +267,17 @@ export async function fetchFeed(start: URL, options: FetchOptions = {}): Promise
       };
     }
     try {
-      return { ok: true, body: await readBody(response, maxBytes), url };
+      const body = await readBody(response, maxBytes);
+      const header = (name: string) => {
+        const value = response.headers[name];
+        return typeof value === "string" && value !== "" ? value : null;
+      };
+      return {
+        ok: true,
+        body,
+        url,
+        validators: { etag: header("etag"), lastModified: header("last-modified") },
+      };
     } catch (error) {
       if (error instanceof TooBigError) return { ok: false, kind: "too-big" };
       return { ok: false, kind: "not-reachable", reason: reasonFor(error, signal) };

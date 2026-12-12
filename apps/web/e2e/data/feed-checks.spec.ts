@@ -119,6 +119,9 @@ async function exists(
   return rows.length > 0;
 }
 
+// Every preview and check deletes what DATA-7 no longer keeps, also while
+// these tests run. Versions they move back in time stay within the day,
+// except in the DATA-7 tests, which expect the same outcome either way.
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
@@ -154,7 +157,7 @@ test("UPD-3: storing a version makes it the newest, with the fetch's validators"
     last_modified: null,
   });
   // The same content again is the same version, read again and newest again.
-  await readAgo(first.versionId, 30);
+  await readAgo(first.versionId, 2);
   const again = await store("newest", "1");
   expect(again.versionId).toBe(first.versionId);
   expect((await feed(first.feedId)).newest_version_id).toBe(first.versionId);
@@ -182,7 +185,7 @@ test("UPD-4: failures are recorded from their start, and the next good fetch cle
   expect(still.failing_since).toBe(failing.failing_since);
 
   // A 304 clears the failure and reads the newest version again.
-  await readAgo(stored.versionId, 30);
+  await readAgo(stored.versionId, 2);
   must(await admin.rpc("record_feed_fetch", { p_feed_id: stored.feedId, p_error: null }));
   expect(await feed(stored.feedId)).toMatchObject({ fetch_error: null, failing_since: null });
   const read = must(

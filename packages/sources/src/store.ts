@@ -1,0 +1,86 @@
+// What the source function keeps in a backend, and how it reaches it: the
+// tables and functions of docs/architecture/data-model.md, as service_role.
+import type { VersionItem } from "@notablia/feed";
+import type { Validators } from "./fetch-feed.ts";
+
+/** A learnable item as the store keeps it (data-model.md, item_revisions and feed_version_items). */
+export interface StoredItem {
+  item_id: string;
+  position: number;
+  revision: string;
+  kind: string;
+  /** The kind's content: exactly the fields its revision covers (KIND-3). */
+  content: Record<string, unknown>;
+  policy: string;
+  url: string | null;
+}
+
+export interface VersionToStore {
+  url: string;
+  contentHash: string;
+  /** READER of @notablia/feed (DATA-5). */
+  reader: number;
+  format: number;
+  title: string;
+  author: string | null;
+  homepage: string | null;
+  language: string;
+  skippedCount: number;
+  items: StoredItem[];
+  /** The fetch's validators, for the next update check (UPD-3). */
+  validators: Validators;
+}
+
+/** A feed an update check fetches (UPD-2). */
+export interface FeedToCheck {
+  feedId: string;
+  /** The normalized URL the feed is stored under (SRC-7). */
+  url: string;
+  validators: Validators;
+}
+
+/** A subscription whose feed has a newer version than the accepted copy (UPD-7). */
+export interface PendingSubscription {
+  subscriptionId: string;
+  autoUpdate: boolean;
+  acceptedVersionId: string;
+  newestVersionId: string;
+}
+
+/** The counts an accepted update records on its subscription (UPD-13). */
+export interface UpdateCounts {
+  added: number;
+  changed: number;
+  removed: number;
+}
+
+/** Where the source function keeps feeds: the issuing backend, as service_role. */
+export interface Store {
+  /** Records a preview for the limit; false when the user already has `limit` in the last hour. */
+  recordPreview(userId: string, limit: number): Promise<boolean>;
+  /** Stores a version, makes it its feed's newest, and clears a failure (UPD-3, UPD-4). */
+  storeVersion(version: VersionToStore): Promise<{ feedId: string; versionId: string }>;
+  isSubscribed(userId: string, feedId: string): Promise<boolean>;
+  /** Deletes what DATA-7 no longer keeps. */
+  deleteUnusedFeedData(): Promise<void>;
+
+  /** Claims up to `limit` of the user's feeds that are due a fetch (UPD-2). */
+  feedsToCheck(userId: string, reader: number, limit: number): Promise<FeedToCheck[]>;
+  /** Records a fetch that stored nothing: unchanged (`null`) or failed with a reason (UPD-3, UPD-4). */
+  recordFetch(feedId: string, error: string | null): Promise<void>;
+  /** The user's subscriptions whose feed's newest version isn't the accepted copy. */
+  pendingSubscriptions(userId: string): Promise<PendingSubscription[]>;
+  /** A version's items, in feed order, as the comparison takes them. */
+  versionItems(versionId: string): Promise<VersionItem[]>;
+  /**
+   * Accepts `to` for a subscription that still accepts `from` (UPD-12), and
+   * records the update's counts, or leaves the last update as it was when
+   * `counts` is null. Returns whether it changed the subscription.
+   */
+  acceptVersion(
+    subscriptionId: string,
+    from: string,
+    to: string,
+    counts: UpdateCounts | null,
+  ): Promise<boolean>;
+}

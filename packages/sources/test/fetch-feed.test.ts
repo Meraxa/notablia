@@ -58,7 +58,12 @@ describe("fetching a feed", () => {
   it("returns the body and the final URL", async () => {
     const port = await serve((_req, res) => res.end('{"format":1}'));
     const result = await fetchFeed(feedUrl(port), options);
-    expect(result).toEqual({ ok: true, body: '{"format":1}', url: feedUrl(port) });
+    expect(result).toEqual({
+      ok: true,
+      body: '{"format":1}',
+      url: feedUrl(port),
+      validators: { etag: null, lastModified: null },
+    });
   });
 
   it("asks for JSON and names itself", async () => {
@@ -78,7 +83,7 @@ describe("fetching a feed", () => {
       res.end(gzipSync('{"format":1}'));
     });
     const result = await fetchFeed(feedUrl(port), options);
-    expect(result.ok && result.body).toBe('{"format":1}');
+    expect(result.ok && !result.notModified && result.body).toBe('{"format":1}');
   });
 
   it("SRC-13: reports an HTTP error with its status", async () => {
@@ -207,7 +212,7 @@ describe("SRC-3: only public addresses", () => {
       } else res.end('{"followed":3}');
     });
     const followed = await fetchFeed(new URL(`http://localhost:${three}/0`), local);
-    expect(followed.ok && followed.body).toBe('{"followed":3}');
+    expect(followed.ok && !followed.notModified && followed.body).toBe('{"followed":3}');
 
     expect(await fetchFeed(new URL(`http://localhost:${port}/0`), local)).toEqual({
       ok: false,
@@ -340,6 +345,99 @@ describe("SRC-4: limits", () => {
     expect(await fetchFeed(feedUrl(port), { ...options, maxBytes: 10_000 })).toEqual({
       ok: false,
       kind: "too-big",
+    });
+  });
+});
+
+describe("UPD-3: fetching conditionally", () => {
+  const LAST_MODIFIED = "Sat, 12 Dec 2026 07:00:00 GMT";
+
+  /** A server that answers 304 when the request carries its validators. */
+  async function conditionalServer(seen: Array<Record<string, unknown>>) {
+    return serve((req, res) => {
+      seen.push(req.headers);
+      if (
+        req.headers["if-none-match"] === '"v1"' ||
+        req.headers["if-modified-since"] === LAST_MODIFIED
+      ) {
+        res.statusCode = 304;
+        res.end();
+        return;
+      }
+      res.setHeader("etag", '"v1"');
+      res.setHeader("last-modified", LAST_MODIFIED);
+      res.end("{}");
+    });
+  }
+
+  it("returns the feed's validators", async () => {
+    const port = await conditionalServer([]);
+    const result = await fetchFeed(feedUrl(port), options);
+    expect(result).toMatchObject({
+      ok: true,
+      validators: { etag: '"v1"', lastModified: LAST_MODIFIED },
+    });
+  });
+
+  it("sends the validators back and reads a 304 as not modified", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const port = await conditionalServer(seen);
+    const result = await fetchFeed(feedUrl(port), {
+      ...options,
+      validators: { etag: '"v1"', lastModified: LAST_MODIFIED },
+    });
+    expect(result).toEqual({ ok: true, notModified: true });
+    expect(seen[0]).toMatchObject({ "if-none-match": '"v1"', "if-modified-since": LAST_MODIFIED });
+  });
+
+  it("sends only the validators it has", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const port = await conditionalServer(seen);
+    const result = await fetchFeed(feedUrl(port), {
+      ...options,
+      validators: { etag: null, lastModified: LAST_MODIFIED },
+    });
+    expect(result).toEqual({ ok: true, notModified: true });
+    expect(seen[0]?.["if-none-match"]).toBeUndefined();
+  });
+
+  it("returns the new feed when the validators no longer match", async () => {
+    const port = await conditionalServer([]);
+    const result = await fetchFeed(feedUrl(port), {
+      ...options,
+      validators: { etag: '"v0"', lastModified: null },
+    });
+    expect(result).toMatchObject({ ok: true, body: "{}" });
+  });
+
+  it("sends the validators again after a redirect", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const target = await conditionalServer(seen);
+    const port = await serve((_req, res) => {
+      res.statusCode = 301;
+      res.setHeader("location", feedUrl(target, "/learn.json", "localhost").href);
+      res.end();
+    });
+    // Redirects on the test server stay on http, which only local feeds allow.
+    const result = await fetchFeed(feedUrl(port, "/learn.json", "localhost"), {
+      ...options,
+      policy: { allowLocalFeeds: true },
+      validators: { etag: '"v1"', lastModified: null },
+    });
+    expect(result).toEqual({ ok: true, notModified: true });
+    expect(seen).toHaveLength(1);
+  });
+
+  it("reads a 304 to an unconditional request as an error", async () => {
+    const port = await serve((_req, res) => {
+      res.statusCode = 304;
+      res.end();
+    });
+    const result = await fetchFeed(feedUrl(port), options);
+    expect(result).toEqual({
+      ok: false,
+      kind: "not-reachable",
+      reason: "The server answered 304 Not Modified.",
     });
   });
 });

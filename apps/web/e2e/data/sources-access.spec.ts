@@ -35,44 +35,43 @@ async function signedIn(prefix: "E2E" | "E2E_OTHER"): Promise<Client> {
   return client;
 }
 
-/** A feed with one version and one item, written as the source function writes it. */
+/**
+ * A feed with one version and one item, written as the source function writes
+ * it: in one transaction, so the cleanup that previews run meanwhile (DATA-7)
+ * never finds the feed without its version.
+ */
 async function storeFeed(admin: Client, name: string) {
   const run = randomUUID();
-  const feed = await admin
-    .from("feeds")
-    .insert({ url: `https://${name}.example/${run}/learn.json` })
-    .select()
-    .single();
-  if (feed.error) throw new Error(feed.error.message);
-  const version = await admin
-    .from("feed_versions")
-    .insert({
-      feed_id: feed.data.id,
-      content_hash: `sha256:${run}`,
-      reader: 1,
-      format: 1,
-      title: name,
-      language: "en",
-      item_count: 1,
-      skipped_count: 0,
-    })
-    .select()
-    .single();
-  if (version.error) throw new Error(version.error.message);
   const revision = `sha256:${randomUUID().replaceAll("-", "")}${name}`;
-  const stored = await admin
-    .from("item_revisions")
-    .insert({ revision, kind: "concept", content: { term: name, body: `About ${name}.` } });
-  if (stored.error) throw new Error(stored.error.message);
-  const item = await admin.from("feed_version_items").insert({
-    version_id: version.data.id,
-    item_id: `${name}-item`,
-    position: 0,
-    revision,
-    policy: "memorize",
+  const { data, error } = await admin.rpc("store_feed_version", {
+    p_url: `https://${name}.example/${run}/learn.json`,
+    p_content_hash: `sha256:${run}`,
+    p_reader: 1,
+    p_format: 1,
+    p_title: name,
+    p_author: null,
+    p_homepage: null,
+    p_language: "en",
+    p_skipped_count: 0,
+    p_items: [
+      {
+        item_id: `${name}-item`,
+        position: 0,
+        revision,
+        kind: "concept",
+        content: { term: name, body: `About ${name}.` },
+        policy: "memorize",
+        url: null,
+      },
+    ],
   });
-  if (item.error) throw new Error(item.error.message);
-  return { feedId: feed.data.id as string, versionId: version.data.id as string, revision };
+  if (error) throw new Error(error.message);
+  const [row] = (Array.isArray(data) ? data : [data]) as Array<{
+    feed_id: string;
+    version_id: string;
+  }>;
+  if (!row) throw new Error("store_feed_version returned no IDs");
+  return { feedId: row.feed_id, versionId: row.version_id, revision };
 }
 
 type StoredFeed = Awaited<ReturnType<typeof storeFeed>>;

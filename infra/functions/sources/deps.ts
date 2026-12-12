@@ -53,14 +53,22 @@ export function sourcesDeps({
         const client = createClient(backend, { awsCredentialsProvider: credentials });
         const api: DataApiClient = {
           rpc: (fn, args) => client.rpc(fn, args),
-          selectWhere: (table, columns, equal) => client.from(table).select(columns).match(equal),
+          selectWhere: (table, columns, equal, options) => {
+            let query = client.from(table).select(columns).match(equal);
+            if (options?.order) query = query.order(options.order);
+            if (options?.range) query = query.range(...options.range);
+            return query;
+          },
+          updateWhere: (table, values, equal) =>
+            client.from(table).update(values).match(equal).select(),
         };
         store = dataApiStore(api);
         stores.set(backend, store);
       }
       return store;
     },
-    fetchFeed: (url) => fetchFeed(url, { policy }),
+    fetchFeed: (url, validators) =>
+      fetchFeed(url, { policy, ...(validators ? { validators } : {}) }),
     policy,
     isAllowedOrigin: originMatcher(origins),
   };

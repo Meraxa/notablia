@@ -39,7 +39,7 @@ One row per normalized feed URL (SRC-7), shared by every user who subscribes to 
 | `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
 | `etag`, `last_modified` | `text` | The validators of the last successful fetch, or null (UPD-3) |
 | `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2) |
-| `fetch_error` | `text` | The reason the fetches fail, as an error code of the source function with its detail, or null (UPD-4) |
+| `fetch_error` | `text` | The reason the fetches fail, as the source function's error code with its detail in JSON, such as `{"error":"not-reachable","detail":"The server answered 404 Not Found."}`, or null (UPD-4) |
 | `failing_since` | `timestamptz` | When the fetches began to fail, or null (UPD-23) |
 | `created_at` | `timestamptz` | |
 

@@ -1,16 +1,18 @@
 // The source function's HTTP interface, on web-standard Request and Response,
 // so the Lambda and the local server share it.
 // docs/architecture/sources.md, "The source function"
-import type { FetchResult } from "./fetch-feed.ts";
-import { type PreviewError, previewSource, type Store } from "./preview.ts";
-import type { TokenVerifier } from "./token.ts";
+import { checkSources } from "./check.ts";
+import { type PreviewError, previewSource } from "./preview.ts";
+import type { FetchFeed } from "./read-feed.ts";
+import type { Store } from "./store.ts";
+import type { Caller, TokenVerifier } from "./token.ts";
 import type { FetchPolicy } from "./url.ts";
 
 export interface HandlerDeps {
   verifier: TokenVerifier;
   /** The store of the backend that issued the caller's token. */
   storeFor: (backend: string) => Store;
-  fetchFeed: (url: URL) => Promise<FetchResult>;
+  fetchFeed: FetchFeed;
   policy?: FetchPolicy;
   /** The app origins the function answers from a browser. */
   isAllowedOrigin?: (origin: string) => boolean;
@@ -54,12 +56,31 @@ export async function handleRequest(request: Request, deps: HandlerDeps): Promis
 async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/health" && request.method === "GET") return json(200, { ok: true });
-  if (pathname !== "/preview") return json(404, { error: "not-found" });
+  if (pathname !== "/preview" && pathname !== "/check") return json(404, { error: "not-found" });
   if (request.method !== "POST") return json(405, { error: "method-not-allowed" });
 
   const caller = await deps.verifier.verify(request.headers.get("authorization"));
   if (!caller) return json(401, { error: "unauthorized" });
+  return pathname === "/check" ? check(caller, deps) : preview(request, caller, deps);
+}
 
+/** POST /check: checks the caller's sources for updates and answers 204 (UPD-1 to UPD-6). */
+async function check(caller: Caller, deps: HandlerDeps): Promise<Response> {
+  try {
+    await checkSources(caller.userId, {
+      store: deps.storeFor(caller.backend),
+      fetchFeed: deps.fetchFeed,
+      ...(deps.policy ? { policy: deps.policy } : {}),
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    (deps.log ?? console.error)("check failed", error);
+    return json(500, { error: "failed" });
+  }
+}
+
+async function preview(request: Request, caller: Caller, deps: HandlerDeps): Promise<Response> {
   let body: unknown;
   try {
     body = await request.json();
@@ -74,6 +95,7 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
       store: deps.storeFor(caller.backend),
       fetchFeed: deps.fetchFeed,
       ...(deps.policy ? { policy: deps.policy } : {}),
+      ...(deps.log ? { log: deps.log } : {}),
     });
     if (result.ok) {
       const { ok: _ok, ...preview } = result;
