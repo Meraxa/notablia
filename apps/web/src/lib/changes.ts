@@ -7,6 +7,7 @@ import { recordResets } from "./device-data";
 import { allItems, dataApi, type SourcesApi, syncSources } from "./downloads";
 import { conceptContent, quoteContent, skillOf } from "./kinds";
 import { markdownText } from "./markdown";
+import { syncEventsNow } from "./sync";
 import { versionItem } from "./updates";
 
 // Reviewing and accepting an update (docs/architecture/content-updates.md,
@@ -222,7 +223,8 @@ export const acceptApi: AcceptApi = {
 /**
  * Accepts an update (UPD-12): sets the accepted version if the subscription
  * still accepts the copy the changes were compared from, then starts over
- * the items in `startOver` that offer it (UPD-11), then reads the
+ * the items in `startOver` that offer it (UPD-11) and saves the resets to
+ * the account (SYNC-8), then reads the
  * subscriptions, which downloads the version (DEV-5). Resolves to whether
  * it was accepted; if another device accepted something else meanwhile,
  * nothing changes but the next read. Rejects when the backend can't be reached.
@@ -234,6 +236,7 @@ export async function acceptUpdate(
   api: AcceptApi = acceptApi,
   db: DeviceDb = deviceDb(),
   read: () => Promise<unknown> = syncSources,
+  save: () => Promise<void> = syncEventsNow,
 ): Promise<boolean> {
   const counts = {
     added: changes.added.length,
@@ -251,7 +254,11 @@ export async function acceptUpdate(
     const resets = changes.changed
       .filter((item) => item.canStartOver && startOver.has(item.itemId))
       .map(({ skillId, revision }) => ({ skillId, revision }));
-    if (resets.length > 0) await recordResets(resets, now, db);
+    if (resets.length > 0) {
+      await recordResets(resets, now, db);
+      // The resets go up at once, like a run of answers (SYNC-8).
+      void save();
+    }
   }
   await read().catch(() => {
     // The next start, visit or "online" event reads them.

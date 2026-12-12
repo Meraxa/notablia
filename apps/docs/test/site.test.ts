@@ -96,22 +96,22 @@ describe("DOCS-4: links", () => {
 
 describe("DOCS-5: planned pages", () => {
   it("shows the notice with the milestone and a link to the milestones", () => {
-    expect(find(page("/guide/sources/content-updates/"), /(Planned: [^<]*<a href="[^"]*">)/)).toBe(
-      'Planned: this page describes a feature that arrives with milestone M6. See <a href="/milestones/">',
+    expect(find(page("/guide/authors/feed-format/"), /(Planned: [^<]*<a href="[^"]*">)/)).toBe(
+      'Planned: this page describes a feature that arrives with milestone M7. See <a href="/milestones/">',
     );
   });
 
   it("marks the sidebar entry as planned", () => {
     const entry = find(
       sidebar(page("/")),
-      /(<a href="\/guide\/sources\/content-updates\/"[\s\S]*?<\/a>)/,
+      /(<a href="\/guide\/authors\/feed-format\/"[\s\S]*?<\/a>)/,
     );
     expect(
       entry
         ?.replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .trim(),
-    ).toBe("Keep your content up to date Planned");
+    ).toBe("The feed format Planned");
   });
 
   it("shows no notice on a page without the key", () => {

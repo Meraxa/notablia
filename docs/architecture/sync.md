@@ -47,7 +47,7 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating or a feedback, when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
+| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating or a feedback, once an accepted update started items over (UPD-11), when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
 
 ### A new device
 
