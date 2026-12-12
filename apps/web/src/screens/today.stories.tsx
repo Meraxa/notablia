@@ -8,10 +8,15 @@ const noop = () => {};
 const sample = { feedId: "f1", title: "How notablia works", itemCount: 15 };
 
 // As in the app, Today sits in the navigation.
-function story(data: StartData) {
+function story(data: Omit<StartData, "allPaused"> & { allPaused?: boolean }) {
   return () => (
     <Navigation current="today" onSelect={noop}>
-      <Today data={data} onAddSample={noop} onAddSource={noop} onLearn={noop} />
+      <Today
+        data={{ allPaused: false, ...data }}
+        onAddSample={noop}
+        onAddSource={noop}
+        onLearn={noop}
+      />
     </Navigation>
   );
 }

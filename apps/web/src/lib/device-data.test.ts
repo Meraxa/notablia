@@ -1,10 +1,11 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DATABASE_NAME, deviceDb } from "./db";
+import { DATABASE_NAME, deviceDb, SOURCE_DEFAULTS } from "./db";
 import {
   claimDeviceFor,
   clearAccountData,
   hasStoredSession,
+  recordResets,
   recordReview,
   SESSION_STORAGE_KEY,
   storedAccount,
@@ -37,6 +38,7 @@ const source = {
   homepage: null,
   itemCount: 1,
   addedAt: new Date("2026-12-06T10:00:00Z"),
+  ...SOURCE_DEFAULTS,
 };
 
 beforeEach(async () => {
@@ -145,5 +147,25 @@ describe("DEV-4: every review is unsaved until reviews sync", () => {
       await recordReview(event, card);
     }
     expect(await unsavedReviewCount()).toBe(3);
+  });
+});
+
+describe("UPD-11: starting skills over", () => {
+  it("records a reset per skill and deletes its card, in one go, marked unsaved", async () => {
+    const at = new Date("2026-12-12T08:00:00Z");
+    const card = scheduler.rate(scheduler.newCard("f1/a/recall", at), 3, at);
+    await deviceDb().cards.put(card);
+    const events = await recordResets(
+      [{ skillId: "f1/a/recall", revision: "sha256:new" }],
+      new Date("2026-12-12T09:00:00Z"),
+    );
+    expect(events).toEqual([
+      expect.objectContaining({ skillId: "f1/a/recall", revision: "sha256:new" }),
+    ]);
+    expect(await deviceDb().resetEvents.toArray()).toEqual([
+      expect.objectContaining({ id: events[0]?.id, unsaved: 1 }),
+    ]);
+    expect(await deviceDb().cards.get("f1/a/recall")).toBeUndefined();
+    expect(await unsavedReviewCount()).toBe(1);
   });
 });

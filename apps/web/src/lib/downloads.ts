@@ -1,8 +1,19 @@
 import { backend } from "./backend";
-import { type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
+import {
+  type DeviceDb,
+  deviceDb,
+  type FetchFailure,
+  type ItemRow,
+  PAUSED_INDEFINITELY,
+  type PendingUpdate,
+  type SourceRow,
+  type Subscription,
+} from "./db";
 import { oneAtATime } from "./one-at-a-time";
+import { pendingUpdate } from "./updates";
 
-// Getting items onto the device (DEV-5 to DEV-8).
+// Getting items onto the device (DEV-5 to DEV-8), the sources the user no
+// longer has off it (SRC-23), and what each source's update brings (UPD-7).
 // docs/architecture/device-data.md, "Getting items onto the device".
 
 /** The Data API returns at most this many rows per read. */
@@ -11,7 +22,7 @@ export const PAGE_SIZE = 1000;
 /** What the download reads from the backend, as the signed-in user. */
 export interface SourcesApi {
   /** The user's subscriptions with their accepted versions. */
-  subscriptions(): Promise<SourceRow[]>;
+  subscriptions(): Promise<Subscription[]>;
   /** One page of a version's items, in feed order. */
   items(feedId: string, versionId: string, offset: number, limit: number): Promise<ItemRow[]>;
 }
@@ -29,7 +40,18 @@ interface SubscriptionRecord {
   feed_id: string;
   accepted_version_id: string;
   created_at: string;
-  feeds: { url: string } | null;
+  auto_update: boolean;
+  paused_until: string | null;
+  updated_at: string | null;
+  updated_new: number | null;
+  updated_changed: number | null;
+  updated_removed: number | null;
+  feeds: {
+    url: string;
+    newest_version_id: string | null;
+    fetch_error: string | null;
+    failing_since: string | null;
+  } | null;
   feed_versions: {
     title: string;
     author: string | null;
@@ -51,6 +73,64 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** A pause's end as PostgreSQL sends it: a time, or "infinity" until the user resumes (SRC-20). */
+export function pauseEnd(value: string | null): Date | null {
+  if (value === null) return null;
+  if (value === "infinity") return PAUSED_INDEFINITELY;
+  const end = new Date(value);
+  return Number.isNaN(end.getTime()) ? null : end;
+}
+
+/** The failure `feeds.fetch_error` keeps as JSON, with its start (UPD-4); null if it can't be read. */
+export function fetchFailure(error: string | null, since: string | null): FetchFailure | null {
+  if (error === null || since === null) return null;
+  try {
+    const parsed = JSON.parse(error) as { error?: unknown; detail?: unknown };
+    if (typeof parsed.error !== "string") return null;
+    return {
+      error: parsed.error,
+      detail: typeof parsed.detail === "string" ? parsed.detail : null,
+      since: new Date(since),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function subscriptionOf(record: SubscriptionRecord): Subscription[] {
+  const { feeds, feed_versions } = record;
+  if (!feeds || !feed_versions) return [];
+  const { updated_at, updated_new, updated_changed, updated_removed } = record;
+  return [
+    {
+      feedId: record.feed_id,
+      url: feeds.url,
+      versionId: record.accepted_version_id,
+      title: feed_versions.title,
+      author: feed_versions.author,
+      homepage: feed_versions.homepage,
+      itemCount: feed_versions.item_count,
+      addedAt: new Date(record.created_at),
+      autoUpdate: record.auto_update,
+      pausedUntil: pauseEnd(record.paused_until),
+      lastUpdate:
+        updated_at !== null &&
+        updated_new !== null &&
+        updated_changed !== null &&
+        updated_removed !== null
+          ? {
+              at: new Date(updated_at),
+              added: updated_new,
+              changed: updated_changed,
+              removed: updated_removed,
+            }
+          : null,
+      newestVersionId: feeds.newest_version_id,
+      failure: fetchFailure(feeds.fetch_error, feeds.failing_since),
+    },
+  ];
+}
+
 /** The Data API, read with the user's session (DATA-2, DATA-3). */
 export const dataApi: SourcesApi = {
   async subscriptions() {
@@ -58,26 +138,11 @@ export const dataApi: SourcesApi = {
       await backend()
         .from("subscriptions")
         .select(
-          "feed_id, accepted_version_id, created_at, feeds(url), feed_versions(title, author, homepage, item_count)",
+          "feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, newest_version_id, fetch_error, failing_since), feed_versions(title, author, homepage, item_count)",
         )
         .order("created_at"),
     );
-    return records.flatMap(({ feed_id, accepted_version_id, created_at, feeds, feed_versions }) =>
-      feeds && feed_versions
-        ? [
-            {
-              feedId: feed_id,
-              url: feeds.url,
-              versionId: accepted_version_id,
-              title: feed_versions.title,
-              author: feed_versions.author,
-              homepage: feed_versions.homepage,
-              itemCount: feed_versions.item_count,
-              addedAt: new Date(created_at),
-            },
-          ]
-        : [],
-    );
+    return records.flatMap(subscriptionOf);
   },
 
   async items(feedId, versionId, offset, limit) {
@@ -109,10 +174,15 @@ export const dataApi: SourcesApi = {
   },
 };
 
-async function allItems(api: SourcesApi, source: SourceRow): Promise<ItemRow[]> {
+/** All items of a version of a source, page by page. */
+export async function allItems(
+  api: SourcesApi,
+  feedId: string,
+  versionId: string,
+): Promise<ItemRow[]> {
   const items: ItemRow[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await api.items(source.feedId, source.versionId, offset, PAGE_SIZE);
+    const page = await api.items(feedId, versionId, offset, PAGE_SIZE);
     items.push(...page);
     if (page.length < PAGE_SIZE) return items;
   }
@@ -128,11 +198,38 @@ export async function keepStorage(
 }
 
 /**
- * Downloads the items of every accepted version the device doesn't have yet
- * (DEV-5). Each source's items are replaced in one transaction, together with
- * the source, so a session never sees half a source (DEV-6). Sessions take
- * their items when they start, so a download never changes one (DEV-7).
- * Resolves to how many sources arrived.
+ * What a source's newest version brings, compared with the accepted copy on
+ * the device (UPD-7). The comparison is kept with the source and made again
+ * only when either version changes; its big changes count the cards as they
+ * were then.
+ */
+async function updateOf(
+  subscription: Subscription,
+  local: SourceRow | undefined,
+  accepted: readonly ItemRow[],
+  api: SourcesApi,
+  db: DeviceDb,
+): Promise<PendingUpdate | null> {
+  const newest = subscription.newestVersionId;
+  if (newest === null || newest === subscription.versionId) return null;
+  if (local?.versionId === subscription.versionId && local.update?.versionId === newest) {
+    return local.update;
+  }
+  const items = await allItems(api, subscription.feedId, newest);
+  const cardIds = new Set(await db.cards.toCollection().primaryKeys());
+  return pendingUpdate(newest, accepted, items, cardIds);
+}
+
+/**
+ * Reads the user's subscriptions and brings the device in line with them
+ * (DEV-5): downloads the items of every accepted version the device doesn't
+ * have yet, deletes the sources the user no longer has with their items
+ * (SRC-23), and keeps each source's pause, switch, last update, failure and
+ * pending update (UPD-7). Each source's items are replaced in one
+ * transaction, together with the source, so a session never sees half a
+ * source (DEV-6). Sessions take their items when they start, so a download
+ * never changes one (DEV-7). Cards and events stay. Resolves to how many
+ * sources arrived.
  */
 export async function downloadSources(
   api: SourcesApi = dataApi,
@@ -140,20 +237,47 @@ export async function downloadSources(
   keep: () => Promise<void> = keepStorage,
 ): Promise<number> {
   let arrived = 0;
-  for (const source of await api.subscriptions()) {
-    const local = await db.sources.get(source.feedId);
-    if (local?.versionId === source.versionId) continue;
-    const items = await allItems(api, source);
+  const subscriptions = await api.subscriptions();
+  for (const subscription of subscriptions) {
+    const local = await db.sources.get(subscription.feedId);
+    const download = local?.versionId !== subscription.versionId;
+    const accepted = download
+      ? await allItems(api, subscription.feedId, subscription.versionId)
+      : await db.items.where("feedId").equals(subscription.feedId).toArray();
+    const row: SourceRow = {
+      ...subscription,
+      update: await updateOf(subscription, local, accepted, api, db),
+      laterVersionId: local?.laterVersionId ?? null,
+    };
     await db.transaction("rw", db.sources, db.items, async () => {
-      await db.items.where("feedId").equals(source.feedId).delete();
-      await db.items.bulkAdd(items);
-      await db.sources.put(source);
+      if (download) {
+        await db.items.where("feedId").equals(subscription.feedId).delete();
+        await db.items.bulkAdd(accepted);
+      }
+      await db.sources.put(row);
     });
-    arrived++;
+    if (download) arrived++;
   }
+
+  // Sources removed on this device or another one leave with their items.
+  const kept = new Set(subscriptions.map((subscription) => subscription.feedId));
+  const gone = (await db.sources.toCollection().primaryKeys()).filter(
+    (feedId) => !kept.has(feedId),
+  );
+  if (gone.length > 0) {
+    await db.transaction("rw", db.sources, db.items, async () => {
+      await db.items.where("feedId").anyOf(gone).delete();
+      await db.sources.bulkDelete(gone);
+    });
+  }
+
   if (arrived > 0) await keep();
   return arrived;
 }
 
-/** Downloads what is missing: at start, back online and after adding a source (DEV-5). */
+/**
+ * Reads the subscriptions and downloads what is missing, one read at a time:
+ * at start, when the app becomes visible again, back online, after an update
+ * check and after the user changed a source (DEV-5).
+ */
 export const syncSources = oneAtATime(() => downloadSources());

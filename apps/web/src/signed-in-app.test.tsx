@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb } from "./lib/db";
+import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { previewSource, type SourcePreview, subscribe } from "./lib/sources";
@@ -54,6 +54,7 @@ function downloadsOnSubscribe() {
         homepage: preview.homepage,
         itemCount: preview.itemCount,
         addedAt: new Date(),
+        ...SOURCE_DEFAULTS,
       });
       return 1;
     });
@@ -296,6 +297,7 @@ describe("the Search tab", () => {
       homepage: null,
       itemCount: 3,
       addedAt: new Date(),
+      ...SOURCE_DEFAULTS,
     });
     const concept = (
       itemId: string,

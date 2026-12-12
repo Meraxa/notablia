@@ -6,7 +6,7 @@ import {
   quotesForToday,
   today,
 } from "@notablia/scheduler";
-import { type DeviceDb, deviceDb, type ItemRow, recallSkill, type SourceRow } from "./db";
+import { type DeviceDb, deviceDb, type ItemRow, isPaused, recallSkill, type SourceRow } from "./db";
 import { quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
 
@@ -27,6 +27,8 @@ export interface StartData {
   quotes: number | null;
   /** With nothing left today, when the next review comes; null without any. */
   next: NextReview | null;
+  /** Every source is paused (SRC-26). */
+  allPaused: boolean;
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -88,9 +90,15 @@ export function scheduledCards(
   return cards.filter((card) => memorized.has(card.cardId));
 }
 
+/** The sources that aren't paused at `now`: only theirs are learned (SRC-21, SRC-22). */
+export function activeSources(sources: readonly SourceRow[], now: Date): SourceRow[] {
+  return sources.filter((source) => !isPaused(source, now));
+}
+
 /**
  * Today's counts (SCH-8) with the user's settings (SET-3) and today's quotes
- * (RES-1 to RES-8), whose draw the account's ID seeds (RES-5).
+ * (RES-1 to RES-8), whose draw the account's ID seeds (RES-5). Paused
+ * sources count for nothing (SRC-21).
  */
 export async function readStart(
   now: Date,
@@ -98,15 +106,17 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events, feedback, settings] = await Promise.all([
+  const [sources, items, cards, events, feedback, resets, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
+    db.resetEvents.toArray(),
     readSettings(db),
   ]);
-  const quotes = quotesOf(sources, items);
+  const active = activeSources(sources, now);
+  const quotes = quotesOf(active, items);
   const left = quotesForToday({
     quotes,
     events: feedback,
@@ -116,9 +126,10 @@ export async function readStart(
     perDay: settings["quotes-per-day"],
   }).left.length;
   const counts = today({
-    cards: scheduledCards(sources, items, cards),
-    newItems: newItemsOf(sources, items, cards),
+    cards: scheduledCards(active, items, cards),
+    newItems: newItemsOf(active, items, cards),
     events,
+    resets,
     now,
     timeZone,
     newPerDay: settings["new-per-day"],
@@ -131,5 +142,6 @@ export async function readStart(
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,
     next: counts.nextAt ? nextReview(counts.nextAt, now, timeZone) : null,
+    allPaused: sources.length > 0 && active.length === 0,
   };
 }

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb } from "./lib/db";
+import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { changeSetting } from "./lib/settings";
 import { eventsApi, markLoaded } from "./lib/sync";
@@ -41,6 +41,7 @@ async function addSource(items: number) {
     homepage: null,
     itemCount: items,
     addedAt: new Date(),
+    ...SOURCE_DEFAULTS,
   });
   await deviceDb().items.bulkPut(
     Array.from({ length: items }, (_, position) => ({

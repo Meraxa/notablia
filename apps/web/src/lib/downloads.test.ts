@@ -1,7 +1,15 @@
+import { createScheduler } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb, type ItemRow, type SourceRow } from "./db";
+import { deviceDb, type ItemRow, PAUSED_INDEFINITELY, SOURCE_DEFAULTS, type SourceRow } from "./db";
 import { clearAccountData } from "./device-data";
-import { downloadSources, keepStorage, PAGE_SIZE, type SourcesApi } from "./downloads";
+import {
+  downloadSources,
+  fetchFailure,
+  keepStorage,
+  PAGE_SIZE,
+  pauseEnd,
+  type SourcesApi,
+} from "./downloads";
 import { oneAtATime } from "./one-at-a-time";
 
 function source(feedId: string, versionId: string, itemCount: number): SourceRow {
@@ -14,6 +22,7 @@ function source(feedId: string, versionId: string, itemCount: number): SourceRow
     homepage: null,
     itemCount,
     addedAt: new Date("2026-12-06T10:00:00Z"),
+    ...SOURCE_DEFAULTS,
   };
 }
 
@@ -178,5 +187,163 @@ describe("DEV-5: one download at a time", () => {
     const next = sync();
     await expect(failing).rejects.toThrow("offline");
     expect(await next).toBe(1);
+  });
+});
+
+/** A card the user has learned, for the skill. */
+async function cardFor(skillId: string) {
+  const scheduler = await createScheduler();
+  const at = new Date("2026-12-06T10:00:00Z");
+  return scheduler.rate(scheduler.newCard(skillId, at), 3, at);
+}
+
+/** A backend whose versions hold the given items. */
+function versions(
+  subscriptions: SourceRow[],
+  byVersion: Record<string, ItemRow[]>,
+): SourcesApi & { reads: string[] } {
+  const reads: string[] = [];
+  return {
+    reads,
+    subscriptions: async () => subscriptions,
+    async items(_feedId, versionId, offset, limit) {
+      reads.push(versionId);
+      return (byVersion[versionId] ?? []).slice(offset, offset + limit);
+    },
+  };
+}
+
+function concept(feedId: string, itemId: string, body: string, position = 0): ItemRow {
+  return {
+    feedId,
+    itemId,
+    position,
+    revision: `sha256:${itemId}:${body}`,
+    kind: "concept",
+    policy: "memorize",
+    content: { term: itemId, body },
+    url: null,
+  };
+}
+
+describe("SRC-23: sources the user no longer has", () => {
+  it("leave the device with their items, and their cards stay", async () => {
+    await downloadSources(api([source("f1", "v1", 2), source("f2", "v2", 1)]), deviceDb(), keep);
+    await deviceDb().cards.put(await cardFor("f1/i0/recall"));
+    await downloadSources(api([source("f2", "v2", 1)]), deviceDb(), keep);
+    expect(await deviceDb().sources.toCollection().primaryKeys()).toEqual(["f2"]);
+    expect(await deviceDb().items.where("feedId").equals("f1").count()).toBe(0);
+    expect(await deviceDb().cards.get("f1/i0/recall")).toBeDefined();
+  });
+});
+
+describe("DEV-5: what the device keeps of each subscription", () => {
+  it("keeps the pause, the switch, the last update and the failure, without downloading again", async () => {
+    const plain = source("f1", "v1", 1);
+    await downloadSources(api([plain]), deviceDb(), keep);
+    const changed: SourceRow = {
+      ...plain,
+      autoUpdate: true,
+      pausedUntil: new Date("2026-12-19T12:00:00Z"),
+      lastUpdate: { at: new Date("2026-12-12T08:00:00Z"), added: 3, changed: 2, removed: 1 },
+      failure: {
+        error: "not-reachable",
+        detail: "The server answered 404 Not Found.",
+        since: new Date(),
+      },
+    };
+    const backend = api([changed]);
+    expect(await downloadSources(backend, deviceDb(), keep)).toBe(0);
+    expect(backend.reads).toEqual([]);
+    expect(await deviceDb().sources.get("f1")).toMatchObject({
+      autoUpdate: true,
+      pausedUntil: changed.pausedUntil,
+      lastUpdate: changed.lastUpdate,
+      failure: changed.failure,
+    });
+  });
+});
+
+describe("UPD-7: the update waiting for each source", () => {
+  const accepted = [concept("f1", "a", "Alpha"), concept("f1", "b", "Beta", 1)];
+  const newest = [
+    concept("f1", "a", "A rewritten explanation with nothing of the old one left"),
+    concept("f1", "c", "Gamma", 1),
+  ];
+
+  it("compares the newest version with the accepted copy, counting big changes by the cards", async () => {
+    const subscription: SourceRow = { ...source("f1", "v1", 2), newestVersionId: "v2" };
+    const backend = versions([subscription], { v1: accepted, v2: newest });
+    await downloadSources(backend, deviceDb(), keep);
+    expect((await deviceDb().sources.get("f1"))?.update).toEqual({
+      versionId: "v2",
+      added: 1,
+      changed: 1,
+      removed: 1,
+      big: 0,
+    });
+    expect(await deviceDb().items.where("feedId").equals("f1").count()).toBe(2);
+
+    // With a card for the rewritten item, it is a big change once compared again.
+    await deviceDb().cards.put(await cardFor("f1/a/recall"));
+    await downloadSources(
+      versions([{ ...subscription, newestVersionId: "v3" }], { v3: newest }),
+      deviceDb(),
+      keep,
+    );
+    expect((await deviceDb().sources.get("f1"))?.update).toMatchObject({ versionId: "v3", big: 1 });
+  });
+
+  it("compares a version once, and keeps what Later put off", async () => {
+    const subscription: SourceRow = { ...source("f1", "v1", 2), newestVersionId: "v2" };
+    await downloadSources(versions([subscription], { v1: accepted, v2: newest }), deviceDb(), keep);
+    await deviceDb().sources.update("f1", { laterVersionId: "v2" });
+    const again = versions([subscription], { v1: accepted, v2: newest });
+    await downloadSources(again, deviceDb(), keep);
+    expect(again.reads).toEqual([]);
+    expect(await deviceDb().sources.get("f1")).toMatchObject({
+      update: { versionId: "v2" },
+      laterVersionId: "v2",
+    });
+  });
+
+  it("has no update once the newest version is accepted", async () => {
+    const subscription: SourceRow = { ...source("f1", "v1", 2), newestVersionId: "v2" };
+    await downloadSources(versions([subscription], { v1: accepted, v2: newest }), deviceDb(), keep);
+    await downloadSources(
+      versions([{ ...subscription, versionId: "v2" }], { v2: newest }),
+      deviceDb(),
+      keep,
+    );
+    expect(await deviceDb().sources.get("f1")).toMatchObject({ versionId: "v2", update: null });
+  });
+});
+
+describe("reading subscriptions as the account sends them", () => {
+  it("SRC-20: reads a pause until the user resumes as PostgreSQL's infinity", () => {
+    expect(pauseEnd("infinity")).toBe(PAUSED_INDEFINITELY);
+    expect(pauseEnd("2026-12-19T12:00:00+00:00")).toEqual(new Date("2026-12-19T12:00:00Z"));
+    expect(pauseEnd(null)).toBeNull();
+  });
+
+  it("UPD-4: reads a failure's code and detail from JSON, with its start", () => {
+    const since = "2026-12-03T08:00:00+00:00";
+    expect(
+      fetchFailure(
+        '{"error":"not-reachable","detail":"The server answered 404 Not Found."}',
+        since,
+      ),
+    ).toEqual({
+      error: "not-reachable",
+      detail: "The server answered 404 Not Found.",
+      since: new Date(since),
+    });
+    expect(fetchFailure('{"error":"too-big"}', since)).toEqual({
+      error: "too-big",
+      detail: null,
+      since: new Date(since),
+    });
+    expect(fetchFailure("not json", since)).toBeNull();
+    expect(fetchFailure(null, null)).toBeNull();
   });
 });

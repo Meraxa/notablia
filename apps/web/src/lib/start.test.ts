@@ -1,7 +1,7 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deviceDb, recallSkill } from "./db";
-import { clearAccountData, recordReview } from "./device-data";
+import { deviceDb, PAUSED_INDEFINITELY, recallSkill, SOURCE_DEFAULTS } from "./db";
+import { clearAccountData, recordResets, recordReview } from "./device-data";
 import { changeSetting } from "./settings";
 import { readStart } from "./start";
 
@@ -20,6 +20,7 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     homepage: null,
     itemCount: items,
     addedAt,
+    ...SOURCE_DEFAULTS,
   });
   await deviceDb().items.bulkPut(
     Array.from({ length: items }, (_, position) => ({
@@ -91,6 +92,7 @@ describe("SCH-8: the start screen's data", () => {
       newToday: 0,
       quotes: null,
       next: null,
+      allPaused: false,
     });
   });
 });
@@ -169,5 +171,51 @@ describe("SCH-8: quotes and settings on Today", () => {
     await addSource("a", "Notes", 14, now);
     await changeSetting("new-per-day", 4);
     expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(4);
+  });
+});
+
+describe("SRC-21, SRC-22, SRC-26: paused sources", () => {
+  const nextWeek = new Date("2026-12-13T10:00:00Z");
+
+  it("count for nothing while paused, and come back with their due cards when the pause ends", async () => {
+    await addSource("a", "Paused", 3, now);
+    await addSource("b", "Active", 2, new Date("2026-12-07T00:00:00Z"));
+    await rate("a", "i0", new Date("2026-12-01T09:00:00Z"));
+    await deviceDb().sources.update("a", { pausedUntil: nextWeek });
+
+    const paused = await readStart(now, ACCOUNT, TZ);
+    expect(paused).toMatchObject({ due: 0, newToday: 2, allPaused: false });
+    // Still listed on the Sources screen.
+    expect(paused.sources.map((source) => source.feedId)).toEqual(["a", "b"]);
+
+    // The pause ends by the device's clock: its overdue card and new items are back.
+    const after = await readStart(nextWeek, ACCOUNT, TZ);
+    expect(after).toMatchObject({ due: 1, newToday: 4 });
+  });
+
+  it("says when every source is paused, until the user resumes", async () => {
+    await addSource("a", "Notes", 2, now);
+    await deviceDb().sources.update("a", { pausedUntil: PAUSED_INDEFINITELY });
+    expect(await readStart(now, ACCOUNT, TZ)).toMatchObject({
+      due: 0,
+      newToday: 0,
+      allPaused: true,
+    });
+    await deviceDb().sources.update("a", { pausedUntil: null });
+    expect((await readStart(now, ACCOUNT, TZ)).allPaused).toBe(false);
+  });
+});
+
+describe("UPD-11: items started over", () => {
+  it("count towards today's new items again when they are first rated again", async () => {
+    await addSource("a", "Notes", 14, now);
+    await rate("a", "i0", new Date("2026-12-01T09:00:00Z"));
+    expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(10);
+    await recordResets(
+      [{ skillId: recallSkill("a", "i0"), revision: "sha256:new" }],
+      new Date("2026-12-06T08:00:00Z"),
+    );
+    await rate("a", "i0", new Date("2026-12-06T09:00:00Z"));
+    expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(9);
   });
 });

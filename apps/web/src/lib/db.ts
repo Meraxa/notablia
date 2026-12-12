@@ -1,12 +1,43 @@
-import type { Card, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
+import type { Card, ResetEvent, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
 
 // The local database (docs/architecture/device-data.md, "The local database").
 
 export const DATABASE_NAME = "notablia";
 
-/** A subscription and its accepted version. */
-export interface SourceRow {
+/** The moment a pause "until you resume" ends: never (SRC-20). */
+export const PAUSED_INDEFINITELY = new Date(8.64e15);
+
+/** The last update a subscription accepted (UPD-13). */
+export interface LastUpdate {
+  at: Date;
+  added: number;
+  changed: number;
+  removed: number;
+}
+
+/**
+ * Why the update checks of a source's feed fail, and since when (UPD-4,
+ * UPD-23): the source function's error code, with its detail if it has one.
+ */
+export interface FetchFailure {
+  error: string;
+  detail: string | null;
+  since: Date;
+}
+
+/** A newer version of a source than the accepted copy, as the device compared it (UPD-7). */
+export interface PendingUpdate {
+  versionId: string;
+  added: number;
+  changed: number;
+  removed: number;
+  /** Changed items that are big changes (UPD-9), by the cards when it was compared. */
+  big: number;
+}
+
+/** A subscription as the account keeps it, with its accepted version. */
+export interface Subscription {
   feedId: string;
   url: string;
   versionId: string;
@@ -16,7 +47,40 @@ export interface SourceRow {
   itemCount: number;
   /** When it was subscribed: sources are learned in this order (SCH-6). */
   addedAt: Date;
+  /** Update automatically (UPD-17). */
+  autoUpdate: boolean;
+  /** When the pause ends, `PAUSED_INDEFINITELY` until the user resumes, or null (SRC-20). */
+  pausedUntil: Date | null;
+  lastUpdate: LastUpdate | null;
+  /** The feed's newest version (UPD-3), or null when there is none. */
+  newestVersionId: string | null;
+  failure: FetchFailure | null;
 }
+
+/** A subscription on the device, with what only the device knows of it. */
+export interface SourceRow extends Subscription {
+  /** The update waiting for the user, or null (UPD-7). */
+  update: PendingUpdate | null;
+  /** The version put off with Later, on this device only (UPD-20). */
+  laterVersionId: string | null;
+}
+
+/** A source's state before anything happened to it: no switch, pause, update or failure. */
+export const SOURCE_DEFAULTS = {
+  autoUpdate: false,
+  pausedUntil: null,
+  lastUpdate: null,
+  newestVersionId: null,
+  failure: null,
+  update: null,
+  laterVersionId: null,
+} as const satisfies Omit<
+  SourceRow,
+  keyof Omit<
+    Subscription,
+    "autoUpdate" | "pausedUntil" | "lastUpdate" | "newestVersionId" | "failure"
+  >
+>;
 
 /**
  * An item of an accepted version, of any kind the backend stores (KIND-4).
@@ -62,6 +126,9 @@ export type ReviewRow = ReviewEvent & { unsaved?: 1 };
 /** A feedback on a quote as the device keeps it, marked like a rating (SYNC-1). */
 export type FeedbackRow = ResurfaceEvent & { unsaved?: 1 };
 
+/** A skill started over as the device keeps it, marked like a rating (UPD-11, SYNC-1). */
+export type ResetRow = ResetEvent & { unsaved?: 1 };
+
 /** Where sync stands on this device (SYNC-5, SYNC-9). */
 export interface SyncRow {
   key: "events";
@@ -84,6 +151,7 @@ export type DeviceDb = Dexie & {
   items: Table<ItemRow, [string, string]>;
   reviews: EntityTable<ReviewRow, "id">;
   resurfaceEvents: EntityTable<FeedbackRow, "id">;
+  resetEvents: EntityTable<ResetRow, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
@@ -148,6 +216,25 @@ function open(): DeviceDb {
           });
       }
     });
+  // Version 7: what a source knows of its updates, pause and switch
+  // (UPD-7, UPD-13, UPD-17, UPD-20, UPD-23, SRC-20), and the resets of skills
+  // (UPD-11). The next read of the subscriptions fills in the account's part.
+  db.version(7)
+    .stores({ resetEvents: "id, skillId, resetAt, unsaved" })
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.autoUpdate ??= false;
+          row.pausedUntil ??= null;
+          row.lastUpdate ??= null;
+          row.newestVersionId ??= null;
+          row.failure ??= null;
+          row.update ??= null;
+          row.laterVersionId ??= null;
+        });
+    });
   return db;
 }
 
@@ -172,6 +259,11 @@ export function closeDeviceDb(): void {
 export function utcOffset(at: Date): number {
   // 0 - x, so UTC is 0 and not -0.
   return 0 - at.getTimezoneOffset();
+}
+
+/** Whether a source is paused at `now`, by the device's clock (SRC-21, SRC-22). */
+export function isPaused(source: Pick<SourceRow, "pausedUntil">, now: Date): boolean {
+  return source.pausedUntil !== null && now < source.pausedUntil;
 }
 
 /** A skill's ID: one `recall` skill per concept (docs/architecture/scheduling.md). */

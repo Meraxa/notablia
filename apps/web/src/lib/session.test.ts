@@ -1,6 +1,6 @@
 import { createScheduler, NEW_ITEMS_PER_DAY, RATINGS, type Rating } from "@notablia/scheduler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb, recallSkill, resurfaceSkill } from "./db";
+import { deviceDb, recallSkill, resurfaceSkill, SOURCE_DEFAULTS } from "./db";
 import { clearAccountData } from "./device-data";
 import {
   giveFeedback,
@@ -32,6 +32,7 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     homepage: null,
     itemCount: items,
     addedAt,
+    ...SOURCE_DEFAULTS,
   });
   await deviceDb().items.bulkPut(
     Array.from({ length: items }, (_, position) => ({
@@ -380,5 +381,24 @@ describe("SET-3: settings shape the session", () => {
     const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     expect(learning.session.newItems).toHaveLength(2);
     expect(learning.session.quotes).toHaveLength(1);
+  });
+});
+
+describe("SRC-21: a paused source in sessions", () => {
+  it("shows none of its cards, new items or quotes until the pause ends", async () => {
+    await addSource("a", "Paused", 3, start);
+    await addQuotes("a", 3);
+    await addSource("b", "Active", 2, minutes(start, 1));
+    const until = minutes(start, 60);
+    await deviceDb().sources.update("a", { pausedUntil: until });
+
+    const paused = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect([...paused.items.keys()].every((skillId) => skillId.startsWith("b/"))).toBe(true);
+    expect(paused.session.newItems).toEqual([recallSkill("b", "i0"), recallSkill("b", "i1")]);
+    expect(paused.session.quotes).toEqual([]);
+
+    const resumed = await openSession(scheduler, until, TZ, ACCOUNT);
+    expect(resumed.session.newItems).toContain(recallSkill("a", "i0"));
+    expect(resumed.session.quotes.length).toBeGreaterThan(0);
   });
 });

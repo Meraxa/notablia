@@ -9,11 +9,10 @@ import {
 } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { claimDeviceFor, hasStoredSession, storedAccount } from "@/lib/device-data";
-import { syncSources } from "@/lib/downloads";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
 import { syncSettingsNow } from "@/lib/settings";
-import { EVERY_MS, isLoaded, syncEventsNow } from "@/lib/sync";
+import { EVERY_MS, isLoaded, refreshSources, syncEventsNow } from "@/lib/sync";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -42,9 +41,8 @@ export default function App({ initialFailure = null }: AppProps) {
   const confirmed = useCallback(async (user: User) => {
     await claimDeviceFor(user);
     setState((current) => (current.kind === "signedIn" ? { kind: "signedIn", user } : current));
-    void syncSources().catch(() => {
-      // The next start or the next "online" event tries again.
-    });
+    // Sources are checked for updates and come down (UPD-1, DEV-5).
+    void refreshSources();
     // Unsent changes go to the account, and the account's come back (SET-4, SET-5).
     void syncSettingsNow().catch(() => {
       // The next start or the next "online" event tries again.
@@ -94,11 +92,14 @@ export default function App({ initialFailure = null }: AppProps) {
   }, [signedIn, verify]);
 
   // While signed in, events also sync when the app becomes visible again and
-  // every few minutes (SYNC-8).
+  // every few minutes (SYNC-8); becoming visible also checks the sources for
+  // updates and reads them again (UPD-1, DEV-5).
   useEffect(() => {
     if (!signedIn) return;
     const visible = () => {
-      if (document.visibilityState === "visible") void syncEventsNow();
+      if (document.visibilityState !== "visible") return;
+      void syncEventsNow();
+      void refreshSources();
     };
     document.addEventListener("visibilitychange", visible);
     const every = setInterval(() => void syncEventsNow(), EVERY_MS);

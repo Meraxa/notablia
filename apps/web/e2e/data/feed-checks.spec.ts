@@ -277,8 +277,9 @@ test("DATA-7: the backend keeps what users learn from, and deletes the rest a da
   await readAgo(unused.versionId, 48);
 
   // A removed source the user learned: an event names its skill and revision.
+  // The event comes before the version is moved back in time, so a cleanup
+  // that another test runs meanwhile keeps the feed too.
   const removed = await store("removed", "1");
-  await readAgo(removed.versionId, 48);
   const event = {
     id: randomUUID(),
     kind: "review",
@@ -290,6 +291,7 @@ test("DATA-7: the backend keeps what users learn from, and deletes the rest a da
     utc_offset: 60,
   };
   expect((await user.rpc("save_learning_events", { p_events: [event] })).error).toBeNull();
+  await readAgo(removed.versionId, 48);
 
   must(await admin.rpc("delete_unused_feed_data"));
 
