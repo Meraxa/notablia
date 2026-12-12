@@ -178,7 +178,7 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items, whether in a git repository with a skill or through notablia's MCP server (M11), reads the same descriptions.
+An agent that writes items, whether in a git repository with a skill or through notablia's MCP server (M7b), reads the same descriptions.
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed
@@ -187,7 +187,7 @@ The sample feed teaches how notablia works: spaced repetition, FSRS, sources, it
 Three reference concepts hold tables to look up: **The four ratings at a glance**, **Learning policies compared** and **Feed item fields**, so Search has something to find from the first source on.
 
 - It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
-- It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
+- It is written by hand until the Astro integration exists (M7c). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
 - Its items link to the docs pages that explain them.
 - A test checks it against the schema and its revisions, so a broken sample feed fails CI.
 
