@@ -50,6 +50,17 @@ describe("the Data API store", () => {
     });
   });
 
+  it("UPD-24: records a check, and reads a refused one as false", async () => {
+    const recorded = fakeClient(() => true);
+    expect(await dataApiStore(recorded.client).recordCheck("u1", 60)).toBe(true);
+    expect(recorded.calls[0]).toMatchObject({
+      name: "record_source_check",
+      args: { p_owner: "u1", p_seconds: 60 },
+    });
+    // A function that returns no row answers null.
+    expect(await dataApiStore(fakeClient(() => null).client).recordCheck("u1", 60)).toBe(false);
+  });
+
   it("UPD-2: reads the due feeds with their validators", async () => {
     const { client, calls } = fakeClient(() => [
       { feed_id: "f", url: "https://example.com/learn.json", etag: null, last_modified: "then" },

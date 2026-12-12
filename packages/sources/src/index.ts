@@ -3,6 +3,7 @@
 export { isPublicAddress } from "./address.ts";
 export {
   CHECK_BATCH,
+  CHECK_EVERY_SECONDS,
   CHECK_FETCH_BUDGET_MS,
   type CheckDeps,
   type CheckSummary,

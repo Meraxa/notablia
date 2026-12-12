@@ -111,6 +111,14 @@ export function dataApiStore(client: DataApiClient): Store {
       await call("delete_unused_feed_data", client.rpc("delete_unused_feed_data", {}));
     },
 
+    async recordCheck(userId, seconds) {
+      const recorded = await call(
+        "record_source_check",
+        client.rpc("record_source_check", { p_owner: userId, p_seconds: seconds }),
+      );
+      return recorded === true;
+    },
+
     async feedsToCheck(userId, reader, limit) {
       const due = await call(
         "feeds_to_check",

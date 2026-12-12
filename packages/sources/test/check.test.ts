@@ -2,6 +2,7 @@ import { READER, revision, type VersionItem } from "@notablia/feed";
 import { describe, expect, it } from "vitest";
 import {
   CHECK_BATCH,
+  CHECK_EVERY_SECONDS,
   CHECK_FETCH_BUDGET_MS,
   checkSources,
   type FetchFeed,
@@ -47,6 +48,9 @@ function memoryStore() {
   const accepts: Array<{ id: string; from: string; to: string; counts: UpdateCounts | null }> = [];
   const fetches: Array<{ feedId: string; error: string | null }> = [];
   const calls = { cleanups: 0, batches: 0 };
+  /** When each user's last check began, in seconds on a clock the test moves (UPD-24). */
+  const clock = { seconds: 0 };
+  const checks = new Map<string, number>();
 
   const toItems = (version: VersionToStore): VersionItem[] =>
     version.items.map((item) => ({
@@ -59,6 +63,12 @@ function memoryStore() {
 
   const store: Store = {
     recordPreview: async () => true,
+    async recordCheck(userId, seconds) {
+      const last = checks.get(userId);
+      if (last !== undefined && clock.seconds - last < seconds) return false;
+      checks.set(userId, clock.seconds);
+      return true;
+    },
     isSubscribed: async () => false,
     async storeVersion(version) {
       stored.push(version);
@@ -143,7 +153,18 @@ function memoryStore() {
     return { url, feedId, accepted };
   }
 
-  return { store, feeds, versions, stored, subscriptions, accepts, fetches, calls, subscribe };
+  return {
+    store,
+    feeds,
+    versions,
+    stored,
+    subscriptions,
+    accepts,
+    fetches,
+    calls,
+    clock,
+    subscribe,
+  };
 }
 
 /** Serves each URL's body, or a failure, and records the validators each fetch sent. */
@@ -432,6 +453,27 @@ describe("POST /check", () => {
     expect(response.status).toBe(204);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(memory.fetches).toHaveLength(1);
+  });
+
+  it("UPD-24: answers 429 within a minute of the caller's last check, and checks nothing", async () => {
+    const memory = memoryStore();
+    await memory.subscribe("one", []);
+    const users = { "Bearer good": "u1", "Bearer other": "u2" };
+    const ask = (authorization: string) =>
+      handleRequest(request(authorization), deps(memory.store, users));
+
+    expect((await ask("Bearer good")).status).toBe(204);
+    const batches = memory.calls.batches;
+    memory.clock.seconds = CHECK_EVERY_SECONDS - 1;
+    const limited = await ask("Bearer good");
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: "rate-limited" });
+    expect(memory.calls.batches).toBe(batches);
+
+    // Another user isn't limited by the first one's checks.
+    expect((await ask("Bearer other")).status).toBe(204);
+    memory.clock.seconds = CHECK_EVERY_SECONDS;
+    expect((await ask("Bearer good")).status).toBe(204);
   });
 
   it("SRC-1: answers 401 without a valid token, and checks nothing", async () => {

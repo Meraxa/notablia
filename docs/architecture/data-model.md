@@ -174,6 +174,15 @@ Rows older than an hour are deleted with the user's next preview.
 | `owner_id` | `text` | The user who asked; deleted with the user |
 | `requested_at` | `timestamptz` | |
 
+### `source_checks`
+
+One row per user who asked for an update check, so the source function can limit them (UPD-24).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `owner_id` | `text` | Primary key; the user who asked; deleted with the user |
+| `checked_at` | `timestamptz` | When the user's last check that ran began |
+
 ## Functions
 
 The source function calls these database functions, so that what belongs together is written in one transaction.
@@ -184,6 +193,7 @@ The source function calls these database functions, so that what belongs togethe
 | `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
 | `feeds_to_check(owner, reader, limit)` | Returns up to `limit` feeds of the user's subscriptions that UPD-2 fetches, least recently fetched first, and marks them as fetched now, so two checks at once don't fetch a feed twice. The source function calls it for each batch it fetches, so a feed it doesn't reach stays due. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
+| `record_source_check(owner, seconds)` | Records a check for the user unless their last one began less than `seconds` ago. Returns whether it recorded one. Two checks at once record one: the second waits for the first's row and finds it recent (UPD-24). |
 | `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview and every check. |
 
 Only `service_role` can execute them.
@@ -192,7 +202,7 @@ Only `service_role` can execute them.
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews` and `source_checks`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
