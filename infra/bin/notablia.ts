@@ -35,7 +35,7 @@ new SourcesStack(app, "NotabliaSources", {
     "https://notablia.amplify.app",
     "https://*--notablia.amplify.app",
   ],
-  description: "notablia: the source function, which previews a feed when a user adds a source",
+  description: "notablia: the source function, which previews feeds and checks sources for updates",
 });
 
 // The repository is public, so the alert address comes from the environment
