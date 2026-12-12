@@ -219,10 +219,12 @@ When an account is deleted (M12), its subscriptions and events go with it, and D
 ## Public feeds and private sources
 
 Every feed in these tables is public: anyone who enters its URL gets the same content.
+Common feeds, which notablia publishes from its own repository (M7a), are such public feeds too.
 That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID is no secret.
 Private sources (M11) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
-The same holds for hosted sources (M11), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, and each change becomes a new version the owner accepts like any other update.
-This page gets those rules with M11.
+The same holds for hosted sources (M7b), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, in these same tables, and each change becomes a new version the owner accepts like any other update.
+Because a hosted source is stored like any other feed, its newest version can be exported as a `learn.json` that follows the [feed format](./feed-format.md).
+This page gets the rules for hosted sources with M7b and for private sources with M11.
 
 ## How the rules are checked
 

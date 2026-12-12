@@ -10,4 +10,4 @@
 * [The feed format](./feed-format.md) - The versioned learn.json format every source publishes.
 * [Publish a feed from an Astro site](./publish-from-astro.md) - Add the notablia integration to an Astro site so its build publishes learn.json.
 * [Upload a private source with the CLI](./upload-with-cli.md) - Build a feed from a private repository and upload it with the learn CLI.
-* [Add content with an agent](./add-content-with-an-agent.md) - Connect a coding agent to notablia's MCP server and let it create hosted sources and write their items.
+* [Add content with an agent](./add-content-with-an-agent.md) - Connect a coding agent to notablia's MCP server, let it turn your ideas into hosted sources, and export them as learn.json.

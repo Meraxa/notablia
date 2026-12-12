@@ -52,7 +52,7 @@ sequenceDiagram
 
 **Where the comparison runs:** in `@notablia/feed`, plain TypeScript with no AWS code.
 The source function runs it to find silent updates (UPD-6), and the app runs it to show the changes and flag big changes, which depend on the user's cards (UPD-9).
-The same code runs in a source's build from M7, to write a changelog into each pull request.
+The same code runs in a source's build from M7c, to write a changelog into each pull request.
 
 ## Rules
 
@@ -67,7 +67,7 @@ The same code runs in a source's build from M7, to write a changelog into each p
 
 **Why on app open, not on a schedule:** a feed nobody opens the app for needs no fetch, and there is no scheduler to run, pay for and watch.
 The hour per feed (UPD-2) bounds how often a host is fetched, however many users subscribe and however often they open the app.
-A source's CI can tell notablia about a new version directly with M7.
+A source's CI can tell notablia about a new version directly with M7c.
 
 ### Comparing versions
 
@@ -146,7 +146,7 @@ A message after every failed fetch would worry the user about something that fix
 
 ## Trade-offs
 
-- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M7, a source's CI can announce a new version.
+- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M7c, a source's CI can announce a new version.
 - **A host is fetched at most once an hour.** An author who publishes twice within an hour sees the second version arrive up to an hour later.
 - **The comparison runs on each device.** Each device downloads the newest version's item list to compare it. That is the list it downloads anyway when the user accepts.
 - **Automatic updates keep all progress,** even on a big change (UPD-17).
