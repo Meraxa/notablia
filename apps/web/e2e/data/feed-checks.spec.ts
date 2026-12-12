@@ -3,7 +3,7 @@
 // UPD-2 to UPD-4, DATA-7). Runs in Node against the local stack's Data API as
 // service_role, the only role that executes the functions (DATA-1), with a
 // user of its own whose subscriptions and events no other test touches.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { READER } from "@notablia/feed";
 import { expect, test } from "@playwright/test";
@@ -34,7 +34,8 @@ function must<T>(result: { data: T; error: { message: string } | null }): T {
 async function store(name: string, hash: string, options: { etag?: string; reader?: number } = {}) {
   const url = `https://${name}.example/${run}/learn.json`;
   if (!urls.includes(url)) urls.push(url);
-  const revision = `sha256:${run.replaceAll("-", "")}${name}${hash}`;
+  // Of the form FEED-6 gives revisions, since an event names one (SYNC-2).
+  const revision = `sha256:${createHash("sha256").update(`${run}/${name}/${hash}`).digest("hex")}`;
   revisions.push(revision);
   const rows = must(
     await admin.rpc("store_feed_version", {
