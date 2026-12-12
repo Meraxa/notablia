@@ -54,6 +54,9 @@ h2 {
 .stack > * + * {
   margin-top: 0.75rem;
 }
+.stack > .visually-hidden + * {
+  margin-top: 0;
+}
 .muted {
   color: var(--text-muted);
 }
@@ -686,7 +689,4 @@ dialog .actions.stack-actions {
 }
 dialog .actions.stack-actions > * {
   flex: none;
-}
-.stack > .visually-hidden + * {
-  margin-top: 0;
 }
