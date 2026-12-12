@@ -4,7 +4,6 @@ title: Keep your content up to date
 description: See what changed in your sources, and accept updates now, later or automatically.
 status: draft
 tags: [guide, sources]
-x-notablia-planned: M6
 ---
 
 # Keep your content up to date
@@ -28,7 +27,7 @@ When a source has a new version, notablia tells you in two places:
 
 Updates never interrupt a session, and they don't move **Learn**: you can learn first and look at them afterwards.
 
-See it in the [prototype of Today](../../prototypes/M6/today.html).
+![Today with 0 to review, 2 new and Learn, and below it "An update for Notes on security" with Review and Later; the Sources tab has a dot](./images/today-updates.png)
 
 ## Review an update
 
@@ -45,7 +44,9 @@ With updates for several sources, **Update all** accepts them all at once.
 
 You can also update a source from its own screen: select it on the **Sources** tab (see [Pause or remove a source](./pause-or-remove.md#open-a-source)).
 
-See it in the prototypes of [Updates](../../prototypes/M6/updates.html) and [Show changes](../../prototypes/M6/changes.html).
+![Updates: Notes on security with "1 new, 2 changed" and "1 big change starts over.", Show changes and Update](./images/updates.png)
+
+![Changes in Notes on security: New (1) with Zero trust; Changed (2) with Threat model opened, marked Big change, its explanation Before and Now and Start over switched on; then Least privilege, and Update](./images/changes.png)
 
 ## Put an update off
 

@@ -16,6 +16,14 @@ export function useScreens<T>(home: T) {
   const [moved, setMoved] = useState(false);
 
   useEffect(() => {
+    // The app starts at home, whatever the entry it starts on said: after a
+    // reload on an opened screen, the entry still says its old depth, and the
+    // next screen opened would share it, so leaving that screen would change
+    // nothing.
+    history.replaceState({ ...(history.state as object | null), depth: 0 }, "");
+  }, []);
+
+  useEffect(() => {
     const onPop = (event: PopStateEvent) => {
       const depth = (event.state as { depth?: number } | null)?.depth ?? 0;
       setStack((current) => (depth < current.length - 1 ? current.slice(0, depth + 1) : current));

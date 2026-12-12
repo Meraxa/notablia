@@ -4,7 +4,6 @@ title: Pause or remove a source
 description: Stop a source's items from coming back for a while, or for good, and what happens to your progress.
 status: draft
 tags: [guide, sources]
-x-notablia-planned: M6
 ---
 
 # Pause or remove a source
@@ -24,12 +23,14 @@ Its screen shows:
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-See it in the [prototype of a source](../../prototypes/M6/source.html).
+![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 12 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
 
 ## Pause a source
 
 1. On the source's screen, select **Pause**.
 2. Choose how long: **For a week**, **For a month** or **Until I resume**.
+
+![Pause Notes on security? Its items leave your sessions until the pause ends. Your progress waits. With For a week, For a month, Until I resume and Cancel](./images/pause.png)
 
 While a source is paused:
 

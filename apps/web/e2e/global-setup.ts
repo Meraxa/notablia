@@ -21,6 +21,7 @@ const TEST_USERS = [
   { email: "e2e-sync@example.com", name: "E2E sync", env: "E2E_SYNC" },
   { email: "e2e-updates@example.com", name: "E2E updates", env: "E2E_UPDATES" },
   { email: "e2e-check@example.com", name: "E2E check", env: "E2E_CHECK" },
+  { email: "e2e-content@example.com", name: "E2E content updates", env: "E2E_CONTENT" },
 ];
 
 function user(args: string[], password?: string) {

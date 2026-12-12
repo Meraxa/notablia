@@ -1,3 +1,6 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
@@ -17,7 +20,8 @@ import { offerInstall, shoot } from "./shoot";
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
 // "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL",
-// "Learn offline and on several devices". The test
+// "Learn offline and on several devices", "Keep your content up to date" and
+// "Pause or remove a source". The test
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -222,4 +226,95 @@ test("a new device and the status line", async ({ context, page }) => {
   await context.setOffline(true);
   await expect(page.getByText(messages.sync.offline(3))).toBeVisible();
   await shoot(page, "account-sync", { folder: "learning", area: "screen" });
+});
+
+test("content updates, pausing and removing", async ({ page }) => {
+  // "Keep your content up to date" and "Pause or remove a source": a feed this
+  // test changes between versions, made due for a check as an hour after its
+  // last fetch (UPD-2).
+  const admin = createClient("http://localhost:3001", {
+    awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
+  });
+  const SHOWN_URL = "https://example.com/security/learn.json";
+  let body = "";
+  const publish = async (concepts: ReadonlyArray<[string, string, string]>) => {
+    const items = [];
+    for (const [id, term, explanation] of concepts) {
+      const item = { kind: "concept" as const, id, policy: "memorize", term, body: explanation };
+      items.push({ ...item, revision: await revision(item) });
+    }
+    body = JSON.stringify({
+      format: 1,
+      source: {
+        title: "Notes on security",
+        language: "en",
+        author: "Sam Example",
+        homepage: "https://example.com/",
+      },
+      items,
+    });
+  };
+  const server = createServer((_request, response) => response.end(body));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://localhost:${(server.address() as AddressInfo).port}/learn.json`;
+  try {
+    await publish([
+      ["threat-model", "Threat model", "Who might attack what, and how."],
+      ["least-privilege", "Least privilege", "Give each part only the access it needs."],
+      ["defense-in-depth", "Defense in depth", "Several layers, so one failure isn't the end."],
+    ]);
+    await page.goto("/");
+    expect(await signIn(page, "E2E_CONTENT")).toBeNull();
+    await page.reload();
+    await page.getByRole("button", { name: messages.today.addByUrl }).click();
+    await page.getByLabel(messages.addSource.feedAddress).fill(url);
+    await page.getByRole("button", { name: messages.addSource.check }).click();
+    await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+    await page.getByRole("button", { name: messages.today.learn }).click();
+    await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await page.keyboard.press("3");
+    await page.getByRole("button", { name: messages.session.endSession }).click();
+
+    await publish([
+      [
+        "threat-model",
+        "Threat model",
+        "A list of the assets worth protecting, the people who might go after them, and the ways in they would try first.",
+      ],
+      ["least-privilege", "Least privilege", "Give each part only the access it really needs."],
+      ["defense-in-depth", "Defense in depth", "Several layers, so one failure isn't the end."],
+      ["zero-trust", "Zero trust", "No request is trusted because of where it comes from."],
+    ]);
+    const due = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    await admin.from("feeds").update({ fetched_at: due }).eq("url", url);
+    await page.reload();
+    await expect(page.getByText(messages.today.updates(["Notes on security"]))).toBeVisible();
+    await shoot(page, "today-updates", { folder: "sources", area: "screen" });
+
+    await page.getByRole("button", { name: messages.today.review }).click();
+    await expect(page.getByText(messages.updates.big(1))).toBeVisible();
+    await shoot(page, "updates", { folder: "sources", area: "screen" });
+    await page.getByRole("button", { name: messages.updates.showChanges }).click();
+    await page.getByRole("button", { name: /^Threat model/ }).click();
+    await expect(page.getByText(messages.changes.before)).toBeVisible();
+    await shoot(page, "changes", { folder: "sources", area: "screen" });
+    await page.getByRole("button", { name: messages.updates.update, exact: true }).click();
+    await expect(page.getByText(messages.updates.allUpToDate)).toBeVisible();
+
+    // The source as its author would publish it, at an address of its own.
+    await admin.from("feeds").update({ url: SHOWN_URL }).eq("url", url);
+    await page.reload();
+    await page.getByRole("button", { name: messages.nav.sources }).click();
+    await page.getByRole("button", { name: /^Notes on security/ }).click();
+    await expect(page.getByText(SHOWN_URL)).toBeVisible();
+    await shoot(page, "source", { folder: "sources", area: "screen" });
+    await page.getByRole("button", { name: messages.source.pause }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await shoot(page, "pause", { folder: "sources", area: "screen" });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await deleteFeeds([url, SHOWN_URL]);
+  }
 });

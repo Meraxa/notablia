@@ -171,24 +171,39 @@ describe("UPD-11 to UPD-13: accepting an update", () => {
     await deviceDb().cards.put(scheduler.rate(scheduler.newCard("f/a/recall", now), 3, now));
     const { accept, calls } = api(true);
     const read = vi.fn(async () => 0);
+    const save = vi.fn(async () => {});
     const changes = changesWithCard();
-    expect(await acceptUpdate(changes, new Set(["a"]), now, accept, deviceDb(), read)).toBe(true);
+    expect(await acceptUpdate(changes, new Set(["a"]), now, accept, deviceDb(), read, save)).toBe(
+      true,
+    );
     expect(calls).toEqual([["f", "v1", "v2", { added: 1, changed: 2, removed: 0 }, now]]);
     expect(await deviceDb().resetEvents.toArray()).toEqual([
       expect.objectContaining({ skillId: "f/a/recall", revision: changes.changed[0]?.revision }),
     ]);
     expect(await deviceDb().cards.get("f/a/recall")).toBeUndefined();
     expect(read).toHaveBeenCalled();
+    // The resets go up at once (SYNC-8).
+    expect(save).toHaveBeenCalled();
   });
 
   it("starts nothing over when another device accepted something else first", async () => {
     const { accept } = api(false);
     const read = vi.fn(async () => 0);
+    const save = vi.fn(async () => {});
     expect(
-      await acceptUpdate(changesWithCard(), new Set(["a", "b"]), now, accept, deviceDb(), read),
+      await acceptUpdate(
+        changesWithCard(),
+        new Set(["a", "b"]),
+        now,
+        accept,
+        deviceDb(),
+        read,
+        save,
+      ),
     ).toBe(false);
     expect(await deviceDb().resetEvents.count()).toBe(0);
     expect(read).toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("starts over only items that offer it", async () => {
@@ -200,6 +215,7 @@ describe("UPD-11 to UPD-13: accepting an update", () => {
       accept,
       deviceDb(),
       async () => 0,
+      async () => {},
     );
     expect((await deviceDb().resetEvents.toArray()).map((event) => event.skillId)).toEqual([
       "f/b/recall",
