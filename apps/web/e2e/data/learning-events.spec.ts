@@ -59,6 +59,19 @@ function feedback(at: string, value = "fine") {
   };
 }
 
+/** A reset of a skill when the user starts an item over (UPD-11), made at `at`. */
+function reset(at: string) {
+  return {
+    id: randomUUID(),
+    kind: "reset",
+    skill_id: "feed-a/item-1/recall",
+    revision: "sha256:new",
+    shown_at: at,
+    answered_at: at,
+    utc_offset: 60,
+  };
+}
+
 /** Saves events as `who`: how many were new, or the error's code. */
 async function save(who: Client, events: unknown) {
   const { data, error } = await who.rpc("save_learning_events", { p_events: events });
@@ -138,6 +151,26 @@ test("SYNC-2: a review's feedback and a feedback's rating may be null, as the ap
   expect(result).toEqual({ stored: 2, code: undefined });
 });
 
+test("UPD-11, SYNC-2: a reset is stored like the other events, with neither rating nor feedback", async () => {
+  await clean();
+  const before = review("2026-12-04T10:00:00Z");
+  const start = reset("2026-12-04T11:00:00Z");
+  const withNulls = { ...reset("2026-12-04T12:00:00Z"), rating: null, feedback: null };
+  expect(await save(owner.client, [before, start, withNulls])).toEqual({
+    stored: 3,
+    code: undefined,
+  });
+  const { data } = await owner.client
+    .from("learning_events")
+    .select("kind, rating, feedback")
+    .order("number");
+  expect(data).toEqual([
+    { kind: "review", rating: 3, feedback: null },
+    { kind: "reset", rating: null, feedback: null },
+    { kind: "reset", rating: null, feedback: null },
+  ]);
+});
+
 test("SYNC-4: a time later than now is stored as now", async () => {
   await clean();
   const future = review("2099-01-01T00:00:00Z");
@@ -159,6 +192,8 @@ test("SYNC-2: an event that can't be read refuses the whole request", async () =
     { ...review(at), feedback: "fine" },
     { ...feedback(at), feedback: "never" },
     { ...feedback(at), rating: 3 },
+    { ...reset(at), rating: 1 },
+    { ...reset(at), feedback: "fine" },
     { ...review(at), id: "not-a-uuid" },
     { ...review(at), id: undefined },
     { ...review(at), skill_id: "" },
