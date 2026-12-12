@@ -21,6 +21,7 @@
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@fontsource/google-sans": "^5.3.4",
     "@fontsource/source-serif-4": "^5.3.2",
+    "@notablia/feed": "workspace:*",
     "@notablia/scheduler": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -39,7 +40,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@ladle/react": "^5.1.1",
-    "@notablia/feed": "workspace:*",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
