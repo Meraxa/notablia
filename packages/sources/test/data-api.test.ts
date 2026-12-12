@@ -61,6 +61,18 @@ describe("the Data API store", () => {
     expect(await dataApiStore(fakeClient(() => null).client).recordCheck("u1", 60)).toBe(false);
   });
 
+  it("UPD-24: lets checks run on a backend that doesn't have the limit yet, and fails on other errors", async () => {
+    const failing = (code: string): DataApiClient => ({
+      rpc: async () => ({ data: null, error: { code, message: "refused" } }),
+      selectWhere: async () => ({ data: [], error: null }),
+      updateWhere: async () => ({ data: [], error: null }),
+    });
+    expect(await dataApiStore(failing("PGRST202")).recordCheck("u1", 60)).toBe(true);
+    await expect(dataApiStore(failing("42501")).recordCheck("u1", 60)).rejects.toThrow(
+      "record_source_check",
+    );
+  });
+
   it("UPD-2: reads the due feeds with their validators", async () => {
     const { client, calls } = fakeClient(() => [
       { feed_id: "f", url: "https://example.com/learn.json", etag: null, last_modified: "then" },

@@ -39,6 +39,9 @@ export interface DataApiClient {
   ): PromiseLike<DataApiResult>;
 }
 
+/** The Data API's code for a function the backend doesn't have. */
+const MISSING_FUNCTION = "PGRST202";
+
 /** The Data API returns at most this many rows a request. */
 export const PAGE_SIZE = 1000;
 
@@ -112,11 +115,16 @@ export function dataApiStore(client: DataApiClient): Store {
     },
 
     async recordCheck(userId, seconds) {
-      const recorded = await call(
-        "record_source_check",
-        client.rpc("record_source_check", { p_owner: userId, p_seconds: seconds }),
-      );
-      return recorded === true;
+      const { data, error } = await client.rpc("record_source_check", {
+        p_owner: userId,
+        p_seconds: seconds,
+      });
+      // One function serves every backend (sources.md), and a backend gets
+      // the limit's migration with its next deployment: until then, checks
+      // run as they did before UPD-24.
+      if (error?.code === MISSING_FUNCTION) return true;
+      if (error) throw new DataApiStoreError("record_source_check", error);
+      return data === true;
     },
 
     async feedsToCheck(userId, reader, limit) {
