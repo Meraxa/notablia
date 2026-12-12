@@ -23,6 +23,11 @@ export interface Kind<Item extends { kind: string } = { kind: string }> {
   /** The skills an item is learned through (KIND-7). Never renamed once released. */
   readonly skills: readonly string[];
   /**
+   * The content fields a learner recalls or reads, in the kind's order, which
+   * decide whether a change is a big change (KIND-9, UPD-9).
+   */
+  readonly tested: readonly string[];
+  /**
    * What the revision covers, normalized and in the kind's order, starting
    * with the kind ("Revisions" in feed-format.md).
    */

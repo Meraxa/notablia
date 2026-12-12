@@ -2,7 +2,7 @@
   "name": "@notablia/feed",
   "private": true,
   "version": "0.0.0",
-  "description": "The learn.json feed format: its kinds, JSON Schema, checks and item revisions (docs/architecture/feed-format.md).",
+  "description": "The learn.json feed format: its kinds, JSON Schema, checks, item revisions and the comparison of versions (docs/architecture/feed-format.md, content-updates.md).",
   "license": "MIT",
   "type": "module",
   "exports": {

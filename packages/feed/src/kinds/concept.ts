@@ -40,6 +40,7 @@ export const concept: Kind<{ kind: "concept" } & ConceptContent> = {
   },
   required: ["term", "body"],
   skills: ["recall"],
+  tested: ["term", "body"],
   revisionContent: (item) => [item.kind, normalizeTerm(item.term), normalizeBody(item.body)],
   content: ({ term, body }) => ({ term, body }),
 };
