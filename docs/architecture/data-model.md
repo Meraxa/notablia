@@ -17,6 +17,7 @@ The tables are created together in one migration in `apps/web/migrations/`, each
 ```mermaid
 erDiagram
     feeds ||--o{ feed_versions : "is read as"
+    feed_versions |o--o{ feeds : "is the newest of"
     feed_versions ||--o{ feed_version_items : contains
     item_revisions ||--o{ feed_version_items : "is used by"
     feeds ||--o{ subscriptions : "is subscribed by"
@@ -35,6 +36,11 @@ One row per normalized feed URL (SRC-7), shared by every user who subscribes to 
 | --- | --- | --- |
 | `id` | `uuid` | Primary key |
 | `url` | `text` | Normalized URL, unique |
+| `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
+| `etag`, `last_modified` | `text` | The validators of the last successful fetch, or null (UPD-3) |
+| `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2) |
+| `fetch_error` | `text` | The reason the fetches fail, as an error code of the source function with its detail, or null (UPD-4) |
+| `failing_since` | `timestamptz` | When the fetches began to fail, or null (UPD-23) |
 | `created_at` | `timestamptz` | |
 
 ### `feed_versions`
@@ -91,6 +97,10 @@ A user's sources.
 | `owner_id` | `text` | The user, `auth.uid()` by default |
 | `feed_id` | `uuid` | References `feeds`; unique together with `owner_id` (SRC-7) |
 | `accepted_version_id` | `uuid` | The accepted copy; `(accepted_version_id, feed_id)` references `feed_versions (id, feed_id)` |
+| `auto_update` | `boolean` | **Update automatically** (UPD-17); false by default |
+| `paused_until` | `timestamptz` | When the pause ends, `infinity` until the user resumes, or null (SRC-20) |
+| `updated_at` | `timestamptz` | When the last update was accepted, or null (UPD-13) |
+| `updated_new`, `updated_changed`, `updated_removed` | `integer` | The last update's counts, or null (UPD-13) |
 | `created_at` | `timestamptz` | |
 
 ### `media` and `item_revision_media`
@@ -128,20 +138,20 @@ Signed-in users execute it. It runs with its owner's rights and writes only the 
 
 ### `learning_events`
 
-A user's learning events ([Sync](./sync.md)): every rating (SCH-15) and every feedback on a quote (RES-6), from every device.
+A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedback on a quote (RES-6) and every reset of a skill (UPD-11), from every device.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `owner_id` | `text` | The user; primary key together with `number`. Deleted with the user |
 | `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
 | `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
-| `kind` | `text` | `review` or `resurface` |
+| `kind` | `text` | `review`, `resurface` or `reset` |
 | `skill_id` | `text` | The skill (SCH-15) or quote (RES-6) |
 | `revision` | `text` | The item's revision when it was answered |
-| `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty for a feedback |
-| `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty for a review |
-| `shown_at` | `timestamptz` | When the card or quote was shown, by the device's clock (SYNC-4) |
-| `answered_at` | `timestamptz` | When it was rated or the feedback was given, by the device's clock (SYNC-4) |
+| `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty otherwise |
+| `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty otherwise |
+| `shown_at` | `timestamptz` | When the card or quote was shown, or the reset made, by the device's clock (SYNC-4) |
+| `answered_at` | `timestamptz` | When it was rated, the feedback given or the reset made, by the device's clock (SYNC-4) |
 | `utc_offset` | `smallint` | The device's offset from UTC then, in minutes east of UTC, −720 to 840 (DEV-13) |
 | `stored_at` | `timestamptz` | When the backend stored it |
 
@@ -164,13 +174,15 @@ Rows older than an hour are deleted with the user's next preview.
 
 ## Functions
 
-The source function calls three database functions, so that what belongs together is written in one transaction.
+The source function calls these database functions, so that what belongs together is written in one transaction.
 
 | Function | Does |
 | --- | --- |
-| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now. Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
+| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
+| `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
+| `feeds_to_check(owner)` | Returns the feeds of the user's subscriptions that UPD-2 fetches, and marks them as fetched now, so two checks at once don't fetch a feed twice. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
-| `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview; from M6, the update check calls it too. |
+| `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview and every check. |
 
 Only `service_role` can execute them.
 
@@ -180,18 +192,18 @@ Only `service_role` can execute them.
 | --- | --- |
 | DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
-| DATA-3 | A user reads and inserts only their own subscriptions, and only with `owner_id` set to themselves. A subscription's accepted version belongs to its feed. |
+| DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns. A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
 | DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user. |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
-| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). From M5, a revision that a review event names is kept too. |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). |
 
 **Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
 Without the reader, reading the same file after the backend learns their kind would find the old version, and those items would never arrive.
-With it, they reach subscribers as new items of a new version, through the usual content update (M6).
-So the update check of M6 reads a feed again, whatever its ETag says, when its newest version has an older reader.
+With it, they reach subscribers as new items of a new version, through the usual content update ([Content updates](./content-updates.md)).
+So the update check reads a feed again, whatever its ETag says, when its newest version has an older reader.
 
 **Why DATA-6:** `item_revisions` is shared by every feed, and the first write of a revision wins.
 A revision stored without being checked would let one feed decide what another feed's item says.
@@ -201,7 +213,8 @@ Without cleanup, one account could store 30 versions of up to 5 MB an hour for g
 With it, what an account leaves behind is bounded by a day of previews, and every version a user learns from stays.
 The day lets a user add a version they previewed, even after the feed changed.
 Few versions also keep DATA-2's policies cheap: they look at every version of a subscribed feed.
-When an account is deleted (M12), its subscriptions go with it, and DATA-7 removes what nobody else uses.
+A feed outlives its subscriptions while events name its skills, so a user who removes a source and adds it again gets the same feed and the same skill IDs back (SRC-24).
+When an account is deleted (M12), its subscriptions and events go with it, and DATA-7 removes what nobody else uses.
 
 ## Public feeds and private sources
 
@@ -210,8 +223,6 @@ That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID i
 Private sources (M11) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
 The same holds for hosted sources (M11), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, and each change becomes a new version the owner accepts like any other update.
 This page gets those rules with M11.
-
-Updating and deleting subscriptions comes with M6 (accepting updates, pausing and removing sources).
 
 ## How the rules are checked
 
@@ -226,8 +237,8 @@ Updating and deleting subscriptions comes with M6 (accepting updates, pausing an
 
 | Option | Why not |
 | --- | --- |
-| Copying a feed's items per user | The same feed would be stored once per subscriber, and M6's comparison would have to run once per copy. |
-| Storing the items as one JSON document per version | Revisions shared between versions would be stored again with every version, and M6 compares item by item. |
+| Copying a feed's items per user | The same feed would be stored once per subscriber, and the comparison of updates would have to run once per copy. |
+| Storing the items as one JSON document per version | Revisions shared between versions would be stored again with every version, and updates compare item by item. |
 | Storing items that can't be learned yet as they are, and checking them once their kind is learned | Every new kind would need a backfill over all stored versions, and the backend would keep content nobody checked. |
 | Keeping every version for good | Previews would let any account fill the database, and DATA-2's policies would slow down with every version. |
 | Storing a feed only when the user selects **Add** | The feed would be fetched twice or held somewhere between preview and Add. The cleanup reaches the same with one path. |

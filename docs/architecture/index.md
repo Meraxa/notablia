@@ -9,10 +9,11 @@
 * [Item kinds](./item-kinds.md) - How an item is made of shared fields and the content of its kind, how each kind is defined once for the whole of notablia, and what adding a kind takes.
 * [Media](./media.md) - How items carry images and sounds - the media object in a feed, how notablia copies each file into its own storage, and how the app keeps them for learning offline.
 * [Feed format](./feed-format.md) - The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
-* [Sources](./sources.md) - How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription, and the errors a user can see.
+* [Sources](./sources.md) - How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription and the errors a user can see - and how a source is paused and removed.
+* [Content updates](./content-updates.md) - How notablia finds new versions of a user's sources, compares them with the accepted copy, flags big changes, and accepts updates by hand or automatically.
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 * [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
 * [Settings](./settings.md) - The settings a user can change, their limits, and how they are kept on the account and on every device, also offline.
 * [Search](./search.md) - How the app searches the items on the device - what matches, in which order results come, what an opened result shows, and the history of recently opened items.
 * [Device data](./device-data.md) - What the app keeps on the device so learning works offline, how it gets there, and how the app starts from it.
-* [Sync](./sync.md) - How reviews and feedback on quotes reach the account and every other device, how a new device loads them, and what the user sees of it.
+* [Sync](./sync.md) - How reviews, feedback on quotes and resets reach the account and every other device, how a new device loads them, and what the user sees of it.

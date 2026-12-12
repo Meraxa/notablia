@@ -34,10 +34,17 @@ New items are limited by **New items per day** and quotes by **Quotes per day**,
 Select **Learn**.
 notablia starts a session of up to 20 cards that mixes all three: see [Run a session](./run-a-session.md).
 
+## When a source has an update
+
+When one of your sources has a new version, Today says so below the Learn button, such as "Updates for 2 sources", with **Review** and **Later**.
+**Review** shows what changed; **Later** hides the line until there is something newer.
+See [Keep your content up to date](../sources/content-updates.md).
+
 ## When nothing is left
 
 When you're through everything for today, Today says "Nothing to learn right now." and when your next review is due, such as "Next review tomorrow.".
 There is no **Learn** button then: come back later.
+When all your sources are paused, it also says "All your sources are paused." (see [Pause or remove a source](../sources/pause-or-remove.md)).
 
 ## Before your first source
 
@@ -49,7 +56,7 @@ The tab bar at the bottom of the screen has four destinations:
 
 - **Today:** this screen.
 - **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
-- **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)).
+- **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)). Select a source to update, pause or remove it. A dot on **Sources** means a source has an update.
 - **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, and your [Settings](../account/settings.md).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.

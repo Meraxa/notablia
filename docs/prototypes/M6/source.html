@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <label><input type="checkbox" id="failing"> Checks failing for over a day</label>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1 id="title">How notablia works</h1>
+      </header>
+      <main>
+        <p class="note" role="status" id="notice" hidden></p>
+        <section class="card stack" aria-label="About this source">
+          <p id="author"></p>
+          <a class="link" id="homepage" href="https://docs.notablia.dev" target="_blank" rel="noopener">Homepage</a>
+          <p class="small muted" id="url"></p>
+          <p id="items"></p>
+        </section>
+
+        <!-- SRC-22: a pause and its end -->
+        <section class="card stack" id="paused" aria-labelledby="paused-text" hidden>
+          <p id="paused-text">Paused until 19 December</p>
+          <p class="small muted">Its items don't come up in your sessions until then.</p>
+        </section>
+
+        <!-- UPD-21: the update, as on the Updates screen -->
+        <section class="card stack" id="update" aria-labelledby="update-title" hidden>
+          <h2 id="update-title">Update available</h2>
+          <p id="update-counts"></p>
+          <p class="small muted" id="update-big"></p>
+          <div class="actions">
+            <a class="button" id="show-changes" href="changes.html">Show changes</a>
+            <button class="primary" type="button" id="update-button">Update</button>
+          </div>
+        </section>
+
+        <!-- UPD-23 -->
+        <section class="card stack" id="failing-card" aria-labelledby="failing-text" hidden>
+          <p id="failing-text">notablia couldn't check this source for updates since 3 December. The server answered 404 Not Found.</p>
+          <p class="small muted">Your items stay as they are.</p>
+        </section>
+
+        <section class="card stack" aria-label="Settings of this source">
+          <p class="small muted" id="last-update">Updated 12 December: 3 new, 2 changed, 1 removed.</p>
+          <!-- UPD-17 -->
+          <div class="switch-row">
+            <div class="switch-text">
+              <p class="switch-label" id="auto-label">Update automatically</p>
+              <p class="small muted" id="auto-hint">New versions are accepted without asking. Progress is always kept.</p>
+            </div>
+            <button class="switch" type="button" role="switch" id="auto" aria-checked="false" aria-labelledby="auto-label" aria-describedby="auto-hint"></button>
+          </div>
+          <div class="actions">
+            <button type="button" id="pause">Pause</button>
+            <button type="button" id="resume" hidden>Resume</button>
+            <button type="button" id="remove">Remove</button>
+          </div>
+          <!-- SRC-25 -->
+          <p class="small muted" id="offline-note" hidden>You're offline. Changing a source needs a connection.</p>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+
+  <!-- SRC-20 -->
+  <dialog id="pause-dialog" aria-labelledby="pause-title" aria-describedby="pause-text">
+    <h2 id="pause-title">Pause How notablia works?</h2>
+    <p id="pause-text">Its items leave your sessions until the pause ends. Your progress waits.</p>
+    <div class="actions stack-actions">
+      <button type="button" data-pause="week">For a week</button>
+      <button type="button" data-pause="month">For a month</button>
+      <button type="button" data-pause="resume">Until I resume</button>
+      <button type="button" id="pause-cancel">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- SRC-23 -->
+  <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-text">
+    <h2 id="remove-title">Remove How notablia works?</h2>
+    <p id="remove-text">Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back.</p>
+    <div class="actions">
+      <button type="button" id="remove-cancel">Cancel</button>
+      <button class="primary" type="button" id="remove-confirm">Remove</button>
+    </div>
+  </dialog>
+
+  <script src="proto.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id") ?? "how";
+    const source = SOURCES[id];
+    const $ = (element) => document.getElementById(element);
+
+    // Pause end dates for the mock: a week and a month from today.
+    function pauseLabel(choice) {
+      if (choice === "resume") return "Paused until you resume";
+      const date = new Date();
+      date.setDate(date.getDate() + (choice === "week" ? 7 : 30));
+      return `Paused until ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`;
+    }
+
+    $("title").textContent = source.title;
+    document.title = `${source.title} – notablia (prototype)`;
+    $("author").textContent = source.author ? `By ${source.author}` : "";
+    $("author").hidden = !source.author;
+    $("homepage").hidden = !source.homepage;
+    if (source.homepage) $("homepage").href = source.homepage;
+    $("url").textContent = source.url;
+    $("items").textContent = source.items;
+    $("show-changes").href = `changes.html?id=${id}`;
+    for (const element of ["pause-title", "remove-title"]) {
+      $(element).textContent = $(element).textContent.replace("How notablia works", source.title);
+    }
+
+    function render() {
+      const state = proto.get();
+      const paused = state.paused[id];
+      $("paused").hidden = !paused;
+      if (paused) $("paused-text").textContent = pauseLabel(paused);
+      $("pause").hidden = Boolean(paused);
+      $("resume").hidden = !paused;
+
+      const waiting = proto.withUpdate().includes(id);
+      $("update").hidden = !waiting;
+      if (waiting) {
+        $("update-counts").textContent = source.update.text;
+        $("update-big").hidden = source.update.big === 0;
+        $("update-big").textContent = source.update.big === 1 ? "1 big change starts over." : `${source.update.big} big changes start over.`;
+      }
+      $("failing-card").hidden = !$("failing").checked;
+      $("last-update").hidden = !state.updated.includes(id) && id !== "books";
+      $("auto").setAttribute("aria-checked", String(Boolean(state.auto[id])));
+
+      // UPD-14, SRC-25: changing a source needs a connection.
+      const offline = state.offline;
+      for (const button of ["pause", "resume", "remove", "auto", "update-button"]) $(button).disabled = offline;
+      $("offline-note").hidden = !offline;
+    }
+
+    $("failing").addEventListener("change", render);
+    document.addEventListener("proto-change", render);
+
+    $("auto").addEventListener("click", () => {
+      const auto = { ...proto.get().auto, [id]: !proto.get().auto[id] };
+      proto.set({ auto });
+      render();
+    });
+
+    $("update-button").addEventListener("click", () => {
+      proto.set({ updated: [...proto.get().updated, id] });
+      render();
+      $("notice").textContent = `${source.title} is up to date.`;
+      $("notice").hidden = false;
+    });
+
+    const pauseDialog = $("pause-dialog");
+    $("pause").addEventListener("click", () => pauseDialog.showModal());
+    $("pause-cancel").addEventListener("click", () => pauseDialog.close());
+    for (const button of document.querySelectorAll("[data-pause]")) {
+      button.addEventListener("click", () => {
+        proto.set({ paused: { ...proto.get().paused, [id]: button.dataset.pause } });
+        pauseDialog.close();
+        render();
+      });
+    }
+    $("resume").addEventListener("click", () => {
+      const paused = { ...proto.get().paused };
+      delete paused[id];
+      proto.set({ paused });
+      render();
+    });
+
+    const removeDialog = $("remove-dialog");
+    $("remove").addEventListener("click", () => removeDialog.showModal());
+    $("remove-cancel").addEventListener("click", () => removeDialog.close());
+    $("remove-confirm").addEventListener("click", () => {
+      proto.set({ removed: [...proto.get().removed, id], notice: `${source.title} was removed.` });
+      location.href = "sources.html";
+    });
+
+    const notice = proto.takeNotice();
+    if (notice) {
+      $("notice").textContent = notice;
+      $("notice").hidden = false;
+    }
+    render();
+  </script>
+</body>
+</html>

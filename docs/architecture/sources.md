@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Sources
-description: How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription, and the errors a user can see.
+description: How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription and the errors a user can see - and how a source is paused and removed.
 status: draft
 tags: [architecture, sources, lambda, feed]
 ---
@@ -9,7 +9,8 @@ tags: [architecture, sources, lambda, feed]
 # Sources
 
 A source is a feed a user subscribes to by its URL.
-[Add a source by URL](../guide/sources/add-a-source.md) describes what users see.
+[Add a source by URL](../guide/sources/add-a-source.md) and [Pause or remove a source](../guide/sources/pause-or-remove.md) describe what users see.
+How a source's new versions reach the user is in [Content updates](./content-updates.md).
 The feed itself is described in [Feed format](./feed-format.md), the tables in [Data model](./data-model.md).
 
 ## How a source is added
@@ -51,6 +52,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+- **Updates:** `POST /check` checks the user's sources for new versions and answers 204 ([Content updates](./content-updates.md), UPD-1 to UPD-6, UPD-17), or 401 under SRC-1.
 - **Media:** `POST /media` with a list of SHA-256 hashes answers with a short-lived address for each file the user may load, and the hashes that aren't copied yet or failed (MEDIA-9). The copying itself runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
 - **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, on any port, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
@@ -99,12 +101,46 @@ Each error is shown below the URL field, and the field keeps what the user enter
 **Why the first error only:** a feed with errors usually has one cause.
 The source's own checks (the Astro integration, the `learn` CLI) list every error to the author.
 
+## The source screen
+
+Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
+It shows, from top to bottom:
+
+- its author and its homepage, if it has them, and the feed's address
+- its items, counted by policy as in the preview (SRC-6)
+- its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
+- the last update, if there was one (UPD-13)
+- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17)
+- **Pause** or **Resume**, and **Remove**
+
+## Pause and remove
+
+| ID | Rule |
+| --- | --- |
+| SRC-20 | **Pause** asks "Pause How notablia works?" with "Its items leave your sessions until the pause ends. Your progress waits." and **For a week**, **For a month**, **Until I resume** and **Cancel**. The pause is stored on the subscription as the moment it ends: seven or 30 days from now, or never. |
+| SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. |
+| SRC-22 | A pause ends when its moment passes by the device's clock, offline too, or with **Resume**. Its cards that fell due meanwhile are due, and sessions take them in the usual order (SCH-10). |
+| SRC-23 | **Remove** asks "Remove How notablia works?" with "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back." and **Remove** and **Cancel**. Removing deletes the subscription, and every device deletes the source's items and media at its next read of the subscriptions (DEV-5). Cards and events stay. The app returns to the Sources screen, where a notice says "How notablia works was removed." |
+| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. |
+| SRC-25 | Pausing, resuming, removing and switching **Update automatically** need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
+| SRC-26 | When every source is paused, the Today screen says "Nothing to learn right now." and "All your sources are paused." |
+
+**Why pausing keeps due dates:** a pause is a break from a source, not a promise to remember it.
+Overdue cards come back with ordinary sessions, and FSRS schedules them from the longer gap.
+Shifting every due date by the pause would need a pause event in the replay (SCH-16) for little gain.
+
+**Why removing keeps progress:** removing is easy to regret, and the event log only grows anyway (DEV-3).
+Deleting an account deletes the progress (M12).
+
 ## How the rules are checked
 
 - Unit tests in `packages/sources` check the URL rules and the address and port checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server, including a body that stops arriving, compressed or not (SRC-4), and every error (SRC-12 to SRC-17).
 - Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
 - End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
 - End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
+- Unit tests in `packages/scheduler` check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22).
+- Unit tests of the app check the pause's end moments, the offline state and the Today line when every source is paused (SRC-20, SRC-25, SRC-26).
+- An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
 
 ## Trade-offs
 
@@ -117,6 +153,8 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 | Option | Why not |
 | --- | --- |
 | Fetching in the browser | Works only with hosts that send CORS headers, and M6 needs fetching on the backend for updates anyway. |
-| Adding without a preview | A wrong URL would be saved before the user sees what it is, and there is no way to remove a source until M6. |
+| Adding without a preview | A wrong URL would be saved before the user sees what it is. |
+| Deleting progress when a source is removed | Removing is easy to regret, and the log only grows (DEV-3). See SRC-23. |
+| Pausing for a number of days the user types | Three choices cover a holiday, a busy month and an open break. |
 | Storing every fetched file in S3 | Nothing reads the raw files yet. The bucket comes when media or CLI uploads need it. |
 | A `service_role` key in Secrets Manager | The backend accepts requests signed with the function's IAM role as `service_role`, so no secret needs storing or rotating. |

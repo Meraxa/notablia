@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <h1>Sources</h1>
+      </header>
+      <main>
+        <p class="note" role="status" id="notice" hidden></p>
+        <section class="card">
+          <h2 class="visually-hidden">Your sources</h2>
+          <ul class="list" id="list"></ul>
+          <a class="button wide" href="index.html">Add a source</a>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const state = proto.get();
+    const waiting = proto.withUpdate();
+    const chevron =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    document.getElementById("list").innerHTML = proto
+      .sources()
+      .map((id) => {
+        const source = SOURCES[id];
+        // UPD-18 and SRC-20: the row's detail says what is going on.
+        const details = [source.count];
+        if (waiting.includes(id)) details.push("Update available");
+        if (state.paused[id]) details.push("Paused");
+        return `<li><a class="row" href="source.html?id=${id}"><span>${source.title}</span><span class="row-detail muted">${details.join(" · ")}</span>${chevron}</a></li>`;
+      })
+      .join("");
+    const notice = proto.takeNotice();
+    if (notice) {
+      const element = document.getElementById("notice");
+      element.textContent = notice;
+      element.hidden = false;
+    }
+  </script>
+</body>
+</html>

@@ -50,7 +50,7 @@ notablia shows what went wrong below the address and keeps what you entered.
 | This feed is too big. | The feed is over 5 MB or has over 10,000 items. | Split it into several sources. |
 | You've checked many feeds in a short time. | notablia allows 30 checks an hour. | Wait a few minutes. |
 | notablia can't be reached right now. | notablia's servers didn't answer. | Try again later. |
-| You already have this source. | You added this address before. | Nothing to do: its items are already in your sessions. |
+| You already have this source. | You added this address before. | Nothing to do: its items are already in your sessions. To learn it again after a pause, resume it ([Pause or remove a source](./pause-or-remove.md)). |
 
 Some feeds hold items that notablia can't learn yet, such as kinds of content that come with later versions.
 The preview then says how many: "2 of them can't be learned yet."
@@ -60,5 +60,7 @@ You can still add the feed, and its other items work as usual.
 
 - [Your first session](../getting-started/your-first-session.md) shows how learning works.
 - [Keep your content up to date](./content-updates.md) explains what happens when a source changes.
+- [Pause or remove a source](./pause-or-remove.md) explains how to take a break from a source, and what happens to your progress.
+  A source you removed and add again comes back with its progress.
 
 How adding a source works inside is described in [Sources](../../architecture/sources.md).

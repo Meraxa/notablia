@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Sync
-description: How reviews and feedback on quotes reach the account and every other device, how a new device loads them, and what the user sees of it.
+description: How reviews, feedback on quotes and resets reach the account and every other device, how a new device loads them, and what the user sees of it.
 status: draft
 tags: [architecture, sync, offline, events]
 ---
@@ -9,7 +9,7 @@ tags: [architecture, sync, offline, events]
 # Sync
 
 A user learns offline on the phone and at the desk and continues on either where they left off.
-Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15) and each feedback on a quote (RES-6).
+Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15), each feedback on a quote (RES-6) and each reset of a skill (UPD-11).
 This page describes how those events reach the account and the user's other devices.
 [Learn offline and on several devices](../guide/learning/offline-and-devices.md) in the user guide describes what users see.
 
@@ -17,8 +17,9 @@ This page describes how those events reach the account and the user's other devi
 
 | Data | How it reaches other devices |
 | --- | --- |
-| Reviews and feedback on quotes | As events, by the rules on this page |
-| Sources | Through the account's subscriptions, which every device downloads (DEV-5) |
+| Reviews, feedback on quotes and resets | As events, by the rules on this page |
+| Sources, their accepted versions, pauses and **Update automatically** | Through the account's subscriptions, which every device reads (DEV-5) |
+| Updates put off with **Later** | Not at all: each device keeps its own (UPD-20) |
 | Settings | Per setting, the most recent change winning (SET-4, SET-5) |
 | Recently opened in Search | Not at all: each device keeps its own (SEARCH-12) |
 | A session that is running | Not at all: a session belongs to the device it started on |
@@ -59,7 +60,7 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. A feedback on a quote counts as a review in these lines. There is no **Sync now**: syncing needs nothing from the user. |
+| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
 | SYNC-12 | Nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
 
 **Why events:** two devices that learned offline can't conflict.
