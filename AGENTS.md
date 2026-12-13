@@ -71,6 +71,7 @@ Project skills live in `.agents/skills/<name>/SKILL.md`, the cross-harness locat
 
 - `ui`: building or changing the UI
 - `ui-review`: reviewing UI changes against the design system
+- `write-feed`: turning an idea into items of a common feed in `docs/feeds/`
 For Amplify work, install the official AWS skill once per machine:
 
 ```bash
