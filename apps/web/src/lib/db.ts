@@ -303,6 +303,11 @@ export function recallSkill(feedId: string, itemId: string): string {
   return `${feedId}/${itemId}/recall`;
 }
 
+/** A lesson's one skill, `study`, which has no card (CRS-9). */
+export function studySkill(feedId: string, itemId: string): string {
+  return `${feedId}/${itemId}/study`;
+}
+
 /** A quote's one skill, `resurface` (docs/architecture/scheduling.md). */
 export function resurfaceSkill(feedId: string, itemId: string): string {
   return `${feedId}/${itemId}/resurface`;

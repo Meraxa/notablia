@@ -26,12 +26,16 @@ const sample: StartSource = {
 
 // As in the app, Today sits in the navigation.
 function story(
-  data: Omit<StartData, "allPaused" | "updates"> & { allPaused?: boolean; updates?: string[] },
+  data: Omit<StartData, "allPaused" | "updates" | "courses"> & {
+    allPaused?: boolean;
+    updates?: string[];
+    courses?: StartData["courses"];
+  },
 ) {
   return () => (
     <Navigation current="today" onSelect={noop}>
       <Today
-        data={{ allPaused: false, updates: [], ...data }}
+        data={{ allPaused: false, updates: [], courses: [], ...data }}
         onAddSource={noop}
         onLearn={noop}
         onReview={noop}

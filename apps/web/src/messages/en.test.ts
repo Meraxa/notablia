@@ -2,9 +2,18 @@ import { describe, expect, it } from "vitest";
 import { messages } from "./en";
 
 describe("SRC-6: the preview's count", () => {
-  it("splits the items by policy, in the order memorize, resurface, reference", () => {
+  it("splits the items by policy, in the order study, memorize, resurface, reference", () => {
     expect(messages.preview.items(19, { reference: 3, memorize: 13, resurface: 3 })).toBe(
       "19 items: 13 to memorize, 3 to resurface, 3 for reference.",
+    );
+  });
+
+  it("counts lessons first", () => {
+    expect(messages.preview.items(23, { memorize: 13, study: 4, resurface: 3, reference: 3 })).toBe(
+      "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.",
+    );
+    expect(messages.preview.items(2, { study: 1, memorize: 1 })).toBe(
+      "2 items: 1 lesson, 1 to memorize.",
     );
   });
 

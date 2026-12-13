@@ -1,7 +1,7 @@
 import type { Feedback, Interval, Rating } from "@notablia/scheduler";
 import { X } from "lucide-react";
 import { useContext, useEffect, useRef } from "react";
-import { FEEDBACK, FeedbackButtons } from "@/components/feedback-buttons";
+import { FeedbackButtons } from "@/components/feedback-buttons";
 import { FlipCard } from "@/components/flip-card";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
@@ -9,6 +9,7 @@ import { MoveFocus } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
+import { useAnswerKeys } from "./answer-keys";
 
 export interface SessionCard {
   source: string;
@@ -48,8 +49,6 @@ type SessionProps = {
   onEnd: () => void;
 };
 
-const RATING_KEYS: Record<string, Rating> = { "1": 1, "2": 2, "3": 3, "4": 4 };
-
 /**
  * A session, full-screen: **End session** and how many cards are left, then
  * a flip card with **Show answer** or the ratings (SCH-1, SCH-12, SCH-14), or
@@ -75,40 +74,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
     (shown.kind === "quote" ? fine : revealed ? good : show).current?.focus();
   }, [step, revealed, shown.kind, moveFocus]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const key = RATING_KEYS[event.key];
-      // A held key repeats: it would otherwise turn the card over and then
-      // click Good, which has focus by then, when it is let go.
-      if (event.repeat) {
-        if (event.key === " " || key) event.preventDefault();
-        return;
-      }
-      if (shown.kind === "quote") {
-        const feedback = key && FEEDBACK[key - 1];
-        if (feedback && !busy) {
-          event.preventDefault();
-          shown.onFeedback(feedback);
-        }
-        return;
-      }
-      if (event.key === " " && !shown.revealed) {
-        // Space on another control, such as End session, does what it does there.
-        const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest("a, button") && target !== show.current) return;
-        event.preventDefault();
-        shown.onReveal();
-        return;
-      }
-      if (key && shown.revealed && !busy) {
-        event.preventDefault();
-        shown.onRate(key);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shown, busy]);
+  useAnswerKeys(shown, busy, show);
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4">

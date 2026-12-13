@@ -51,11 +51,11 @@ export function SearchResult({
         </>
       }
     >
-      {content.kind === "concept" ? (
-        <Markdown>{content.body}</Markdown>
-      ) : (
+      {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
+      {content.kind === "quote" && (
         <QuoteContent text={content.text} work={content.work} note={content.note} />
       )}
+      {content.kind === "lesson" && <Markdown>{content.texts.join("\n\n")}</Markdown>}
       <Text tone="muted" size="sm">
         {status}
       </Text>

@@ -18,6 +18,7 @@ import {
   startSession,
 } from "@notablia/scheduler";
 import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "@/kinds";
+import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { readSettings } from "./settings";
@@ -59,7 +60,7 @@ export type Shown =
   | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
 
 /** The item as a session shows it, or null when this app doesn't learn it (KIND-5). */
-function sessionItem(row: ItemRow, source: string): SessionItem | null {
+export function sessionItem(row: ItemRow, source: string): SessionItem | null {
   const base = { skillId: skillOf(row), revision: row.revision, source, url: row.url };
   const concept = conceptContent(row);
   if (concept) return { ...base, kind: "concept", ...concept };
@@ -79,15 +80,18 @@ export async function openSession(
   account: string,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const [all, rows, stored, events, feedback, resets, settings] = await Promise.all([
+  const [all, rows, stored, events, feedback, resets, studies, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
+    db.studyEvents.toArray(),
     readSettings(db),
   ]);
+  // Items that wait for a lesson are neither new items nor drawn (CRS-4).
+  const gated = gatedOn(all, rows, studies);
   // A paused source's items stay out of the session (SRC-21).
   const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
@@ -103,12 +107,14 @@ export async function openSession(
   // shown, nor one whose item became a reference item (KIND-8).
   const cards = stored.filter((card) => items.get(card.cardId)?.kind === "concept");
   const fresh = newItemsForToday(
-    newItemsOf(sources, rows, stored),
+    newItemsOf(sources, rows, stored, gated),
     introducedToday(events, now, timeZone, resets),
     settings["new-per-day"],
   );
   const quotes = quotesForToday({
-    quotes: [...items.values()].flatMap((item) => (item.kind === "quote" ? [item.skillId] : [])),
+    quotes: [...items.values()].flatMap((item) =>
+      item.kind === "quote" && !gated.has(item.skillId) ? [item.skillId] : [],
+    ),
     events: feedback,
     account,
     now,

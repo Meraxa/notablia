@@ -818,3 +818,112 @@ describe("updates (UPD-18 to UPD-22)", () => {
     expect(await screen.findByText(messages.updates.upToDate("Notes"))).toBeDefined();
   });
 });
+
+describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
+  async function withCourse() {
+    await deviceDb().sources.put({
+      feedId: "c",
+      url: "https://example.com/c.json",
+      versionId: "v1",
+      title: "How notablia works",
+      author: null,
+      homepage: null,
+      description: null,
+      license: null,
+      credits: null,
+      itemCount: 4,
+      addedAt: new Date(),
+      ...SOURCE_DEFAULTS,
+    });
+    const item = (
+      itemId: string,
+      position: number,
+      kind: string,
+      policy: string,
+      content: Record<string, unknown>,
+    ) => ({
+      feedId: "c",
+      itemId,
+      position,
+      revision: `sha256:${itemId}`,
+      kind,
+      policy,
+      content,
+      url: null,
+    });
+    await deviceDb().items.bulkPut([
+      item("one", 0, "lesson", "study", {
+        title: "Spacing",
+        unit: "Basics",
+        steps: [
+          { type: "text", body: "Reviews come back just before you forget." },
+          { type: "practice", item: "spacing" },
+        ],
+      }),
+      item("spacing", 1, "concept", "memorize", { term: "Spacing effect", body: "Spread out." }),
+      item("two", 2, "lesson", "study", {
+        title: "Ratings",
+        steps: [{ type: "practice", item: "rating" }],
+      }),
+      item("rating", 3, "concept", "memorize", { term: "Rating", body: "How well." }),
+    ]);
+  }
+
+  async function openCourse() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sources }));
+    fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
+    await screen.findByText(messages.lessons.progress(0, 2));
+  }
+
+  it("works through the first lesson from the source screen and records it at the end", async () => {
+    await withCourse();
+    await openCourse();
+    expect(screen.getByRole("button", { name: /^2\. Ratings/ }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    fireEvent.click(button(messages.lessons.start));
+
+    await screen.findByText("Reviews come back just before you forget.");
+    expect(screen.getByText(messages.lesson.which(1, 2))).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    fireEvent.click(button(messages.lesson.continue));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    // Nothing is recorded before the lesson is finished (CRS-5).
+    expect(await deviceDb().reviews.count()).toBe(0);
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+
+    await screen.findByText(messages.lesson.finished);
+    expect(screen.getByText(messages.lesson.joined(1))).toBeDefined();
+    expect(await deviceDb().reviews.count()).toBe(1);
+    expect(await deviceDb().studyEvents.count()).toBe(1);
+    fireEvent.click(button(messages.lesson.done));
+    await screen.findByText(messages.lessons.progress(1, 2));
+  });
+
+  it("opens the next lesson in place with Next lesson (CRS-9)", async () => {
+    await withCourse();
+    await openCourse();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.continue }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.nextLesson }));
+    await screen.findByText(messages.lesson.which(2, 2));
+    expect(screen.getByRole("heading", { name: "Rating" })).toBeDefined();
+  });
+
+  it("asks before leaving, and leaving keeps nothing (CRS-10)", async () => {
+    await withCourse();
+    await openCourse();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.leave }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(messages.lesson.leaveDialog.body)).toBeDefined();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.lesson.leaveDialog.leave }),
+    );
+    await screen.findByText(messages.lessons.progress(0, 2));
+    expect(await deviceDb().studyEvents.count()).toBe(0);
+  });
+});

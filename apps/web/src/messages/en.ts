@@ -188,6 +188,9 @@ export const en = {
       text: "Quote",
       work: "Book or podcast",
       note: "Note",
+      title: "Title",
+      unit: "Unit",
+      steps: "Text",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -287,6 +290,7 @@ export const en = {
     by: (author: string) => `by ${author}`,
     /** "19 items: 13 to memorize, 3 to resurface, 3 for reference." (SRC-6) */
     items: (count: number, byPolicy: Readonly<Record<string, number>>) => {
+      const lessons = byPolicy.study ?? 0;
       const parts = (
         [
           ["memorize", "to memorize"],
@@ -296,6 +300,7 @@ export const en = {
       )
         .filter(([policy]) => (byPolicy[policy] ?? 0) > 0)
         .map(([policy, words]) => `${byPolicy[policy]} ${words}`);
+      if (lessons > 0) parts.unshift(lessons === 1 ? "1 lesson" : `${lessons} lessons`);
       return parts.length ? `${items(count)}: ${parts.join(", ")}.` : `${items(count)}.`;
     },
     skipped: (count: number) => `${count} of them can't be learned yet.`,
@@ -336,6 +341,46 @@ export const en = {
     nextReview,
     keepGoing: "Keep going",
     backToToday: "Back to Today",
+  },
+  // A course's Lessons card on its source screen (CRS-17, CRS-19).
+  lessons: {
+    title: "Lessons",
+    progress: (finished: number, total: number) =>
+      finished === total ? "Course finished" : `${finished} of ${total} lessons finished`,
+    paused: "Paused. Resume this source to continue its lessons.",
+    start: "Start",
+    continue: "Continue",
+    /** "3. Sessions and ratings" */
+    row: (number: number, title: string) => `${number}. ${title}`,
+    states: { finished: "Finished", updated: "Updated", next: "Next", locked: "Locked" },
+  },
+  // The lesson screen (CRS-7 to CRS-11).
+  lesson: {
+    failed: "notablia couldn't open this lesson. Please try again.",
+    leave: "Leave lesson",
+    /** "Lesson 3 of 12" */
+    which: (number: number, total: number) => `Lesson ${number} of ${total}`,
+    /** A missed exercise, back after the last step (CRS-8). */
+    onceMore: "Once more",
+    /** A finished lesson, read again (CRS-11). */
+    readingAgain: "Reading again",
+    stepsDone: "Steps done",
+    steps: (done: number, total: number) => `${done} of ${total} steps`,
+    continue: "Continue",
+    leaveDialog: {
+      title: "Leave this lesson?",
+      body: "Your answers in this lesson aren't kept. Next time, it starts from the beginning.",
+      leave: "Leave",
+      stay: "Stay",
+    },
+    finished: "Lesson finished",
+    courseFinished: (title: string) => `You finished ${title}.`,
+    joined: (count: number) =>
+      count === 1 ? "1 item joins your reviews." : `${count} items join your reviews.`,
+    endOfLesson: "End of the lesson",
+    readAgain: "Reading a lesson again doesn't change your reviews.",
+    nextLesson: "Next lesson",
+    done: "Done",
   },
   search: {
     field: "Search your items",

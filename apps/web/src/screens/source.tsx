@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LessonsCard } from "@/components/lessons-card";
 import { Notice } from "@/components/notice";
 import { PauseDialog } from "@/components/pause-dialog";
 import { RemoveDialog } from "@/components/remove-dialog";
@@ -10,6 +11,7 @@ import { SourceCredits } from "@/components/source-credits";
 import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
 import { homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
@@ -38,6 +40,9 @@ type SourceScreenProps = {
   onPause: (length: PauseLength) => void;
   onResume: () => void;
   onRemove: () => void;
+  /** The source's lessons, when it is a course (CRS-17). */
+  course?: DeviceCourse | null;
+  onOpenLesson?: (itemId: string) => void;
 };
 
 /** Why the checks fail, in the words of SRC-13 to SRC-17 (UPD-23). */
@@ -51,7 +56,8 @@ function failureReason(failure: FetchFailure): string {
  * A source's screen, opened from the Sources screen: its author, homepage,
  * address and items, whether it is paused, why its updates can't be checked,
  * its last update, **Update automatically**, **Pause** or **Resume**, and
- * **Remove** (docs/architecture/sources.md, "The source screen").
+ * **Remove** (docs/architecture/sources.md, "The source screen"). A course's
+ * screen starts with its lessons (CRS-17).
  */
 export function SourceScreen({
   source,
@@ -67,6 +73,8 @@ export function SourceScreen({
   onPause,
   onResume,
   onRemove,
+  course = null,
+  onOpenLesson = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
   const [pausing, setPausing] = useState(false);
@@ -83,6 +91,14 @@ export function SourceScreen({
   return (
     <Screen title={source.title} onBack={onBack}>
       {notice && <Notice>{notice}</Notice>}
+      {course && (
+        <LessonsCard
+          lessons={course.lessons}
+          finished={course.finished}
+          paused={course.paused}
+          onOpen={onOpenLesson}
+        />
+      )}
       <Card>
         <Heading hidden>{m.about}</Heading>
         {source.author && <Text>{m.by(source.author)}</Text>}
