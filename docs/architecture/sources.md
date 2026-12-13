@@ -131,7 +131,7 @@ Overdue cards come back with ordinary sessions, and FSRS schedules them from the
 Shifting every due date by the pause would need a pause event in the replay (SCH-16) for little gain.
 
 **Why removing keeps progress:** removing is easy to regret, and the event log only grows anyway (DEV-3).
-Deleting an account deletes the progress (M12).
+Deleting an account deletes the progress (M13).
 
 ## How the rules are checked
 
@@ -146,7 +146,7 @@ Deleting an account deletes the progress (M12).
 
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
-- **Feeds must be public.** Private repositories upload with the CLI instead (M11).
+- **Feeds must be public.** Private repositories upload with the CLI instead (M12).
 
 ## Not chosen
 

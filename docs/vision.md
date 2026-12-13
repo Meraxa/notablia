@@ -1,14 +1,14 @@
 ---
 type: Vision
 title: notablia vision
-description: Why notablia exists, what it does, and how content flows from git into the app.
+description: Why notablia exists, who it is for, what it does, and how content flows from git and agents into the app.
 status: draft
 tags: [vision, product, roadmap]
 ---
 
 # notablia vision
 
-Status: draft · Last updated: 2026-12-12
+Status: draft · Last updated: 2026-12-13
 
 This document describes why notablia exists, what it does, and how it fits together with the content that feeds it.
 It is written in the present tense and describes the desired state, not the current one.
@@ -25,31 +25,41 @@ Today they come back through Anki, and that doesn't fit:
 - **One kind of exercise.** Everything is a front/back card, while different content calls for picking, typing, listening or ordering.
 - **It doesn't fit the day.** Learning happens on the phone on the way to work, at the desk and in the evening, a few minutes at a time.
 
+Learning something new has the same problem one step earlier.
+A painting in a museum, a tool at work or a period of history catches your interest, and an agent such as Claude can research it in minutes.
+But what it writes stays in a chat and is gone a week later.
+Language apps such as Babbel show what is missing: short lessons that teach a few things each, and spaced repetition that brings back what they taught.
+There is no such place for any topic you choose, filled by the agent you already use.
+
 This project also serves as hands-on practice in agentic software development, including requirements engineering, specification and documentation-driven design.
 
 ## Vision statement
 
-> Everything worth keeping is written once: as plain Markdown in git, or by an agent straight into notablia.
-> It shows up on a website to read, and it comes back in notablia at the right time and in the right form: memorized when it must be recalled, resurfaced when it should be remembered, and practised in ways that fit what it is.
+> Everything worth keeping is written once: as plain Markdown in git, or by your agent, which turns a topic you want to learn into a course.
+> notablia teaches it in short lessons and brings it back at the right time and in the right form: memorized when it must be recalled, resurfaced when it should be remembered, and practised in ways that fit what it is.
+> Notes in git also show up on a website to read.
 
 ## Goals
 
 1. **One source, two outputs.** Content is written once in git and becomes both a website and learning material.
 2. **Different content, different treatment.** Each item has a learning policy and gets exercises that fit its kind.
-3. **Adding content is easy.** The author types text or drops in raw material, and automation (agent skills that work in any coding agent, such as opencode or Claude Code) does the wiring. Without a repository at hand, an agent writes items straight into notablia through its MCP server.
-4. **Room for new kinds of content.** New kinds of items, exercises, images and sounds are added without reworking what exists ([Item kinds](./architecture/item-kinds.md), [Media](./architecture/media.md)).
-5. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
-6. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
-7. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
-8. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
+3. **Adding content is easy.** The author types text or drops in raw material, and automation (agent skills that work in any coding agent, such as opencode or Claude Code) does the wiring. Without a repository at hand, an agent writes items straight into notablia through its MCP server, or hands the user a file to add in the app.
+4. **Any topic becomes a course.** The user asks their agent for a topic, the agent researches it and writes a course: short lessons in order, each teaching a few items that then join spaced repetition. The user reviews the course before it reaches their sessions. notablia keeps the course, the progress and the schedule; the agent does the writing.
+5. **Learning becomes a habit.** Progress through each course, a daily streak, a daily goal, points and badges give a reason to come back every day.
+6. **Room for new kinds of content.** New kinds of items, exercises, images and sounds are added without reworking what exists ([Item kinds](./architecture/item-kinds.md), [Media](./architecture/media.md)).
+7. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
+8. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
+9. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
+10. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
 
 ## Non-goals for now
 
-- Editing learning content inside the app. Content is written in git, or by an agent through notablia's MCP server.
+- Editing learning content inside the app. Content is written in git, or by an agent through notablia's MCP server or as a file.
 - App-store releases. The app is an installable web app (PWA); store builds come later if needed.
 - Importing Anki review history. Progress starts fresh.
-- Social features such as shared progress or leaderboards.
+- Social features such as shared progress or leaderboards. What keeps people to a routine, and whether some healthy competition helps, is still to be investigated (see [Open questions](#open-questions)).
 - AI generating exercises while the user is reviewing. AI help happens when content is written or built.
+- AI inside notablia. Courses and items are written by the user's own agent, so notablia runs no AI model and pays no AI costs.
 - Open self-registration in the first phase.
 - Self-hosting. The code is open source, but deploying your own instance is neither documented nor supported. The owner's instance is the only one.
 
@@ -57,12 +67,18 @@ This project also serves as hands-on practice in agentic software development, i
 
 | Who | What they need | From when |
 | --- | --- | --- |
-| The owner (Tim) | Learn from their own notes and vocabulary | The start |
-| Invited users | The same, with their own sources | Phase 2 |
+| The owner (Tim) | Learn from their own notes and vocabulary, and new topics as courses | The start |
+| Invited users | The same, with their own sources and agents | Phase 2 |
 | The public | Register themselves | Phase 3 |
 
-The app is used in three situations: on the phone while commuting, for a few minutes at the desk, and in the evening.
-So it works offline first, sessions are short, and progress follows the user across devices.
+notablia is for people who learn with an agent: whatever their agent or their git repository prepares, notablia teaches and brings back.
+People who keep their notes as Markdown in git are one part of them; others never touch a repository and get their courses from Claude on their phone.
+
+The app is used in four situations: on the phone while commuting, for a few minutes at the desk, in the evening, and on the spot, when something catches the user's interest and they ask their agent for a course.
+So it works offline first, sessions and lessons are short, and progress follows the user across devices.
+
+**Why agents:** an agent can research and write learning material on any topic, so the material no longer has to come from the user's own notes.
+notablia does what the agent can't: it teaches, schedules, keeps the progress, and works offline.
 
 ## The big picture
 
@@ -75,7 +91,8 @@ flowchart TD
     build --> feed["Learning feed: learn.json"]
     vocab["Vocabulary repo"] --> vfeed["Vocabulary feed"]
     private["Private notes repositories"] -->|"upload via CLI"| server
-    agent["Agent: Claude Code, opencode, Codex"] -->|"write hosted sources via MCP"| server
+    agent["Agent: Claude Code, opencode, Codex"] -->|"write hosted sources and courses via MCP"| server
+    phone["Agent without MCP, such as Claude on the phone"] -->|"learn.json file, added in the app"| server
     common["notablia repo: common feeds"] -->|"add from the catalog"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
@@ -94,26 +111,31 @@ Five principles hold the picture together:
 
 | Term | Meaning |
 | --- | --- |
-| Source | A place learning content comes from. The app subscribes to a public feed by URL, such as a common feed, a private source uploads through the CLI, or an agent writes a hosted source through notablia's MCP server. |
+| Source | A place learning content comes from. The app subscribes to a public feed by URL, such as a common feed, a private source uploads through the CLI, an agent writes a hosted source through notablia's MCP server, or the user adds a file an agent wrote. |
+| Course | A source with lessons. Its lessons come one after another, in the source's order, and teach the source's items. |
 | Common feed | A public feed that notablia itself publishes for anyone, written in git in the notablia repository. Users add one from a catalog in the app. |
-| Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server instead of built from a repository. It is stored like every other feed and can be exported as `learn.json`. |
+| Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server or added from a file, instead of built from a repository. It is stored like every other feed and can be exported as `learn.json`. |
 | Feed | A versioned snapshot of all items from one source (`learn.json`), checked against the feed schema. |
 | Item | The smallest learnable unit, such as a quote, a concept or a vocabulary entry. It has a stable ID, a kind, a policy and a revision. |
-| Item kind | What an item is: quote, concept, list, comparison, command or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
+| Item kind | What an item is: lesson, quote, concept, list, comparison, command or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
+| Lesson | An item of a course that is read once, in a few minutes: text, with practice of the source's items along the way. Finishing it hands those items to spaced repetition. |
+| Unit | Consecutive lessons of a course under one title, such as "Life" or "Works". |
 | Media | An image or a sound an item carries. notablia copies each file into its own storage and keeps it on the device. |
 | Revision | A fingerprint (hash) of an item's learning-relevant content. It changes only when that content changes meaningfully. |
-| Policy | When and why an item is shown: memorize, resurface, reference or off. |
+| Policy | When and why an item is shown: study, memorize, resurface, reference or off. |
 | Exercise | An interaction generated from an item, such as flip, fill-in-the-blank, type, multiple choice, listen, order or match. |
 | Skill | The unit progress is tracked against: an item plus a direction or exercise family. Recognizing a word and producing it are two skills. |
 | Review event | One answer or rating. It goes into a per-user log that only grows and is never edited. |
 | Accepted copy | The version of a source that a user's devices currently use. |
 | Pending update | The difference between a source's newest feed and the user's accepted copy, waiting for the user to accept it. |
-| Session | A short round of cards, 20 by default, that mixes memorize and resurface items. Reference items never come up in one. |
+| Session | A short round of cards, 20 by default, that mixes memorize and resurface items. Reference items never come up in one, and lessons are started on their own. |
+| Rewards | What shows the user how far they've come: progress through each course, a daily streak, a daily goal, points and badges. |
 
 ## Learning policies
 
 | Policy | Purpose | Scheduling | Typical content |
 | --- | --- | --- | --- |
+| Study | Must be worked through once, in order | The next lesson of each course waits on the Today screen; a finished lesson is only looked up | Lessons |
 | Memorize | Must be recalled | Spaced repetition with FSRS | Definitions, OWASP Top 10, commands, vocabulary |
 | Resurface | Should come back now and then | A few random items per day, weighted by time since last seen and "more/less often" feedback; no right or wrong | Book and podcast quotes |
 | Reference | Look something up | Never scheduled, only searchable | Cheat sheets |
@@ -137,6 +159,24 @@ Any item can carry images, sounds and diagrams; a diagram can hide its labels fo
 
 A session is a short round of cards, 20 by default, and **Keep going** starts another.
 It mixes memorize items that are due, the day's resurface items, and new items up to a daily limit.
+
+## Courses and lessons
+
+A course teaches a topic the way a language app teaches a language: in short lessons, one after another, each handing what it taught to spaced repetition.
+
+> In a museum, a woodblock print by Hokusai catches your eye.
+> You ask Claude for a notablia course on Hokusai's life and work.
+> It researches the topic, names its sources and writes a course of a dozen lessons, with the facts worth keeping as items.
+> You add the course in notablia and read its preview.
+> On the way home you do the first lesson, and its five items come back in tomorrow's session.
+
+- **A course is a source with lessons.** It is written like any other source: by an agent with a skill in a repository, by an agent through the MCP server, or as a file an agent hands the user. notablia's own [common feeds](./architecture/common-feeds.md) can be courses too; the sample feed is a short course on how notablia works.
+- **Lessons come in order.** A course is linear: its lessons follow the order of the feed, and consecutive lessons can share a unit title. The next lesson is always clear.
+- **A lesson takes a few minutes.** It is text, with practice of the course's items along the way. The exercises come from each item's kind, as everywhere else. Images in lessons come with media.
+- **Lessons open the door to spaced repetition.** An item a lesson practises isn't a new item until the lesson is finished, and the answer in the lesson is its first rating. Items no lesson practises come as new items, as they do today.
+- **Lessons are separate from sessions.** The Today screen offers the next lesson ("Continue Hokusai · Lesson 3 of 12") next to **Learn**. Sessions then review what the lessons taught.
+- **Progress is visible.** Each course shows how many lessons and units are done. A daily streak, a daily goal, points and badges keep the habit going.
+- **The user reviews before learning.** A course arrives like any other source or update, with a preview. Its items link to the sources the agent used, and the course credits the works it is based on ([Feed format](./architecture/feed-format.md)).
 
 ## Content sources
 
@@ -171,7 +211,7 @@ It mixes memorize items that are due, the day's resurface items, and new items u
 
 ### Common feeds
 
-- notablia publishes a few feeds of its own that anyone can add from a catalog in the app. The sample feed is the first one.
+- notablia publishes a few feeds of its own that anyone can add from a catalog in the app. The sample feed, a short course on how notablia works, is the first one.
 - They are written in git in the notablia repository, by an agent with the `write-feed` skill, and reviewed in pull requests like any other change. The docs site publishes them, and the app's build bundles the catalog ([Common feeds](./architecture/common-feeds.md)).
 - A feed based on someone else's work names it, and states its own license, in the feed itself; the app shows both.
 - For now only the owner writes them.
@@ -180,6 +220,7 @@ It mixes memorize items that are due, the day's resurface items, and new items u
 
 - Private notes repositories build their feed with the same integration, and their CI uploads it through the CLI.
 - Hosted sources hold content that has no repository. An agent creates them and adds, changes and removes their items and media through notablia's MCP server, which offers the feed schema and every kind's description. Each change becomes a pending update that the user accepts in the app, like a change to any other source. Coding agents connect with a personal access token from the Account screen. A hosted source is stored like every other feed, so it can be exported as `learn.json`, for example to move it into a repository later.
+- An agent that can't reach the MCP server, such as Claude on the phone, writes a `learn.json` file instead. The user adds the file in the app, and it becomes a hosted source.
 - Future adapters: Obsidian vaults, plain Markdown folders, and an Anki import that helps other users get started.
 
 ## Authoring: you type, agents wire
@@ -197,7 +238,8 @@ flowchart LR
 - A skill is a set of instructions plus small scripts. The scripts do exact work, like GPX maths and image conversion. The agent does the judgment work, like titles, captions, translations and splitting text into items.
 - IDs are never typed by hand.
 - Later, a GitHub Action runs the same skills whenever something lands in `inbox/`, so the author can add material from the phone and get a pull request back.
-- In a repository, agents edit its files with skills. Without one, an agent writes into a hosted source through notablia's MCP server instead. Both read the same [published feed schema](./architecture/feed-format.md#the-published-schema), so they write the same items.
+- To learn a new topic, the user asks their agent for a course. A skill tells the agent how to research the topic, cite its sources, and split it into units, lessons and items.
+- In a repository, agents edit its files with skills. Without one, an agent writes into a hosted source through notablia's MCP server, or writes a file the user adds in the app. All of them read the same [published feed schema](./architecture/feed-format.md#the-published-schema), so they write the same items.
 
 ## Content updates and reconciliation
 
@@ -213,7 +255,7 @@ flowchart TD
 ```
 
 - **Revisions:** the source's build computes a hash of each item's learning-relevant content. Whitespace and other formatting are normalized first, so reformatting doesn't create a new revision.
-- **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload through the CLI, or a change through the MCP server, counts as a new version right away.
+- **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload through the CLI, a change through the MCP server, or a file added in the app counts as a new version right away.
 - **Where the comparison runs:** in shared code that the backend, the app and a source's build all use, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
 - **Showing updates:**
   - A line on the Today screen names the sources with updates, with **Review** and **Later**. It never interrupts a session or stands in front of **Learn**.
@@ -296,12 +338,14 @@ They are published at `docs.notablia.dev`.
 
 ## Open questions
 
-1. **Target users beyond the owner:** people who keep Markdown notes in git, or general learners? *Leaning:* Markdown-in-git people first.
-2. **Business model:** free, or billing before phase 3? The code is MIT-licensed either way.
-3. **Existing vocabulary lists:** their format is adjusted when the vocabulary milestone starts.
-4. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
-5. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
-6. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
-7. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M8), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
-8. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Personal access tokens serve coding agents first (M7b).
-9. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).
+1. **Business model:** free, or billing before phase 3? The code is MIT-licensed either way.
+2. **Existing vocabulary lists:** their format is adjusted when the vocabulary milestone starts.
+3. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
+4. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
+5. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
+6. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M10), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
+7. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Until then, personal access tokens serve coding agents, and an agent in Claude's apps hands the user a `learn.json` file to add in the app (both M7c). A spike checks whether Amplify's managed sign-in can act as the OAuth server the MCP server needs.
+8. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).
+9. **Commitment:** what keeps people to a learning routine, and how some healthy competition could help without turning into pressure. To be investigated before rewards go beyond the user's own progress; social features stay a non-goal until then.
+10. **Images in lessons:** courses on art, places or the body need pictures. Images come with media (M11); whether they move forward is decided once the first courses exist.
+11. **Accuracy of agent-written courses:** an agent can get facts wrong. How much of a course the user reads before adding it, and how a lesson shows where its facts come from, is worked out with M7b and M7c.

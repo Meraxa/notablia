@@ -41,8 +41,9 @@ An item is made of shared fields and the content of its kind.
 | --- | --- | --- | --- | --- |
 | `concept` | A term and its explanation, such as a `##` section of a notes page, or a cheat sheet | memorize, reference | `recall` | M3; reference from M4b |
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
-| `vocab` | A word or phrase with its translation | worked out with M8 | one per direction | M8 |
-| `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M9 | worked out with M9 | M9 |
+| `lesson` | A lesson of a course: text, with practice of other items of the same feed along the way | study | worked out with M7b | M7b |
+| `vocab` | A word or phrase with its translation | worked out with M10 | one per direction | M10 |
+| `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11 | worked out with M11 | M11 |
 
 A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once its milestone is worked out.
 
@@ -53,6 +54,7 @@ A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once
 | `memorize` | Scheduled with FSRS until recalled ([Scheduling](./scheduling.md)) | M3 |
 | `resurface` | Comes back now and then, without right or wrong ([Resurfacing](./scheduling.md#resurfacing)) | M4a |
 | `reference` | Never scheduled, only found by [Search](./search.md) | M4b |
+| `study` | Worked through once, in the course's order; the items a lesson practises wait for it ([Vision](../vision.md#courses-and-lessons)) | M7b |
 
 "Off" is not a policy in a feed: content that isn't learning material is simply not in it ([Vision](../vision.md#learning-policies)).
 
@@ -106,7 +108,7 @@ A new kind is added within a milestone, docs first ([Documentation](../developme
 4. **The sample feed:** an item of the new kind, if it helps people understand notablia.
 5. **Tests:** valid and invalid items of the kind, its revision, and an end-to-end test that learns one.
 
-The MCP server for hosted sources (M7b) offers every kind from its module and needs no change of its own.
+The MCP server for hosted sources (M7c) offers every kind from its module and needs no change of its own.
 
 ## How the rules are checked
 

@@ -149,7 +149,7 @@ describe("FEED-4: format versions", () => {
 
 describe("FEED-5: items notablia can't learn yet", () => {
   it("keeps them in the feed, leaves them out of learning and counts them", async () => {
-    // Vocabulary arrives with M8; a concept can't resurface.
+    // Vocabulary arrives with M10; a concept can't resurface.
     const vocab = {
       id: "v",
       kind: "vocab",

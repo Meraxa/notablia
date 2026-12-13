@@ -227,17 +227,17 @@ With it, what an account leaves behind is bounded by a day of previews, and ever
 The day lets a user add a version they previewed, even after the feed changed.
 Few versions also keep DATA-2's policies cheap: they look at every version of a subscribed feed.
 A feed outlives its subscriptions while events name its skills, so a user who removes a source and adds it again gets the same feed and the same skill IDs back (SRC-24).
-When an account is deleted (M12), its subscriptions and events go with it, and DATA-7 removes what nobody else uses.
+When an account is deleted (M13), its subscriptions and events go with it, and DATA-7 removes what nobody else uses.
 
 ## Public feeds and private sources
 
 Every feed in these tables is public: anyone who enters its URL gets the same content.
 Common feeds, which notablia publishes from its own repository (M7a), are such public feeds too.
 That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID is no secret.
-Private sources (M11) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
-The same holds for hosted sources (M7b), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, in these same tables, and each change becomes a new version the owner accepts like any other update.
+Private sources (M12) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
+The same holds for hosted sources (M7c), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, in these same tables, and each change becomes a new version the owner accepts like any other update.
 Because a hosted source is stored like any other feed, its newest version can be exported as a `learn.json` that follows the [feed format](./feed-format.md).
-This page gets the rules for hosted sources with M7b and for private sources with M11.
+This page gets the rules for hosted sources with M7c and for private sources with M12.
 
 ## How the rules are checked
 

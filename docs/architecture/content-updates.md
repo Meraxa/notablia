@@ -52,7 +52,7 @@ sequenceDiagram
 
 **Where the comparison runs:** in `@notablia/feed`, plain TypeScript with no AWS code.
 The source function runs it to find silent updates (UPD-6), and the app runs it to show the changes and flag big changes, which depend on the user's cards (UPD-9).
-The same code runs in a source's build from M7c, to write a changelog into each pull request.
+The same code runs in a source's build from M9, to write a changelog into each pull request.
 
 ## Rules
 
@@ -70,7 +70,7 @@ The same code runs in a source's build from M7c, to write a changelog into each 
 
 **Why UPD-24:** UPD-1's ten minutes hold only in the app. Anyone with a session can call `POST /check` directly, and every check compares the user's pending versions and runs the cleanup of DATA-7 across all feeds. A minute per user bounds that work, and leaves room for a user's devices, which ask on their own clocks.
 The hour per feed (UPD-2) bounds how often a host is fetched, however many users subscribe and however often they open the app.
-A source's CI can tell notablia about a new version directly with M7c.
+A source's CI can tell notablia about a new version directly with M9.
 
 ### Comparing versions
 
@@ -150,7 +150,7 @@ A message after every failed fetch would worry the user about something that fix
 
 ## Trade-offs
 
-- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M7c, a source's CI can announce a new version.
+- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M9, a source's CI can announce a new version.
 - **A second device within a minute checks nothing.** Its request answers 429 (UPD-24); it still reads what the first device's check stored, or the result arrives with its next check.
 - **A host is fetched at most once an hour.** An author who publishes twice within an hour sees the second version arrive up to an hour later.
 - **The comparison runs on each device.** Each device downloads the newest version's item list to compare it. That is the list it downloads anyway when the user accepts.
