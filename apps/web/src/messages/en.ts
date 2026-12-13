@@ -117,9 +117,9 @@ export const en = {
   },
   today: {
     empty: "Nothing to learn yet",
-    emptyBody: "Add a source to get something to learn. The sample feed shows how notablia works.",
-    addSample: "Add the sample feed",
-    addByUrl: "Add a source by URL",
+    emptyBody: "Add a source to get something to learn. notablia's own feeds are a good start.",
+    // CF-7: one way in, to Add a source and its catalog.
+    addSource: "Add a source",
     toLearn: "To learn today",
     toReview: "to review",
     new: "new",
@@ -139,7 +139,6 @@ export const en = {
     empty: "You have no sources yet.",
     items,
     addSource: "Add a source",
-    addSample: "Add the sample feed",
     /** A row's detail: "48 items · Paused", "19 items · Update available" (SRC-20, UPD-18). */
     detail: (count: number, paused: boolean, update = false) =>
       [items(count), ...(update ? ["Update available"] : []), ...(paused ? ["Paused"] : [])].join(
@@ -267,6 +266,10 @@ export const en = {
     check: "Check",
     checking: "Checking…",
     offline: "You're offline. Adding a source needs a connection.",
+    // CF-4: the catalog of common feeds.
+    catalog: "Feeds from notablia",
+    catalogIntro: "Free to add, written for anyone who wants to learn these topics.",
+    added: "Added",
     // SRC-12 to SRC-19; a detail sentence follows SRC-13 and SRC-15.
     errors: {
       "invalid-url": "Enter an address that starts with https://.",
@@ -296,6 +299,12 @@ export const en = {
       return parts.length ? `${items(count)}: ${parts.join(", ")}.` : `${items(count)}.`;
     },
     skipped: (count: number) => `${count} of them can't be learned yet.`,
+    // SRC-6, FEED-14, FEED-15: a source's license and the works it is based on.
+    license: "License:",
+    basedOn: "Based on",
+    /** Below a work's title: "by OWASP Foundation, CC-BY-SA-4.0". */
+    credit: (author: string | undefined, license: string | undefined) =>
+      [author ? `by ${author}` : null, license ?? null].filter(Boolean).join(", "),
     alreadyHave: "You already have this source.",
     add: "Add",
     adding: "Adding…",

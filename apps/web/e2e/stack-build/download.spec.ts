@@ -59,7 +59,7 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   page,
 }) => {
   await signInBuild(context, page, "E2E_DOWNLOAD");
-  await page.getByRole("button", { name: messages.today.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(first.url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();

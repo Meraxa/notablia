@@ -21,6 +21,9 @@ function source(
     url: `https://example.com/${feedId}/learn.json`,
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     policyCounts: { memorize: itemCount },
     autoUpdate: SOURCE_DEFAULTS.autoUpdate,
     pausedUntil: paused ? new Date("2026-12-19T12:00:00Z") : null,
@@ -40,7 +43,7 @@ const three = [
 /** Three sources in the order they were added, one paused (SRC-9, SRC-20). */
 export const Default = () => (
   <Navigation current="sources" onSelect={noop}>
-    <Sources sources={three} onOpenSource={noop} onAddSample={noop} onAddSource={noop} />
+    <Sources sources={three} onOpenSource={noop} onAddSource={noop} />
   </Navigation>
 );
 
@@ -51,7 +54,6 @@ export const Removed = () => (
       sources={three.slice(1)}
       notice="How notablia works was removed."
       onOpenSource={noop}
-      onAddSample={noop}
       onAddSource={noop}
     />
   </Navigation>
@@ -60,6 +62,6 @@ export const Removed = () => (
 /** No sources yet (SRC-10). */
 export const Empty = () => (
   <Navigation current="sources" onSelect={noop}>
-    <Sources sources={[]} onOpenSource={noop} onAddSample={noop} onAddSource={noop} />
+    <Sources sources={[]} onOpenSource={noop} onAddSource={noop} />
   </Navigation>
 );

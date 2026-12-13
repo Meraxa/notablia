@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import type { BrowserContext, Page } from "@playwright/test";
-import { SAMPLE_FEED_URL } from "../src/lib/sources";
+import { COMMON_FEEDS_URL } from "../common-feeds";
+import { messages } from "../src/messages/en";
 
 // Feeds the tests serve themselves on localhost, which the local source
 // function may fetch (SOURCES_ALLOW_LOCAL_FEEDS, docs/architecture/sources.md).
@@ -44,6 +45,9 @@ export async function conceptFeed(title: string, terms: readonly string[]): Prom
   return JSON.stringify({ format: 1, source: { title, language: "en" }, items });
 }
 
+/** Where the docs site publishes the sample feed, the first common feed (CF-1). */
+export const SAMPLE_FEED_URL = `${COMMON_FEEDS_URL}how-notablia-works/learn.json`;
+
 /** The sample feed as the docs site serves it at SAMPLE_FEED_URL (docs/feeds/how-notablia-works/learn.json). */
 export const SAMPLE_FEED = readFileSync(
   new URL("../../../docs/feeds/how-notablia-works/learn.json", import.meta.url),
@@ -62,8 +66,9 @@ export const SAMPLE_POLICIES = SAMPLE.items.reduce<Record<string, number>>((coun
 
 /**
  * Sends the app's previews of `address` to `served` instead: the source
- * function fetches the copy this test serves, and the preview shows `address`
- * as the app asked for it.
+ * function fetches the copy this test serves, and the preview and the
+ * subscriptions the app reads show `address` as the app asked for it, so a
+ * common feed is "Added" in the catalog (CF-4).
  */
 export async function previewAs(
   target: Page | BrowserContext,
@@ -94,6 +99,30 @@ export async function previewAs(
       json: answer,
     });
   });
+  await target.route(
+    (url) => url.pathname.endsWith("/subscriptions"),
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== "GET") return route.continue();
+      // Node's fetch, as above.
+      const response = await fetch(request.url(), { headers: await request.allHeaders() });
+      const body = await response.text();
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: body.replaceAll(JSON.stringify(served.url), JSON.stringify(address)),
+      });
+    },
+  );
+}
+
+/**
+ * Opens the sample feed's preview from the empty Today screen: **Add a
+ * source**, then its row in the catalog of common feeds (CF-5, CF-7).
+ */
+export async function openSample(page: Page) {
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }).click();
 }
 
 /** The sample feed from `served`, so the tests don't depend on the docs site. */

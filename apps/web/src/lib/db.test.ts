@@ -97,7 +97,13 @@ describe("UPD-7, SRC-20: upgrading a database from version 6", () => {
     await v6.table("sources").put(before);
     v6.close();
 
-    expect(await deviceDb().sources.get("f")).toEqual({ ...before, ...SOURCE_DEFAULTS });
+    expect(await deviceDb().sources.get("f")).toEqual({
+      ...before,
+      ...SOURCE_DEFAULTS,
+      description: null,
+      license: null,
+      credits: null,
+    });
     expect(await deviceDb().resetEvents.count()).toBe(0);
   });
 });

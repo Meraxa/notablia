@@ -4,7 +4,14 @@
 import { NEW_ITEMS_PER_DAY } from "@notablia/scheduler";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
-import { deleteFeeds, previewSampleFrom, SAMPLE_FEED, type ServedFeed, serveFeed } from "../feeds";
+import {
+  deleteFeeds,
+  openSample,
+  previewSampleFrom,
+  SAMPLE_FEED,
+  type ServedFeed,
+  serveFeed,
+} from "../feeds";
 import { signInBuild } from "./sign-in";
 
 const CHEAT_SHEET = "The four ratings at a glance";
@@ -28,7 +35,7 @@ test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline a
 }) => {
   await previewSampleFrom(context, sample);
   await signInBuild(context, page, "E2E_SEARCH");
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);

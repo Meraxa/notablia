@@ -3,6 +3,7 @@ import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
 import { LearnSession } from "@/learn-session";
 import type { User } from "@/lib/auth";
+import { COMMON_FEEDS } from "@/lib/catalog";
 import {
   acceptUpdate,
   loadChanges,
@@ -20,7 +21,6 @@ import {
   pauseUntil,
   previewSource,
   removeSubscription,
-  SAMPLE_FEED_URL,
   setAutoUpdate,
   setPause,
   subscribe,
@@ -235,7 +235,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     screens.back();
   }
 
-  async function addSample() {
+  /** Opens the preview of a feed from the catalog at once, without the feed address (CF-5). */
+  async function openFeed(feedUrl: string) {
     const id = ++request.current;
     setAddError(null);
     screens.open("preview");
@@ -244,7 +245,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       return;
     }
     setPreview({ kind: "loading" });
-    const result = await previewSource(SAMPLE_FEED_URL);
+    const result = await previewSource(feedUrl);
     if (id !== request.current) return;
     setPreview(
       result.ok
@@ -347,6 +348,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             checking={checking}
             error={checkError}
             offline={!online}
+            catalog={COMMON_FEEDS}
+            subscribed={new Set(data?.sources.map((source) => source.url))}
+            onOpenFeed={(feedUrl) => void openFeed(feedUrl)}
           />
         );
       case "source": {
@@ -447,7 +451,6 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           sources={data.sources}
           notice={sourcesNotice}
           onOpenSource={openSource}
-          onAddSample={() => void addSample()}
           onAddSource={openAdd}
         />
       );
@@ -455,7 +458,6 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     return (
       <Today
         data={data}
-        onAddSample={() => void addSample()}
         onAddSource={openAdd}
         onLearn={() => {
           setRound(round + 1);

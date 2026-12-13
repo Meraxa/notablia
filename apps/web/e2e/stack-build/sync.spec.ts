@@ -5,7 +5,14 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
-import { deleteFeeds, previewSampleFrom, SAMPLE_FEED, type ServedFeed, serveFeed } from "../feeds";
+import {
+  deleteFeeds,
+  openSample,
+  previewSampleFrom,
+  SAMPLE_FEED,
+  type ServedFeed,
+  serveFeed,
+} from "../feeds";
 import { signInBuild } from "./sign-in";
 
 const USER = "E2E_SYNC";
@@ -108,7 +115,7 @@ test("SYNC-1 to SYNC-9: two devices learn offline and end up the same, and a new
   // The desk adds the sample feed; the phone signs in and loads it (SYNC-9).
   await previewSampleFrom(desk, sample);
   await signInBuild(desk, deskPage, USER);
-  await deskPage.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(deskPage);
   await deskPage.getByRole("button", { name: messages.preview.add, exact: true }).click();
   // Back on Today once its items are on the device (SRC-9, DEV-5).
   await expect(deskPage.getByRole("button", { name: messages.today.learn })).toBeVisible({

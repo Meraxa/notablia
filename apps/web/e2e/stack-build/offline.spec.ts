@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import {
   deleteFeeds,
+  openSample,
   previewSampleFrom,
   SAMPLE,
   SAMPLE_FEED,
@@ -32,7 +33,7 @@ test("DEV-1, DEV-9, ACC-11: after adding the sample feed, the app starts and lea
 }) => {
   await previewSampleFrom(context, sample);
   await signInBuild(context, page, "E2E_OFFLINE");
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   // Back on Today once its items are on the device (SRC-9, DEV-5).
   await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();

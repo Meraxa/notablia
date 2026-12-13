@@ -3,6 +3,7 @@ import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { Notice } from "@/components/notice";
 import { Screen } from "@/components/screen";
+import { SourceCredits } from "@/components/source-credits";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { homepageHost, type SourcePreview } from "@/lib/sources";
@@ -25,7 +26,7 @@ type PreviewProps = {
 
 /**
  * The preview of a feed before it is added (SRC-6): its title, author,
- * number of items and homepage, and **Add**, or a note and only **Back**
+ * description, number of items, homepage, license and credits, and **Add**, or a note and only **Back**
  * when the user already has it (SRC-8).
  */
 export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
@@ -46,6 +47,7 @@ export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
               </Text>
               <Heading variant="title">{preview.title}</Heading>
               {preview.author && <Text>{m.by(preview.author)}</Text>}
+              {preview.description && <Text>{preview.description}</Text>}
               <div className="grid gap-1">
                 <Text weight="semibold">
                   {m.items(preview.itemCount + preview.skippedCount, preview.policyCounts)}
@@ -57,6 +59,7 @@ export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
               {host && preview.homepage && (
                 <ExternalLink href={preview.homepage}>{host}</ExternalLink>
               )}
+              <SourceCredits license={preview.license} credits={preview.credits} />
               {preview.alreadySubscribed && <Notice>{m.alreadyHave}</Notice>}
               {error && <Notice>{error}</Notice>}
             </>
