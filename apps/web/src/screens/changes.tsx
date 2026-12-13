@@ -10,7 +10,8 @@ import { QuoteContent } from "@/components/quote-card";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import type { ChangedEntry, ChangeEntry, ItemContent, SourceChanges } from "@/lib/changes";
+import type { ShownContent } from "@/kinds";
+import type { ChangedEntry, ChangeEntry, SourceChanges } from "@/lib/changes";
 import { messages } from "@/messages/en";
 
 export type ChangesState =
@@ -37,7 +38,7 @@ type ChangesProps = {
   onUpdate: () => void;
 };
 
-function Content({ content }: { content: ItemContent | null }) {
+function Content({ content }: { content: ShownContent | null }) {
   if (!content) return null;
   return content.kind === "concept" ? (
     <Markdown>{content.body}</Markdown>

@@ -1,9 +1,9 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
+import { skillOf } from "@/kinds";
 import { backend } from "./backend";
 import type { ItemRow, PendingUpdate } from "./db";
-import { skillOf } from "./kinds";
 import { sourcesEndpoint } from "./sources";
 
 // Content updates on the device: when the app asks the source function to

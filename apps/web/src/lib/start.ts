@@ -6,6 +6,7 @@ import {
   quotesForToday,
   today,
 } from "@notablia/scheduler";
+import { quoteContent, schedules, skillOf } from "@/kinds";
 import {
   type DeviceDb,
   deviceDb,
@@ -17,7 +18,6 @@ import {
   recallSkill,
   type SourceRow,
 } from "./db";
-import { quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
 
 // What the Today and Sources screens show, read from the local database (SCH-8, SRC-9, DEV-9).

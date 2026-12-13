@@ -1,34 +1,24 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange } from "@notablia/feed/compare";
+import { headline, isMarkdownField, type ShownContent, shownContent, skillOf } from "@/kinds";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
 import { recordResets } from "./device-data";
 import { allItems, dataApi, type SourcesApi, syncSources } from "./downloads";
-import { conceptContent, quoteContent, skillOf } from "./kinds";
-import { markdownText } from "./markdown";
 import { syncEventsNow } from "./sync";
 import { versionItem } from "./updates";
 
 // Reviewing and accepting an update (docs/architecture/content-updates.md,
 // UPD-8 to UPD-16, UPD-21, UPD-22).
 
-/** An item's content as a card shows it: a concept's explanation, or a quote. */
-export type ItemContent =
-  | { kind: "concept"; body: string }
-  | {
-      kind: "quote";
-      text: string;
-      work: { type: "book" | "podcast"; title: string; author: string | null };
-      note: string | null;
-    };
-
 /** A new or removed item, as the changes view lists it. */
 export interface ChangeEntry {
   itemId: string;
   /** A concept's term, or a quote's first words. */
   headline: string;
-  content: ItemContent | null;
+  /** What the item shows under its headline, as on its card. */
+  content: ShownContent | null;
 }
 
 /** One field's old or new value, in the words the changes view shows; null when absent. */
@@ -70,32 +60,21 @@ export interface SourceChanges {
   removed: ChangeEntry[];
 }
 
-function headlineOf(item: ItemRow): string {
-  const concept = conceptContent(item);
-  if (concept) return concept.term;
-  const quote = quoteContent(item);
-  if (quote) return markdownText(quote.text);
-  return item.itemId;
-}
-
-function contentOf(item: ItemRow): ItemContent | null {
-  const concept = conceptContent(item);
-  if (concept) return { kind: "concept", body: concept.body };
-  const quote = quoteContent(item);
-  return quote ? { kind: "quote", ...quote } : null;
-}
-
 function entry(item: ItemRow): ChangeEntry {
-  return { itemId: item.itemId, headline: headlineOf(item), content: contentOf(item) };
+  return {
+    itemId: item.itemId,
+    headline: headline(item) ?? item.itemId,
+    content: shownContent(item),
+  };
 }
 
-/** The fields whose values are Markdown (FEED-8). */
-const MARKDOWN_FIELDS = new Set(["body", "text", "note"]);
-
-/** A field's value in words: text as it is, a quote's work as "Walden, Henry David Thoreau". */
-function fieldValue(field: string, value: unknown): FieldValue | null {
+/**
+ * A field of an item of `kind` in words: text as it is, Markdown if the kind
+ * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau".
+ */
+function fieldValue(kind: string, field: string, value: unknown): FieldValue | null {
   if (value === undefined || value === null) return null;
-  if (typeof value === "string") return { text: value, markdown: MARKDOWN_FIELDS.has(field) };
+  if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
   if (typeof value === "object" && "title" in value) {
     const { title, author } = value as { title: unknown; author?: unknown };
     const parts = [title, author].filter((part): part is string => typeof part === "string");
@@ -140,8 +119,8 @@ export function describeChanges(
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
           field,
-          before: fieldValue(field, old),
-          after: fieldValue(field, next),
+          before: fieldValue(change.before.kind, field, old),
+          after: fieldValue(change.after.kind, field, next),
         })),
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),

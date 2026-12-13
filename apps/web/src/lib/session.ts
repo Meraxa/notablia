@@ -17,9 +17,9 @@ import {
   type Session,
   startSession,
 } from "@notablia/scheduler";
+import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "@/kinds";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
-import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "./kinds";
 import { readSettings } from "./settings";
 import { activeSources, newItemsOf } from "./start";
 
