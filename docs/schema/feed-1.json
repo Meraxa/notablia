@@ -141,7 +141,7 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "description": "What the item is: concept, quote.",
+          "description": "What the item is: concept, quote, lesson.",
           "type": "string",
           "minLength": 1
         },
@@ -187,6 +187,23 @@
           },
           "then": {
             "$ref": "#/$defs/quote"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "lesson"
+              },
+              "policy": {
+                "enum": ["study"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/lesson"
           }
         }
       ]
@@ -284,6 +301,124 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "lesson": {
+      "description": "A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way. Lessons are learned in the order of the feed's items, and an item a lesson practises waits for that lesson before it is learned.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "title", "steps", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "lesson"
+        },
+        "policy": {
+          "description": "The item's policy: study.",
+          "enum": ["study"]
+        },
+        "title": {
+          "description": "The lesson's title. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "unit": {
+          "description": "The unit the lesson belongs to, such as \"Life\" or \"Works\". Consecutive lessons with the same unit form a group. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "steps": {
+          "description": "The lesson's steps, shown one at a time.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "description": "A step: text to read, or the practice of another item of the same feed. A step of a type notablia doesn't know yet is left out of the lesson (FEED-17).",
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "description": "What the step is: text or practice.",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "required": ["type", "body"],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    },
+                    "body": {
+                      "description": "The text to read. Markdown.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 10000
+                    }
+                  },
+                  "patternProperties": {
+                    "^x-": true
+                  },
+                  "additionalProperties": false
+                }
+              },
+              {
+                "if": {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "practice"
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "required": ["type", "item"],
+                  "properties": {
+                    "type": {
+                      "const": "practice"
+                    },
+                    "item": {
+                      "description": "The ID of the item the step practises: an item of the same feed that is memorized or resurfaces, and that no other step practises (FEED-16).",
+                      "$ref": "#/$defs/id"
+                    }
+                  },
+                  "patternProperties": {
+                    "^x-": true
+                  },
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
         },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",

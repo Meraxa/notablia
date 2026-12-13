@@ -146,7 +146,8 @@ A feed with lessons is a course, and its lessons come in the order of its items 
 
 Policies: `study`.
 
-Its revision covers `kind`, `title`, `unit` and `steps`: `title` and `unit` normalized like `term`, each text step's `body` like `body`, a practice step as its item ID, and a missing `unit` as an empty string.
+Its revision covers `kind`, `title`, `unit` and `steps`: `title` and `unit` normalized like `term`, a missing `unit` as an empty string, and each step as its fields sorted by name, without `x-` fields, with every text in them normalized like `body`.
+Steps of every type are fingerprinted this one way, so a step of a type notablia learns later keeps its revision (FEED-17).
 Its skill is `study`, without a card: finishing the lesson records a study event (CRS-9). Its tested fields are `title` and `steps` (KIND-9), but it has no card, so a change to it is never a big change (UPD-9).
 
 **Why typed steps:** sessions stay simple and predictable, while lessons grow into a more immersive and flexible way of teaching, with new kinds of step added one at a time ([Courses and lessons](./courses.md)).

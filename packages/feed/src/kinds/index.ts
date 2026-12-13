@@ -1,24 +1,36 @@
 // Every kind notablia learns (KIND-2). docs/architecture/item-kinds.md
 import { type ConceptItem, concept } from "./concept.ts";
 import type { Kind } from "./kind.ts";
+import { type LessonItem, lesson } from "./lesson.ts";
 import { type QuoteItem, quote } from "./quote.ts";
 
 export type { ConceptContent, ConceptItem } from "./concept.ts";
 export type { JsonSchema, Kind } from "./kind.ts";
+export {
+  isPracticeStep,
+  isTextStep,
+  type LessonContent,
+  type LessonItem,
+  type LessonStep,
+  type OtherStep,
+  type PracticeStep,
+  STEP_TYPES,
+  type TextStep,
+} from "./lesson.ts";
 export type { QuoteContent, QuoteItem, QuoteWork } from "./quote.ts";
 
 /** An item notablia can learn. */
-export type LearnableItem = ConceptItem | QuoteItem;
+export type LearnableItem = ConceptItem | QuoteItem | LessonItem;
 
 /** The kinds, in the order the published schema lists them. */
-export const KINDS: readonly Kind[] = [concept, quote] as unknown as readonly Kind[];
+export const KINDS: readonly Kind[] = [concept, quote, lesson] as unknown as readonly Kind[];
 
 /**
  * The reader: goes up whenever notablia learns a new kind or policy, so feeds
  * read before are read again (DATA-5). 1 learned concepts, 2 adds quotes,
- * 3 adds reference concepts.
+ * 3 adds reference concepts, 4 adds lessons.
  */
-export const READER = 3;
+export const READER = 4;
 
 export function kindOf(kind: string): Kind | undefined {
   return KINDS.find((k) => k.kind === kind);

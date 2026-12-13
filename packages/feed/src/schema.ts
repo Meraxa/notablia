@@ -1,5 +1,6 @@
 // The JSON Schema of format 1, built from the kind modules (KIND-2, FEED-12).
 // docs/architecture/feed-format.md, "The published schema"
+import { ifThen } from "./json-schema.ts";
 import { type JsonSchema, KINDS } from "./kinds/index.ts";
 
 /** Where the schema is published, and its `$id` (FEED-12). */
@@ -168,17 +169,16 @@ export function feedSchema(): JsonSchema {
           },
           revision: { $ref: "#/$defs/revision" },
         },
-        allOf: KINDS.map((kind) => ({
-          if: {
-            type: "object",
-            required: ["kind", "policy"],
-            properties: { kind: { const: kind.kind }, policy: { enum: [...kind.policies] } },
-          },
-          // Owner-permitted exception (2026-12-10): `then` is JSON Schema's if/then
-          // keyword, which picks the kind's schema; this object is never awaited.
-          // biome-ignore lint/suspicious/noThenProperty: JSON Schema's if/then keyword, not a thenable
-          then: { $ref: `#/$defs/${kind.kind}` },
-        })),
+        allOf: KINDS.map((kind) =>
+          ifThen(
+            {
+              type: "object",
+              required: ["kind", "policy"],
+              properties: { kind: { const: kind.kind }, policy: { enum: [...kind.policies] } },
+            },
+            { $ref: `#/$defs/${kind.kind}` },
+          ),
+        ),
       },
       ...Object.fromEntries(KINDS.map((kind) => [kind.kind, kindSchema(kind)])),
     },

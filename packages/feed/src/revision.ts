@@ -1,11 +1,17 @@
 // Item revisions (FEED-6) and version content hashes.
 // docs/architecture/feed-format.md, "Revisions" and "Versions and the content hash".
-import { type ConceptContent, kindOf, type QuoteContent } from "./kinds/index.ts";
+import {
+  type ConceptContent,
+  kindOf,
+  type LessonContent,
+  type QuoteContent,
+} from "./kinds/index.ts";
 
 /** An item to fingerprint: its kind and the content its kind names. */
 export type RevisionInput =
   | ({ kind: "concept" } & ConceptContent)
   | ({ kind: "quote" } & QuoteContent)
+  | ({ kind: "lesson" } & LessonContent)
   | { kind: string };
 
 async function sha256(text: string): Promise<string> {
