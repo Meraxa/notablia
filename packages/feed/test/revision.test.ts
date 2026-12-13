@@ -15,9 +15,14 @@ const quote = (
 });
 
 /** One item of each kind, for checks that run over every kind. */
+function lesson(title: string, steps: Array<{ type: string; body: string }>) {
+  return { kind: "lesson" as const, title, steps };
+}
+
 const SAMPLES: Record<string, { kind: string }> = {
   concept: concept("Term", "Body"),
   quote: quote("Text", { type: "book", title: "Title" }),
+  lesson: lesson("Title", [{ type: "text", body: "Body" }]),
 };
 
 describe("FEED-6: revisions", () => {
