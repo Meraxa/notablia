@@ -19,7 +19,7 @@ The backend's source function, the app and, later, the Astro integration, the `l
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
 Format 1 learns two kinds so far: the **concept**, with the policy **memorize** or **reference**, and the **quote**, with the policy **resurface**.
-Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M8 vocabulary, M9 lists, comparisons, commands, images and podcast clips.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10 vocabulary, M11 lists, comparisons, commands, images and podcast clips.
 
 ```json
 {
@@ -111,7 +111,7 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
 Policies: `resurface`.
 Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string.
 
-M9 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
+M11 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
 
 ## Rules
 
@@ -189,7 +189,7 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items, whether in a git repository with a skill, such as the [`write-feed` skill](./common-feeds.md#writing-common-feeds), or through notablia's MCP server (M7b), reads the same descriptions.
+An agent that writes items, whether in a git repository with a skill, such as the [`write-feed` skill](./common-feeds.md#writing-common-feeds), or through notablia's MCP server (M7c), reads the same descriptions.
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed

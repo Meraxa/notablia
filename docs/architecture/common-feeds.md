@@ -49,7 +49,7 @@ The feeds' repository would publish the catalog as a file instead, and the app w
 
 An agent writes common feeds with the project skill `write-feed` (`.agents/skills/write-feed/SKILL.md`).
 It turns an idea, a topic, a text or a link into items of a new or an existing common feed, and opens a pull request that the owner reviews.
-With M7b, the same guidance writes hosted sources through notablia's MCP server.
+With M7c, the same guidance writes hosted sources through notablia's MCP server.
 
 The skill tells the agent how to:
 
@@ -83,6 +83,6 @@ A cited source makes the owner's review quicker, and **Open in source** lets lea
 | Option | Why not |
 | --- | --- |
 | A catalog file that the app fetches | It needs a request, a `connect-src` address and a failure state, for feeds that ship with the app anyway. It comes if the feeds move to their own repository. |
-| Common feeds as hosted sources written through the MCP server | No pull request to review, and no history in git. The MCP server comes with M7b, for content that has no repository. |
+| Common feeds as hosted sources written through the MCP server | No pull request to review, and no history in git. The MCP server comes with M7c, for content that has no repository. |
 | A docs page per feed for its license and credits | The app wouldn't show them. License fields in the feed serve every source, not only common feeds. |
 | Keeping the sample feed at `/sample/` | Two layouts, and a special case in the catalog's build. |

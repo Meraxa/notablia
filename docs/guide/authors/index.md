@@ -7,7 +7,8 @@
 * [Write lists, comparisons and commands](./write-lists-comparisons-commands.md) - Mark up lists, comparisons and commands so they get the right exercises.
 * [Add images, sounds and diagrams](./add-images-and-sounds.md) - Attach pictures, audio and diagrams to items, and hide labels in a diagram.
 * [Build a vocabulary list](./build-a-vocabulary-list.md) - Create a vocabulary repository, import word lists and add words with an agent.
+* [Write a course](./write-a-course.md) - Turn a topic into a course, with lessons in order, units, and the items each lesson teaches.
 * [The feed format](./feed-format.md) - The versioned learn.json format every source publishes.
 * [Publish a feed from an Astro site](./publish-from-astro.md) - Add the notablia integration to an Astro site so its build publishes learn.json.
 * [Upload a private source with the CLI](./upload-with-cli.md) - Build a feed from a private repository and upload it with the learn CLI.
-* [Add content with an agent](./add-content-with-an-agent.md) - Connect a coding agent to notablia's MCP server, let it turn your ideas into hosted sources, and export them as learn.json.
+* [Add content with an agent](./add-content-with-an-agent.md) - Connect a coding agent to notablia's MCP server, let it turn a topic or your ideas into a course or another hosted source, and export it as learn.json.

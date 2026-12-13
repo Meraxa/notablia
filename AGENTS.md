@@ -6,7 +6,7 @@ Harness-specific files only point here.
 
 ## Project
 
-notablia is a learning app that brings Markdown notes back at the right time and in the right form.
+notablia is a learning app for people who learn with an agent: it teaches the courses an agent writes in short lessons, and brings them and Markdown notes from git back at the right time and in the right form.
 It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres, Better Auth, the Data API) in eu-west-1 (Ireland).
 
 ## How we work

@@ -1,14 +1,14 @@
 ---
 type: How-to
-title: Your progress
-description: Statistics, streaks and the forecast of upcoming reviews.
+title: Your progress and rewards
+description: Statistics and the forecast of upcoming reviews, your daily streak and goal, points and badges.
 status: draft
 tags: [guide, learning]
-x-notablia-planned: M10
+x-notablia-planned: M8
 ---
 
-# Your progress
+# Your progress and rewards
 
-Statistics, streaks and the forecast of upcoming reviews.
+Statistics and the forecast of upcoming reviews, your daily streak and goal, points and badges.
 
-This page is planned for milestone M10 and is written when that milestone starts. See [Milestones](../../milestones.md).
+This page is planned for milestone M8 and is written when that milestone starts. See [Milestones](../../milestones.md).
