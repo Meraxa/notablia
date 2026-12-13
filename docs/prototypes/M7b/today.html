@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <h1 class="wordmark">notablia</h1>
+      </header>
+      <main class="stack">
+        <section class="card" aria-labelledby="today">
+          <h2 id="today" class="visually-hidden">Today</h2>
+          <div id="counts">
+            <div class="counts">
+              <p class="count"><strong>4</strong> <span class="muted">to review</span></p>
+              <p class="count"><strong id="new">6</strong> <span class="muted">new</span></p>
+              <p class="count"><strong>2</strong> <span class="muted">quotes</span></p>
+            </div>
+            <a class="button primary wide" href="index.html">Learn</a>
+          </div>
+          <!-- CRS-16: nothing left in sessions, but a lesson is -->
+          <div id="no-cards" class="stack" hidden>
+            <p><strong>No cards left for today.</strong></p>
+            <p class="muted">Next review tomorrow.</p>
+          </div>
+        </section>
+        <!-- CRS-14: the course worked on last -->
+        <section class="card stack course-card" id="course" aria-labelledby="course-title">
+          <h2 id="course-title">Course</h2>
+          <p class="small muted" id="course-lesson"></p>
+          <p id="lesson-title"></p>
+          <p class="small muted" id="budget" hidden>Today's new items are used up. Another lesson adds more to your reviews.</p>
+          <a class="button primary wide" id="continue" href="lesson.html">Continue</a>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="today"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const state = proto.get();
+    const $ = (id) => document.getElementById(id);
+    $("counts").hidden = state.noCards;
+    $("no-cards").hidden = !state.noCards;
+    if (state.budgetUsed) $("new").textContent = "0";
+    // The course with the newest study event, leaving out paused and finished courses.
+    const order = [state.last, ...Object.keys(proto.courses).filter((id) => id !== state.last)];
+    const id = order.find((c) => proto.next(c) && !(c === "hokusai" && state.paused));
+    if (!id) {
+      $("course").hidden = true;
+    } else {
+      const course = proto.courses[id];
+      const n = proto.next(id);
+      $("course-title").textContent = course.title;
+      $("course-lesson").textContent = `Lesson ${n} of ${course.lessons.length}`;
+      $("lesson-title").textContent = course.lessons[n - 1].title;
+      $("budget").hidden = !state.budgetUsed;
+      $("continue").textContent = n === 1 ? "Start" : "Continue";
+      $("continue").href = `lesson.html?course=${id}&n=${n}`;
+    }
+  </script>
+</body>
+</html>

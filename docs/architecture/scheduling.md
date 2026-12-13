@@ -21,6 +21,7 @@ Progress is tracked per **skill**: an item plus a direction or exercise family (
 A concept has one skill, `recall`: seeing the term and recalling the explanation.
 Its ID is `<feed ID>/<item ID>/recall`.
 A quote has one skill, `resurface`: reading it again. It has no card; [Resurfacing](#resurfacing) describes how it comes back.
+A lesson has one skill, `study`, without a card; [Courses and lessons](./courses.md) describes how lessons come in order and hand their items to the schedulers.
 
 Each memorize skill has a **card**: the FSRS state that says when it is due (state, due time, stability, difficulty, repetitions, lapses, last review, learning step). Its card ID is the skill ID.
 A skill without a card is **new**.
@@ -65,14 +66,14 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 
 | ID | Rule |
 | --- | --- |
-| SCH-6 | New items are introduced in order: sources in the order they were added, and within a source in feed order. |
+| SCH-6 | New items are introduced in order: sources in the order they were added, and within a source in feed order. An item that a lesson practises is gated until that lesson is finished, and items first rated in a lesson count as introduced (CRS-4, CRS-6). |
 | SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated, on any device whose events this one has fetched ([Sync](./sync.md)). Quotes are not new items: they come through the daily draw (RES-1). |
 
 ### Sessions
 
 | ID | Rule |
 | --- | --- |
-| SCH-8 | The Today screen shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. |
+| SCH-8 | The Today screen shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. With a course, the Today screen also shows a course card (CRS-14 to CRS-16). |
 | SCH-9 | **Learn** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
 | SCH-17 | Every card the session shows counts towards its size: a card that comes back in its learning steps counts each time, and so does a quote. |
 | SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. |
@@ -96,6 +97,7 @@ A timer would cut cards off in the middle, or make the user hurry.
 | SCH-16 | A card's state can be rebuilt by replaying its skill's review events in order, with the same settings. The replay starts after the skill's last reset event (UPD-11); a skill without review events after it is new. The stored card state is a cache of that replay. |
 
 Feedback on a quote is a resurface event (RES-6), which follows the same rules.
+The answers in a lesson become review and resurface events only when the lesson is finished (CRS-5).
 
 **Why SCH-16:** the review log is the truth.
 When reviews from several devices meet, the cards are rebuilt from the merged log (SYNC-6), and settings such as personal parameters can change later without losing history.
@@ -107,7 +109,7 @@ There is no right or wrong: each day, a few of them come back at random, and the
 
 | ID | Rule |
 | --- | --- |
-| RES-1 | Each learning day, notablia draws up to **Quotes per day** of the user's quotes: 3 unless the user changed the setting ([Settings](./settings.md)). With fewer quotes to draw from, it draws all of them. |
+| RES-1 | Each learning day, notablia draws up to **Quotes per day** of the user's quotes: 3 unless the user changed the setting ([Settings](./settings.md)). With fewer quotes to draw from, it draws all of them. A quote that an unfinished lesson practises isn't drawn (CRS-4). |
 | RES-2 | A quote the user saw on one of the last 7 learning days is not drawn. |
 | RES-3 | The draw is random, weighted by how long ago the quote was last seen, times its feedback factor: a quote seen 60 days ago is twice as likely as one seen 30 days ago. A quote never seen counts as seen 30 days ago. |
 | RES-4 | A quote's feedback factor starts at 1. **More often** doubles it and **Less often** halves it, within ⅛ and 4. **Fine** keeps it. |

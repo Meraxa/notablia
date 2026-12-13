@@ -23,7 +23,7 @@ You add a source by its address, and notablia keeps its items on your device.
    Below it, **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
 3. Select **Check**.
-   notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "19 items: 13 to memorize, 3 to resurface, 3 for reference.".
+   notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.".
    If the feed states its license or the works it is based on, the preview shows them too, as in [Add a common feed](./add-a-common-feed.md):
 
    ![The preview of a feed: its address, Notes on security by Sam Example, 3 items: 3 to memorize, a link to its homepage, and the buttons Back and Add](./images/preview.png)

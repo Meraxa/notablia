@@ -148,7 +148,7 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 | `owner_id` | `text` | The user; primary key together with `number`. Deleted with the user |
 | `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
 | `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
-| `kind` | `text` | `review`, `resurface` or `reset` |
+| `kind` | `text` | `review`, `resurface`, `reset` or `study` (CRS-9) |
 | `skill_id` | `text` | The skill (SCH-15) or quote (RES-6): `<feed ID>/<item ID>/<skill>` (KIND-7), at most 198 characters |
 | `revision` | `text` | The item's revision when it was answered, `sha256:…` (FEED-6) |
 | `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty otherwise |

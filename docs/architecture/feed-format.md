@@ -18,7 +18,7 @@ The backend's source function, the app and, later, the Astro integration, the `l
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns two kinds so far: the **concept**, with the policy **memorize** or **reference**, and the **quote**, with the policy **resurface**.
+Format 1 learns three kinds so far: the **concept**, with the policy **memorize** or **reference**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
 Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10 vocabulary, M11 lists, comparisons, commands, images and podcast clips.
 
 ```json
@@ -113,6 +113,45 @@ Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and
 
 M11 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
 
+### Lesson
+
+A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way ([Courses and lessons](./courses.md)).
+A feed with lessons is a course, and its lessons come in the order of its items (CRS-1).
+
+```json
+{
+  "id": "lessons/rating",
+  "kind": "lesson",
+  "policy": "study",
+  "title": "How a card comes back",
+  "unit": "Learning with notablia",
+  "steps": [
+    { "type": "text", "body": "After you turn a card over, you **rate** how well you remembered it." },
+    { "type": "practice", "item": "ratings" },
+    { "type": "text", "body": "FSRS turns your rating into the next review." },
+    { "type": "practice", "item": "fsrs" }
+  ],
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | The lesson's title. Plain text, at most 200 characters. |
+| `unit` | no | The unit the lesson belongs to, such as "Life" or "Works". Plain text, at most 100 characters. Consecutive lessons with the same unit form a group (CRS-1). |
+| `steps` | yes | 1 to 50 steps, shown one at a time. Each has a `type`. |
+| `steps[].type` | yes | `text` or `practice`. Later milestones add more (FEED-17). |
+| `steps[].body` | for `text` | The text of a text step. Markdown, at most 10,000 characters, rendered like a concept's `body` (FEED-8). |
+| `steps[].item` | for `practice` | The ID of the item the step practises, an item of the same feed (FEED-16). |
+
+Policies: `study`.
+
+Its revision covers `kind`, `title`, `unit` and `steps`: `title` and `unit` normalized like `term`, each text step's `body` like `body`, a practice step as its item ID, and a missing `unit` as an empty string.
+Its skill is `study`, without a card: finishing the lesson records a study event (CRS-9). Its tested fields are `title` and `steps` (KIND-9), but it has no card, so a change to it is never a big change (UPD-9).
+
+**Why typed steps:** sessions stay simple and predictable, while lessons grow into a more immersive and flexible way of teaching, with new kinds of step added one at a time ([Courses and lessons](./courses.md)).
+A step's `type` lets an older app recognize a step it doesn't know and leave it out, instead of refusing the course.
+
 ## Rules
 
 | ID | Rule |
@@ -127,6 +166,8 @@ M11 adds what the other quote exercises need, such as the key phrase and the pod
 | FEED-11 | Media objects follow [Media](./media.md) (MEDIA-1 to MEDIA-5). Their files are not part of the feed and don't count towards FEED-3. |
 | FEED-14 | `source.license` and `source.credits[].license` are identifiers from the [SPDX License List](https://spdx.org/licenses/), written as the list writes them, such as `CC-BY-SA-4.0`. `@notablia/feed` ships the list. The app links the source's license to its page, `https://spdx.org/licenses/<id>.html`. |
 | FEED-15 | `source.credits` holds at most 20 works. Each has a `title`, and can have an `author`, a `url` that uses `https`, and a `license` (FEED-14). |
+| FEED-16 | A practice step names an item of the same feed that is not a lesson and whose policy is `memorize` or `resurface`. No item is practised by more than one practice step in the feed. A step that names an item notablia doesn't learn yet (FEED-5) is left out of its lesson; every other mismatch refuses the feed. |
+| FEED-17 | A step whose `type` notablia doesn't know yet is part of the lesson and its revision, but the app leaves it out of the lesson until it knows the type (KIND-5). Only its `type` is checked. A new step type is an addition to format 1 (KIND-6). |
 
 **Why license fields:** a source based on someone else's work must credit it and state its own license.
 The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
@@ -194,7 +235,17 @@ An agent that writes items, whether in a git repository with a skill, such as th
 
 ## The sample feed
 
-The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts, and adds a few book quotes about learning and memory from works in the public domain, so a new user meets quotes too.
+The sample feed is a short course on how notablia works, so a new user meets lessons first.
+Its four lessons teach spaced repetition, FSRS, ratings, sessions, policies, sources, items and revisions, in about 13 concepts, each practised in its lesson:
+
+| Lesson | Practises |
+| --- | --- |
+| 1. Why things come back | Spaced repetition, Retrieval practice, and Ebbinghaus's quote on spacing |
+| 2. How a card comes back | The four ratings, FSRS, Desired retention, Learning steps |
+| 3. Your day with notablia | Learning day, Session, Learning policy |
+| 4. Where your items come from | Source, Feed, Item, Revision |
+
+Two more book quotes about learning and memory, from works in the public domain, aren't part of a lesson, so a new user's sessions show quotes from the first day.
 Three reference concepts hold tables to look up: **The four ratings at a glance**, **Learning policies compared** and **Feed item fields**, so Search has something to find from the first source on.
 
 - It is the first [common feed](./common-feeds.md): it lives in the docs bundle as `docs/feeds/how-notablia-works/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/feeds/how-notablia-works/learn.json` (CF-1, DOCS-7).
@@ -206,7 +257,7 @@ Three reference concepts hold tables to look up: **The four ratings at a glance*
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14, FEED-15) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-17) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.

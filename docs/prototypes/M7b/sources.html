@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <h1>Sources</h1>
+      </header>
+      <main class="card">
+        <ul class="list" id="sources"></ul>
+        <a class="button wide" href="index.html">Add a source</a>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    // CRS-18: a course's row says how far you are.
+    const state = proto.get();
+    document.getElementById("sources").innerHTML = Object.entries(proto.courses)
+      .map(([id, course]) => {
+        const done = state.finished[id].length;
+        const total = course.lessons.length;
+        const progress = done === total ? "Course finished" : `${done} of ${total} lessons`;
+        return `<li><a class="row" href="course.html?id=${id}"><span class="row-text"><span>${course.title}</span><span class="small muted">${course.items} items · ${progress}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></li>`;
+      })
+      .join("");
+  </script>
+</body>
+</html>

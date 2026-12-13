@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+    <span>Keys: space shows the answer, 1 to 4 rate.</span>
+  </div>
+  <div class="session">
+    <!-- CRS-7: Leave lesson, which lesson, and the steps done -->
+    <header class="lesson-bar" id="bar">
+      <button class="icon-button" type="button" id="leave"><span class="visually-hidden">Leave lesson</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <div class="lesson-progress">
+        <span class="small muted" id="which"></span>
+        <div class="meter" aria-hidden="true"><span class="meter-fill" id="meter"></span></div>
+      </div>
+    </header>
+    <main class="flip" id="step" aria-live="polite"></main>
+    <div class="session-actions" id="actions"></div>
+  </div>
+  <!-- CRS-10 -->
+  <dialog id="leave-dialog" aria-labelledby="leave-title">
+    <h2 id="leave-title">Leave this lesson?</h2>
+    <p>Your answers in this lesson aren't kept. Next time, it starts from the beginning.</p>
+    <div class="actions">
+      <button type="button" id="stay">Stay</button>
+      <button type="button" class="primary" id="confirm-leave">Leave</button>
+    </div>
+  </dialog>
+  <script src="proto.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const id = params.get("course") ?? "how";
+    const n = Number(params.get("n") ?? 1);
+    const course = proto.courses[id];
+    const $ = (element) => document.getElementById(element);
+    // Where Done and Leave return to: the screen the lesson was opened from.
+    if (document.referrer.startsWith(location.origin) && !document.referrer.includes("lesson.html")) {
+      sessionStorage.setItem("proto-m7b-from", document.referrer);
+    }
+    const from = sessionStorage.getItem("proto-m7b-from") ?? "today.html";
+    // CRS-11: a finished lesson is read again, without ratings.
+    const readAgain = proto.get().finished[id].includes(n);
+    const queue = proto.stepsOf(id, n).map((step) => ({ ...step }));
+    let index = 0;
+
+    const button = (text, action, primary = true) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.textContent = text;
+      if (primary) element.className = "primary wide";
+      element.addEventListener("click", action);
+      return element;
+    };
+
+    function render() {
+      const step = queue[index];
+      $("which").textContent = `Lesson ${n} of ${course.lessons.length}${step.repeat ? " · Once more" : ""}${readAgain ? " · Reading again" : ""}`;
+      $("meter").style.width = `${(100 * index) / queue.length}%`;
+      const actions = $("actions");
+      actions.replaceChildren();
+      if (step.type === "text") {
+        $("step").innerHTML = `<div class="content step-text">${step.body}</div>`;
+        actions.append(button("Continue", advance));
+      } else if (step.kind === "quote") {
+        $("step").innerHTML = `<p class="small muted">${course.title}</p><blockquote class="quote content">${step.text}</blockquote><p class="small muted">${step.by}</p>`;
+        if (readAgain) {
+          actions.append(button("Continue", advance));
+        } else {
+          const row = document.createElement("div");
+          row.className = "feedback";
+          for (const text of ["Less often", "Fine", "More often"]) row.append(button(text, advance, false));
+          actions.append(row);
+        }
+      } else {
+        $("step").innerHTML = `<p class="small muted">${course.title}</p><h2 class="term">${step.term}</h2><div class="answer content" id="answer" hidden>${step.body}</div>`;
+        if (readAgain) {
+          $("answer").hidden = false;
+          actions.append(button("Continue", advance));
+        } else {
+          actions.append(button("Show answer", reveal));
+        }
+      }
+    }
+
+    function reveal() {
+      const step = queue[index];
+      if (step.type !== "practice" || step.kind !== "concept" || readAgain) return;
+      $("answer").hidden = false;
+      const row = document.createElement("div");
+      row.className = "ratings";
+      ["Again", "Hard", "Good", "Easy"].forEach((rating, i) => {
+        const element = button(rating, () => rate(rating), false);
+        const small = document.createElement("small");
+        small.textContent = step.interval[i];
+        element.append(small);
+        row.append(element);
+      });
+      $("actions").replaceChildren(row);
+    }
+
+    // CRS-8: an exercise rated Again comes back once more at the end.
+    function rate(rating) {
+      const step = queue[index];
+      if (rating === "Again" && !step.repeat) queue.push({ ...step, repeat: true });
+      advance();
+    }
+
+    function advance() {
+      index += 1;
+      if (index < queue.length) render();
+      else finish();
+    }
+
+    // CRS-9: the finished screen.
+    function finish() {
+      $("bar").hidden = true;
+      const actions = $("actions");
+      actions.replaceChildren();
+      const done = button("Done", () => location.assign(from), false);
+      done.classList.add("wide");
+      if (readAgain) {
+        proto.readAgain(id, n);
+        $("step").outerHTML = '<main class="centered" id="step"><h1>End of the lesson</h1><p class="muted">Reading a lesson again doesn\'t change your reviews.</p></main>';
+        actions.append(done);
+        return;
+      }
+      proto.finish(id, n);
+      const items = new Set(queue.filter((s) => s.type === "practice").map((s) => s.term ?? s.text)).size;
+      const next = proto.next(id);
+      if (!next) {
+        $("step").outerHTML = `<main class="centered" id="step"><h1>You finished ${course.title}.</h1><p class="muted">${items} items join your reviews.</p></main>`;
+      } else {
+        $("step").outerHTML = `<main class="centered" id="step"><h1>Lesson finished</h1><p class="muted">${items} items join your reviews.</p></main>`;
+        const paused = id === "hokusai" && proto.get().paused;
+        if (!paused) actions.append(button("Next lesson", () => location.assign(`lesson.html?course=${id}&n=${next}`)));
+      }
+      actions.append(done);
+    }
+
+    $("leave").addEventListener("click", () => {
+      if (readAgain) location.assign(from);
+      else $("leave-dialog").showModal();
+    });
+    $("stay").addEventListener("click", () => $("leave-dialog").close());
+    $("confirm-leave").addEventListener("click", () => location.assign(from));
+    document.addEventListener("keydown", (event) => {
+      if (event.target instanceof HTMLButtonElement && event.key === " ") return;
+      if (event.key === " " && $("answer")?.hidden) {
+        event.preventDefault();
+        reveal();
+      } else if (["1", "2", "3", "4"].includes(event.key) && $("answer") && !$("answer").hidden && !readAgain) {
+        rate(["Again", "Hard", "Good", "Easy"][Number(event.key) - 1]);
+      }
+    });
+    document.title = `${course.lessons[n - 1].title} – notablia (prototype)`;
+    render();
+  </script>
+</body>
+</html>

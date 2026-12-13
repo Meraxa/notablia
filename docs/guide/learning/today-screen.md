@@ -34,9 +34,16 @@ New items are limited by **New items per day** and quotes by **Quotes per day**,
 Select **Learn**.
 notablia starts a session of up to 20 cards that mixes all three: see [Run a session](./run-a-session.md).
 
+## Continue a course
+
+When you have a course, Today shows it below the Learn button: the course's title, "Lesson 3 of 12", the next lesson's title and **Continue**, or **Start** for a course you haven't begun.
+It shows the course you worked on last; your other courses are on the **Sources** tab.
+Once your new items for today are used up, it reminds you that another lesson adds more to your reviews.
+See [Work through a course](./courses.md) and the [Today prototype](../../prototypes/M7b/today.html).
+
 ## When a source has an update
 
-When one of your sources has a new version, Today says so below the Learn button, such as "Updates for 2 sources", with **Review** and **Later**.
+When one of your sources has a new version, Today says so below the Learn button and the course, such as "Updates for 2 sources", with **Review** and **Later**.
 **Review** shows what changed; **Later** hides the line until there is something newer.
 See [Keep your content up to date](../sources/content-updates.md).
 
@@ -44,6 +51,7 @@ See [Keep your content up to date](../sources/content-updates.md).
 
 When you're through everything for today, Today says "Nothing to learn right now." and when your next review is due, such as "Next review tomorrow.".
 There is no **Learn** button then: come back later.
+If a course still has a lesson for you, Today says "No cards left for today." instead, and the course's **Continue** is still there.
 When all your sources are paused, it also says "All your sources are paused." (see [Pause or remove a source](../sources/pause-or-remove.md)).
 
 ## Before your first source
