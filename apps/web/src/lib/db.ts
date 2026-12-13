@@ -1,5 +1,11 @@
 import type { FeedCredit } from "@notablia/feed";
-import type { Card, ResetEvent, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
+import type {
+  Card,
+  ResetEvent,
+  ResurfaceEvent,
+  ReviewEvent,
+  StudyEvent,
+} from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
 
 // The local database (docs/architecture/device-data.md, "The local database").
@@ -135,6 +141,9 @@ export type FeedbackRow = ResurfaceEvent & { unsaved?: 1 };
 /** A skill started over as the device keeps it, marked like a rating (UPD-11, SYNC-1). */
 export type ResetRow = ResetEvent & { unsaved?: 1 };
 
+/** A finished lesson as the device keeps it, marked like a rating (CRS-9, SYNC-1). */
+export type StudyRow = StudyEvent & { unsaved?: 1 };
+
 /** Where sync stands on this device (SYNC-5, SYNC-9). */
 export interface SyncRow {
   key: "events";
@@ -158,6 +167,7 @@ export type DeviceDb = Dexie & {
   reviews: EntityTable<ReviewRow, "id">;
   resurfaceEvents: EntityTable<FeedbackRow, "id">;
   resetEvents: EntityTable<ResetRow, "id">;
+  studyEvents: EntityTable<StudyRow, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
@@ -255,6 +265,8 @@ function open(): DeviceDb {
           row.credits ??= null;
         });
     });
+  // Version 9: finished lessons (CRS-9, DEV-3).
+  db.version(9).stores({ studyEvents: "id, skillId, studiedAt, unsaved" });
   return db;
 }
 

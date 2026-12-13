@@ -76,6 +76,21 @@ function reset(at: string) {
   };
 }
 
+/** A finished lesson (CRS-9), made at `at`. */
+function study(at: string) {
+  return {
+    id: randomUUID(),
+    kind: "study",
+    skill_id: `${FEED}/lessons/rating/study`,
+    revision: revisionOf("f"),
+    rating: null,
+    feedback: null,
+    shown_at: at,
+    answered_at: at,
+    utc_offset: 60,
+  };
+}
+
 /** Saves events as `who`: how many were new, or the error's code. */
 async function save(who: Client, events: unknown) {
   const { data, error } = await who.rpc("save_learning_events", { p_events: events });
@@ -175,6 +190,27 @@ test("UPD-11, SYNC-2: a reset is stored like the other events, with neither rati
   ]);
 });
 
+test("CRS-9, SYNC-2: a finished lesson is stored like the other events, with neither rating nor feedback", async () => {
+  await clean();
+  const finished = study("2026-12-05T09:00:00Z");
+  expect(await save(owner.client, [review("2026-12-05T08:59:00Z"), finished])).toEqual({
+    stored: 2,
+    code: undefined,
+  });
+  const { data } = await owner.client
+    .from("learning_events")
+    .select("id, kind, skill_id, revision, rating, feedback")
+    .order("number");
+  expect(data?.[1]).toEqual({
+    id: finished.id,
+    kind: "study",
+    skill_id: finished.skill_id,
+    revision: finished.revision,
+    rating: null,
+    feedback: null,
+  });
+});
+
 test("SYNC-4: a time later than now is stored as now", async () => {
   await clean();
   const future = review("2099-01-01T00:00:00Z");
@@ -198,6 +234,8 @@ test("SYNC-2: an event that can't be read refuses the whole request", async () =
     { ...feedback(at), rating: 3 },
     { ...reset(at), rating: 1 },
     { ...reset(at), feedback: "fine" },
+    { ...study(at), rating: 3 },
+    { ...study(at), feedback: "more" },
     { ...review(at), id: "not-a-uuid" },
     { ...review(at), id: undefined },
     { ...review(at), skill_id: "" },
