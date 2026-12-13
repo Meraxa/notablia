@@ -40,7 +40,7 @@ They run in three Playwright projects:
 - `build`: a production build on :4173 with a made-up backend, whose requests the tests answer, for the service worker, installing and updating ([App shell](../architecture/app-shell.md)).
 - `stack-build`: a production build on :4174 against the local stack, for learning offline with real data. The local backend answers only the dev server's origin, so this build reaches the backend and the source function at `/backend` and `/sources` on its own origin, which `vite preview` passes on (`e2e/stack-build/vite.config.ts`). A test user signs in on the dev server, and the build gets that session.
 
-The tests serve their feeds themselves, the sample feed too: the app's previews of the sample's address go to a copy of `docs/sample/learn.json` that the test serves.
+The tests serve their feeds themselves, the common feeds too: the app's previews of a common feed's address go to a copy of its `docs/feeds/<slug>/learn.json` that the test serves.
 
 ## Code quality
 

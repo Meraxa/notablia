@@ -15,16 +15,12 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
 ## Add the sample feed
 
 1. Sign in, as described in [Create an account](./create-an-account.md).
-   **Today** says that you have nothing to learn yet:
-
-   ![The empty Today screen: Nothing to learn yet, with the buttons Add the sample feed and Add a source by URL, and the tab bar with Today, Search, Sources and Account](./images/today-empty.png)
-
-2. Select **Add the sample feed**.
-   notablia loads the feed and shows what it holds: its title, **How notablia works**, its author and the number of items by policy:
-
-   ![The preview of the sample feed: its address, How notablia works by notablia, 19 items: 13 to memorize, 3 to resurface, 3 for reference, a link to docs.notablia.dev, and the buttons Back and Add](./images/preview-sample.png)
-
-3. Select **Add**.
+   **Today** says that you have nothing to learn yet, and offers **Add a source** (see the [Today prototype](../../prototypes/M7a/today.html)).
+2. Select **Add a source**.
+   Below the feed address, **Feeds from notablia** lists the feeds notablia publishes for everyone (see the [Add a source prototype](../../prototypes/M7a/add-source.html)).
+3. Select **How notablia works**.
+   notablia loads the feed and shows what it holds: its title, its author, what it is about and the number of items by policy (see the [preview prototype](../../prototypes/M7a/preview.html?id=how)).
+4. Select **Add**.
 
 You are back on **Today**.
 It shows how many new items are waiting for you today, and the **Sources** tab lists the sample feed:
@@ -38,9 +34,9 @@ Once it is added, its items are on your device, and you can learn them offline.
 
 ## Add your own feed instead
 
-If you already publish a feed, select **Add a source by URL** on the empty Today screen and enter its address.
+If you already publish a feed, select **Add a source** on the empty Today screen and enter its address.
 [Add a source by URL](../sources/add-a-source.md) explains the steps and what each error means.
-To add the sample feed later, add it by its address, `https://docs.notablia.dev/sample/learn.json`.
+The sample feed and notablia's other feeds stay on **Add a source**, so you can add them later ([Add a common feed](../sources/add-a-common-feed.md)).
 
 ## Next steps
 

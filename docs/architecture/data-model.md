@@ -56,7 +56,8 @@ One row per distinct content of a feed ([Versions and the content hash](./feed-f
 | `content_hash` | `text` | Unique together with `feed_id` and `reader` |
 | `reader` | `integer` | The reader that stored the version (DATA-5) |
 | `format` | `integer` | The feed's `format` |
-| `title`, `author`, `homepage`, `language` | `text` | From `source`; `author` and `homepage` can be null |
+| `title`, `author`, `homepage`, `language`, `description`, `license` | `text` | From `source`; all but `title` and `language` can be null |
+| `credits` | `jsonb` | `source.credits` as the feed gives it (FEED-15), or null |
 | `item_count` | `integer` | Items that can be learned |
 | `skipped_count` | `integer` | Items left out of learning (FEED-5) |
 | `fetched_at` | `timestamptz` | When the version was first read |

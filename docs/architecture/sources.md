@@ -32,7 +32,7 @@ sequenceDiagram
     App->>DB: download the version's items
 ```
 
-1. The user enters a URL, or selects **Add the sample feed**, and the app asks the source function for a preview.
+1. The user enters a URL, or selects a feed from notablia's catalog ([Common feeds](./common-feeds.md)), and the app asks the source function for a preview.
 2. The function checks the user's JWT and the URL, fetches the feed, and checks it with `@notablia/feed`.
 3. The function stores the feed, the version and every item revision it doesn't have yet, deletes what the backend no longer keeps ([Data model](./data-model.md), DATA-7), and returns the preview.
 4. The user selects **Add**. The app inserts the subscription through the Data API, as the user, pointing at the previewed version: this version becomes the user's accepted copy.
@@ -76,11 +76,11 @@ Any other port would let anyone use the function to find out which services a pu
 
 | ID | Rule |
 | --- | --- |
-| SRC-6 | A preview shows the feed's title, its author if it has one, its homepage if it has one, and the number of items, split by policy in the order memorize, resurface, reference and leaving out policies without items: "19 items: 13 to memorize, 3 to resurface, 3 for reference." Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." |
+| SRC-6 | A preview shows the feed's title, its author and its description if it has them, its homepage if it has one, its license and the works it is based on if it names them (FEED-14, FEED-15), and the number of items, split by policy in the order memorize, resurface, reference and leaving out policies without items: "19 items: 13 to memorize, 3 to resurface, 3 for reference." Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." The license reads "License: CC-BY-SA-4.0"; the license links to its SPDX page. Below it, "Based on" lists each work: its title, linked to its `url`, and below the title "by" its author and its license, such as "by OWASP Foundation, CC-BY-SA-4.0". |
 | SRC-7 | A URL is compared in normalized form: lowercase scheme and host, no default port, no fragment. A user can subscribe to a normalized URL once. |
 | SRC-8 | A preview of a URL the user already has says "You already have this source." and offers **Back** instead of **Add**. |
 | SRC-9 | Selecting **Add** subscribes the user to the version the preview showed, and the app returns to the screen **Add a source** was opened from: the Sources screen, where the source is listed, or the Today screen for a first source. |
-| SRC-10 | **Add the sample feed** opens the preview of `https://docs.notablia.dev/sample/learn.json` at once, without the URL field. |
+| SRC-10 | A feed selected in the catalog of common feeds opens its preview at once, without the URL field (CF-5). |
 | SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check**. |
 
 ### Errors
@@ -106,8 +106,9 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
 It shows, from top to bottom:
 
-- its author and its homepage, if it has them, and the feed's address
+- its author, its description and its homepage, if it has them, and the feed's address
 - its items, counted by policy as in the preview (SRC-6)
+- its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)
 - **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17)
@@ -137,7 +138,7 @@ Deleting an account deletes the progress (M12).
 - Unit tests in `packages/sources` check the URL rules and the address and port checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server, including a body that stops arriving, compressed or not (SRC-4), and every error (SRC-12 to SRC-17).
 - Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
 - End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
-- End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
+- End-to-end tests against the local stack, with the source server running locally, add a common feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
 - Unit tests of the app check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22), the pause's end moments, the offline state and the Today line when every source is paused (SRC-20, SRC-25, SRC-26). The app leaves them out where it gathers what the scheduler gets, since only it knows each item's source.
 - An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
 

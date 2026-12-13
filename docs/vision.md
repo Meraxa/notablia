@@ -172,7 +172,8 @@ It mixes memorize items that are due, the day's resurface items, and new items u
 ### Common feeds
 
 - notablia publishes a few feeds of its own that anyone can add from a catalog in the app. The sample feed is the first one.
-- They are written in git in the notablia repository, by an agent with an item-writing skill, and reviewed in pull requests like any other change. The docs site publishes them.
+- They are written in git in the notablia repository, by an agent with the `write-feed` skill, and reviewed in pull requests like any other change. The docs site publishes them, and the app's build bundles the catalog ([Common feeds](./architecture/common-feeds.md)).
+- A feed based on someone else's work names it, and states its own license, in the feed itself; the app shows both.
 - For now only the owner writes them.
 
 ### Private and future sources
@@ -303,4 +304,4 @@ They are published at `docs.notablia.dev`.
 6. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
 7. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M8), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
 8. **Agents in Claude's apps:** connecting the MCP server from Claude on the phone or on the web needs OAuth, which notablia's managed sign-in doesn't offer. Personal access tokens serve coding agents first (M7b).
-9. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions.
+9. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).

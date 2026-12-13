@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Feed format
-description: The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
+description: The learn.json format a source publishes, its license and credits, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
 status: draft
 tags: [architecture, feed, json-schema, revisions]
 ---
@@ -28,7 +28,9 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
     "title": "How notablia works",
     "author": "notablia",
     "homepage": "https://docs.notablia.dev/",
-    "language": "en"
+    "language": "en",
+    "description": "Spaced repetition, sources, ratings and sessions: how notablia works, in short items.",
+    "license": "CC-BY-4.0"
   },
   "items": [
     {
@@ -51,6 +53,9 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `source.author` | no | Who writes the source. At most 100 characters. |
 | `source.homepage` | no | An `https` address where people can read the source. |
 | `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. |
+| `source.description` | no | What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
+| `source.license` | no | The license of the source's content, such as `CC-BY-4.0` (FEED-14). |
+| `source.credits` | no | The works the source is based on, at most 20 (FEED-15). Each has a `title` (required), an `author`, an `https` `url` and a `license`, the texts plain and at most 200 characters. |
 | `items[].id` | yes | The item's stable ID, unique within the feed. |
 | `items[].kind` | yes | The item's kind (see [Kinds](#kinds)). |
 | `items[].policy` | yes | The item's policy, one its kind allows. |
@@ -120,6 +125,12 @@ M9 adds what the other quote exercises need, such as the key phrase and the podc
 | FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
 | FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
 | FEED-11 | Media objects follow [Media](./media.md) (MEDIA-1 to MEDIA-5). Their files are not part of the feed and don't count towards FEED-3. |
+| FEED-14 | `source.license` and `source.credits[].license` are identifiers from the [SPDX License List](https://spdx.org/licenses/), written as the list writes them, such as `CC-BY-SA-4.0`. `@notablia/feed` ships the list. The app links the source's license to its page, `https://spdx.org/licenses/<id>.html`. |
+| FEED-15 | `source.credits` holds at most 20 works. Each has a `title`, and can have an `author`, a `url` that uses `https`, and a `license` (FEED-14). |
+
+**Why license fields:** a source based on someone else's work must credit it and state its own license.
+The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
+With the fields in the feed, the credit travels with it: the app shows both in the preview and on the source screen ([Sources](./sources.md)).
 
 ### Markdown in a body
 
@@ -178,7 +189,7 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items, whether in a git repository with a skill or through notablia's MCP server (M7b), reads the same descriptions.
+An agent that writes items, whether in a git repository with a skill, such as the [`write-feed` skill](./common-feeds.md#writing-common-feeds), or through notablia's MCP server (M7b), reads the same descriptions.
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed
@@ -186,8 +197,8 @@ An agent that writes items, whether in a git repository with a skill or through 
 The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts, and adds a few book quotes about learning and memory from works in the public domain, so a new user meets quotes too.
 Three reference concepts hold tables to look up: **The four ratings at a glance**, **Learning policies compared** and **Feed item fields**, so Search has something to find from the first source on.
 
-- It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
-- It is written by hand until the Astro integration exists (M7c). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
+- It is the first [common feed](./common-feeds.md): it lives in the docs bundle as `docs/feeds/how-notablia-works/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/feeds/how-notablia-works/learn.json` (CF-1, DOCS-7).
+- It is written with the `write-feed` skill, like every common feed. `pnpm --filter @notablia/feed revisions docs/feeds/how-notablia-works/learn.json` fills in the revisions.
 - Its items link to the docs pages that explain them.
 - A test checks it against the schema and its revisions, so a broken sample feed fails CI.
 
@@ -195,7 +206,7 @@ Three reference concepts hold tables to look up: **The four ratings at a glance*
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14, FEED-15) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.

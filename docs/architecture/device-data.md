@@ -19,7 +19,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | Table | Holds | Key |
 | --- | --- | --- |
-| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), and the version put off with **Later** (UPD-20) | feed ID |
+| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage, description, license, credits and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), and the version put off with **Later** (UPD-20) | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
 | `media` | The media files of the accepted versions, as blobs with their type (MEDIA-10) | SHA-256 |
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
