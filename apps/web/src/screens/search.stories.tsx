@@ -19,6 +19,7 @@ const GIT: ResultView = {
   },
   status: "For reference, never in sessions",
   url,
+  onOpenLesson: null,
 };
 
 const HTTP: ResultView = {
@@ -32,6 +33,7 @@ const HTTP: ResultView = {
   },
   status: "For reference, never in sessions",
   url: null,
+  onOpenLesson: null,
 };
 
 const SPACED: ResultView = {
@@ -45,6 +47,7 @@ const SPACED: ResultView = {
   },
   status: "Next review in 8 days",
   url,
+  onOpenLesson: null,
 };
 
 const SENECA: ResultView = {
@@ -61,6 +64,33 @@ const SENECA: ResultView = {
   },
   status: "Hasn't come back yet",
   url,
+  onOpenLesson: null,
+};
+
+const LESSON: ResultView = {
+  key: "c/sessions",
+  headline: "Sessions and ratings",
+  source: "How notablia works",
+  policy: "study",
+  content: { kind: "lesson", unit: "Learning", texts: ["A session shows your due cards."] },
+  status: "Lesson 3 of 4 · Next",
+  url: null,
+  onOpenLesson: noop,
+};
+
+const LOCKED: ResultView = {
+  ...LESSON,
+  key: "c/quotes",
+  headline: "Quotes come back",
+  status: "Lesson 4 of 4 · Locked",
+  onOpenLesson: null,
+};
+
+const GATED: ResultView = {
+  ...SPACED,
+  key: "c/rating",
+  headline: "Rating",
+  status: "Comes with the lesson Sessions and ratings",
 };
 
 type StoryProps = {
@@ -71,6 +101,7 @@ type StoryProps = {
   open?: string | null;
   more?: boolean;
   hasSources?: boolean;
+  courses?: boolean;
 };
 
 function Story({
@@ -81,6 +112,7 @@ function Story({
   open = null,
   more = false,
   hasSources = true,
+  courses = false,
 }: StoryProps) {
   const [openKey, setOpenKey] = useState(open);
   const [chosen, setChosen] = useState(filter);
@@ -92,6 +124,7 @@ function Story({
         query={query}
         onQueryChange={noop}
         filter={chosen}
+        courses={courses}
         onFilterChange={setChosen}
         list={list}
         results={results}
@@ -154,3 +187,25 @@ export const ShowMore = () => (
 
 /** No sources yet (SEARCH-10). */
 export const NoSources = () => <Story hasSources={false} list={{ kind: "recent" }} results={[]} />;
+
+/** With a course, the filter offers Lessons; an opened lesson shows its unit, status and Open lesson (SEARCH-4, SEARCH-11). */
+export const Lessons = () => (
+  <Story
+    filter="study"
+    courses
+    list={{ kind: "policy", policy: "study", total: 2 }}
+    results={[LESSON, LOCKED]}
+    open={LESSON.key}
+  />
+);
+
+/** A locked lesson can't be opened, and an item waiting for a lesson says which (SEARCH-13). */
+export const Locked = () => (
+  <Story
+    query="rating"
+    courses
+    list={{ kind: "results", total: 2 }}
+    results={[GATED, LOCKED]}
+    open={LOCKED.key}
+  />
+);

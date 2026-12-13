@@ -118,6 +118,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [changeError, setChangeError] = useState<string | null>(null);
   const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
 
+  /** Opens a lesson full-screen, from Today, a course's screen or Search (CRS-7). */
+  function openLesson(feedId: string, itemId: string) {
+    setLesson({ feedId, itemId });
+    screens.open("lesson");
+  }
+
   function openSource(feedId: string) {
     setSourceId(feedId);
     setChangeError(null);
@@ -394,10 +400,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             onResume={() => void changeSource(() => setPause(source.feedId, null))}
             onRemove={() => void removeSource(source.feedId, source.title)}
             course={data?.courses.find((course) => course.feedId === source.feedId)}
-            onOpenLesson={(itemId) => {
-              setLesson({ feedId: source.feedId, itemId });
-              screens.open("lesson");
-            }}
+            onOpenLesson={(itemId) => openLesson(source.feedId, itemId)}
           />
         );
       }
@@ -466,7 +469,14 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       );
     }
     if (destination === "search") {
-      return <SearchTab state={searchState} onStateChange={setSearchState} onAddSource={openAdd} />;
+      return (
+        <SearchTab
+          state={searchState}
+          onStateChange={setSearchState}
+          onOpenLesson={openLesson}
+          onAddSource={openAdd}
+        />
+      );
     }
     if (!data) return null;
     if (destination === "sources") {
@@ -489,6 +499,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         }}
         onReview={openUpdates}
         onLater={() => void putOff()}
+        onOpenLesson={openLesson}
       />
     );
   }

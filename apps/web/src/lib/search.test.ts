@@ -228,7 +228,12 @@ describe("SEARCH-8, SEARCH-9: before a query", () => {
 });
 
 describe("SEARCH-13: an opened item's status", () => {
-  const progress = (cards = new Map(), shown = new Map()) => ({ cards, lastShown: shown });
+  const progress = (cards = new Map(), shown = new Map(), gates = new Map<string, string>()) => ({
+    cards,
+    lastShown: shown,
+    lessons: new Map(),
+    gates,
+  });
 
   it("says a reference item never comes up in sessions", () => {
     expect(statusOf(concept("r", "R", "B", "reference"), progress(), now, TZ)).toEqual({
@@ -288,6 +293,22 @@ describe("SEARCH-13: an opened item's status", () => {
     ).toEqual({
       policy: "resurface",
       daysAgo: 1,
+    });
+  });
+});
+
+describe("SEARCH-13: an item waiting for its lesson", () => {
+  it("says which lesson it comes with (CRS-4)", () => {
+    const item = concept("m", "M", "B");
+    const progress = {
+      cards: new Map(),
+      lastShown: new Map(),
+      lessons: new Map(),
+      gates: new Map([["a/m/recall", "How a card comes back"]]),
+    };
+    expect(statusOf(item, progress, now, TZ)).toEqual({
+      policy: "memorize",
+      gatedBy: "How a card comes back",
     });
   });
 });

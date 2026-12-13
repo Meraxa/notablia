@@ -37,6 +37,11 @@ export function Sources({ sources, notice, onOpenSource, onAddSource }: SourcesP
                 key={source.feedId}
                 title={source.title}
                 detail={m.detail(source.itemCount, source.paused, source.update !== null)}
+                description={
+                  source.lessons
+                    ? m.lessons(source.lessons.finished, source.lessons.total)
+                    : undefined
+                }
                 onSelect={() => onOpenSource(source.feedId)}
               />
             ))}

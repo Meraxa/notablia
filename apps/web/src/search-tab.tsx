@@ -38,7 +38,14 @@ export const INITIAL_SEARCH: SearchState = {
 
 function statusText(status: ItemStatus): string {
   const m = messages.search.status;
+  if ("gatedBy" in status) return m.gated(status.gatedBy);
   switch (status.policy) {
+    case "study":
+      return m.lesson(
+        status.lesson.number,
+        status.total,
+        messages.lessons.states[status.lesson.state],
+      );
     case "reference":
       return m.reference;
     case "resurface":
@@ -48,6 +55,15 @@ function statusText(status: ItemStatus): string {
       if (status.state === "due") return m.due;
       return m.later(status.next);
   }
+}
+
+/**
+ * Whether a lesson can be opened: a finished one to read again, or the next
+ * one while its source isn't paused (CRS-2, CRS-11, CRS-19).
+ */
+function opens(status: ItemStatus & { policy: "study" }): boolean {
+  const { state } = status.lesson;
+  return state === "finished" || state === "updated" || (state === "next" && !status.paused);
 }
 
 /** A result's headline and content, from its kind. */
@@ -61,6 +77,8 @@ type SearchTabProps = {
   state: SearchState;
   onStateChange: (state: SearchState) => void;
   onAddSource: () => void;
+  /** Opens a lesson full-screen (SEARCH-11, CRS-11). */
+  onOpenLesson: (feedId: string, itemId: string) => void;
 };
 
 /**
@@ -68,7 +86,7 @@ type SearchTabProps = {
  * (docs/architecture/search.md). Opening a result records it in the history
  * (SEARCH-12) and changes nothing else (SEARCH-14).
  */
-export function SearchTab({ state, onStateChange, onAddSource }: SearchTabProps) {
+export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: SearchTabProps) {
   const data = useLiveQuery(async () => {
     const db = deviceDb();
     const [sources, items] = await Promise.all([
@@ -79,10 +97,13 @@ export function SearchTab({ state, onStateChange, onAddSource }: SearchTabProps)
     return { hasSources: sources.length > 0, index: searchIndex(sources, items) };
   }, []);
   const progress = useLiveQuery(() => readProgress(), []);
+  // The Lessons filter shows only while the user has a course (SEARCH-4).
+  const courses = (progress?.lessons.size ?? 0) > 0;
+  const filter = courses || state.filter !== "study" ? state.filter : "all";
 
   // The history is read when its list appears, and stays as it was while the
   // list is on screen, so opening an item doesn't move it (SEARCH-12).
-  const browsing = wordsOf(state.query).length === 0 && state.filter === "all";
+  const browsing = wordsOf(state.query).length === 0 && filter === "all";
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   useEffect(() => {
     if (browsing) void readHistory().then(setHistory);
@@ -91,17 +112,17 @@ export function SearchTab({ state, onStateChange, onAddSource }: SearchTabProps)
   const listed = useMemo(() => {
     if (!data) return null;
     if (wordsOf(state.query).length > 0) {
-      const entries = search(data.index, state.query, state.filter);
+      const entries = search(data.index, state.query, filter);
       return { list: { kind: "results", total: entries.length } as SearchList, entries };
     }
-    if (state.filter === "all" && history === null) return null;
-    const found = browse(data.index, state.filter, history ?? []);
+    if (filter === "all" && history === null) return null;
+    const found = browse(data.index, filter, history ?? []);
     const list: SearchList =
-      found.kind === "policy" && state.filter !== "all"
-        ? { kind: "policy", policy: state.filter, total: found.entries.length }
+      found.kind === "policy" && filter !== "all"
+        ? { kind: "policy", policy: filter, total: found.entries.length }
         : { kind: found.kind === "recent" ? "recent" : "first" };
     return { list, entries: found.entries };
-  }, [data, state.query, state.filter, history]);
+  }, [data, state.query, filter, history]);
 
   if (!data || !progress || !listed) return null;
 
@@ -110,13 +131,17 @@ export function SearchTab({ state, onStateChange, onAddSource }: SearchTabProps)
   const results: ResultView[] = listed.entries.slice(0, state.shown).flatMap((entry) => {
     const view = shown(entry);
     if (!view) return [];
+    const status = statusOf(entry.item, progress, now, timeZone);
+    const { feedId, itemId } = entry.item;
     return [
       {
         key: entry.key,
         source: entry.source,
         policy: entry.item.policy as ResultView["policy"],
-        status: statusText(statusOf(entry.item, progress, now, timeZone)),
+        status: statusText(status),
         url: entry.item.url,
+        onOpenLesson:
+          status.policy === "study" && opens(status) ? () => onOpenLesson(feedId, itemId) : null,
         ...view,
       },
     ];
@@ -130,7 +155,8 @@ export function SearchTab({ state, onStateChange, onAddSource }: SearchTabProps)
       onAddSource={onAddSource}
       query={state.query}
       onQueryChange={(query) => change({ query, shown: SEARCH_PAGE })}
-      filter={state.filter}
+      filter={filter}
+      courses={courses}
       onFilterChange={(filter) => change({ filter, shown: SEARCH_PAGE })}
       list={listed.list}
       results={results}

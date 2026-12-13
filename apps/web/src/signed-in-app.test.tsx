@@ -913,6 +913,34 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     expect(screen.getByRole("heading", { name: "Rating" })).toBeDefined();
   });
 
+  it("starts the course from Today, and Done returns there (CRS-14)", async () => {
+    await withCourse();
+    renderApp();
+    expect(await screen.findByText(messages.lesson.which(1, 2))).toBeDefined();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.continue }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.done }));
+    // The next lesson, and Continue now that one is finished.
+    expect(await screen.findByText("Ratings")).toBeDefined();
+    expect(button(messages.lessons.continue)).toBeDefined();
+  });
+
+  it("finds lessons in Search, and opens the next one (SEARCH-4, SEARCH-11, SEARCH-13)", async () => {
+    await withCourse();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.click(await screen.findByRole("radio", { name: messages.search.filters.study }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ratings/ }));
+    expect(await screen.findByText(messages.search.status.lesson(2, 2, "Locked"))).toBeDefined();
+    expect(screen.queryByRole("button", { name: messages.search.openLesson })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Spacing/ }));
+    expect(await screen.findByText(messages.search.status.lesson(1, 2, "Next"))).toBeDefined();
+    fireEvent.click(button(messages.search.openLesson));
+    expect(await screen.findByText("Reviews come back just before you forget.")).toBeDefined();
+  });
+
   it("asks before leaving, and leaving keeps nothing (CRS-10)", async () => {
     await withCourse();
     await openCourse();

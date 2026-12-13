@@ -26,6 +26,7 @@ const sample: StartSource = {
   lastUpdate: null,
   failure: null,
   update: null,
+  lessons: null,
 };
 
 function story(

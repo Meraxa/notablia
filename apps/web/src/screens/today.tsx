@@ -15,6 +15,8 @@ type TodayProps = {
   onReview: () => void;
   /** Puts off the updates on the line (UPD-20). */
   onLater: () => void;
+  /** Opens the course card's next lesson (CRS-14). */
+  onOpenLesson: (feedId: string, itemId: string) => void;
 };
 
 /**
@@ -23,10 +25,11 @@ type TodayProps = {
  * left today: cards to review, new items and, once the user has quotes,
  * today's quotes, with **Learn**; or that nothing is left, whether every
  * source is paused (SRC-26), and when the next review comes (SCH-8). Below
- * it, a line names the sources with updates, with **Review** and **Later**
+ * it, the course worked on last, with its next lesson (CRS-14 to CRS-16),
+ * and a line naming the sources with updates, with **Review** and **Later**
  * (UPD-19, UPD-20).
  */
-export function Today({ data, onAddSource, onLearn, onReview, onLater }: TodayProps) {
+export function Today({ data, onAddSource, onLearn, onReview, onLater, onOpenLesson }: TodayProps) {
   const m = messages.today;
   if (data.sources.length === 0) {
     return (
@@ -42,13 +45,15 @@ export function Today({ data, onAddSource, onLearn, onReview, onLater }: TodayPr
     );
   }
   const nothingLeft = data.due + data.newToday + (data.quotes ?? 0) === 0;
+  const course = data.course;
+  const next = course?.next ?? null;
   return (
     <Screen wordmark>
       <Card>
         <Heading hidden>{m.toLearn}</Heading>
         {nothingLeft ? (
           <div className="grid gap-1">
-            <Text>{m.nothingNow}</Text>
+            <Text>{next ? m.noCards : m.nothingNow}</Text>
             {data.allPaused && <Text tone="muted">{m.allPaused}</Text>}
             {data.next && <Text tone="muted">{m.nextReview(data.next)}</Text>}
           </div>
@@ -65,6 +70,30 @@ export function Today({ data, onAddSource, onLearn, onReview, onLater }: TodayPr
           </>
         )}
       </Card>
+      {course && next && (
+        <Card>
+          <Heading variant="title">{course.title}</Heading>
+          <div className="grid gap-1">
+            <Text tone="muted" size="sm">
+              {messages.lesson.which(next.number, course.lessons.length)}
+            </Text>
+            <Text>{next.title}</Text>
+          </div>
+          {data.newUsedUp && (
+            <Text tone="muted" size="sm">
+              {m.newUsedUp}
+            </Text>
+          )}
+          {/* Learn stays the one main action while it shows (CRS-16). */}
+          <Button
+            variant={nothingLeft ? "primary" : "secondary"}
+            className="w-full"
+            onClick={() => onOpenLesson(course.feedId, next.itemId)}
+          >
+            {course.finished === 0 ? messages.lessons.start : messages.lessons.continue}
+          </Button>
+        </Card>
+      )}
       {/* Below the Learn card, so it never moves the counts or Learn (UPD-19). */}
       {data.updates.length > 0 && (
         <Card>

@@ -1,5 +1,6 @@
 import {
   type CourseLesson,
+  courseForToday,
   courseProgress,
   gatedSkills,
   type LessonState,
@@ -67,13 +68,18 @@ function lessonsOf(feedId: string, items: readonly ItemRow[]): FoundLesson[] {
     });
 }
 
-/** The courses on the device, in the order their sources were added. */
-export function coursesOf(
+/** A course on the device with the lessons the scheduler's course functions take. */
+interface BuiltCourse {
+  course: DeviceCourse;
+  lessons: CourseLesson[];
+}
+
+function build(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   studies: readonly StudyEvent[],
   now: Date,
-): DeviceCourse[] {
+): BuiltCourse[] {
   return sources.flatMap((source) => {
     const found = lessonsOf(source.feedId, items);
     if (found.length === 0) return [];
@@ -88,18 +94,65 @@ export function coursesOf(
       unit: content.unit,
       state: states[index] ?? "locked",
     }));
-    return [
-      {
-        feedId: source.feedId,
-        title: source.title,
-        addedAt: source.addedAt,
-        paused: isPaused(source, now),
-        lessons,
-        finished: progress.finished,
-        next: progress.next === null ? null : (lessons[progress.next] ?? null),
-      },
-    ];
+    const course = {
+      feedId: source.feedId,
+      title: source.title,
+      addedAt: source.addedAt,
+      paused: isPaused(source, now),
+      lessons,
+      finished: progress.finished,
+      next: progress.next === null ? null : (lessons[progress.next] ?? null),
+    };
+    return [{ course, lessons: plain }];
   });
+}
+
+/** The courses on the device, in the order their sources were added. */
+export function coursesOf(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  studies: readonly StudyEvent[],
+  now: Date,
+): DeviceCourse[] {
+  return build(sources, items, studies, now).map(({ course }) => course);
+}
+
+/**
+ * The course the Today screen shows (CRS-14): of the courses with a next
+ * lesson and not paused, the one studied last, or the one added last.
+ */
+export function todayCourse(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  studies: readonly StudyEvent[],
+  now: Date,
+): DeviceCourse | null {
+  const built = build(sources, items, studies, now).map(({ course, lessons }) => ({
+    feedId: course.feedId,
+    addedAt: course.addedAt,
+    paused: course.paused,
+    lessons,
+    course,
+  }));
+  return courseForToday(built, studies)?.course ?? null;
+}
+
+/**
+ * The skills that wait for an unfinished lesson, over every source (CRS-4),
+ * each with the title of the lesson it comes with (SEARCH-13).
+ */
+export function gatingLessons(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  studies: readonly StudyEvent[],
+): Map<string, string> {
+  const gates = new Map<string, string>();
+  for (const source of sources) {
+    for (const { content, lesson } of lessonsOf(source.feedId, items)) {
+      for (const skill of gatedSkills([lesson], studies)) gates.set(skill, content.title);
+    }
+  }
+  return gates;
 }
 
 /** The skills that wait for an unfinished lesson, over every source (CRS-4). */
@@ -108,12 +161,7 @@ export function gatedOn(
   items: readonly ItemRow[],
   studies: readonly StudyEvent[],
 ): Set<string> {
-  const gated = new Set<string>();
-  for (const source of sources) {
-    const lessons = lessonsOf(source.feedId, items).map(({ lesson }) => lesson);
-    for (const skill of gatedSkills(lessons, studies)) gated.add(skill);
-  }
-  return gated;
+  return new Set(gatingLessons(sources, items, studies).keys());
 }
 
 /** One course as the device has it now, or null when its source has no lessons. */

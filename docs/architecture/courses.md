@@ -79,7 +79,7 @@ The mark invites the user to read what changed.
 | CRS-15 | While the day's new items are used up (SCH-7), the course card adds "Today's new items are used up. Another lesson adds more to your reviews." |
 | CRS-16 | When no card, new item or quote is left for today but a course card shows, the Learn card says "No cards left for today." with the next review (SCH-13) instead of "Nothing to learn right now." (SCH-8). |
 | CRS-17 | The source screen of a course starts with a **Lessons** card: "3 of 12 lessons finished" or "Course finished", **Continue** for the next lesson (**Start** before the first one is finished), and every lesson in order under its unit's title, with its number, its title and its state: "Finished", "Updated", "Next" or "Locked". Finished and next lessons open the lesson; locked rows can't be selected. |
-| CRS-18 | A course's row on the Sources screen says "3 of 12 lessons" after its item count, or "Course finished". |
+| CRS-18 | A course's row on the Sources screen says "3 of 12 lessons", or "Course finished", in a line under its title, so a long title keeps its words whole next to the item count. |
 | CRS-19 | While a course's source is paused, its lessons can't be started: the **Continue** button and the next lesson's row are disabled, and the Lessons card says "Paused. Resume this source to continue its lessons." Finished lessons can still be read. |
 
 **Why one course on Today:** Today stays one glance, with one thing to continue; the Sources screen lists every course with its progress.
