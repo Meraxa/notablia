@@ -2,6 +2,7 @@
 // docs/architecture/feed-format.md
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import { isLearnable, type LearnableItem } from "./kinds/index.ts";
+import { isLicense } from "./licenses.ts";
 import { contentHash, revision } from "./revision.ts";
 import { feedSchema } from "./schema.ts";
 
@@ -11,11 +12,24 @@ export const FORMAT = 1;
 /** The most items a feed may hold (FEED-3). */
 export const MAX_ITEMS = 10_000;
 
+/** A work a source is based on (FEED-15). */
+export interface FeedCredit {
+  title: string;
+  author?: string;
+  url?: string;
+  /** An SPDX license identifier (FEED-14). */
+  license?: string;
+}
+
 export interface FeedSource {
   title: string;
   author?: string;
   homepage?: string;
   language: string;
+  description?: string;
+  /** An SPDX license identifier (FEED-14). */
+  license?: string;
+  credits?: FeedCredit[];
 }
 
 /** An item of a kind or policy notablia doesn't know yet (FEED-5). */
@@ -80,6 +94,7 @@ function fieldName(pointer: string): string {
 const PATTERN_MESSAGES: Record<string, string> = {
   https: "must be an address that starts with https://",
   language: "isn't a language tag such as en or de",
+  license: "isn't an SPDX license identifier, such as CC-BY-4.0",
   id: "isn't a valid item ID: 1 to 128 characters from a-z, 0-9, -, _, . and /, starting with a letter or digit",
   revision: "isn't a revision: sha256: followed by 64 lowercase hex digits",
 };
@@ -113,8 +128,12 @@ export function describeError(error: ErrorObject): string {
       return `${subject} is empty.`;
     case "maxLength":
       return `${subject} is longer than ${String(params.limit)} characters.`;
-    case "maxItems":
-      return `The feed has more than ${Number(params.limit).toLocaleString("en")} items.`;
+    case "maxItems": {
+      const limit = Number(params.limit).toLocaleString("en");
+      return field === "items"
+        ? `The feed has more than ${limit} items.`
+        : `${subject} has more than ${limit} entries.`;
+    }
     case "const":
       return `${subject} must be ${JSON.stringify(params.allowedValue)}.`;
     case "enum":
@@ -145,6 +164,21 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     return { ok: false, problem: { kind: "invalid", message } };
   }
   const feed = json;
+
+  // FEED-14: the schema checks the form of a license; the SPDX list decides whether it exists.
+  const licenses: [string, string | undefined][] = [
+    ["source.license", feed.source.license],
+    ...(feed.source.credits ?? []).map((credit, index): [string, string | undefined] => [
+      `source.credits[${index}].license`,
+      credit.license,
+    ]),
+  ];
+  for (const [field, license] of licenses) {
+    if (license !== undefined && !isLicense(license)) {
+      const message = `${field} isn't an SPDX license identifier, such as CC-BY-4.0.`;
+      return { ok: false, problem: { kind: "invalid", message } };
+    }
+  }
 
   const seen = new Map<string, number>();
   for (const [index, item] of feed.items.entries()) {

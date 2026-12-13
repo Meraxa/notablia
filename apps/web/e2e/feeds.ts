@@ -44,9 +44,9 @@ export async function conceptFeed(title: string, terms: readonly string[]): Prom
   return JSON.stringify({ format: 1, source: { title, language: "en" }, items });
 }
 
-/** The sample feed as the docs site serves it at SAMPLE_FEED_URL (docs/sample/learn.json). */
+/** The sample feed as the docs site serves it at SAMPLE_FEED_URL (docs/feeds/how-notablia-works/learn.json). */
 export const SAMPLE_FEED = readFileSync(
-  new URL("../../../docs/sample/learn.json", import.meta.url),
+  new URL("../../../docs/feeds/how-notablia-works/learn.json", import.meta.url),
   "utf8",
 );
 export const SAMPLE = JSON.parse(SAMPLE_FEED) as {

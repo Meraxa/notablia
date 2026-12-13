@@ -5,7 +5,7 @@ import { PAUSED_INDEFINITELY } from "./db";
 // through the Data API (docs/architecture/sources.md, "How adding a source works").
 
 /** The sample feed, added with one button on the empty start screen (SRC-10). */
-export const SAMPLE_FEED_URL = "https://docs.notablia.dev/sample/learn.json";
+export const SAMPLE_FEED_URL = "https://docs.notablia.dev/feeds/how-notablia-works/learn.json";
 
 const TIMEOUT_MS = 30_000;
 

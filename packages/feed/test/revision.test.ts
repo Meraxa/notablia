@@ -140,6 +140,25 @@ describe("Version content hash", () => {
     expect(await contentHash(changed)).not.toBe(await contentHash(feed));
   });
 
+  it("changes when the source's description, license or credits change", async () => {
+    const hash = await contentHash(feed);
+    const changes = [
+      { description: "About T." },
+      { license: "CC-BY-4.0" },
+      { credits: [{ title: "A work" }] },
+    ];
+    const hashes = await Promise.all(
+      changes.map((change) => contentHash({ ...feed, source: { ...feed.source, ...change } })),
+    );
+    expect(new Set([hash, ...hashes]).size).toBe(4);
+    const credited = { ...feed, source: { ...feed.source, credits: [{ title: "A work" }] } };
+    const otherCredit = {
+      ...feed,
+      source: { ...feed.source, credits: [{ title: "A work", license: "MIT" }] },
+    };
+    expect(await contentHash(otherCredit)).not.toBe(await contentHash(credited));
+  });
+
   it("changes when items are reordered", async () => {
     const two = { ...feed, items: [...feed.items, { ...feed.items[0], id: "b" }] } as typeof feed;
     const swapped = { ...two, items: [...two.items].reverse() };

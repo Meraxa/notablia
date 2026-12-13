@@ -120,6 +120,9 @@ describe("previewing a source", () => {
       title: "Notes",
       author: "Ada",
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 1,
       policyCounts: { memorize: 1 },
       skippedCount: 1,
@@ -129,6 +132,39 @@ describe("previewing a source", () => {
     expect(versions[0]?.items).toEqual([
       expect.objectContaining({ item_id: "a", position: 0, kind: "concept", policy: "memorize" }),
     ]);
+  });
+
+  it("SRC-6, FEED-14, FEED-15: describes the source's description, license and credits", async () => {
+    const { store, versions } = memoryStore();
+    const source = {
+      title: "Web security basics",
+      language: "en",
+      description: "The ten most critical risks to web applications.",
+      license: "CC-BY-SA-4.0",
+      credits: [
+        {
+          title: "OWASP Top 10:2021",
+          author: "OWASP Foundation",
+          url: "https://owasp.org/Top10/",
+          license: "CC-BY-SA-4.0",
+        },
+      ],
+    };
+    const result = await previewSource("u1", URL_TEXT, {
+      store,
+      fetchFeed: served(await feedBody({ source })),
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      description: source.description,
+      license: "CC-BY-SA-4.0",
+      credits: source.credits,
+    });
+    expect(versions[0]).toMatchObject({
+      description: source.description,
+      license: "CC-BY-SA-4.0",
+      credits: source.credits,
+    });
   });
 
   it("UPD-3, DATA-7: stores the fetch's validators, and deletes unused feed data afterwards", async () => {

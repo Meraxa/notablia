@@ -82,6 +82,52 @@ export function feedSchema(): JsonSchema {
             $ref: "#/$defs/https",
           },
           language: { $ref: "#/$defs/language" },
+          description: {
+            description:
+              "What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of common feeds. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          license: {
+            description: "The license of the source's content.",
+            $ref: "#/$defs/license",
+          },
+          credits: {
+            description: "The works the source is based on (FEED-15).",
+            type: "array",
+            maxItems: 20,
+            items: { $ref: "#/$defs/credit" },
+          },
+        },
+        patternProperties: X_FIELDS,
+        additionalProperties: false,
+      },
+      license: {
+        description:
+          "An identifier from the SPDX License List, written as the list writes it, such as CC-BY-4.0 or CC-BY-SA-4.0 (FEED-14). See https://spdx.org/licenses/.",
+        type: "string",
+        pattern: "^[A-Za-z0-9.+-]{1,64}$",
+      },
+      credit: {
+        description: "A work the source is based on (FEED-15).",
+        type: "object",
+        required: ["title"],
+        properties: {
+          title: {
+            description: "The work's title. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          author: {
+            description: "Who made the work. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          url: { description: "Where the work is published.", $ref: "#/$defs/https" },
+          license: { description: "The work's license.", $ref: "#/$defs/license" },
         },
         patternProperties: X_FIELDS,
         additionalProperties: false,
