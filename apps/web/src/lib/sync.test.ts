@@ -3,6 +3,7 @@ import {
   type ResurfaceEvent,
   type ReviewEvent,
   rateAndRecord,
+  recordStudy,
   replay,
   uuidv7,
 } from "@notablia/scheduler";
@@ -465,5 +466,71 @@ describe("UPD-11: resets of skills", () => {
     await fetchEvents(account);
     const after = (await deviceDb().reviews.toArray()).filter((event) => event.ratedAt > at(2));
     expect(await deviceDb().cards.get(SKILL)).toEqual(replay(scheduler, SKILL, after));
+  });
+});
+
+describe("CRS-9: finished lessons", () => {
+  const LESSON = "f/lessons/one/study";
+  const finishedHere = async (minutes: number) => {
+    const event = recordStudy({
+      skillId: LESSON,
+      revision: "sha256:l",
+      studiedAt: at(minutes),
+      utcOffset: 60,
+    });
+    await deviceDb().studyEvents.add({ ...event, unsaved: 1 });
+    return event;
+  };
+
+  it("uploads a study event like the other events, without a rating or feedback", async () => {
+    const account = new Account();
+    const rating = await rateHere(at(1));
+    const study = await finishedHere(2);
+    await uploadEvents(account);
+    expect(account.events.map((event) => [event.id, event.kind])).toEqual([
+      [rating.id, "review"],
+      [study.id, "study"],
+    ]);
+    expect(account.events[1]).toMatchObject({
+      skill_id: LESSON,
+      revision: "sha256:l",
+      rating: null,
+      feedback: null,
+      shown_at: at(2).toISOString(),
+      answered_at: at(2).toISOString(),
+      utc_offset: 60,
+    });
+    expect(await deviceDb().studyEvents.where("unsaved").equals(1).count()).toBe(0);
+  });
+
+  it("counts an unsaved study event as an unsaved review (DEV-4)", async () => {
+    await finishedHere(1);
+    expect(await unsavedReviewCount()).toBe(1);
+  });
+
+  it("adds a lesson finished on another device, once, and makes no card for it", async () => {
+    const account = new Account();
+    const elsewhere = {
+      ...ratedElsewhere(at(3)),
+      kind: "study",
+      skill_id: LESSON,
+      revision: "sha256:l",
+      rating: null,
+    };
+    account.add(elsewhere);
+    const own = await finishedHere(4);
+    await uploadEvents(account);
+    await fetchEvents(account);
+    expect(await deviceDb().studyEvents.toArray()).toEqual([
+      {
+        id: elsewhere.id,
+        skillId: LESSON,
+        revision: "sha256:l",
+        studiedAt: at(3),
+        utcOffset: -300,
+      },
+      { ...own },
+    ]);
+    expect(await deviceDb().cards.count()).toBe(0);
   });
 });

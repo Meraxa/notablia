@@ -7,6 +7,7 @@ import {
   type ReviewEvent,
   replay,
   type Scheduler,
+  type StudyEvent,
 } from "@notablia/scheduler";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type SyncRow } from "./db";
@@ -107,6 +108,21 @@ function resetUpload(event: ResetEvent): Upload {
   };
 }
 
+function studyUpload(event: StudyEvent): Upload {
+  const at = event.studiedAt.toISOString();
+  return {
+    id: event.id,
+    kind: "study",
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: null,
+    feedback: null,
+    shown_at: at,
+    answered_at: at,
+    utc_offset: event.utcOffset,
+  };
+}
+
 function feedbackUpload(event: ResurfaceEvent): Upload {
   return {
     id: event.id,
@@ -131,35 +147,31 @@ export async function uploadEvents(
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
   for (;;) {
-    const [reviews, feedback, resets] = await Promise.all([
+    const [reviews, feedback, resets, studies] = await Promise.all([
       db.reviews.where("unsaved").equals(1).toArray(),
       db.resurfaceEvents.where("unsaved").equals(1).toArray(),
       db.resetEvents.where("unsaved").equals(1).toArray(),
+      db.studyEvents.where("unsaved").equals(1).toArray(),
     ]);
     // UUIDv7 IDs sort by when the events were made.
     const batch = [
       ...reviews.map(reviewUpload),
       ...feedback.map(feedbackUpload),
       ...resets.map(resetUpload),
+      ...studies.map(studyUpload),
     ]
       .sort((a, b) => a.id.localeCompare(b.id))
       .slice(0, UPLOAD_BATCH);
     if (batch.length === 0) return;
     await api.save(batch);
     const ids = batch.map((event) => event.id);
-    await db.transaction("rw", db.reviews, db.resurfaceEvents, db.resetEvents, async () => {
-      await db.reviews
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
-      await db.resurfaceEvents
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
-      await db.resetEvents
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
+    const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+    await db.transaction("rw", tables, async () => {
+      const saved = (event: { unsaved?: 1 }) => void delete event.unsaved;
+      await db.reviews.where("id").anyOf(ids).modify(saved);
+      await db.resurfaceEvents.where("id").anyOf(ids).modify(saved);
+      await db.resetEvents.where("id").anyOf(ids).modify(saved);
+      await db.studyEvents.where("id").anyOf(ids).modify(saved);
     });
   }
 }
@@ -170,7 +182,12 @@ const FEEDBACK = new Set<string>(["less", "fine", "more"]);
 /** An account event as the device keeps it; null for a kind this app doesn't know. */
 function toDevice(
   event: AccountEvent,
-): { review: ReviewEvent } | { feedback: ResurfaceEvent } | { reset: ResetEvent } | null {
+):
+  | { review: ReviewEvent }
+  | { feedback: ResurfaceEvent }
+  | { reset: ResetEvent }
+  | { study: StudyEvent }
+  | null {
   const common = {
     id: event.id,
     skillId: event.skill_id,
@@ -188,6 +205,10 @@ function toDevice(
   if (event.kind === "reset") {
     const { shownAt: _shownAt, ...reset } = common;
     return { reset: { ...reset, resetAt: at } };
+  }
+  if (event.kind === "study") {
+    const { shownAt: _shownAt, ...study } = common;
+    return { study: { ...study, studiedAt: at } };
   }
   return null;
 }
@@ -213,23 +234,32 @@ export async function rebuildCard(
 /**
  * Adds one page of the account's events to the device's logs, rebuilds the
  * cards of the skills they rated or started over from the merged log (SCH-16,
- * UPD-11), and remembers the highest number, in one transaction (SYNC-5,
+ * UPD-11; a finished lesson has no card, CRS-9), and remembers the highest number, in one transaction (SYNC-5,
  * SYNC-6). Events the device already has, such as its own, change nothing.
  */
 async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
   const last = page.at(-1);
   if (!last) return;
-  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.cards, db.sync];
+  const tables = [
+    db.reviews,
+    db.resurfaceEvents,
+    db.resetEvents,
+    db.studyEvents,
+    db.cards,
+    db.sync,
+  ];
   await db.transaction("rw", tables, async () => {
     const reviews: ReviewEvent[] = [];
     const feedback: ResurfaceEvent[] = [];
     const resets: ResetEvent[] = [];
+    const studies: StudyEvent[] = [];
     for (const event of page) {
       const device = toDevice(event);
       if (!device) continue;
       if ("review" in device) reviews.push(device.review);
       else if ("feedback" in device) feedback.push(device.feedback);
-      else resets.push(device.reset);
+      else if ("reset" in device) resets.push(device.reset);
+      else studies.push(device.study);
     }
     const knownReviews = await db.reviews.bulkGet(reviews.map((event) => event.id));
     const newReviews = reviews.filter((_, i) => knownReviews[i] === undefined);
@@ -239,6 +269,8 @@ async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db
     await db.reviews.bulkAdd(newReviews);
     await db.resurfaceEvents.bulkAdd(feedback.filter((_, i) => knownFeedback[i] === undefined));
     await db.resetEvents.bulkAdd(newResets);
+    const knownStudies = await db.studyEvents.bulkGet(studies.map((event) => event.id));
+    await db.studyEvents.bulkAdd(studies.filter((_, i) => knownStudies[i] === undefined));
     const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
     for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
     const state = await readState(db);

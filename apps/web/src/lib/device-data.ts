@@ -124,15 +124,16 @@ export async function recordResets(
 }
 
 /**
- * Reviews, feedback on quotes and resets on this device that the backend
+ * Reviews, feedback on quotes, resets and finished lessons on this device that the backend
  * hasn't confirmed yet (DEV-4), for the sign-out warning (ACC-11) and the
  * Account screen (SYNC-11), which count them all as reviews.
  */
 export async function unsavedReviewCount(db: DeviceDb = deviceDb()): Promise<number> {
-  const [reviews, feedback, resets] = await Promise.all([
+  const counts = await Promise.all([
     db.reviews.where("unsaved").equals(1).count(),
     db.resurfaceEvents.where("unsaved").equals(1).count(),
     db.resetEvents.where("unsaved").equals(1).count(),
+    db.studyEvents.where("unsaved").equals(1).count(),
   ]);
-  return reviews + feedback + resets;
+  return counts.reduce((sum, count) => sum + count, 0);
 }
