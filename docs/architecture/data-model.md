@@ -148,8 +148,8 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 | `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
 | `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
 | `kind` | `text` | `review`, `resurface` or `reset` |
-| `skill_id` | `text` | The skill (SCH-15) or quote (RES-6) |
-| `revision` | `text` | The item's revision when it was answered |
+| `skill_id` | `text` | The skill (SCH-15) or quote (RES-6): `<feed ID>/<item ID>/<skill>` (KIND-7), at most 198 characters |
+| `revision` | `text` | The item's revision when it was answered, `sha256:…` (FEED-6) |
 | `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty otherwise |
 | `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty otherwise |
 | `shown_at` | `timestamptz` | When the card or quote was shown, or the reset made, by the device's clock (SYNC-4) |
@@ -158,7 +158,7 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 | `stored_at` | `timestamptz` | When the backend stored it |
 
 `save_learning_events(events)` stores up to 500 events of the caller in one transaction and returns their count.
-It skips events whose ID the user already has (SYNC-2), refuses the whole request when an event can't be read, and moves times later than now to now (SYNC-4).
+It skips events whose ID the user already has (SYNC-2), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4).
 It numbers the new events after the user's highest number, in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
 Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-9).
 Devices read the table through the Data API, ordered by `number` (SYNC-5); the primary key serves that order.

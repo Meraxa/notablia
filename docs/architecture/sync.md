@@ -31,7 +31,7 @@ This page describes how those events reach the account and the user's other devi
 | ID | Rule |
 | --- | --- |
 | SYNC-1 | The app uploads every event the backend hasn't confirmed yet, oldest first, at most 500 in one request. An event counts as saved to the account once the backend has confirmed it. |
-| SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, or a missing field), and stores none of it. |
+| SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, a missing field, a skill ID that isn't `<feed ID>/<item ID>/<skill>` (KIND-7) with a feed's UUID and an item ID as FEED-2 allows, or a revision that isn't `sha256:` and 64 lowercase hex digits (FEED-6)), and stores none of it. |
 | SYNC-3 | The backend numbers each user's events 1, 2, 3, … in the order it stores them. One user's uploads are stored one after another, so once a device has read an event, no event with a lower number appears later. |
 | SYNC-4 | A time later than the moment the backend stores the event counts as that moment: a device whose clock is ahead can't push its events into the future. |
 
@@ -70,6 +70,10 @@ Merging their logs is taking both, an event sent twice is still one event (SYNC-
 A fetch by time would miss them on every device that had already fetched past those times.
 The number says when the backend stored an event, which only grows.
 
+**Why SYNC-2 checks the form of skill IDs and revisions:** an event is kept for good, and it keeps the feed and the revision it names from the cleanup ([Data model](./data-model.md), DATA-7).
+Without the check, a request could store text of any length in every event.
+With it, an event is a few hundred bytes at most, and it can only name something of the form a real feed has.
+
 **Why the limits work across devices:** the number of new items a day (SCH-7) and the quotes done today (RES-7) are counted from the event log.
 Once both devices have synced, they count each other's events, so ten new items a day means ten in total.
 Two devices learning offline at the same time can each introduce new items before they sync; the limit catches up with the next sync.
@@ -88,7 +92,7 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 
 ## How the rules are checked
 
-- End-to-end tests against the local stack call `save_learning_events` as two users and signed out: an event sent twice is stored once (SYNC-2), numbers follow the order of storing without gaps (SYNC-3), a time in the future is stored as now (SYNC-4), a malformed event fails its whole request (SYNC-2), and each user reads only their own events (DATA-9).
+- End-to-end tests against the local stack call `save_learning_events` as two users and signed out: an event sent twice is stored once (SYNC-2), numbers follow the order of storing without gaps (SYNC-3), a time in the future is stored as now (SYNC-4), a malformed event, such as one with a skill ID or a revision of the wrong form, fails its whole request (SYNC-2), and each user reads only their own events (DATA-9).
 - Unit tests of the app with `fake-indexeddb` check what is uploaded and marked as saved (SYNC-1), paging and the highest number (SYNC-5), the merge and the rebuilt cards (SYNC-6), that no fetch runs during a session (SYNC-7), when syncs run and that only one runs at a time (SYNC-8), and each status line (SYNC-11).
 - Unit tests in `packages/scheduler` check that replaying a merged log gives the same card on every device, whatever order the events arrived in (SYNC-6).
 - An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, both come back online, and both end up with the same cards, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).

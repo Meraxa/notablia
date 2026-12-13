@@ -28,6 +28,10 @@ const admin = createClient(BACKEND, {
   awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
 });
 
+// Skill IDs and revisions of the forms KIND-7 and FEED-6 give them (SYNC-2).
+const FEED = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const revisionOf = (digit: string) => `sha256:${digit.repeat(64)}`;
+
 let owner: { client: Client; id: string };
 let other: { client: Client; id: string };
 
@@ -36,8 +40,8 @@ function review(at: string, rating = 3) {
   return {
     id: randomUUID(),
     kind: "review",
-    skill_id: "feed-a/item-1/recall",
-    revision: "sha256:abc",
+    skill_id: `${FEED}/item-1/recall`,
+    revision: revisionOf("a"),
     rating,
     shown_at: at,
     answered_at: at,
@@ -50,8 +54,8 @@ function feedback(at: string, value = "fine") {
   return {
     id: randomUUID(),
     kind: "resurface",
-    skill_id: "feed-a/quote-1/resurface",
-    revision: "sha256:def",
+    skill_id: `${FEED}/quote-1/resurface`,
+    revision: revisionOf("d"),
     feedback: value,
     shown_at: at,
     answered_at: at,
@@ -64,8 +68,8 @@ function reset(at: string) {
   return {
     id: randomUUID(),
     kind: "reset",
-    skill_id: "feed-a/item-1/recall",
-    revision: "sha256:new",
+    skill_id: `${FEED}/item-1/recall`,
+    revision: revisionOf("e"),
     shown_at: at,
     answered_at: at,
     utc_offset: 60,
@@ -197,7 +201,14 @@ test("SYNC-2: an event that can't be read refuses the whole request", async () =
     { ...review(at), id: "not-a-uuid" },
     { ...review(at), id: undefined },
     { ...review(at), skill_id: "" },
+    { ...review(at), skill_id: "feed-a/item-1/recall" },
+    { ...review(at), skill_id: `${FEED}/item-1` },
+    { ...review(at), skill_id: `${FEED}/Item-1/recall` },
+    { ...review(at), skill_id: `${FEED}/${"a".repeat(129)}/recall` },
+    { ...review(at), skill_id: `${FEED}/item-1/recall`.padEnd(100_000, "x") },
     { ...review(at), revision: undefined },
+    { ...review(at), revision: "sha256:abc" },
+    { ...review(at), revision: revisionOf("A") },
     { ...review(at), answered_at: "not a time" },
     { ...review(at), shown_at: undefined },
     { ...review(at), utc_offset: 900 },
