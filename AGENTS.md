@@ -21,9 +21,11 @@ It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres
 ```text
 apps/web/   The PWA (React + Vite); its amplify.jsonc and migrations/ live here
 apps/docs/  The docs site (Astro Starlight), built from docs/
-infra/      AWS CDK app for what Amplify doesn't provide (GitHub OIDC access, later functions and storage)
-scripts/    setup-amplify.sh and setup-github-pages.sh record settings that live outside files
-packages/   Shared TypeScript packages with no AWS code
+infra/      AWS CDK app for what Amplify doesn't provide: GitHub OIDC access, the budget alarm and the source function (its Lambda and local adapters in functions/)
+scripts/    setup-amplify.sh and setup-github-pages.sh record settings that live outside files; preview-cleanup.sh removes gone previews
+packages/   Shared TypeScript packages with no AWS code: feed (format, checks, comparison), scheduler, sources (the source function's logic)
+biome/      Biome plugins that enforce the design system's rules
+.agents/    Project skills for every harness
 ```
 
 ## Commands

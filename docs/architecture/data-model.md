@@ -11,7 +11,9 @@ tags: [architecture, postgres, data-model, row-level-security]
 The backend stores what a user's devices need to agree on: which sources the user has, and which version of each the user accepted.
 Scheduling runs on the device ([Technology stack](./stack.md)); the account keeps the learning events, which every device replays ([Sync](./sync.md)).
 
-The tables are created together in one migration in `apps/web/migrations/`, each followed by its grants, row-level security and policies: the shared tables' policies read `subscriptions`, and `subscriptions` references `feeds` and `feed_versions`, so no order of separate files would work.
+The tables are created by the migrations in `apps/web/migrations/`, each table followed by its grants, row-level security and policies in the migration that creates it.
+`feeds`, `feed_versions`, `item_revisions`, `feed_version_items` and `subscriptions` are created together in the first one: the shared tables' policies read `subscriptions`, and `subscriptions` references `feeds` and `feed_versions`, so no order of separate files would work.
+Later migrations add tables, columns, policies and functions; an applied migration is never edited.
 `service_role` gets every privilege on new tables through the platform's default privileges and bypasses row-level security, so the migration grants only `authenticated`.
 
 ```mermaid
