@@ -4,7 +4,6 @@ title: Add a common feed
 description: Pick one of the feeds notablia publishes for everyone from the catalog.
 status: draft
 tags: [guide, sources]
-x-notablia-planned: M7a
 ---
 
 # Add a common feed
@@ -18,11 +17,15 @@ You add one with two taps, without typing an address.
 1. On the **Sources** tab, select **Add a source**.
    Before your first source, **Today** offers **Add a source** too.
 2. Below the feed address, **Feeds from notablia** lists each feed with what it is about and how many items it holds.
-   A feed you already have says "Added".
-   See the [Add a source prototype](../../prototypes/M7a/add-source.html).
+   A feed you already have says "Added":
+
+   ![Feeds from notablia below the feed address: How notablia works, marked Added, and Learning science basics, 26 items, each with what it is about](./images/catalog.png)
+
 3. Select a feed.
-   notablia loads it and shows its preview: its title, what it is about, its items by [learning policy](../content/learning-policies.md), its license, and the works it is based on.
-   See the [preview prototype](../../prototypes/M7a/preview.html?id=security).
+   notablia loads it and shows its preview: its title, what it is about, its items by [learning policy](../content/learning-policies.md), its license, and the works it is based on:
+
+   ![The preview of Learning science basics by notablia: what it is about, 26 items: 23 to memorize, 1 to resurface, 2 for reference, License: CC-BY-4.0, and Based on with four works, each with its authors and license, then the buttons Back and Add](./images/preview-common.png)
+
 4. If it is the feed you want, select **Add**.
    Otherwise select **Back** and pick another one.
 

@@ -18,13 +18,13 @@ You add a source by its address, and notablia keeps its items on your device.
    Before your first source, **Today** offers the same as **Add a source by URL**.
 2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
 
-   ![The Add a source screen: the Feed address field with its hint and an address, and the Check button](./images/add-source.png)
+   ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them Feeds from notablia](./images/add-source.png)
 
    Below it, **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
 3. Select **Check**.
    notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.".
-   If the feed states its license or the works it is based on, the preview shows them too, as in the [preview prototype](../../prototypes/M7a/preview.html?id=security):
+   If the feed states its license or the works it is based on, the preview shows them too, as in [Add a common feed](./add-a-common-feed.md):
 
    ![The preview of a feed: its address, Notes on security by Sam Example, 3 items: 3 to memorize, a link to its homepage, and the buttons Back and Add](./images/preview.png)
 

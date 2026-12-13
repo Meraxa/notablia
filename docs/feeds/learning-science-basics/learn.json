@@ -1,0 +1,278 @@
+{
+  "format": 1,
+  "source": {
+    "title": "Learning science basics",
+    "author": "notablia",
+    "homepage": "https://docs.notablia.dev/",
+    "language": "en",
+    "description": "How memory works and which ways of studying make learning last, from the forgetting curve to testing, spacing and interleaving.",
+    "license": "CC-BY-4.0",
+    "credits": [
+      {
+        "title": "Teaching the science of learning",
+        "author": "Yana Weinstein, Christopher R. Madan and Megan A. Sumeracki",
+        "url": "https://doi.org/10.1186/s41235-017-0087-y",
+        "license": "CC-BY-4.0"
+      },
+      {
+        "title": "Replication and Analysis of Ebbinghaus' Forgetting Curve",
+        "author": "Jaap M. J. Murre and Joeri Dros",
+        "url": "https://doi.org/10.1371/journal.pone.0120644",
+        "license": "CC-BY-4.0"
+      },
+      {
+        "title": "Memory: A Contribution to Experimental Psychology",
+        "author": "Hermann Ebbinghaus, translated by Henry A. Ruger and Clara E. Bussenius",
+        "url": "https://psychclassics.yorku.ca/Ebbinghaus/index.htm",
+        "license": "CC-PDM-1.0"
+      },
+      {
+        "title": "Talks to Teachers on Psychology",
+        "author": "William James",
+        "url": "https://www.gutenberg.org/ebooks/16287",
+        "license": "CC-PDM-1.0"
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": "forgetting-curve",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Forgetting curve",
+      "body": "How memory of something new fades over time: **fast at first, then ever more slowly**. Hermann Ebbinghaus measured it on himself in 1885, and a replication in 2015 found the same shape.",
+      "url": "https://doi.org/10.1371/journal.pone.0120644",
+      "revision": "sha256:ee4a2964ede0717111a879c8cc6b8f6f6a432ae841da108971190633caa127a7"
+    },
+    {
+      "id": "savings",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Savings",
+      "body": "Ebbinghaus's measure of memory: **how much less effort it takes to relearn something** than it took to learn it the first time. In his experiments, a month after learning a list, **a fifth of the first effort was still saved**, even though he could no longer recite it.",
+      "url": "https://psychclassics.yorku.ca/Ebbinghaus/memory7.htm",
+      "revision": "sha256:bd745f9ab72d2e6610fff20050059d37a0db17d24760d59ef29f734aad903fa6"
+    },
+    {
+      "id": "working-memory-capacity",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Working memory capacity",
+      "body": "Working memory holds what you are thinking about right now, and it is small: about **three to five chunks** at a time. A chunk is a group of things you already know as one, such as a familiar word instead of its letters.",
+      "url": "https://doi.org/10.1017/S0140525X01003922",
+      "revision": "sha256:4991396f721569c35d5e18de4913d0faacc6f30ca4f2072104f9c9859b905cee"
+    },
+    {
+      "id": "context-dependent-memory",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Context-dependent memory",
+      "body": "Recall is easier **in the same setting in which you learned**. In a classic study, divers who learned words underwater recalled more of them underwater, and divers who learned them on land recalled more on land.",
+      "url": "https://doi.org/10.1111/j.2044-8295.1975.tb01468.x",
+      "revision": "sha256:d417821e36214bbb84406c947e24f38c08f5db83cad5109c6318d6078a988021"
+    },
+    {
+      "id": "sleep-and-memory",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Sleep and memory",
+      "body": "Sleep after learning helps **stabilize new memories**. During deep sleep, the brain replays what was recently learned and strengthens it, so a night's sleep between learning and testing usually leads to better recall than the same time spent awake.",
+      "url": "https://doi.org/10.1152/physrev.00032.2012",
+      "revision": "sha256:dbc500d8f13238227e7f6eebd499824d017474f113be114f7914ce64d74267c7"
+    },
+    {
+      "id": "testing-effect",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Testing effect",
+      "body": "Recalling something from memory **strengthens it more than studying it again**. A test doesn't only measure what you know: the act of retrieving is itself one of the best ways to learn. It is the effect behind retrieval practice.",
+      "url": "https://doi.org/10.1111/j.1467-9280.2006.01693.x",
+      "revision": "sha256:9fe3365ba3491fa8681e045c65f81f61a08aa1e854332cfe728d96970bc795ad"
+    },
+    {
+      "id": "restudying-vs-testing",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Restudying vs. testing over time",
+      "body": "In a study by Roediger and Karpicke (2006), students who **reread** a text did better on a test five minutes later, but students who **recalled** it did better after two days and after a week. Rereading helps for the moment; recalling helps **for the long run**.",
+      "url": "https://doi.org/10.1111/j.1467-9280.2006.01693.x",
+      "revision": "sha256:32090cba67822a2abd15fbfc62124313a582397db702e2ef4a9fe811976a4f14"
+    },
+    {
+      "id": "feedback-after-errors",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Feedback after a wrong answer",
+      "body": "After a wrong answer, **seeing the correct one** greatly improves later recall; without it, the error tends to stay. Feedback after a correct answer adds little.",
+      "url": "https://doi.org/10.1037/0278-7393.31.1.3",
+      "revision": "sha256:fd30e02ed4a92970e5e989c718b4fcc000bd44fa66503a89c36c5e2ef2f31475"
+    },
+    {
+      "id": "hypercorrection-effect",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Hypercorrection effect",
+      "body": "Errors made **with high confidence** are more likely to be corrected after feedback than errors made with low confidence. Finding out that you were confidently wrong is surprising, and the surprise seems to fix the correct answer in memory.",
+      "url": "https://doi.org/10.1037/0278-7393.27.6.1491",
+      "revision": "sha256:f2a11bc19fd2c4c4d470d295871ea17f87f10492b2fe1be92eb0121c0aff4011"
+    },
+    {
+      "id": "pretesting-effect",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Pretesting effect",
+      "body": "Trying to answer a question **before you have learned the answer**, even when the attempt fails, makes the answer easier to remember once you see it.",
+      "url": "https://doi.org/10.1037/a0015729",
+      "revision": "sha256:571e8dcdcb22bc8b7456440d5283bb131c70c595634f6b2b934f0f0a0456da51"
+    },
+    {
+      "id": "spacing-effect",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Spacing effect",
+      "body": "The same amount of study **spread over several sessions** leads to better long-term memory than the same study **massed into one**. Cramming can work for tomorrow's test, but what is crammed fades quickly.",
+      "url": "https://doi.org/10.1037/0033-2909.132.3.354",
+      "revision": "sha256:571b7ef719113db89fd68681114ad18d8691909bbe778b7130b0823ee797e367"
+    },
+    {
+      "id": "best-gap-between-sessions",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "The best gap between study sessions",
+      "body": "The longer you need to remember something, the **longer the gap between study sessions** should be. As a share of that time, though, the best gap shrinks: about **20–40%** for a test a week away, about **5–10%** for a test a year away.",
+      "url": "https://doi.org/10.1111/j.1467-9280.2008.02209.x",
+      "revision": "sha256:6e95d3baa5ec7fe36df1426b58726eae72502f518a433ce2c8c8e45a647a7b34"
+    },
+    {
+      "id": "interleaved-practice",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Interleaved practice",
+      "body": "Mixing different kinds of problems in one session, instead of practising **one kind at a time** (blocked practice). Practice goes worse, but later tests go better, because learners must **tell the kinds apart** and choose the right approach for each.",
+      "url": "https://doi.org/10.1007/s11251-007-9015-8",
+      "revision": "sha256:ce9dfff2119f4c01854c93e1079093c92d322ef3050b7c256fb6510683fface0"
+    },
+    {
+      "id": "learning-painting-styles",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Learning a painter's style",
+      "body": "In a study by Kornell and Bjork (2008), people learned to recognize painters' styles better when paintings by different artists were **mixed** than when each artist's paintings came **in a block**. Yet most of them believed the blocks had worked at least as well.",
+      "url": "https://doi.org/10.1111/j.1467-9280.2008.02127.x",
+      "revision": "sha256:e979fa548b65845865f005371775fd63684a946a1bbc727795ad476f5c787728"
+    },
+    {
+      "id": "generation-effect",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Generation effect",
+      "body": "Information you **produce yourself** is remembered better than information you only read. Completing *hot – c___* to *cold* leaves a stronger memory than reading *hot – cold*.",
+      "url": "https://doi.org/10.1037/0278-7393.4.6.592",
+      "revision": "sha256:24c3b8297add5bdd8363e63b21a1673017c58122f6c4e94e64d80710d60260d5"
+    },
+    {
+      "id": "elaborative-interrogation",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Elaborative interrogation",
+      "body": "Asking yourself **why** a fact is true, and answering it, while you study. The answer connects the fact to what you already know, which makes it easier to remember.",
+      "url": "https://doi.org/10.1177/1529100612453266",
+      "revision": "sha256:47595f245fc13c4c114bccb620bae13844f96776fe2e4f82fecfeec22052ec10"
+    },
+    {
+      "id": "self-explanation",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Self-explanation",
+      "body": "Explaining to yourself **how** new information relates to what you already know, or why each step of a solution is taken, while you study it.",
+      "url": "https://doi.org/10.1177/1529100612453266",
+      "revision": "sha256:98f523d72a8158ed25c9c87fccdb4944a95f07a6b553b01ab07ebcfcb21890f1"
+    },
+    {
+      "id": "concrete-examples",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Concrete examples",
+      "body": "Abstract ideas are easier to understand and remember through **specific examples**. Several different examples of the same idea help more than one, because they show what the examples **have in common**.",
+      "url": "https://doi.org/10.1186/s41235-017-0087-y",
+      "revision": "sha256:256cc69c8234066f90f44791a8fe1a188833b157033d1b2260fc9ee2749cc154"
+    },
+    {
+      "id": "dual-coding",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Dual coding",
+      "body": "Combining **words with visuals**, such as a diagram, a timeline or a map, so that the same idea is stored in two ways. Each one is another route back to it.",
+      "url": "https://doi.org/10.1186/s41235-017-0087-y",
+      "revision": "sha256:af98c10b0cba0f66c45f42814bcd3c303109e899f822176cf1e7e306f9c936e1"
+    },
+    {
+      "id": "storage-and-retrieval-strength",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Storage strength and retrieval strength",
+      "body": "The two strengths of a memory in Robert and Elizabeth Bjork's theory. **Storage strength** is how well something is learned, and it is never lost; **retrieval strength** is how easily it comes to mind right now, and it fades. Recalling something **when it is hard to recall** adds the most storage strength.",
+      "url": "https://bjorklab.psych.ucla.edu/wp-content/uploads/sites/13/2016/04/EBjork_RBjork_2011.pdf",
+      "revision": "sha256:c333b9e8042441dcea19b77c4687221177fbb88a73444cbac4517122831bc052"
+    },
+    {
+      "id": "desirable-difficulties",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Desirable difficulties",
+      "body": "Ways of studying that **make learning harder in the moment but make it last**: spacing sessions out, mixing topics, testing yourself instead of rereading, and varying how you practise. Because they feel slower, learners often avoid them.",
+      "url": "https://bjorklab.psych.ucla.edu/wp-content/uploads/sites/13/2016/04/EBjork_RBjork_2011.pdf",
+      "revision": "sha256:895f50b579464845f536136047554caf33fc9ddcdd89b9f99f01d93779cfe239"
+    },
+    {
+      "id": "illusion-of-fluency",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Illusion of fluency",
+      "body": "Mistaking **how easily something reads** for how well you know it. Rereading makes a text feel familiar, so it seems learned, even when you couldn't recall it a week later. Testing yourself shows what you really know.",
+      "url": "https://doi.org/10.1146/annurev-psych-113011-143823",
+      "revision": "sha256:7fd1eaa5ec47edab3e0ecb9894a6762e66d522d986ceaee037abb4242904d8a8"
+    },
+    {
+      "id": "rereading-and-highlighting",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Rereading and highlighting",
+      "body": "The study techniques students use most, and among the **least effective**: a 2013 review of ten techniques rated both as having **low utility**. Only practice testing and spaced practice were rated high.",
+      "url": "https://doi.org/10.1177/1529100612453266",
+      "revision": "sha256:12c6f9b2d0c43a0e2ff3b79f4c581c54e8da808c27600f12873f2037446a3838"
+    },
+    {
+      "id": "cheat-sheets/six-strategies",
+      "kind": "concept",
+      "policy": "reference",
+      "term": "Six strategies for effective learning",
+      "body": "| Strategy | What you do | Why it helps |\n| --- | --- | --- |\n| Spaced practice | Study in several short sessions spread over days | What you learn lasts longer than after one long session |\n| Retrieval practice | Recall what you know without looking, then check | Recalling strengthens memory more than rereading |\n| Interleaving | Mix different topics or kinds of problems | You learn to tell them apart and choose the right approach |\n| Elaboration | Ask how and why, and connect ideas to what you know | Connected ideas are easier to recall |\n| Concrete examples | Tie each abstract idea to specific examples | Examples make abstract ideas easier to understand and remember |\n| Dual coding | Combine words with visuals | Two routes lead back to the same idea |\n\nThe six strategies of the review by Weinstein, Madan and Sumeracki (2018).",
+      "url": "https://doi.org/10.1186/s41235-017-0087-y",
+      "revision": "sha256:992823cd0c9058fcdeb047677dae22fcedc7a4afbd9258365e89d0634549e45c"
+    },
+    {
+      "id": "cheat-sheets/study-techniques-rated",
+      "kind": "concept",
+      "policy": "reference",
+      "term": "Study techniques rated by evidence",
+      "body": "| Technique | Utility |\n| --- | --- |\n| Practice testing | High |\n| Distributed (spaced) practice | High |\n| Interleaved practice | Moderate |\n| Elaborative interrogation | Moderate |\n| Self-explanation | Moderate |\n| Summarization | Low |\n| Highlighting and underlining | Low |\n| Keyword mnemonic | Low |\n| Imagery for learning text | Low |\n| Rereading | Low |\n\nThe ratings of the review of ten study techniques by Dunlosky and colleagues (2013).",
+      "url": "https://doi.org/10.1177/1529100612453266",
+      "revision": "sha256:92d4e1b5a0551d60802c87c5a1fa672b3b12da736d86e1651f7341deef58986a"
+    },
+    {
+      "id": "quotes/james-connect",
+      "kind": "quote",
+      "policy": "resurface",
+      "text": "…the art of remembering is the art of *thinking*; and … when we wish to fix a new thing in either our own mind or a pupil's, our conscious effort should not be so much to *impress* and *retain* it as to *connect* it with something else already there. The connecting *is* the thinking…",
+      "work": {
+        "type": "book",
+        "title": "Talks to Teachers on Psychology",
+        "author": "William James"
+      },
+      "note": "Elaboration in one sentence, written in 1899.",
+      "url": "https://www.gutenberg.org/ebooks/16287",
+      "revision": "sha256:528ec0bae73657d584fba5c5943827c749eec19debd19a6363aa4e91e4c412c7"
+    }
+  ]
+}

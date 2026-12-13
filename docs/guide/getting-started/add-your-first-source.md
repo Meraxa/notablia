@@ -15,11 +15,20 @@ The sample feed is the quickest way to start: it is a short course of four lesso
 ## Add the sample feed
 
 1. Sign in, as described in [Create an account](./create-an-account.md).
-   **Today** says that you have nothing to learn yet, and offers **Add a source** (see the [Today prototype](../../prototypes/M7a/today.html)).
+   **Today** says that you have nothing to learn yet, and offers **Add a source**:
+
+   ![Today with nothing to learn yet: notablia's own feeds are a good start, and the Add a source button](./images/today-empty.png)
+
 2. Select **Add a source**.
-   Below the feed address, **Feeds from notablia** lists the feeds notablia publishes for everyone (see the [Add a source prototype](../../prototypes/M7a/add-source.html)).
+   Below the feed address, **Feeds from notablia** lists the feeds notablia publishes for everyone:
+
+   ![The Add a source screen: the Feed address field and the Check button, and below them Feeds from notablia with How notablia works, 19 items, and Learning science basics, 26 items](./images/add-source.png)
+
 3. Select **How notablia works**.
-   notablia loads the feed and shows what it holds: its title, its author, what it is about and the number of items by policy (see the [preview prototype](../../prototypes/M7a/preview.html?id=how)).
+   notablia loads the feed and shows what it holds: its title, its author, what it is about, the number of items by policy and its license:
+
+   ![The preview of How notablia works by notablia: what it is about, 19 items: 13 to memorize, 3 to resurface, 3 for reference, a link to docs.notablia.dev, License: CC-BY-4.0, and the buttons Back and Add](./images/preview-sample.png)
+
 4. Select **Add**.
 
 You are back on **Today**.
