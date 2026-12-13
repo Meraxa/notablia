@@ -9,7 +9,4 @@ export function isLicense(id: string): boolean {
   return LICENSES.has(id);
 }
 
-/** The page of a license on the SPDX website, which the app links to (FEED-14). */
-export function licenseUrl(id: string): string {
-  return `https://spdx.org/licenses/${id}.html`;
-}
+export { licenseUrl } from "./license-url.ts";

@@ -38,6 +38,9 @@ const sample: SourcePreview = {
   title: "How notablia works",
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
+  description: null,
+  license: null,
+  credits: null,
   itemCount: 12,
   policyCounts: { memorize: 12 },
   skippedCount: 0,
@@ -68,6 +71,9 @@ function downloadsOnSubscribe() {
         title: preview.title,
         author: preview.author,
         homepage: preview.homepage,
+        description: preview.description,
+        license: preview.license,
+        credits: preview.credits,
         itemCount: preview.itemCount,
         addedAt: new Date(),
         ...SOURCE_DEFAULTS,
@@ -108,18 +114,24 @@ afterEach(() => {
   vi.mocked(eventsApi.save).mockRestore();
 });
 
-describe("adding the sample feed", () => {
-  it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, SRC-10)", async () => {
+describe("adding a common feed", () => {
+  /** The sample feed's row in the catalog on Add a source (CF-4). */
+  const sampleRow = () => screen.getByRole("button", { name: new RegExp(`^${sample.title}`) });
+
+  async function openCatalog() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
+    expect(screen.getByRole("heading", { name: messages.addSource.catalog })).toBeDefined();
+  }
+
+  it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, CF-5, CF-7)", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
     downloadsOnSubscribe();
-    renderApp();
+    await openCatalog();
 
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
-    expect(previewSource).toHaveBeenCalledWith(
-      "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
-    );
-    expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
-    expect(await screen.findByText(sample.title)).toBeDefined();
+    fireEvent.click(sampleRow());
+    expect(previewSource).toHaveBeenCalledWith(sample.url);
+    expect(await screen.findByRole("heading", { name: sample.title })).toBeDefined();
     expect(screen.getByText(messages.preview.by("notablia"))).toBeDefined();
     expect(screen.getByText(messages.preview.items(12, { memorize: 12 }))).toBeDefined();
     expect(screen.getByRole("link", { name: /docs\.notablia\.dev/ }).getAttribute("href")).toBe(
@@ -127,27 +139,84 @@ describe("adding the sample feed", () => {
     );
 
     fireEvent.click(button(messages.preview.add));
-    // Back on Today, where Add the sample feed was opened (SRC-9).
+    // Back on Today, where Add a source was opened (SRC-9).
     expect(await screen.findByText(messages.today.nothingNow)).toBeDefined();
     expect(subscribe).toHaveBeenCalledWith(sample);
     fireEvent.click(button(messages.nav.sources));
     expect(await screen.findByText(sample.title)).toBeDefined();
     expect(screen.getByText(messages.sources.items(12))).toBeDefined();
+
+    // CF-4: the catalog marks it "Added".
+    fireEvent.click(button(messages.sources.addSource));
+    expect(sampleRow().textContent).toContain(messages.addSource.added);
+  });
+
+  it("returns from the preview to Add a source with Back (CF-5)", async () => {
+    vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
+    await openCatalog();
+    fireEvent.click(sampleRow());
+    await screen.findByRole("heading", { name: sample.title });
+    // The header's Back; the preview has a Back button of its own too.
+    const [back] = screen.getAllByRole("button", { name: messages.nav.back });
+    await act(async () => {
+      fireEvent.click(back);
+      await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+    });
+    expect(screen.getByRole("heading", { name: messages.addSource.catalog })).toBeDefined();
+  });
+
+  it("shows the description, license and credits on the preview (SRC-6)", async () => {
+    vi.mocked(previewSource).mockResolvedValue({
+      ok: true,
+      preview: {
+        ...sample,
+        description: "The ten most critical risks to web applications.",
+        license: "CC-BY-SA-4.0",
+        credits: [
+          {
+            title: "OWASP Top 10:2021",
+            author: "OWASP Foundation",
+            url: "https://owasp.org/Top10/",
+            license: "CC-BY-SA-4.0",
+          },
+        ],
+      },
+    });
+    await openCatalog();
+    fireEvent.click(sampleRow());
+    expect(
+      await screen.findByText("The ten most critical risks to web applications."),
+    ).toBeDefined();
+    expect(screen.getByRole("link", { name: /^CC-BY-SA-4\.0/ }).getAttribute("href")).toBe(
+      "https://spdx.org/licenses/CC-BY-SA-4.0.html",
+    );
+    expect(screen.getByRole("link", { name: /^OWASP Top 10:2021/ }).getAttribute("href")).toBe(
+      "https://owasp.org/Top10/",
+    );
+    expect(
+      screen.getByText(messages.preview.credit("OWASP Foundation", "CC-BY-SA-4.0")),
+    ).toBeDefined();
   });
 
   it("says so on the preview when it can't be loaded", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: false, error: "failed" });
-    renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
+    await openCatalog();
+    fireEvent.click(sampleRow());
     expect(await screen.findByText(messages.addSource.errors.failed)).toBeDefined();
     expect(screen.queryByRole("button", { name: messages.preview.add })).toBeNull();
+  });
+
+  it("shows the catalog offline, but its rows can't be selected (CF-6)", async () => {
+    online.mockReturnValue(false);
+    await openCatalog();
+    expect((sampleRow() as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
 describe("adding a source by URL", () => {
   async function openAddSource() {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
   }
 
   it("shows an error below the field with its reason and keeps the address (SRC-13)", async () => {
@@ -290,7 +359,8 @@ describe("the destinations", () => {
     renderApp();
     await screen.findByText(messages.today.empty);
     fireEvent.click(button(messages.nav.sources));
-    fireEvent.click(button(messages.sources.addSample));
+    fireEvent.click(button(messages.sources.addSource));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${sample.title}`) }));
     fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
     expect(await screen.findByText(messages.sources.items(12))).toBeDefined();
     expect(button(messages.nav.sources).getAttribute("aria-current")).toBe("page");
@@ -298,7 +368,7 @@ describe("the destinations", () => {
 
   it("leaves Add a source when another destination is selected", async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
     expect(screen.getByLabelText(messages.addSource.feedAddress)).toBeDefined();
     await act(async () => {
       fireEvent.click(button(messages.nav.account));
@@ -318,6 +388,9 @@ describe("the Search tab", () => {
       title: "Security notes",
       author: null,
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 3,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
@@ -505,6 +578,9 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
       title: "Notes",
       author: "notablia",
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 2,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
@@ -630,6 +706,9 @@ describe("updates (UPD-18 to UPD-22)", () => {
       title: "Notes",
       author: null,
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 2,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,

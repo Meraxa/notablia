@@ -10,6 +10,7 @@ import { expectAccessible } from "../accessible";
 import { accountEventCount, signIn } from "../client";
 import {
   deleteFeeds,
+  openSample,
   previewSampleFrom,
   SAMPLE,
   SAMPLE_FEED,
@@ -48,7 +49,7 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
 
   await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(page);
 
   // SRC-6: the preview, loaded on its own screen.
   await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
@@ -71,6 +72,13 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
   await expect(page.getByRole("listitem").filter({ hasText: SAMPLE.source.title })).toContainText(
     messages.sources.items(SAMPLE.items.length),
   );
+  await expectAccessible(page);
+
+  // CF-4: the catalog on Add a source marks it "Added".
+  await page.getByRole("button", { name: messages.sources.addSource }).click();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }),
+  ).toContainText(messages.addSource.added);
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.nav.today }).click();
 

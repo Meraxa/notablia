@@ -12,9 +12,12 @@ const sample: StartSource = {
   feedId: "f1",
   title: "How notablia works",
   itemCount: 19,
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
+  description: null,
+  license: null,
+  credits: null,
   policyCounts: { memorize: 13, resurface: 3, reference: 3 },
   autoUpdate: false,
   pausedUntil: null,
@@ -95,3 +98,21 @@ export const UpdateWaiting = story({
 
 /** Right after the update was accepted (UPD-21). */
 export const UpToDate = story({}, { notice: "How notablia works is up to date." });
+
+/** A source that describes itself, states its license and names the work it is based on (SRC-6, FEED-14, FEED-15). */
+export const WithCredits = story({
+  title: "Web security basics",
+  url: "https://docs.notablia.dev/feeds/web-security-basics/learn.json",
+  description: "The ten most critical risks to web applications, and how to prevent each one.",
+  license: "CC-BY-SA-4.0",
+  credits: [
+    {
+      title: "OWASP Top 10:2021",
+      author: "OWASP Foundation",
+      url: "https://owasp.org/Top10/",
+      license: "CC-BY-SA-4.0",
+    },
+  ],
+  itemCount: 20,
+  policyCounts: { memorize: 10, reference: 10 },
+});

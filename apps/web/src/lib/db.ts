@@ -1,3 +1,4 @@
+import type { FeedCredit } from "@notablia/feed";
 import type { Card, ResetEvent, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
 
@@ -44,6 +45,11 @@ export interface Subscription {
   title: string;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
   itemCount: number;
   /** When it was subscribed: sources are learned in this order (SCH-6). */
   addedAt: Date;
@@ -233,6 +239,20 @@ function open(): DeviceDb {
           row.failure ??= null;
           row.update ??= null;
           row.laterVersionId ??= null;
+        });
+    });
+  // Version 8: a source's description, license and credits (FEED-14, FEED-15).
+  // The next read of the subscriptions fills them in.
+  db.version(8)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.description ??= null;
+          row.license ??= null;
+          row.credits ??= null;
         });
     });
   return db;

@@ -10,3 +10,14 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The catalog of common feeds, read from docs/feeds/ at build time (CF-3, common-feeds.ts). */
+declare module "virtual:common-feeds" {
+  const catalog: ReadonlyArray<{
+    url: string;
+    title: string;
+    description: string;
+    itemCount: number;
+  }>;
+  export default catalog;
+}

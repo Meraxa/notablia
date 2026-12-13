@@ -9,9 +9,12 @@ const sample: StartSource = {
   feedId: "f1",
   title: "How notablia works",
   itemCount: 15,
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   author: "notablia",
   homepage: null,
+  description: null,
+  license: null,
+  credits: null,
   policyCounts: { memorize: 15 },
   autoUpdate: false,
   pausedUntil: null,
@@ -29,7 +32,6 @@ function story(
     <Navigation current="today" onSelect={noop}>
       <Today
         data={{ allPaused: false, updates: [], ...data }}
-        onAddSample={noop}
         onAddSource={noop}
         onLearn={noop}
         onReview={noop}

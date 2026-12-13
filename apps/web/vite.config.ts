@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import { commonFeeds } from "./common-feeds.ts";
 import { contentSecurityPolicy } from "./src/lib/csp.ts";
 
 // The source function (docs/architecture/sources.md): set per environment by
@@ -37,6 +38,7 @@ function csp(): Plugin {
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
+    commonFeeds(),
     csp(),
     react(),
     tailwindcss(),

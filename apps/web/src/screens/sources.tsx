@@ -14,17 +14,16 @@ type SourcesProps = {
   /** A note about what just happened, such as a removed source (SRC-23). */
   notice?: string | null;
   onOpenSource: (feedId: string) => void;
-  onAddSample: () => void;
   onAddSource: () => void;
 };
 
 /**
  * The Sources screen: the user's sources in the order they were added, each
  * with its number of items and whether it is paused, opening its screen
- * (SRC-20), and **Add a source** (SRC-9). Without sources it offers the
- * sample feed too (SRC-10).
+ * (SRC-20), and **Add a source** (SRC-9), where notablia's own feeds are
+ * listed (CF-7).
  */
-export function Sources({ sources, notice, onOpenSource, onAddSample, onAddSource }: SourcesProps) {
+export function Sources({ sources, notice, onOpenSource, onAddSource }: SourcesProps) {
   const m = messages.sources;
   return (
     <Screen title={messages.nav.sources}>
@@ -43,12 +42,7 @@ export function Sources({ sources, notice, onOpenSource, onAddSample, onAddSourc
             ))}
           </List>
         ) : (
-          <>
-            <Text tone="muted">{m.empty}</Text>
-            <Button variant="primary" className="w-full" onClick={onAddSample}>
-              {m.addSample}
-            </Button>
-          </>
+          <Text tone="muted">{m.empty}</Text>
         )}
         <Button className="w-full" onClick={onAddSource}>
           {m.addSource}

@@ -6,6 +6,7 @@ import { Notice } from "@/components/notice";
 import { PauseDialog } from "@/components/pause-dialog";
 import { RemoveDialog } from "@/components/remove-dialog";
 import { Screen } from "@/components/screen";
+import { SourceCredits } from "@/components/source-credits";
 import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -85,11 +86,13 @@ export function SourceScreen({
       <Card>
         <Heading hidden>{m.about}</Heading>
         {source.author && <Text>{m.by(source.author)}</Text>}
+        {source.description && <Text>{source.description}</Text>}
         {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
         <Text tone="muted" size="sm">
           {source.url}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
+        <SourceCredits license={source.license} credits={source.credits} />
       </Card>
 
       {source.update && (

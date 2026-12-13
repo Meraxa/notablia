@@ -1,3 +1,4 @@
+import type { FeedCredit } from "@notablia/feed";
 import { backend } from "./backend";
 import {
   type DeviceDb,
@@ -56,6 +57,9 @@ interface SubscriptionRecord {
     title: string;
     author: string | null;
     homepage: string | null;
+    description: string | null;
+    license: string | null;
+    credits: FeedCredit[] | null;
     item_count: number;
   } | null;
 }
@@ -109,6 +113,9 @@ function subscriptionOf(record: SubscriptionRecord): Subscription[] {
       title: feed_versions.title,
       author: feed_versions.author,
       homepage: feed_versions.homepage,
+      description: feed_versions.description,
+      license: feed_versions.license,
+      credits: feed_versions.credits,
       itemCount: feed_versions.item_count,
       addedAt: new Date(record.created_at),
       autoUpdate: record.auto_update,
@@ -138,7 +145,7 @@ export const dataApi: SourcesApi = {
       await backend()
         .from("subscriptions")
         .select(
-          "feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, newest_version_id, fetch_error, failing_since), feed_versions(title, author, homepage, item_count)",
+          "feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, newest_version_id, fetch_error, failing_since), feed_versions(title, author, homepage, description, license, credits, item_count)",
         )
         .order("created_at"),
     );

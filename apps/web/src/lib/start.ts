@@ -1,3 +1,4 @@
+import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
   type NewItem,
@@ -30,6 +31,11 @@ export interface StartSource {
   url: string;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
   /** The source's items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
   policyCounts: Readonly<Record<string, number>>;
   autoUpdate: boolean;
@@ -62,6 +68,9 @@ export function startSources(
     url: source.url,
     author: source.author,
     homepage: source.homepage,
+    description: source.description,
+    license: source.license,
+    credits: source.credits,
     policyCounts: counts.get(source.feedId) ?? {},
     autoUpdate: source.autoUpdate,
     pausedUntil: source.pausedUntil,

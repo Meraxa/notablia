@@ -9,7 +9,6 @@ import { messages } from "@/messages/en";
 
 type TodayProps = {
   data: StartData;
-  onAddSample: () => void;
   onAddSource: () => void;
   onLearn: () => void;
   /** Opens the Updates screen (UPD-21). */
@@ -19,15 +18,15 @@ type TodayProps = {
 };
 
 /**
- * The Today screen, where the app opens. Without sources it offers the sample
- * feed and adding a source by URL (SRC-10). With sources it counts what is
+ * The Today screen, where the app opens. Without sources it offers
+ * **Add a source**, where notablia's own feeds are listed (CF-7). With sources it counts what is
  * left today: cards to review, new items and, once the user has quotes,
  * today's quotes, with **Learn**; or that nothing is left, whether every
  * source is paused (SRC-26), and when the next review comes (SCH-8). Below
  * it, a line names the sources with updates, with **Review** and **Later**
  * (UPD-19, UPD-20).
  */
-export function Today({ data, onAddSample, onAddSource, onLearn, onReview, onLater }: TodayProps) {
+export function Today({ data, onAddSource, onLearn, onReview, onLater }: TodayProps) {
   const m = messages.today;
   if (data.sources.length === 0) {
     return (
@@ -35,11 +34,8 @@ export function Today({ data, onAddSample, onAddSource, onLearn, onReview, onLat
         <Card>
           <Heading variant="title">{m.empty}</Heading>
           <Text>{m.emptyBody}</Text>
-          <Button variant="primary" className="w-full" onClick={onAddSample}>
-            {m.addSample}
-          </Button>
-          <Button className="w-full" onClick={onAddSource}>
-            {m.addByUrl}
+          <Button variant="primary" className="w-full" onClick={onAddSource}>
+            {m.addSource}
           </Button>
         </Card>
       </Screen>

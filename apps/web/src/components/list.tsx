@@ -20,20 +20,33 @@ export function ListRow({ title, detail }: { title: string; detail: string }) {
 /**
  * A row of a `List` that opens something, such as a source on the Sources
  * screen: its name, a detail in muted text and a chevron, all one button.
+ * A `description` adds a line under the name, such as a common feed's in the
+ * catalog (CF-4); `disabled` shows it but can't be selected, such as offline (CF-6).
  */
 export function ListRowButton({
   title,
+  description,
   detail,
+  disabled = false,
   onSelect,
 }: {
   title: string;
+  description?: string;
   detail: string;
+  disabled?: boolean;
   onSelect: () => void;
 }) {
   return (
     <li className="py-1 first:pt-0 last:pb-0">
-      <Button variant="row" onClick={onSelect}>
-        <span className="wrap-anywhere">{title}</span>
+      <Button variant="row" disabled={disabled} onClick={onSelect}>
+        {description ? (
+          <span className="grid gap-1">
+            <span className="wrap-anywhere">{title}</span>
+            <span className="text-sm text-muted">{description}</span>
+          </span>
+        ) : (
+          <span className="wrap-anywhere">{title}</span>
+        )}
         <span className="ml-auto shrink-0 text-muted">{detail}</span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted" />
       </Button>

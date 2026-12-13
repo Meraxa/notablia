@@ -1,11 +1,9 @@
+import type { FeedCredit } from "@notablia/feed";
 import { backend } from "./backend";
 import { PAUSED_INDEFINITELY } from "./db";
 
 // Adding a source: the preview from the source function and the subscription
 // through the Data API (docs/architecture/sources.md, "How adding a source works").
-
-/** The sample feed, added with one button on the empty start screen (SRC-10). */
-export const SAMPLE_FEED_URL = "https://docs.notablia.dev/feeds/how-notablia-works/learn.json";
 
 const TIMEOUT_MS = 30_000;
 
@@ -17,6 +15,11 @@ export interface SourcePreview {
   title: string;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
   /** Items that can be learned. */
   itemCount: number;
   /** The items that can be learned, by policy (SRC-6). */

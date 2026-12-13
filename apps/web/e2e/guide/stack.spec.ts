@@ -7,6 +7,7 @@ import { messages } from "../../src/messages/en";
 import { signIn } from "../client";
 import {
   deleteFeeds,
+  openSample,
   previewAs,
   previewSampleFrom,
   SAMPLE,
@@ -90,7 +91,7 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "settings", { folder: "account", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(page);
   await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
@@ -163,7 +164,7 @@ test("a source added by URL", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page, "E2E_DOWNLOAD")).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.today.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(EXAMPLE_URL);
   await shoot(page, "add-source", { folder: "sources", area: "content" });
 
@@ -193,7 +194,7 @@ test("a new device and the status line", async ({ context, page }) => {
   await expect(page.getByText(messages.firstLoad.loading)).toBeVisible();
   await shoot(page, "first-load", { folder: "learning", area: "screen" });
   release();
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openSample(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
     timeout: 15_000,
@@ -266,7 +267,7 @@ test("content updates, pausing and removing", async ({ page }) => {
     await page.goto("/");
     expect(await signIn(page, "E2E_CONTENT")).toBeNull();
     await page.reload();
-    await page.getByRole("button", { name: messages.today.addByUrl }).click();
+    await page.getByRole("button", { name: messages.today.addSource }).click();
     await page.getByLabel(messages.addSource.feedAddress).fill(url);
     await page.getByRole("button", { name: messages.addSource.check }).click();
     await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
