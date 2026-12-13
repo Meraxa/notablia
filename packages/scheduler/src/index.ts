@@ -1,4 +1,17 @@
-// @notablia/scheduler: when memorize items and quotes come back (docs/architecture/scheduling.md).
+// @notablia/scheduler: when memorize items and quotes come back, and how lessons hand them over (docs/architecture/scheduling.md, courses.md).
+
+export {
+  type CourseLesson,
+  type CourseProgress,
+  courseForToday,
+  courseProgress,
+  gatedSkills,
+  type LessonState,
+  lessonStates,
+  recordStudy,
+  type StudyEvent,
+  type UserCourse,
+} from "./courses.ts";
 export { availableAt, DAY_START_HOUR, dayStart, isDue, learningDay } from "./days.ts";
 export {
   isAfter,
