@@ -106,7 +106,7 @@ A new kind is added within a milestone, docs first ([Documentation](../developme
 4. **The sample feed:** an item of the new kind, if it helps people understand notablia.
 5. **Tests:** valid and invalid items of the kind, its revision, and an end-to-end test that learns one.
 
-The MCP server for hosted sources (M11) offers every kind from its module and needs no change of its own.
+The MCP server for hosted sources (M7b) offers every kind from its module and needs no change of its own.
 
 ## How the rules are checked
 

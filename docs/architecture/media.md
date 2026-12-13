@@ -88,7 +88,7 @@ notablia never converts, resizes or cuts media.
 The source's build prepares every file: it converts photos, cuts the clip from a podcast episode, generates the sound of a word.
 This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
 
-Hosted sources (M11) receive their media through notablia's MCP server, into the same storage and under the same checks.
+Hosted sources (M7b) receive their media through notablia's MCP server, into the same storage and under the same checks.
 
 ## Storage
 
@@ -117,5 +117,5 @@ Hosted sources (M11) receive their media through notablia's MCP server, into the
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
 | SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M9. |
-| A public CDN in front of the bucket | Files of private and hosted sources (M11) must stay private. A CDN with signed addresses can come later if downloads are slow. |
+| A public CDN in front of the bucket | Files of private sources (M11) and hosted sources (M7b) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |
