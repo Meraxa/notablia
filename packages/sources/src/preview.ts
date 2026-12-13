@@ -1,6 +1,7 @@
 // A preview: fetch and check a feed, store its version, and say what it holds
 // (SRC-6, SRC-8, SRC-12 to SRC-18).
 // docs/architecture/sources.md, "How a source is added"
+import type { FeedCredit } from "@notablia/feed";
 import { type FetchFeed, type ReadError, readFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
 import { type FetchPolicy, normalizeFeedUrl, parseFeedUrl, STRICT } from "./url.ts";
@@ -15,6 +16,11 @@ export interface Preview {
   title: string;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: FeedCredit[] | null;
   itemCount: number;
   /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
   policyCounts: Record<string, number>;
@@ -70,6 +76,9 @@ export async function previewSource(
     title: version.title,
     author: version.author,
     homepage: version.homepage,
+    description: version.description,
+    license: version.license,
+    credits: version.credits,
     itemCount: version.items.length,
     policyCounts,
     skippedCount: version.skippedCount,

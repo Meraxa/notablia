@@ -28,7 +28,7 @@ type Call = {
 };
 
 describe("the Data API store", () => {
-  it("UPD-3: stores a version with the fetch's validators", async () => {
+  it("UPD-3, FEED-14, FEED-15: stores a version with the fetch's validators, its license and credits", async () => {
     const { client, calls } = fakeClient(() => [{ feed_id: "f", version_id: "v" }]);
     const ids = await dataApiStore(client).storeVersion({
       url: "https://example.com/learn.json",
@@ -39,12 +39,18 @@ describe("the Data API store", () => {
       author: null,
       homepage: null,
       language: "en",
+      description: "About notes.",
+      license: "CC-BY-SA-4.0",
+      credits: [{ title: "OWASP Top 10:2021", license: "CC-BY-SA-4.0" }],
       skippedCount: 0,
       items: [],
       validators: { etag: '"e"', lastModified: "Sat, 12 Dec 2026 07:00:00 GMT" },
     });
     expect(ids).toEqual({ feedId: "f", versionId: "v" });
     expect(calls[0]?.args).toMatchObject({
+      p_description: "About notes.",
+      p_license: "CC-BY-SA-4.0",
+      p_credits: [{ title: "OWASP Top 10:2021", license: "CC-BY-SA-4.0" }],
       p_etag: '"e"',
       p_last_modified: "Sat, 12 Dec 2026 07:00:00 GMT",
     });

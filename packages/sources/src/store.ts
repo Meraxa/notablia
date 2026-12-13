@@ -1,6 +1,6 @@
 // What the source function keeps in a backend, and how it reaches it: the
 // tables and functions of docs/architecture/data-model.md, as service_role.
-import type { VersionItem } from "@notablia/feed";
+import type { FeedCredit, VersionItem } from "@notablia/feed";
 import type { Validators } from "./fetch-feed.ts";
 
 /** A learnable item as the store keeps it (data-model.md, item_revisions and feed_version_items). */
@@ -25,6 +25,11 @@ export interface VersionToStore {
   author: string | null;
   homepage: string | null;
   language: string;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: FeedCredit[] | null;
   skippedCount: number;
   items: StoredItem[];
   /** The fetch's validators, for the next update check (UPD-3). */

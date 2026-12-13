@@ -34,7 +34,7 @@ vi.mock("./lib/changes", async (original) => ({
 const sample: SourcePreview = {
   feedId: "f1",
   versionId: "v1",
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   title: "How notablia works",
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
@@ -115,7 +115,9 @@ describe("adding the sample feed", () => {
     renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
-    expect(previewSource).toHaveBeenCalledWith("https://docs.notablia.dev/sample/learn.json");
+    expect(previewSource).toHaveBeenCalledWith(
+      "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+    );
     expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
     expect(await screen.findByText(sample.title)).toBeDefined();
     expect(screen.getByText(messages.preview.by("notablia"))).toBeDefined();

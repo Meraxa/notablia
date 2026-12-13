@@ -17,7 +17,7 @@ const run = randomUUID();
 const url = `https://readers.example/${run}/learn.json`;
 const revision = `sha256:${run.replaceAll("-", "")}readers`;
 
-function store(reader: number) {
+function store(reader: number, extra: Record<string, unknown> = {}) {
   return admin.rpc("store_feed_version", {
     p_url: url,
     p_content_hash: `sha256:${run}`,
@@ -39,6 +39,7 @@ function store(reader: number) {
         url: null,
       },
     ],
+    ...extra,
   });
 }
 
@@ -73,4 +74,41 @@ test("DATA-5: the same file read by a newer reader makes a new version", async (
     .eq("feed_id", first.feed_id)
     .order("reader");
   expect(versions.data).toEqual([{ reader: READER }, { reader: READER + 1 }]);
+});
+
+test("FEED-14, FEED-15: a version keeps the source's description, license and credits", async () => {
+  const credits = [
+    {
+      title: "OWASP Top 10:2021",
+      author: "OWASP Foundation",
+      url: "https://owasp.org/Top10/",
+      license: "CC-BY-SA-4.0",
+    },
+  ];
+  const stored = ids(
+    await store(READER + 2, {
+      p_description: "The ten most critical risks to web applications.",
+      p_license: "CC-BY-SA-4.0",
+      p_credits: credits,
+    }),
+  );
+  const version = await admin
+    .from("feed_versions")
+    .select("description, license, credits")
+    .eq("id", stored.version_id)
+    .single();
+  expect(version.data).toEqual({
+    description: "The ten most critical risks to web applications.",
+    license: "CC-BY-SA-4.0",
+    credits,
+  });
+
+  // Without them, as an older source function calls it, they are null.
+  const without = ids(await store(READER + 3));
+  const older = await admin
+    .from("feed_versions")
+    .select("description, license, credits")
+    .eq("id", without.version_id)
+    .single();
+  expect(older.data).toEqual({ description: null, license: null, credits: null });
 });

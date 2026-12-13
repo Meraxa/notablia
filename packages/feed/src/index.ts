@@ -4,6 +4,7 @@ export {
   describeError,
   type Feed,
   type FeedCheck,
+  type FeedCredit,
   type FeedItem,
   type FeedProblem,
   type FeedSource,
@@ -37,6 +38,7 @@ export {
   type QuoteWork,
   READER,
 } from "./kinds/index.ts";
+export { isLicense, licenseUrl } from "./licenses.ts";
 export { normalizeBody, normalizeTerm } from "./normalize.ts";
 export { contentHash, type RevisionInput, revision, type VersionContent } from "./revision.ts";
 export { feedSchema, SCHEMA_URL } from "./schema.ts";

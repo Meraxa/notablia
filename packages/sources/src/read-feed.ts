@@ -76,6 +76,9 @@ export async function readFeed(
       author: feed.source.author ?? null,
       homepage: feed.source.homepage ?? null,
       language: feed.source.language,
+      description: feed.source.description ?? null,
+      license: feed.source.license ?? null,
+      credits: feed.source.credits ?? null,
       skippedCount: skipped,
       items: learnable.map((item, position) => ({
         item_id: item.id,

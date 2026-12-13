@@ -4,7 +4,9 @@
     "title": "How notablia works",
     "author": "notablia",
     "homepage": "https://docs.notablia.dev/",
-    "language": "en"
+    "language": "en",
+    "description": "Spaced repetition, sources, ratings and sessions: how notablia works, in short items.",
+    "license": "CC-BY-4.0"
   },
   "items": [
     {
@@ -93,9 +95,9 @@
       "kind": "concept",
       "policy": "memorize",
       "term": "Feed",
-      "body": "One JSON file, usually `learn.json`, that holds every learning item of a source. This sample feed is one:\n\n```text\nhttps://docs.notablia.dev/sample/learn.json\n```",
+      "body": "One JSON file, usually `learn.json`, that holds every learning item of a source. This sample feed is one:\n\n```text\nhttps://docs.notablia.dev/feeds/how-notablia-works/learn.json\n```",
       "url": "https://docs.notablia.dev/guide/authors/feed-format/",
-      "revision": "sha256:c20d3f245d4db51cefd0b84468c69e7e2a7ac21314f2b3fe88133dd89e486311"
+      "revision": "sha256:d7421cd92e6d81b8628e390c67c8128fce1fe4591a83a3343f66f3f2ec62f26a"
     },
     {
       "id": "item",
