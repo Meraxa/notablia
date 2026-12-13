@@ -48,7 +48,7 @@ When all your sources are paused, it also says "All your sources are paused." (s
 
 ## Before your first source
 
-Without a source, Today says "Nothing to learn yet" and offers **Add the sample feed** and **Add a source by URL** (see [Add your first source](../getting-started/add-your-first-source.md)).
+Without a source, Today says "Nothing to learn yet" and offers **Add a source**, where notablia's own feeds are listed (see [Add your first source](../getting-started/add-your-first-source.md)).
 
 ## Find your way around
 

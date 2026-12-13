@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1>Add a source</h1>
+      </header>
+      <main>
+        <section class="card">
+          <form id="form" class="stack" novalidate>
+            <p id="offline-note" class="note" role="status" hidden>You're offline. Adding a source needs a connection.</p>
+            <div>
+              <label for="url">Feed address</label>
+              <p id="hint" class="small muted">The address of a learn.json file, starting with https://</p>
+            </div>
+            <input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/learn.json" aria-describedby="hint error">
+            <p id="error" class="field-error" role="alert" hidden></p>
+            <button id="check" class="primary wide" type="submit">Check</button>
+          </form>
+        </section>
+        <!-- CF-4 to CF-6: the catalog, built into the app -->
+        <section class="card" aria-labelledby="catalog-title">
+          <h2 id="catalog-title">Feeds from notablia</h2>
+          <p class="small muted">Free to add, written for anyone who wants to learn these topics.</p>
+          <ul class="list" id="catalog"></ul>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    const url = document.getElementById("url");
+    const error = document.getElementById("error");
+
+    function render() {
+      const { added, offline } = proto.get();
+      document.getElementById("offline-note").hidden = !offline;
+      document.getElementById("check").disabled = offline;
+      // CF-2: ordered by title. CF-5: "Added" for a feed the user has. CF-6: offline, the rows can't be selected.
+      document.getElementById("catalog").innerHTML = Object.entries(proto.feeds)
+        .sort(([, a], [, b]) => a.title.localeCompare(b.title))
+        .map(([id, feed]) => {
+          const detail = added.includes(id) ? "Added" : feed.count;
+          const text = `<span class="row-text"><span>${feed.title}</span><span class="small muted">${feed.description}</span></span><span class="row-detail small muted">${detail}</span>${chevron}`;
+          return offline
+            ? `<li><a class="row two-line" aria-disabled="true">${text}</a></li>`
+            : `<li><a class="row two-line" href="preview.html?id=${id}">${text}</a></li>`;
+        })
+        .join("");
+    }
+    document.addEventListener("proto-change", render);
+    render();
+
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      let valid = false;
+      try {
+        valid = new URL(url.value).protocol === "https:";
+      } catch {}
+      if (!valid) {
+        error.textContent = "Enter an address that starts with https://.";
+        error.hidden = false;
+        url.setAttribute("aria-invalid", "true");
+        return;
+      }
+      error.hidden = true;
+      url.removeAttribute("aria-invalid");
+      location.href = "preview.html?id=security";
+    });
+  </script>
+</body>
+</html>
