@@ -1,7 +1,14 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange } from "@notablia/feed/compare";
-import { headline, isMarkdownField, type ShownContent, shownContent, skillOf } from "@/kinds";
+import {
+  headline,
+  isMarkdownField,
+  lessonContent,
+  type ShownContent,
+  shownContent,
+  skillOf,
+} from "@/kinds";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
 import { recordResets } from "./device-data";
@@ -70,11 +77,17 @@ function entry(item: ItemRow): ChangeEntry {
 
 /**
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
- * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau".
+ * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
+ * lesson's steps as the Markdown of its text steps.
  */
 function fieldValue(kind: string, field: string, value: unknown): FieldValue | null {
   if (value === undefined || value === null) return null;
   if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
+  if (kind === "lesson" && field === "steps" && Array.isArray(value)) {
+    const shown = lessonContent({ kind, content: { title: "", steps: value } });
+    const text = shown?.steps.flatMap((step) => (step.type === "text" ? [step.body] : [])) ?? [];
+    return { text: text.join("\n\n"), markdown: true };
+  }
   if (typeof value === "object" && "title" in value) {
     const { title, author } = value as { title: unknown; author?: unknown };
     const parts = [title, author].filter((part): part is string => typeof part === "string");

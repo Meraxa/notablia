@@ -40,11 +40,10 @@ type ChangesProps = {
 
 function Content({ content }: { content: ShownContent | null }) {
   if (!content) return null;
-  return content.kind === "concept" ? (
-    <Markdown>{content.body}</Markdown>
-  ) : (
-    <QuoteContent text={content.text} work={content.work} note={content.note} />
-  );
+  if (content.kind === "concept") return <Markdown>{content.body}</Markdown>;
+  // A lesson's text steps, one after another (CRS-7).
+  if (content.kind === "lesson") return <Markdown>{content.texts.join("\n\n")}</Markdown>;
+  return <QuoteContent text={content.text} work={content.work} note={content.note} />;
 }
 
 /**

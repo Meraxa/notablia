@@ -65,7 +65,10 @@ export function searchIndex(
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
   return items.flatMap((item) => {
     const source = titles.get(item.feedId);
-    const found = source !== undefined && learns(item) ? searchable(item) : null;
+    // Lessons join Search with their own filter and status (SEARCH-4, SEARCH-13),
+    // which come with the course card in the next step of M7b.
+    const lessonLater = item.policy === "study";
+    const found = source !== undefined && learns(item) && !lessonLater ? searchable(item) : null;
     if (source === undefined || !found) return [];
     return [
       {

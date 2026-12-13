@@ -1,4 +1,5 @@
 import { Navigation } from "@/components/navigation";
+import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
 import { SourceScreen } from "./source";
@@ -29,7 +30,13 @@ const sample: StartSource = {
 
 function story(
   source: Partial<StartSource>,
-  extra: { offline?: boolean; busy?: boolean; error?: string; notice?: string } = {},
+  extra: {
+    offline?: boolean;
+    busy?: boolean;
+    error?: string;
+    notice?: string;
+    course?: DeviceCourse;
+  } = {},
 ) {
   return () => (
     <Navigation current="sources" onSelect={noop}>
@@ -47,6 +54,8 @@ function story(
         onPause={noop}
         onResume={noop}
         onRemove={noop}
+        course={extra.course ?? null}
+        onOpenLesson={noop}
       />
     </Navigation>
   );
@@ -116,3 +125,51 @@ export const WithCredits = story({
   itemCount: 20,
   policyCounts: { memorize: 10, reference: 10 },
 });
+
+const lessonTitles: [string, string][] = [
+  ["What notablia is for", "Getting started"],
+  ["Sources and feeds", "Getting started"],
+  ["Sessions and ratings", "Learning"],
+  ["Quotes come back", "Learning"],
+];
+
+/** A course halfway through, its next lesson the third. */
+function course(paused: boolean): DeviceCourse {
+  const lessons = lessonTitles.map(([title, unit], index) => ({
+    feedId: "f1",
+    itemId: `lesson-${index + 1}`,
+    number: index + 1,
+    title,
+    unit,
+    state:
+      index < 2 ? ("finished" as const) : index === 2 ? ("next" as const) : ("locked" as const),
+  }));
+  return {
+    feedId: "f1",
+    title: "How notablia works",
+    addedAt: now,
+    paused,
+    lessons,
+    finished: 2,
+    next: lessons[2] ?? null,
+  };
+}
+
+const courseCounts = { study: 4, memorize: 13, resurface: 3, reference: 3 };
+
+/** A course: its screen starts with its lessons (CRS-17). */
+export const Course = story(
+  { itemCount: 23, policyCounts: courseCounts },
+  { course: course(false) },
+);
+
+/** A paused course: its next lesson can't be started (CRS-19). */
+export const PausedCourse = story(
+  {
+    itemCount: 23,
+    policyCounts: courseCounts,
+    paused: true,
+    pausedUntil: new Date("2026-12-19T10:00:00Z"),
+  },
+  { course: course(true) },
+);

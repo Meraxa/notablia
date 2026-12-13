@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
+import { LearnLesson } from "@/learn-lesson";
 import { LearnSession } from "@/learn-session";
 import type { User } from "@/lib/auth";
 import { COMMON_FEEDS } from "@/lib/catalog";
@@ -46,7 +47,15 @@ import { Updates } from "@/screens/updates";
 import { INITIAL_SEARCH, type SearchState, SearchTab } from "@/search-tab";
 
 /** A destination's own screen, or a screen opened from it. */
-type ScreenName = "destination" | "add" | "preview" | "session" | "source" | "updates" | "changes";
+type ScreenName =
+  | "destination"
+  | "add"
+  | "preview"
+  | "session"
+  | "lesson"
+  | "source"
+  | "updates"
+  | "changes";
 
 type SignedInAppProps = {
   user: User;
@@ -74,8 +83,10 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [navigated, setNavigated] = useState(false);
   // Keep going starts a new session in place of the done screen (SCH-18).
   const [round, setRound] = useState(0);
-  // Sessions read their own data; Today is read again once they end.
-  const data = useStartData(user.id, screens.screen === "session");
+  // The lesson on screen (CRS-7); Next lesson replaces it in place (CRS-9).
+  const [lesson, setLesson] = useState<{ feedId: string; itemId: string } | null>(null);
+  // Sessions and lessons read their own data; Today is read again once they end.
+  const data = useStartData(user.id, screens.screen === "session" || screens.screen === "lesson");
   const settings = useSettings();
   const unsavedReviews = useUnsavedReviewCount();
   const online = useOnline();
@@ -314,10 +325,18 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // The first load has no tab bar (SYNC-9, SYNC-10).
   if (!loaded) return <FirstLoad failed={loadFailed} onTryAgain={load} />;
 
-  // Sessions run full-screen, without the tab bar or the rail.
+  // Sessions and lessons run full-screen, without the tab bar or the rail (CRS-7).
   return (
     <MoveFocus.Provider value={screens.moved || navigated}>
-      {screens.screen === "session" ? (
+      {screens.screen === "lesson" && lesson ? (
+        <LearnLesson
+          key={`${lesson.feedId}/${lesson.itemId}`}
+          feedId={lesson.feedId}
+          itemId={lesson.itemId}
+          onLeave={screens.back}
+          onNext={(itemId) => setLesson({ feedId: lesson.feedId, itemId })}
+        />
+      ) : screens.screen === "session" ? (
         <LearnSession
           key={round}
           account={user.id}
@@ -374,6 +393,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             }
             onResume={() => void changeSource(() => setPause(source.feedId, null))}
             onRemove={() => void removeSource(source.feedId, source.title)}
+            course={data?.courses.find((course) => course.feedId === source.feedId)}
+            onOpenLesson={(itemId) => {
+              setLesson({ feedId: source.feedId, itemId });
+              screens.open("lesson");
+            }}
           />
         );
       }

@@ -8,6 +8,7 @@ import {
   today,
 } from "@notablia/scheduler";
 import { quoteContent, schedules, skillOf } from "@/kinds";
+import { coursesOf, type DeviceCourse, gatedOn } from "./courses";
 import {
   type DeviceDb,
   deviceDb,
@@ -94,6 +95,8 @@ export interface StartData {
   allPaused: boolean;
   /** The titles of the sources whose update the Today line names: not put off with Later (UPD-19, UPD-20). */
   updates: string[];
+  /** The sources with lessons, in the order they were added (CRS-1 to CRS-3). */
+  courses: DeviceCourse[];
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -104,13 +107,15 @@ export function deviceTimeZone(): string {
 /**
  * The items to memorize whose skill has no card yet, with their place in the
  * order new items are introduced (SCH-6). Items of a source no longer on the
- * device, items this app doesn't learn (KIND-5), reference items (KIND-8) and
- * quotes, which come through the daily draw (SCH-7), are left out.
+ * device, items this app doesn't learn (KIND-5), reference items (KIND-8),
+ * quotes, which come through the daily draw (SCH-7), and items waiting for a
+ * lesson (`gated`, CRS-4) are left out.
  */
 export function newItemsOf(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   cards: readonly Card[],
+  gated: ReadonlySet<string> = new Set(),
 ): NewItem[] {
   const order = new Map(sources.map((source, index) => [source.feedId, index]));
   const rated = new Set(cards.map((card) => card.cardId));
@@ -119,6 +124,7 @@ export function newItemsOf(
     const sourceOrder = order.get(item.feedId);
     return sourceOrder === undefined ||
       rated.has(skillId) ||
+      gated.has(skillId) ||
       !schedules(item) ||
       item.policy !== "memorize"
       ? []
@@ -126,12 +132,22 @@ export function newItemsOf(
   });
 }
 
-/** The skill IDs of the quotes the app shows, of sources on the device. */
-export function quotesOf(sources: readonly SourceRow[], items: readonly ItemRow[]): string[] {
+/**
+ * The skill IDs of the quotes the app shows, of sources on the device; a
+ * quote waiting for a lesson isn't drawn (`gated`, CRS-4).
+ */
+export function quotesOf(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  gated: ReadonlySet<string> = new Set(),
+): string[] {
   const present = new Set(sources.map((source) => source.feedId));
-  return items.flatMap((item) =>
-    present.has(item.feedId) && schedules(item) && quoteContent(item) ? [skillOf(item)] : [],
-  );
+  return items.flatMap((item) => {
+    const skillId = skillOf(item);
+    return present.has(item.feedId) && schedules(item) && quoteContent(item) && !gated.has(skillId)
+      ? [skillId]
+      : [];
+  });
 }
 
 /**
@@ -171,17 +187,19 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events, feedback, resets, settings] = await Promise.all([
+  const [sources, items, cards, events, feedback, resets, studies, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
     db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
+    db.studyEvents.toArray(),
     readSettings(db),
   ]);
   const active = activeSources(sources, now);
-  const quotes = quotesOf(active, items);
+  const gated = gatedOn(sources, items, studies);
+  const quotes = quotesOf(active, items, gated);
   const left = quotesForToday({
     quotes,
     events: feedback,
@@ -192,7 +210,7 @@ export async function readStart(
   }).left.length;
   const counts = today({
     cards: scheduledCards(active, items, cards),
-    newItems: newItemsOf(active, items, cards),
+    newItems: newItemsOf(active, items, cards, gated),
     events,
     resets,
     now,
@@ -211,5 +229,6 @@ export async function readStart(
     updates: sources.flatMap((source) =>
       source.update && source.laterVersionId !== source.update.versionId ? [source.title] : [],
     ),
+    courses: coursesOf(sources, items, studies, now),
   };
 }
