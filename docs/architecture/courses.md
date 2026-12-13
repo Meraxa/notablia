@@ -1,0 +1,110 @@
+---
+type: Explanation
+title: Courses and lessons
+description: How a source with lessons becomes a course - the order of its lessons, how a lesson hands its items to spaced repetition, the lesson screen, finished and updated lessons, and where courses show in the app.
+status: draft
+tags: [architecture, courses, lessons, scheduling]
+---
+
+# Courses and lessons
+
+A course teaches a topic in short lessons, one after another, and each lesson hands what it taught to spaced repetition ([Vision](../vision.md#courses-and-lessons)).
+A **course** is any source with at least one item of the kind `lesson`; nothing else marks it.
+A **lesson** is worked through once, step by step: text, with exercises of the course's items along the way ([Feed format](./feed-format.md#lesson)).
+
+Sessions and lessons do different jobs.
+**Sessions are simple and predictable:** each item comes back as the same card, on FSRS's schedule, and the user rates it.
+**Lessons are immersive and flexible:** they teach, and they may challenge the user in whatever form suits the topic.
+M7b starts lessons with two kinds of step, text and an exercise of an item, shown as that item's card.
+New kinds of step, such as multiple choice with an explanation for each answer, filling a gap, matching or ordering, and short scenarios, are added to lessons later, one at a time, without changing sessions (KIND-6).
+[Work through a course](../guide/learning/courses.md) describes what learners see, and [Write a course](../guide/authors/write-a-course.md) what authors and agents write.
+
+Lessons run on the device, offline, like sessions ([Device data](./device-data.md)).
+
+## Order
+
+| ID | Rule |
+| --- | --- |
+| CRS-1 | A course's lessons come in the order of the feed's items, numbered from 1 ("Lesson 3 of 12"). A lesson's `unit` groups it with the lessons right before it that name the same unit. Lessons without a unit form no group. |
+| CRS-2 | A lesson is **finished** when the user has a study event (CRS-9) for it, from any revision. The **next lesson** is the first lesson in order that isn't finished. Only finished lessons and the next lesson can be opened; the lessons after the next one are **locked**. |
+| CRS-3 | A course is **finished** when all its lessons are. A new lesson that arrives with an update (UPD-16) makes it unfinished again, and becomes the next lesson if it comes before the others that aren't finished. |
+
+**Why strictly in order:** an author writes a course so that each lesson builds on the ones before it.
+Locked lessons make that order safe to rely on, and the next lesson is never in doubt.
+
+## Lessons and spaced repetition
+
+| ID | Rule |
+| --- | --- |
+| CRS-4 | An item that a lesson practises (FEED-16) is **gated** until that lesson is finished: it is not a new item for sessions (SCH-6), it doesn't count in Today's "new" (SCH-8), and a gated quote isn't drawn (RES-1). Once the lesson is finished, the item is learned like any other. Items that no lesson practises are never gated. |
+| CRS-5 | The answers in a lesson are recorded when the lesson is finished, not before: in one transaction, the app writes a review event (SCH-15) or a resurface event (RES-6) for each exercise answered, with the times it was shown and answered, and the lesson's study event (CRS-9). The cards of the practised items are then rebuilt from their events (SCH-16). |
+| CRS-6 | Items first rated in a lesson count towards the day's new items (SCH-7), so the next sessions bring fewer other new items. A lesson is never refused because the day's new items are used up. |
+
+**Why gating:** the lesson introduces the item, with the text that explains it, and the answer in the lesson is its first rating.
+Without gating, a session could show a course's item before the lesson that explains it.
+
+**Why one budget:** **New items per day** is how much new material a user takes on per day, wherever it comes from.
+Lessons still never wait, because the user chose to start one.
+
+## The lesson screen
+
+| ID | Rule |
+| --- | --- |
+| CRS-7 | A lesson fills the screen, without the tab bar, like a session. Its header shows **Leave lesson**, "Lesson 3 of 12" and a progress bar of the steps done. It shows one step at a time: a text step with **Continue**, or a practice step: the practised item's card, as a session shows it, with its ratings or its feedback. The next step follows the rating or **Continue**. A step of a type the running app doesn't know yet is left out (FEED-17). |
+| CRS-8 | An exercise rated **Again** comes back once more after the lesson's last step, in the order the exercises were missed, and the progress bar grows by one step for each. Its second answer is recorded too (CRS-5). It doesn't come back a third time. |
+| CRS-9 | After the last step, the lesson is finished: its **study event** is recorded with its own ID (UUIDv7), the skill `<feed ID>/<item ID>/study` (KIND-7), the lesson's revision, when it was finished, and the device's offset from UTC (DEV-13). The screen says "Lesson finished" and "5 items join your reviews." with **Next lesson**, while the next lesson is open, and **Done**, which returns to the screen the lesson was opened from. After the course's last lesson it says "You finished How notablia works." instead, with **Done**. |
+| CRS-10 | **Leave lesson** asks "Leave this lesson?" with "Your answers in this lesson aren't kept. Next time, it starts from the beginning." and **Leave** and **Stay**. Leaving, closing the app or a reload drops the lesson's answers: nothing is recorded, and the lesson isn't finished. |
+| CRS-11 | A finished lesson can be read again from the course screen or Search. It shows the same steps, but each exercise shows its answer at once, without ratings or feedback, and records nothing (SEARCH-14). Reading an updated lesson (CRS-12) to its end records a study event with its new revision, and nothing else. |
+
+**Why answers are recorded at the end:** a lesson is one unit of learning, and an item belongs to spaced repetition only once the lesson that introduces it is through.
+A lesson takes a few minutes, so leaving one loses little.
+
+**Why read again without ratings:** reviews follow FSRS's schedule, and an extra review on the day of reading would only move them.
+
+## Finished and updated lessons
+
+| ID | Rule |
+| --- | --- |
+| CRS-12 | A finished lesson whose newest study event names an older revision than the one the user accepted is **updated**: the course screen shows "Updated" on its row until the user reads it again to its end (CRS-11). An updated lesson stays finished, and its items stay ungated (CRS-4). |
+| CRS-13 | An item added to a finished lesson by an update is a new item at once, like an item of no lesson (CRS-4), in feed order (SCH-6). |
+
+**Why updated lessons stay finished:** an author's fix shouldn't lock the lessons after it or take items out of the user's reviews.
+The mark invites the user to read what changed.
+
+## Where courses show
+
+| ID | Rule |
+| --- | --- |
+| CRS-14 | When the user has a course with an open lesson, the Today screen shows a course card below the Learn card: the course's title, "Lesson 3 of 12", the next lesson's title and **Continue**, or **Start** for a course's first lesson. It shows the course whose study event is the newest, or, before any, the course added most recently. Paused sources (SRC-21) and finished courses are left out. |
+| CRS-15 | While the day's new items are used up (SCH-7), the course card adds "Today's new items are used up. Another lesson adds more to your reviews." |
+| CRS-16 | When no card, new item or quote is left for today but a course card shows, the Learn card says "No cards left for today." with the next review (SCH-13) instead of "Nothing to learn right now." (SCH-8). |
+| CRS-17 | The source screen of a course starts with a **Lessons** card: "3 of 12 lessons finished", **Continue** for the next lesson, and every lesson in order under its unit's title, with its number, its title and its state: "Finished", "Updated", "Next" or "Locked". Finished and next lessons open the lesson; locked rows can't be selected. |
+| CRS-18 | A course's row on the Sources screen says "3 of 12 lessons" after its item count, or "Course finished". |
+| CRS-19 | While a course's source is paused, its lessons can't be started: the **Continue** button and the next lesson's row are disabled, and the Lessons card says "Paused". Finished lessons can still be read. |
+
+**Why one course on Today:** Today stays one glance, with one thing to continue; the Sources screen lists every course with its progress.
+
+## How the rules are checked
+
+- Unit tests in `packages/feed` check the lesson kind: valid and invalid lessons, practice steps that name a missing item, a lesson, a reference item or an item another lesson practises (FEED-16, FEED-17), and the lesson's revision.
+- Unit tests in `packages/scheduler` check the order, the next and locked lessons, and finished and updated lessons from events (CRS-1 to CRS-3, CRS-12), gating and the day's new items (CRS-4, CRS-6, CRS-13), and the course Today shows (CRS-14).
+- Unit tests of the app check what a finished lesson records, in one transaction, and that leaving records nothing (CRS-5, CRS-9, CRS-10), the missed exercises at the end (CRS-8), reading again (CRS-11), and the Today screen's course card and texts (CRS-15, CRS-16). Stories show the lesson screen's steps, the leave dialog, the finished screen, the course card and the Lessons card in each state.
+- An end-to-end test adds a course, finishes its first lesson with one exercise missed, checks that its items reach the account and the next session, leaves the second lesson halfway, and reads the first again.
+
+## Trade-offs
+
+- **Leaving loses the lesson.** A lesson left on its last step starts again from the beginning. Lessons are short, so this costs a few minutes at most.
+- **A lesson can overshoot the day's budget.** Finishing several lessons in a day introduces more than **New items per day**, and the reviews grow with them. Today says so (CRS-15), but doesn't stop the user.
+- **Locked lessons can't be skipped.** A learner who already knows a lesson's topic still works through it.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| A separate setting for lessons per day | A second budget next to **New items per day** that users would have to balance; the owner chose one budget. |
+| One scrolling page per lesson | Step by step keeps one thing on screen at a time on a phone, and makes each exercise a clear moment. |
+| Recording each answer at once and resuming a left lesson | It would put items into spaced repetition before their lesson is through, and a left lesson would be half finished. |
+| Lessons as cards inside sessions | A lesson takes minutes and would crowd out reviews; separate, like Babbel, the user chooses when to learn something new. |
+| Richer exercises in the first version | The step format leaves room for them (FEED-17), and the owner wants lessons to grow into a more immersive, flexible format. M7b starts with the item's own card to try courses out first. |
+| Lesson-style exercises in sessions | Sessions stay simple and predictable, so reviews are quick and their ratings comparable over time. Flexibility belongs to lessons. |
+| Images in lessons | They come with media (M11), [Vision](../vision.md#open-questions). |

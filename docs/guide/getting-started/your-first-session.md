@@ -1,7 +1,7 @@
 ---
 type: Tutorial
 title: Your first session
-description: Learn your first items and see how rating them schedules them.
+description: Learn your first items in a lesson, and see how rating them schedules them.
 status: draft
 tags: [guide, getting-started]
 ---
@@ -12,11 +12,18 @@ A session is a short round of cards: the ones due today, plus a few new ones.
 This page walks you through your first one with the sample feed.
 You need a source first: see [Add your first source](./add-your-first-source.md).
 
+## Start with the first lesson
+
+The sample feed is a short course, so **Today** offers its first lesson: "How notablia works", "Lesson 1 of 4" and **Start** (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
+Select **Start**.
+
+The lesson shows a short text, then a card about it, and so on.
+Read each text and select **Continue**; answer each card as described below.
+When the lesson is finished, its items join your reviews: see [Work through a course](../learning/courses.md).
+
 ## Start the session
 
-**Today** shows what is waiting for you, such as "10 new" (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
-On your first day nothing is due for review yet, so all of it is new.
-
+Back on **Today**, the items you just learned are waiting for their next review, a few minutes after the lesson.
 Select **Learn**.
 The session fills the screen:
 
@@ -52,8 +59,9 @@ A session has 20 cards, and each time a card comes back it counts again.
 
 ## Finish
 
-Your first session probably reaches its 20 cards before all 10 new items are through.
-notablia then says how many more are waiting today: select **Keep going** for another round.
+Your first session is short: the cards from your first lesson come back until you have remembered each twice in a row, and a quote or two comes between them.
+A session that reaches its 20 cards says how many more are waiting today: select **Keep going** for another round.
+For more to learn, do the next lesson.
 
 When no card is left for today, notablia says that you're done for today and when your next review is due:
 
@@ -61,7 +69,7 @@ When no card is left for today, notablia says that you're done for today and whe
 
 Select **Back to Today**.
 
-Tomorrow **Today** shows the cards that are due again, plus up to 10 new items.
+Tomorrow **Today** shows the cards that are due again, and the course's next lesson.
 Each time you remember a card, its next review moves further away: days, then weeks, then months.
 [Run a session](../learning/run-a-session.md) describes sessions in more detail.
 

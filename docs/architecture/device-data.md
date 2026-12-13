@@ -38,9 +38,9 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, Search and Settings read and write only the local database. |
-| DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. |
-| DEV-3 | The `reviews`, `resurfaceEvents` and `resetEvents` tables only grow. No rating, feedback or reset is changed or deleted, except by signing out (ACC-10). Only its mark as not yet saved changes (SYNC-1). |
+| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, a lesson, the course screen, Search and Settings read and write only the local database. |
+| DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. A lesson writes its answers only when it is finished (CRS-5): closing the app in the middle of one drops them (CRS-10). |
+| DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
 ### Getting items onto the device
@@ -70,7 +70,7 @@ Everything that records learning is stored so that it can sync.
 
 | ID | Rule |
 | --- | --- |
-| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and other learning actions, such as asking for a quote more or less often (RES-6) or starting an item over (UPD-11). Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
+| DEV-12 | Everything a user does while learning is recorded as an event in a log that only grows: ratings (SCH-15) and other learning actions, such as asking for a quote more or less often (RES-6) starting an item over (UPD-11) or finishing a lesson (CRS-9). Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
 | DEV-13 | An event records when it happened by the device's clock, and the device's offset from UTC at that moment, so every device puts it on the same learning day (SCH-4). |
 | DEV-14 | Settings are not events. Each setting records when it was last changed. When two devices disagree, the most recent change of each setting wins. |
 

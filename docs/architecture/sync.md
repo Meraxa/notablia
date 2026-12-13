@@ -41,7 +41,7 @@ This page describes how those events reach the account and the user's other devi
 | --- | --- |
 | SYNC-5 | A device fetches the user's events numbered above the highest number it has seen, in order and in pages of 1,000, and remembers the highest number. It never fetches by time. |
 | SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction. A skill's events are replayed in the order they happened, then by ID. |
-| SYNC-7 | The app doesn't fetch while a session runs, so a session keeps its cards and its quotes, like a download (DEV-7). It uploads during a session, and fetches when the session ends. |
+| SYNC-7 | The app doesn't fetch while a session or a lesson runs, so a session keeps its cards and its quotes, like a download (DEV-7), and a lesson its order (CRS-2). It uploads during a session, and fetches when the session or the lesson ends. |
 
 ### When
 

@@ -41,7 +41,7 @@ An item is made of shared fields and the content of its kind.
 | --- | --- | --- | --- | --- |
 | `concept` | A term and its explanation, such as a `##` section of a notes page, or a cheat sheet | memorize, reference | `recall` | M3; reference from M4b |
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
-| `lesson` | A lesson of a course: text, with practice of other items of the same feed along the way | study | worked out with M7b | M7b |
+| `lesson` | A lesson of a course: text, with exercises of other items of the same feed along the way | study | `study` | M7b |
 | `vocab` | A word or phrase with its translation | worked out with M10 | one per direction | M10 |
 | `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11 | worked out with M11 | M11 |
 
@@ -54,11 +54,12 @@ A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once
 | `memorize` | Scheduled with FSRS until recalled ([Scheduling](./scheduling.md)) | M3 |
 | `resurface` | Comes back now and then, without right or wrong ([Resurfacing](./scheduling.md#resurfacing)) | M4a |
 | `reference` | Never scheduled, only found by [Search](./search.md) | M4b |
-| `study` | Worked through once, in the course's order; the items a lesson practises wait for it ([Vision](../vision.md#courses-and-lessons)) | M7b |
+| `study` | Worked through once, in the course's order; the items a lesson practises wait for it ([Courses and lessons](./courses.md)) | M7b |
 
 "Off" is not a policy in a feed: content that isn't learning material is simply not in it ([Vision](../vision.md#learning-policies)).
 
 A policy has no skills of its own: `reference` gives an item no skill, so it never gets a card or an event.
+A lesson's skill `study` has no card either: finishing the lesson records a study event (CRS-9).
 Every item the app learns is found by [Search](./search.md), whatever its policy.
 
 ## The kind definition

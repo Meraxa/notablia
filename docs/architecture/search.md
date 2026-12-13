@@ -20,6 +20,7 @@ Each item the app learns (KIND-5) has a name, which results are sorted by, and s
 | --- | --- | --- |
 | `concept` | `term` | `term`, the plain text of `body`, the source's title |
 | `quote` | `work.title` | the plain text of `text`, `work.title`, `work.author`, the plain text of `note`, the source's title |
+| `lesson` | `title` | `title`, `unit`, the plain text of each text step's `body`, the source's title |
 
 The plain text of a Markdown field is its text without Markdown syntax, so `**git**` is found as `git` and a table's cells as words.
 Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its searchable text and how it looks as a result (KIND-2).
@@ -33,7 +34,7 @@ Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its search
 | SEARCH-1 | Search covers every item on the device that the app learns (KIND-5), of every policy. Items of a kind or policy the running app doesn't know are left out. |
 | SEARCH-2 | A query and an item's text are compared after Unicode NFD, removing combining marks, and lowercasing, so case and accents don't matter. |
 | SEARCH-3 | A query is split into words at every character that isn't a letter or a digit. An item matches when each word of the query is the start of a word of its searchable text. An empty query matches every item. |
-| SEARCH-4 | The policy filter is **All**, **Memorize**, **Resurface** or **Reference**. Anything but **All** keeps only items of that policy. |
+| SEARCH-4 | The policy filter is **All**, **Lessons**, **Memorize**, **Resurface** or **Reference**. Anything but **All** keeps only items of that policy; **Lessons** is the policy `study`, and shows only when the user has a course. |
 | SEARCH-5 | Results whose name matches the whole query come first, then the other matches. Within each group, results are sorted by name, then by feed and item ID, with `Intl.Collator` for English, ignoring case and accents. |
 | SEARCH-6 | Results update as the user types. For 10,000 items, the results of a keystroke show within 100 ms on a mid-range phone. |
 | SEARCH-7 | A result list shows 50 results; **Show more** adds 50. The number of results is announced to screen readers when it changes ("12 items", "Nothing matches your search."). |
@@ -50,9 +51,9 @@ Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its search
 
 | ID | Rule |
 | --- | --- |
-| SEARCH-11 | A result shows the item's name or, for a quote, its first line, with the source's title and the policy. Selecting it opens it in place: its content as on its card, its status (SEARCH-13) and **Open in source**. Selecting it again closes it, and opening another result closes the one that was open. A result is a disclosure button with `aria-expanded`. |
+| SEARCH-11 | A result shows the item's name or, for a quote, its first line, with the source's title and the policy. Selecting it opens it in place: its content as on its card, its status (SEARCH-13) and **Open in source**. Selecting it again closes it, and opening another result closes the one that was open. A result is a disclosure button with `aria-expanded`. An opened lesson shows its title, its unit and its status, with **Open lesson** while it is finished or next (CRS-11), instead of its steps. |
 | SEARCH-12 | Opening a result records it in the device's search history with the time. The history keeps the 10 most recently opened items, each once. An item that is no longer on the device drops out of it. The list on screen doesn't reorder while it is shown; it shows the new order the next time it appears. |
-| SEARCH-13 | An opened item shows one line of status from its policy. **Memorize:** "New, not learned yet" without a card; "Due now" when its card is due (SCH-5); otherwise when it is due, in the words of SCH-13 ("Next review in 10 min", "Next review tomorrow", "Next review in 8 days"). **Resurface:** "Hasn't come back yet" without a resurface event; otherwise when it was last shown, by learning day ("Came back today", "Came back yesterday", "Came back 3 days ago"). **Reference:** "For reference, never in sessions". |
+| SEARCH-13 | An opened item shows one line of status from its policy. **Memorize:** "New, not learned yet" without a card; "Due now" when its card is due (SCH-5); otherwise when it is due, in the words of SCH-13 ("Next review in 10 min", "Next review tomorrow", "Next review in 8 days"). **Resurface:** "Hasn't come back yet" without a resurface event; otherwise when it was last shown, by learning day ("Came back today", "Came back yesterday", "Came back 3 days ago"). **Reference:** "For reference, never in sessions". **Study:** "Lesson 3 of 12" with "Finished", "Updated", "Next" or "Locked" (CRS-2, CRS-12). A memorize or resurface item gated by a lesson (CRS-4): "Comes with the lesson How a card comes back". |
 | SEARCH-14 | Opening, searching and closing record no event and change no card, draw or count. |
 | SEARCH-15 | The query, the filter and the open result stay while the user moves between destinations, until the app is closed. |
 

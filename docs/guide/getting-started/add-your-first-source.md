@@ -10,7 +10,7 @@ tags: [guide, getting-started]
 
 notablia learns from sources: feeds of learning items that someone publishes, such as your own notes.
 Right after you sign in for the first time, you have none yet.
-The sample feed is the quickest way to start: it teaches how notablia works, in about a dozen short concepts.
+The sample feed is the quickest way to start: it is a short course of four lessons on how notablia works.
 
 ## Add the sample feed
 
@@ -23,7 +23,7 @@ The sample feed is the quickest way to start: it teaches how notablia works, in 
 4. Select **Add**.
 
 You are back on **Today**.
-It shows how many new items are waiting for you today, and the **Sources** tab lists the sample feed:
+It offers the course's first lesson with **Start** (see the [Today prototype](../../prototypes/M7b/today.html)), and the **Sources** tab lists the sample feed:
 
 ![Today: 0 to review, 10 new, 3 quotes, and the Learn button](./images/today.png)
 
