@@ -1,7 +1,7 @@
 // The source function's HTTP interface, on web-standard Request and Response,
 // so the Lambda and the local server share it.
 // docs/architecture/sources.md, "The source function"
-import { checkSources } from "./check.ts";
+import { CHECK_EVERY_SECONDS, checkSources } from "./check.ts";
 import { type PreviewError, previewSource } from "./preview.ts";
 import type { FetchFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
@@ -64,11 +64,18 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   return pathname === "/check" ? check(caller, deps) : preview(request, caller, deps);
 }
 
-/** POST /check: checks the caller's sources for updates and answers 204 (UPD-1 to UPD-6). */
+/**
+ * POST /check: checks the caller's sources for updates and answers 204
+ * (UPD-1 to UPD-6), or 429 within a minute of the caller's last check (UPD-24).
+ */
 async function check(caller: Caller, deps: HandlerDeps): Promise<Response> {
   try {
+    const store = deps.storeFor(caller.backend);
+    if (!(await store.recordCheck(caller.userId, CHECK_EVERY_SECONDS))) {
+      return json(429, { error: "rate-limited" });
+    }
     await checkSources(caller.userId, {
-      store: deps.storeFor(caller.backend),
+      store,
       fetchFeed: deps.fetchFeed,
       ...(deps.policy ? { policy: deps.policy } : {}),
       ...(deps.log ? { log: deps.log } : {}),

@@ -16,6 +16,7 @@ function memoryStore() {
   const subscribed = new Set<string>();
   const cleanups = { count: 0 };
   const store: Store = {
+    recordCheck: async () => true,
     async recordPreview(userId, limit) {
       const count = previews.get(userId) ?? 0;
       if (count >= limit) return false;

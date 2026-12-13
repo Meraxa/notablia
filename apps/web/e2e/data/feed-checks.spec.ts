@@ -250,16 +250,21 @@ test("UPD-2, DATA-5: a feed whose newest version has an older reader is due afte
   expect((await toCheck(100, READER - 1)).map((row) => row.feed_id)).not.toContain(old.feedId);
 });
 
-test("DATA-1: users execute none of the check's functions", async () => {
+test("DATA-1, UPD-24: users execute none of the check's functions, nor reach its limit", async () => {
   const calls: Array<[string, Record<string, unknown>]> = [
     ["feeds_to_check", { p_owner: userId, p_reader: READER, p_limit: 1 }],
     ["record_feed_fetch", { p_feed_id: randomUUID(), p_error: null }],
     ["delete_unused_feed_data", {}],
+    ["record_source_check", { p_owner: userId, p_seconds: 0 }],
   ];
   for (const [name, args] of calls) {
     const { error } = await user.rpc(name, args);
     expect(error?.code, name).toBe("42501");
   }
+  // Nor do they read or write the check limit (UPD-24).
+  expect((await user.from("source_checks").select("owner_id")).error?.code).toBe("42501");
+  const written = await user.from("source_checks").insert({ owner_id: userId });
+  expect(written.error?.code).toBe("42501");
 });
 
 test("DATA-7: the backend keeps what users learn from, and deletes the rest a day after its last read", async () => {

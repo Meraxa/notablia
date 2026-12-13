@@ -64,6 +64,8 @@ export interface Store {
   /** Deletes what DATA-7 no longer keeps. */
   deleteUnusedFeedData(): Promise<void>;
 
+  /** Records a check for the limit; false when the user's last check began less than `seconds` ago (UPD-24). */
+  recordCheck(userId: string, seconds: number): Promise<boolean>;
   /** Claims up to `limit` of the user's feeds that are due a fetch (UPD-2). */
   feedsToCheck(userId: string, reader: number, limit: number): Promise<FeedToCheck[]>;
   /** Records a fetch that stored nothing: unchanged (`null`) or failed with a reason (UPD-3, UPD-4). */

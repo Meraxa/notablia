@@ -64,8 +64,11 @@ The same code runs in a source's build from M7, to write a changelog into each p
 | UPD-2 | The function fetches each feed the user subscribes to that no check fetched in the last hour, whichever user asked, and each feed whose newest version has an older reader (DATA-5), whatever its age, though not twice within a minute. It fetches at most 4 feeds at a time under the rules of a preview (SRC-2 to SRC-4), and starts another 4 only while a whole fetch still fits in its first 20 seconds; feeds it didn't reach are fetched by the next check. Checks don't count towards the preview limit (SRC-5). |
 | UPD-3 | The function sends the `ETag` and `Last-Modified` of the feed's last successful fetch as `If-None-Match` and `If-Modified-Since`. A `304 Not Modified` counts as a successful fetch of the newest version. A `200` is checked like a preview (FEED-1 to FEED-7) and stored with `store_feed_version`; its version becomes the feed's newest version. A feed with the same content hash and reader gives the same version again (DATA-5). |
 | UPD-4 | A failed fetch, for any reason of SRC-13 to SRC-17, keeps the feed's newest version and records the reason and when the failures began. The next successful fetch clears them. |
+| UPD-24 | The function runs at most one check per user a minute, whichever device asks. A check asked for within a minute of the last one that ran answers 429 `rate-limited` and does nothing; the app treats it like any failed check (UPD-1). The minute is counted in the database (`source_checks`), so every instance of the function sees the same count. |
 
 **Why on app open, not on a schedule:** a feed nobody opens the app for needs no fetch, and there is no scheduler to run, pay for and watch.
+
+**Why UPD-24:** UPD-1's ten minutes hold only in the app. Anyone with a session can call `POST /check` directly, and every check compares the user's pending versions and runs the cleanup of DATA-7 across all feeds. A minute per user bounds that work, and leaves room for a user's devices, which ask on their own clocks.
 The hour per feed (UPD-2) bounds how often a host is fetched, however many users subscribe and however often they open the app.
 A source's CI can tell notablia about a new version directly with M7.
 
@@ -138,15 +141,17 @@ A message after every failed fetch would worry the user about something that fix
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check the comparison (UPD-5), silent versions (UPD-6), the changed fields and policies (UPD-8), and the measure of big changes with its edges: the same text, a typo, a reordered sentence, a rewrite, empty fields, and items without cards (UPD-9).
-- Unit tests in `packages/sources` check, with a stubbed server and store, which feeds a check fetches (UPD-2), the conditional requests and a `304` (UPD-3), the recorded failures (UPD-4), and which subscriptions it accepts (UPD-6, UPD-17).
+- Unit tests in `packages/sources` check, with a stubbed server and store, which feeds a check fetches (UPD-2), the conditional requests and a `304` (UPD-3), the recorded failures (UPD-4), and which subscriptions it accepts (UPD-6, UPD-17), and that a check within a minute of the last one answers 429 and does nothing (UPD-24).
 - Unit tests in `packages/scheduler` check that replay starts after the last reset event, and that a started-over item is new again and counts towards the daily limit when it is first rated (UPD-11).
 - Unit tests of the app check when checks run (UPD-1), the stored updates and counts (UPD-7), the Start over defaults (UPD-10), the conditional accept and the reset events it records (UPD-12), the outcomes for new, changed and removed items (UPD-16), **Later** (UPD-20), and each line and notice (UPD-18 to UPD-23).
 - End-to-end tests against the local stack serve a feed, add it, serve a changed version, and accept it: the Today line, the Updates screen, the changes view with a big change started over, and progress kept for the other changed items. Another switches on **Update automatically** and sees the version arrive without a decision, and a third removes an item and brings it back with its progress (UPD-15, UPD-16).
+- An end-to-end test against the local stack asks for a second check within a minute and gets 429 with no fetch, and users can neither call `record_source_check` nor reach `source_checks` (UPD-24, DATA-1).
 - Ladle stories of the new screens and components show every state in both themes.
 
 ## Trade-offs
 
 - **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M7, a source's CI can announce a new version.
+- **A second device within a minute checks nothing.** Its request answers 429 (UPD-24); it still reads what the first device's check stored, or the result arrives with its next check.
 - **A host is fetched at most once an hour.** An author who publishes twice within an hour sees the second version arrive up to an hour later.
 - **The comparison runs on each device.** Each device downloads the newest version's item list to compare it. That is the list it downloads anyway when the user accepts.
 - **Automatic updates keep all progress,** even on a big change (UPD-17).

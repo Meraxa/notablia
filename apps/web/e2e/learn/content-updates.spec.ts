@@ -35,11 +35,28 @@ async function publish(concepts: readonly Concept[]) {
   body = JSON.stringify({ format: 1, source: { title, language: "en" }, items });
 }
 
-/** Makes the feed due for a check, as an hour after its last fetch (UPD-2). */
+/**
+ * Makes the feed due for a check, as an hour after its last fetch (UPD-2), and
+ * lets its subscriber's next check run, as a minute after the last (UPD-24).
+ */
 async function makeDue() {
   const earlier = new Date(Date.now() - 2 * 3_600_000).toISOString();
-  const { error } = await admin.from("feeds").update({ fetched_at: earlier }).eq("url", url);
-  if (error) throw new Error(error.message);
+  const feed = await admin
+    .from("feeds")
+    .update({ fetched_at: earlier })
+    .eq("url", url)
+    .select("id")
+    .single();
+  if (feed.error) throw new Error(feed.error.message);
+  const owners = await admin
+    .from("subscriptions")
+    .select("owner_id")
+    .eq("feed_id", (feed.data as { id: string }).id);
+  if (owners.error) throw new Error(owners.error.message);
+  for (const { owner_id } of owners.data as Array<{ owner_id: string }>) {
+    const { error } = await admin.from("source_checks").delete().eq("owner_id", owner_id);
+    if (error) throw new Error(error.message);
+  }
 }
 
 const ALPHA: Concept = ["alpha", "Alpha", "The first letter of the Greek alphabet, written α."];
