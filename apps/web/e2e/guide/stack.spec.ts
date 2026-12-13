@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import { expect, test } from "@playwright/test";
+import { COMMON_FEEDS_URL } from "../../common-feeds";
 import { messages } from "../../src/messages/en";
 import { signIn } from "../client";
 import {
@@ -26,11 +28,20 @@ import { offerInstall, shoot } from "./shoot";
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
+// A second common feed, whose preview shows a license and the works it is based on.
+const SCIENCE_FEED = readFileSync(
+  new URL("../../../../docs/feeds/learning-science-basics/learn.json", import.meta.url),
+  "utf8",
+);
+const SCIENCE_URL = `${COMMON_FEEDS_URL}learning-science-basics/learn.json`;
+const SCIENCE_TITLE = (JSON.parse(SCIENCE_FEED) as { source: { title: string } }).source.title;
 let sample: ServedFeed;
+let science: ServedFeed;
 let example: ServedFeed;
 
 test.beforeAll(async () => {
   sample = await serveFeed(SAMPLE_FEED);
+  science = await serveFeed(SCIENCE_FEED);
   const items = [];
   for (const [position, term] of [
     "Threat model",
@@ -61,8 +72,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await Promise.all([sample.close(), example.close()]);
-  await deleteFeeds([sample.url, example.url]);
+  await Promise.all([sample.close(), science.close(), example.close()]);
+  await deleteFeeds([sample.url, science.url, example.url]);
 });
 
 test("sign-in screen", async ({ page }) => {
@@ -91,6 +102,12 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "settings", { folder: "account", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
+  // "Add your first source": the catalog of common feeds on Add a source.
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE_TITLE}`) })).toBeVisible();
+  await shoot(page, "add-source", { area: "content" });
+  await page.getByRole("button", { name: messages.nav.today }).click();
+
   await openSample(page);
   await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
@@ -102,6 +119,18 @@ test("first source, sessions and settings", async ({ page }) => {
   await page.getByRole("button", { name: messages.nav.sources }).click();
   await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
   await shoot(page, "sources", { area: "screen" });
+
+  // "Add a common feed": the catalog with the sample "Added" (CF-4), and the
+  // preview of a common feed with its license and credits (SRC-6).
+  await previewAs(page, SCIENCE_URL, science);
+  await page.getByRole("button", { name: messages.sources.addSource }).click();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }),
+  ).toContainText(messages.addSource.added);
+  await shoot(page, "catalog", { folder: "sources", area: "content" });
+  await page.getByRole("button", { name: new RegExp(`^${SCIENCE_TITLE}`) }).click();
+  await expect(page.getByText(messages.preview.basedOn)).toBeVisible();
+  await shoot(page, "preview-common", { folder: "sources", area: "content" });
 
   // "Reference items": Search on a first visit, then a cheat sheet opened.
   await page.getByRole("button", { name: messages.nav.search }).click();
@@ -290,6 +319,16 @@ test("content updates, pausing and removing", async ({ page }) => {
     ]);
     const due = new Date(Date.now() - 2 * 3_600_000).toISOString();
     await admin.from("feeds").update({ fetched_at: due }).eq("url", url);
+    // The first check ran when the source was added: let the next one run, as
+    // a minute later (UPD-24).
+    const { data: feed } = await admin.from("feeds").select("id").eq("url", url).single();
+    const { data: owners } = await admin
+      .from("subscriptions")
+      .select("owner_id")
+      .eq("feed_id", (feed as { id: string }).id);
+    for (const { owner_id } of (owners ?? []) as Array<{ owner_id: string }>) {
+      await admin.from("source_checks").delete().eq("owner_id", owner_id);
+    }
     await page.reload();
     await expect(page.getByText(messages.today.updates(["Notes on security"]))).toBeVisible();
     await shoot(page, "today-updates", { folder: "sources", area: "screen" });
