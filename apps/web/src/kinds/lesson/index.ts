@@ -15,9 +15,13 @@ export interface LessonContent {
   steps: LessonStep[];
 }
 
-/** What a lesson shows under its title, such as in the changes view: the text of its text steps. */
+/**
+ * What a lesson shows under its title: its unit, such as in Search
+ * (SEARCH-11), and the text of its text steps, such as in the changes view.
+ */
 export interface LessonShown {
   kind: "lesson";
+  unit: string | null;
   texts: string[];
 }
 
@@ -52,5 +56,5 @@ export const lesson: AppKind<LessonContent, LessonShown> = {
     name: title,
     text: [title, unit ?? "", ...texts(steps).map(markdownText)],
   }),
-  shown: ({ steps }) => ({ kind: "lesson", texts: texts(steps) }),
+  shown: ({ unit, steps }) => ({ kind: "lesson", unit, texts: texts(steps) }),
 };

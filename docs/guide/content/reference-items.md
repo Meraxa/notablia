@@ -40,6 +40,7 @@ Search looks at:
 | --- | --- |
 | A concept or a reference item | Its term, its explanation and the name of its source |
 | A quote | The quote, the book or podcast, its author, the author's note and the name of its source |
+| A lesson | Its title, its unit, its text and the name of its course |
 
 Results whose term matches come first, or a quote's book or podcast, then the rest.
 Each group is sorted from A to Z.
@@ -51,6 +52,7 @@ Above the results, choose which items to search:
 | Filter | Shows |
 | --- | --- |
 | **All** | Every item |
+| **Lessons** | The lessons of your courses; shown only when you have a course |
 | **Memorize** | Items you learn with flip cards |
 | **Resurface** | Quotes that come back now and then |
 | **Reference** | Reference items |
@@ -76,6 +78,9 @@ Long lists show 50 items at a time. **Show more** adds the next 50.
 | The source | The name of the source it comes from |
 | Its status | One line on where the item stands, see below |
 | **Open in source** | The note the item comes from, in a new tab |
+| **Open lesson** | For a lesson you finished or the next one: opens it ([Work through a course](../learning/courses.md)) |
+
+An opened lesson shows its unit and status instead of its text.
 
 The status line depends on the item's policy:
 
@@ -84,6 +89,9 @@ The status line depends on the item's policy:
 | Memorize | "Next review in 8 days", "Next review tomorrow", "Due now", or "New, not learned yet" |
 | Resurface | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
 | Reference | "For reference, never in sessions" |
+| Lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Locked" in place of "Finished" |
+
+An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
 
 Opening an item in Search changes nothing about when it comes back.
 

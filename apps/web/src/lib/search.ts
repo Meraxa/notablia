@@ -7,6 +7,7 @@ import {
   type ResurfaceEvent,
 } from "@notablia/scheduler";
 import { learns, searchable, skillOf } from "@/kinds";
+import { coursesOf, type DeviceLesson, gatingLessons } from "./courses";
 import {
   type DeviceDb,
   deviceDb,
@@ -19,7 +20,7 @@ import {
 // Search over the items on the device (docs/architecture/search.md).
 
 /** The policy filter (SEARCH-4). */
-export type PolicyFilter = "all" | "memorize" | "resurface" | "reference";
+export type PolicyFilter = "all" | "study" | "memorize" | "resurface" | "reference";
 
 /** How many results a list shows at first, and how many more **Show more** adds (SEARCH-7). */
 export const SEARCH_PAGE = 50;
@@ -65,10 +66,7 @@ export function searchIndex(
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
   return items.flatMap((item) => {
     const source = titles.get(item.feedId);
-    // Lessons join Search with their own filter and status (SEARCH-4, SEARCH-13),
-    // which come with the course card in the next step of M7b.
-    const lessonLater = item.policy === "study";
-    const found = source !== undefined && learns(item) && !lessonLater ? searchable(item) : null;
+    const found = source !== undefined && learns(item) ? searchable(item) : null;
     if (source === undefined || !found) return [];
     return [
       {
@@ -148,17 +146,51 @@ export type ItemStatus =
   | { policy: "memorize"; state: "due" }
   | { policy: "memorize"; state: "later"; next: NextReview }
   | { policy: "resurface"; daysAgo: number | null }
-  | { policy: "reference" };
+  | { policy: "reference" }
+  /** A lesson: its number in its course and its state (CRS-2, CRS-12). */
+  | { policy: "study"; lesson: DeviceLesson; total: number; paused: boolean }
+  /** An item waiting for the lesson with this title (CRS-4). */
+  | { policy: "memorize" | "resurface"; gatedBy: string };
 
-/** What the status lines are read from: the cards, and each quote's last time shown. */
+/**
+ * What the status lines are read from: the cards, each quote's last time
+ * shown, the courses' lessons by entry key, and the gated skills with their
+ * lesson's title.
+ */
 export interface Progress {
   cards: ReadonlyMap<string, Card>;
   lastShown: ReadonlyMap<string, Date>;
+  lessons: ReadonlyMap<string, { lesson: DeviceLesson; total: number; paused: boolean }>;
+  gates: ReadonlyMap<string, string>;
 }
 
-export async function readProgress(db: DeviceDb = deviceDb()): Promise<Progress> {
-  const [cards, events] = await Promise.all([db.cards.toArray(), db.resurfaceEvents.toArray()]);
-  return { cards: new Map(cards.map((card) => [card.cardId, card])), lastShown: lastShown(events) };
+export async function readProgress(
+  now: Date = new Date(),
+  db: DeviceDb = deviceDb(),
+): Promise<Progress> {
+  const [cards, events, sources, items, studies] = await Promise.all([
+    db.cards.toArray(),
+    db.resurfaceEvents.toArray(),
+    db.sources.toArray(),
+    db.items.toArray(),
+    db.studyEvents.toArray(),
+  ]);
+  const lessons = new Map<string, { lesson: DeviceLesson; total: number; paused: boolean }>();
+  for (const course of coursesOf(sources, items, studies, now)) {
+    for (const lesson of course.lessons) {
+      lessons.set(entryKey(lesson.feedId, lesson.itemId), {
+        lesson,
+        total: course.lessons.length,
+        paused: course.paused,
+      });
+    }
+  }
+  return {
+    cards: new Map(cards.map((card) => [card.cardId, card])),
+    lastShown: lastShown(events),
+    lessons,
+    gates: gatingLessons(sources, items, studies),
+  };
 }
 
 /** Each quote's last time shown, by skill ID. */
@@ -180,6 +212,14 @@ export function statusOf(
   timeZone: string,
 ): ItemStatus {
   if (item.policy === "reference") return { policy: "reference" };
+  if (item.policy === "study") {
+    const found = progress.lessons.get(entryKey(item.feedId, item.itemId));
+    if (found) return { policy: "study", ...found };
+  }
+  const gatedBy = progress.gates.get(skillOf(item));
+  if (gatedBy !== undefined && (item.policy === "memorize" || item.policy === "resurface")) {
+    return { policy: item.policy, gatedBy };
+  }
   if (item.policy === "resurface") {
     const shown = progress.lastShown.get(skillOf(item));
     if (!shown) return { policy: "resurface", daysAgo: null };

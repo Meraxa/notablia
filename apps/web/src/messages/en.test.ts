@@ -27,3 +27,10 @@ describe("SRC-6: the preview's count", () => {
     expect(messages.preview.items(2, {})).toBe("2 items.");
   });
 });
+
+describe("CRS-18: a course's row on the Sources screen", () => {
+  it("says how many lessons are finished, or that the course is", () => {
+    expect(messages.sources.lessons(3, 12)).toBe("3 of 12 lessons");
+    expect(messages.sources.lessons(12, 12)).toBe("Course finished");
+  });
+});

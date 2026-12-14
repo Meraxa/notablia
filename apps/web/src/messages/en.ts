@@ -126,6 +126,10 @@ export const en = {
     quotes: (count: number) => (count === 1 ? "quote" : "quotes"),
     learn: "Learn",
     nothingNow: "Nothing to learn right now.",
+    /** Nothing left in sessions, but a lesson is (CRS-16). */
+    noCards: "No cards left for today.",
+    /** CRS-15 */
+    newUsedUp: "Today's new items are used up. Another lesson adds more to your reviews.",
     nextReview,
     allPaused: "All your sources are paused.",
     /** "An update for How notablia works", "Updates for 2 sources" (UPD-19). */
@@ -144,6 +148,9 @@ export const en = {
       [items(count), ...(update ? ["Update available"] : []), ...(paused ? ["Paused"] : [])].join(
         " · ",
       ),
+    /** A course's line under its title (CRS-18). */
+    lessons: (finished: number, total: number) =>
+      finished === total ? "Course finished" : `${finished} of ${total} lessons`,
     removed: (title: string) => `${title} was removed.`,
   },
   // The Updates screen (UPD-21).
@@ -386,10 +393,10 @@ export const en = {
     field: "Search your items",
     // SEARCH-4: the filter's name for screen readers, and its choices.
     filter: "Policy",
-    filters: { all: "All", ...policies },
-    policies,
+    filters: { all: "All", study: "Lessons", ...policies },
     /** A result's source and policy: "Security notes · Reference" (SEARCH-11). */
-    detail: (source: string, policy: keyof typeof policies) => `${source} · ${policies[policy]}`,
+    detail: (source: string, policy: keyof typeof policies | "study") =>
+      `${source} · ${policy === "study" ? "Lesson" : policies[policy]}`,
     // SEARCH-8, SEARCH-9: the lists before a query.
     recent: "Recently opened",
     referenceItems: "Reference items",
@@ -413,7 +420,13 @@ export const en = {
             ? "Came back yesterday"
             : `Came back ${daysAgo} days ago`,
       reference: "For reference, never in sessions",
+      /** "Lesson 3 of 12 · Finished" */
+      lesson: (number: number, total: number, state: string) =>
+        `Lesson ${number} of ${total} · ${state}`,
+      /** An item waiting for its lesson (CRS-4). */
+      gated: (lesson: string) => `Comes with the lesson ${lesson}`,
     },
+    openLesson: "Open lesson",
   },
   signOutWarning: {
     title: "Sign out?",

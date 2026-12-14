@@ -1,6 +1,7 @@
 import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
+  introducedToday,
   type NewItem,
   type NextReview,
   nextReview,
@@ -8,7 +9,7 @@ import {
   today,
 } from "@notablia/scheduler";
 import { quoteContent, schedules, skillOf } from "@/kinds";
-import { coursesOf, type DeviceCourse, gatedOn } from "./courses";
+import { coursesOf, type DeviceCourse, gatedOn, todayCourse } from "./courses";
 import {
   type DeviceDb,
   deviceDb,
@@ -48,6 +49,8 @@ export interface StartSource {
   failure: FetchFailure | null;
   /** The update waiting for it, or null (UPD-7). */
   update: PendingUpdate | null;
+  /** A course's finished and all lessons (CRS-18); null for a source without lessons. */
+  lessons: { finished: number; total: number } | null;
 }
 
 /** The sources as the screens show them, with their items counted by policy. */
@@ -55,7 +58,14 @@ export function startSources(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   now: Date,
+  courses: readonly DeviceCourse[] = [],
 ): StartSource[] {
+  const lessons = new Map(
+    courses.map((course) => [
+      course.feedId,
+      { finished: course.finished, total: course.lessons.length },
+    ]),
+  );
   const counts = new Map<string, Record<string, number>>();
   for (const item of items) {
     const own = counts.get(item.feedId) ?? {};
@@ -79,6 +89,7 @@ export function startSources(
     lastUpdate: source.lastUpdate,
     failure: source.failure,
     update: source.update,
+    lessons: lessons.get(source.feedId) ?? null,
   }));
 }
 
@@ -97,6 +108,10 @@ export interface StartData {
   updates: string[];
   /** The sources with lessons, in the order they were added (CRS-1 to CRS-3). */
   courses: DeviceCourse[];
+  /** The course the Today screen shows (CRS-14), or null. */
+  course: DeviceCourse | null;
+  /** Today's new items are used up (SCH-7, CRS-15). */
+  newUsedUp: boolean;
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -219,8 +234,9 @@ export async function readStart(
     quotesLeft: left,
     quoteCount: quotes.length,
   });
+  const courses = coursesOf(sources, items, studies, now);
   return {
-    sources: startSources(sources, items, now),
+    sources: startSources(sources, items, now, courses),
     due: counts.due,
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,
@@ -229,6 +245,8 @@ export async function readStart(
     updates: sources.flatMap((source) =>
       source.update && source.laterVersionId !== source.update.versionId ? [source.title] : [],
     ),
-    courses: coursesOf(sources, items, studies, now),
+    courses,
+    course: todayCourse(sources, items, studies, now),
+    newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],
   };
 }

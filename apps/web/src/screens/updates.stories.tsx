@@ -24,6 +24,7 @@ function source(feedId: string, title: string, update: StartSource["update"]): S
     lastUpdate: null,
     failure: null,
     update,
+    lessons: null,
   };
 }
 

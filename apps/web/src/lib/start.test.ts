@@ -98,6 +98,8 @@ describe("SCH-8: the start screen's data", () => {
       allPaused: false,
       updates: [],
       courses: [],
+      course: null,
+      newUsedUp: false,
     });
   });
 });

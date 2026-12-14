@@ -20,7 +20,9 @@ import {
   openLesson,
   rateStep,
 } from "./lesson";
+import { readProgress, statusOf } from "./search";
 import { openSession } from "./session";
+import { changeSetting } from "./settings";
 import { readStart } from "./start";
 
 // Courses and lessons on the device (docs/architecture/courses.md).
@@ -278,5 +280,65 @@ describe("CRS-19: a paused course", () => {
   it("says so", async () => {
     await addCourse(new Date("2027-01-01T00:00:00Z"));
     expect((await readCourse(FEED, now))?.paused).toBe(true);
+  });
+});
+
+describe("CRS-14 to CRS-16: the course on Today", () => {
+  it("shows the course with its next lesson, and leaves out a finished or paused one", async () => {
+    await addCourse();
+    expect((await readStart(now, ACCOUNT, TZ)).course).toMatchObject({
+      feedId: FEED,
+      finished: 0,
+      next: { itemId: "l1", number: 1 },
+    });
+    await finishLesson(answerAll(await open()), now);
+    await finishLesson(answerAll(await open("l2")), now);
+    expect((await readStart(now, ACCOUNT, TZ)).course).toBeNull();
+  });
+
+  it("leaves out a paused course (SRC-21)", async () => {
+    await addCourse(new Date("2027-01-01T00:00:00Z"));
+    expect((await readStart(now, ACCOUNT, TZ)).course).toBeNull();
+  });
+
+  it("says when today's new items are used up, counting those a lesson introduced (CRS-6, CRS-15)", async () => {
+    await addCourse();
+    await changeSetting("new-per-day", 2);
+    expect((await readStart(now, ACCOUNT, TZ)).newUsedUp).toBe(false);
+    await finishLesson(answerAll(await open()), now);
+    expect(await readStart(now, ACCOUNT, TZ)).toMatchObject({ newUsedUp: true, newToday: 0 });
+  });
+});
+
+describe("CRS-18: a course on the Sources screen", () => {
+  it("counts its finished lessons", async () => {
+    await addCourse();
+    await finishLesson(answerAll(await open()), now);
+    expect((await readStart(now, ACCOUNT, TZ)).sources[0]?.lessons).toEqual({
+      finished: 1,
+      total: 2,
+    });
+  });
+});
+
+describe("SEARCH-13: lessons and gated items in Search", () => {
+  it("gives a lesson its number and state, and a gated item its lesson", async () => {
+    await addCourse();
+    const progress = await readProgress(now);
+    const row = (itemId: string) => ({
+      feedId: FEED,
+      itemId,
+      policy: itemId.startsWith("l") ? "study" : "memorize",
+    });
+    expect(statusOf(row("l2"), progress, now, TZ)).toMatchObject({
+      policy: "study",
+      total: 2,
+      lesson: { number: 2, state: "locked" },
+    });
+    expect(statusOf(row("c"), progress, now, TZ)).toEqual({
+      policy: "memorize",
+      gatedBy: "Lesson l2",
+    });
+    expect(statusOf(row("d"), progress, now, TZ)).toEqual({ policy: "memorize", state: "new" });
   });
 });

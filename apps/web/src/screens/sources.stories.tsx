@@ -13,6 +13,7 @@ function source(
   itemCount: number,
   paused = false,
   update = false,
+  lessons: StartSource["lessons"] = null,
 ): StartSource {
   return {
     feedId,
@@ -31,6 +32,7 @@ function source(
     lastUpdate: null,
     failure: null,
     update: update ? { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 } : null,
+    lessons,
   };
 }
 
@@ -63,5 +65,20 @@ export const Removed = () => (
 export const Empty = () => (
   <Navigation current="sources" onSelect={noop}>
     <Sources sources={[]} onOpenSource={noop} onAddSource={noop} />
+  </Navigation>
+);
+
+/** Courses say how far the user is (CRS-18). */
+export const Courses = () => (
+  <Navigation current="sources" onSelect={noop}>
+    <Sources
+      sources={[
+        source("f1", "How notablia works", 23, false, false, { finished: 3, total: 4 }),
+        source("f2", "Japanese kana", 120, false, false, { finished: 12, total: 12 }),
+        source("f3", "Book notes", 212),
+      ]}
+      onOpenSource={noop}
+      onAddSource={noop}
+    />
   </Navigation>
 );
