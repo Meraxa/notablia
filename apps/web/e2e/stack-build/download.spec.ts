@@ -7,30 +7,23 @@ import { NEW_ITEMS_PER_DAY } from "@notablia/scheduler";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { testUser } from "../client";
-import {
-  conceptFeed,
-  deleteFeeds,
-  SAMPLE,
-  SAMPLE_FEED,
-  type ServedFeed,
-  serveFeed,
-} from "../feeds";
+import { conceptFeed, deleteFeeds, SCIENCE, type ServedFeed, serveFeed } from "../feeds";
 import { learnAll } from "../learn";
 import { signInBuild, sourcesOnDevice } from "./sign-in";
 
 const run = randomUUID();
 const title = `During a session ${run}`;
 let first: ServedFeed;
-let sample: ServedFeed;
+let science: ServedFeed;
 
 test.beforeAll(async () => {
   first = await serveFeed(await conceptFeed(title, ["Alpha", "Beta"]));
-  sample = await serveFeed(SAMPLE_FEED);
+  science = await serveFeed(SCIENCE.body);
 });
 
 test.afterAll(async () => {
-  await Promise.all([first.close(), sample.close()]);
-  await deleteFeeds([first.url, sample.url]);
+  await Promise.all([first.close(), science.close()]);
+  await deleteFeeds([first.url, science.url]);
 });
 
 /** Subscribes the user to a feed outside the app, as another device would. */
@@ -68,8 +61,8 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   await page.keyboard.press("Space");
   await page.keyboard.press("3");
 
-  // The sample arrives: back online, the app checks the session and downloads (DEV-5).
-  await subscribeElsewhere(sample.url);
+  // A common feed arrives: back online, the app checks the session and downloads (DEV-5).
+  await subscribeElsewhere(science.url);
   await context.setOffline(true);
   await context.setOffline(false);
   await expect.poll(() => sourcesOnDevice(page)).toBe(2);
@@ -78,9 +71,9 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   expect(1 + (await learnAll(page)).cards).toBe(4);
   await expect(page.getByText(messages.done.wentThrough(4))).toBeVisible();
 
-  // The next session has the sample's items, within the day's limit (SCH-7).
+  // The next session has the new feed's items, within the day's limit (SCH-7).
   await page.getByRole("button", { name: messages.done.backToToday }).click();
   await expect(page.getByText(String(NEW_ITEMS_PER_DAY - 2), { exact: true })).toBeVisible();
   await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
+  await expect(page.getByText(SCIENCE.title)).toBeVisible();
 });

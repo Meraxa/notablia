@@ -1,7 +1,8 @@
-// A first run on the local stack: the empty Today screen, the sample feed, a
-// whole first day of learning with its quotes and Keep going, and the done
-// screen (docs/guide/getting-started/, scheduling.md, "How the rules are
-// checked"). The sample is served by the test, as the docs site serves it.
+// A first run on the local stack: the empty Today screen, a common feed from
+// the catalog, a whole first day of learning with its quote and Keep going,
+// and the done screen (scheduling.md, "How the rules are checked"). The feed
+// is Learning science basics, which has no lessons, so its items are new from
+// the start (CRS-4). It is served by the test, as the docs site serves it.
 
 import { NEW_ITEMS_PER_DAY, QUOTES_PER_DAY } from "@notablia/scheduler";
 import { expect, test } from "@playwright/test";
@@ -10,28 +11,28 @@ import { expectAccessible } from "../accessible";
 import { accountEventCount, signIn } from "../client";
 import {
   deleteFeeds,
-  openSample,
-  previewSampleFrom,
-  SAMPLE,
-  SAMPLE_FEED,
-  SAMPLE_POLICIES,
+  openCommonFeed,
+  previewAs,
+  SCIENCE,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
 import { learnAll } from "../learn";
 
-let sample: ServedFeed;
+// Today's quotes: the feed has fewer than QUOTES_PER_DAY (RES-1).
+const QUOTES = Math.min(QUOTES_PER_DAY, SCIENCE.policies.resurface ?? 0);
+let science: ServedFeed;
 
 test.beforeAll(async () => {
-  sample = await serveFeed(SAMPLE_FEED);
+  science = await serveFeed(SCIENCE.body);
 });
 
 test.afterAll(async () => {
-  await sample.close();
-  await deleteFeeds([sample.url]);
+  await science.close();
+  await deleteFeeds([science.url]);
 });
 
-test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample feed and learns it", async ({
+test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds a common feed and learns it", async ({
   page,
 }) => {
   // Counts the requests to keep the app's storage (DEV-8).
@@ -42,19 +43,19 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
       return persist();
     };
   });
-  await previewSampleFrom(page, sample);
+  await previewAs(page, SCIENCE.url, science);
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
 
   await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
   await expectAccessible(page);
-  await openSample(page);
+  await openCommonFeed(page, SCIENCE);
 
   // SRC-6: the preview, loaded on its own screen.
-  await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: SCIENCE.title })).toBeVisible();
   await expect(
-    page.getByText(messages.preview.items(SAMPLE.items.length, SAMPLE_POLICIES)),
+    page.getByText(messages.preview.items(SCIENCE.items.length, SCIENCE.policies)),
   ).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
@@ -63,42 +64,40 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
   // today's new items and quotes (SCH-8).
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
   await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
-  await expect(page.getByText(messages.today.quotes(QUOTES_PER_DAY))).toBeVisible();
+  await expect(page.getByText(messages.today.quotes(QUOTES))).toBeVisible();
   await expectAccessible(page);
   expect(await page.evaluate(() => sessionStorage.getItem("persist-asked"))).toBe("yes");
 
   // The Sources tab lists it with its items.
   await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: SAMPLE.source.title })).toContainText(
-    messages.sources.items(SAMPLE.items.length),
+  await expect(page.getByRole("listitem").filter({ hasText: SCIENCE.title })).toContainText(
+    messages.sources.items(SCIENCE.items.length),
   );
   await expectAccessible(page);
 
   // CF-4: the catalog on Add a source marks it "Added".
   await page.getByRole("button", { name: messages.sources.addSource }).click();
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }),
-  ).toContainText(messages.addSource.added);
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toContainText(
+    messages.addSource.added,
+  );
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.nav.today }).click();
 
   await page.getByRole("button", { name: messages.today.learn }).click();
   // Today's new items and quotes, fewer than the session's size (SCH-12).
-  await expect(
-    page.getByText(messages.session.left(NEW_ITEMS_PER_DAY + QUOTES_PER_DAY)),
-  ).toBeVisible();
+  await expect(page.getByText(messages.session.left(NEW_ITEMS_PER_DAY + QUOTES))).toBeVisible();
   await page.keyboard.press("Space");
   await expectAccessible(page);
 
   // Good on a new card brings it back once in the same session (SCH-10,
-  // SCH-11). With the quotes, the day needs more than one session of 20:
+  // SCH-11). With the quote, the day needs more than one session of 20:
   // Keep going starts the next (SCH-13, SCH-18).
   await page.keyboard.press("3");
   const learned = await learnAll(page);
   expect(1 + learned.cards).toBe(2 * NEW_ITEMS_PER_DAY);
-  expect(learned.quotes).toBe(QUOTES_PER_DAY);
+  expect(learned.quotes).toBe(QUOTES);
   expect(learned.sessions).toBe(2);
-  // Three items of the sample are left for the next learning day.
+  // The feed's other new items are left for the next learning day.
   await expect(page.getByText(messages.done.nextReview({ when: "tomorrow" }))).toBeVisible();
   await expectAccessible(page);
 
@@ -107,7 +106,7 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds the sample f
 
   // SYNC-1, SYNC-8: the ratings and the feedback reach the account, once
   // each, so signing out asks nothing (ACC-11).
-  const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES_PER_DAY;
+  const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES;
   await expect.poll(() => accountEventCount(page), { timeout: 15_000 }).toBe(answers);
   await page.getByRole("button", { name: messages.nav.account }).click();
   await page.getByRole("button", { name: messages.signedIn.signOut }).click();

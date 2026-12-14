@@ -1,19 +1,16 @@
-import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import { expect, test } from "@playwright/test";
-import { COMMON_FEEDS_URL } from "../../common-feeds";
 import { messages } from "../../src/messages/en";
 import { signIn } from "../client";
 import {
   deleteFeeds,
-  openSample,
+  openCommonFeed,
   previewAs,
-  previewSampleFrom,
   SAMPLE,
-  SAMPLE_FEED,
+  SCIENCE,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
@@ -28,20 +25,13 @@ import { offerInstall, shoot } from "./shoot";
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
-// A second common feed, whose preview shows a license and the works it is based on.
-const SCIENCE_FEED = readFileSync(
-  new URL("../../../../docs/feeds/learning-science-basics/learn.json", import.meta.url),
-  "utf8",
-);
-const SCIENCE_URL = `${COMMON_FEEDS_URL}learning-science-basics/learn.json`;
-const SCIENCE_TITLE = (JSON.parse(SCIENCE_FEED) as { source: { title: string } }).source.title;
 let sample: ServedFeed;
 let science: ServedFeed;
 let example: ServedFeed;
 
 test.beforeAll(async () => {
-  sample = await serveFeed(SAMPLE_FEED);
-  science = await serveFeed(SCIENCE_FEED);
+  sample = await serveFeed(SAMPLE.body);
+  science = await serveFeed(SCIENCE.body);
   const items = [];
   for (const [position, term] of [
     "Threat model",
@@ -89,7 +79,7 @@ test("sign-in screen", async ({ page }) => {
 });
 
 test("first source, sessions and settings", async ({ page }) => {
-  await previewSampleFrom(page, sample);
+  await previewAs(page, SAMPLE.url, sample);
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
@@ -104,12 +94,12 @@ test("first source, sessions and settings", async ({ page }) => {
 
   // "Add your first source": the catalog of common feeds on Add a source.
   await page.getByRole("button", { name: messages.today.addSource }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE_TITLE}`) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toBeVisible();
   await shoot(page, "add-source", { area: "content" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await openSample(page);
-  await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
+  await openCommonFeed(page, SAMPLE);
+  await expect(page.getByRole("heading", { name: SAMPLE.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
@@ -117,18 +107,18 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "today", { folder: "learning", area: "screen" });
 
   await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
+  await expect(page.getByText(SAMPLE.title)).toBeVisible();
   await shoot(page, "sources", { area: "screen" });
 
   // "Add a common feed": the catalog with the sample "Added" (CF-4), and the
   // preview of a common feed with its license and credits (SRC-6).
-  await previewAs(page, SCIENCE_URL, science);
+  await previewAs(page, SCIENCE.url, science);
   await page.getByRole("button", { name: messages.sources.addSource }).click();
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }),
-  ).toContainText(messages.addSource.added);
+  await expect(page.getByRole("button", { name: new RegExp(`^${SAMPLE.title}`) })).toContainText(
+    messages.addSource.added,
+  );
   await shoot(page, "catalog", { folder: "sources", area: "content" });
-  await page.getByRole("button", { name: new RegExp(`^${SCIENCE_TITLE}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) }).click();
   await expect(page.getByText(messages.preview.basedOn)).toBeVisible();
   await shoot(page, "preview-common", { folder: "sources", area: "content" });
 
@@ -216,14 +206,14 @@ test("a new device and the status line", async ({ context, page }) => {
       await route.continue();
     },
   );
-  await previewSampleFrom(page, sample);
+  await previewAs(page, SAMPLE.url, sample);
   await page.goto("/");
   expect(await signIn(page, "E2E_SYNC")).toBeNull();
   await page.reload();
   await expect(page.getByText(messages.firstLoad.loading)).toBeVisible();
   await shoot(page, "first-load", { folder: "learning", area: "screen" });
   release();
-  await openSample(page);
+  await openCommonFeed(page, SAMPLE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
     timeout: 15_000,

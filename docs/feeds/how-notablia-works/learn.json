@@ -5,10 +5,44 @@
     "author": "notablia",
     "homepage": "https://docs.notablia.dev/",
     "language": "en",
-    "description": "Spaced repetition, sources, ratings and sessions: how notablia works, in short items.",
+    "description": "A short course in four lessons: spaced repetition, ratings, sessions and sources, and how notablia brings back what you learn.",
     "license": "CC-BY-4.0"
   },
   "items": [
+    {
+      "id": "lessons/why-things-come-back",
+      "kind": "lesson",
+      "policy": "study",
+      "title": "Why things come back",
+      "steps": [
+        {
+          "type": "text",
+          "body": "notablia brings back what you learn **just before you would forget it**.\n\nEach time you remember, the next review moves further away: days, then weeks, then months. This is **spaced repetition**."
+        },
+        {
+          "type": "practice",
+          "item": "spaced-repetition"
+        },
+        {
+          "type": "text",
+          "body": "What makes a memory last is the effort of **recalling** it, not reading it again. This is **retrieval practice**.\n\nSo in each exercise, try to answer before you turn the card over."
+        },
+        {
+          "type": "practice",
+          "item": "retrieval-practice"
+        },
+        {
+          "type": "text",
+          "body": "The idea is old. Hermann Ebbinghaus, who measured his own forgetting in the 1880s, already wrote:"
+        },
+        {
+          "type": "practice",
+          "item": "quotes/ebbinghaus-spacing"
+        }
+      ],
+      "url": "https://docs.notablia.dev/guide/getting-started/what-is-notablia/",
+      "revision": "sha256:bba448af5dae672b14db7c4320e107d03932b8ac7bfc73c9083febf886fa4908"
+    },
     {
       "id": "spaced-repetition",
       "kind": "concept",
@@ -26,6 +60,71 @@
       "body": "Recalling an answer from memory instead of rereading it.\n\nThe effort of recalling is what makes a memory last, so try to answer before you turn a card over.",
       "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
       "revision": "sha256:271351f6c6c4f68907b5e4f6210a16fcd14d1f2e84a961911592e7fbbf466fd7"
+    },
+    {
+      "id": "quotes/ebbinghaus-spacing",
+      "kind": "quote",
+      "policy": "resurface",
+      "text": "…*with any considerable number of repetitions* a suitable distribution of them over a space of time is decidedly more advantageous than the massing of them at a single time.",
+      "work": {
+        "type": "book",
+        "title": "Memory: A Contribution to Experimental Psychology",
+        "author": "Hermann Ebbinghaus"
+      },
+      "note": "Chapter 8, from 1885: the idea behind spaced repetition.",
+      "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
+      "revision": "sha256:818e083284c609480a0ff82359b7d1a2b518477c2966e76e5525943e38bb0551"
+    },
+    {
+      "id": "lessons/how-a-card-comes-back",
+      "kind": "lesson",
+      "policy": "study",
+      "title": "How a card comes back",
+      "steps": [
+        {
+          "type": "text",
+          "body": "After you turn a card over, you **rate** how well you remembered it: **Again**, **Hard**, **Good** or **Easy**.\n\nYour rating decides when the card comes back."
+        },
+        {
+          "type": "practice",
+          "item": "ratings"
+        },
+        {
+          "type": "text",
+          "body": "notablia turns your ratings into the next review with an algorithm called **FSRS**. It estimates how long you will remember each card, and brings it back just before that."
+        },
+        {
+          "type": "practice",
+          "item": "fsrs"
+        },
+        {
+          "type": "text",
+          "body": "FSRS doesn't aim for perfect recall: it brings a card back when you still have about a **90%** chance of remembering it. That is notablia's **desired retention**.\n\nSo forgetting one card in ten is expected, not a failure."
+        },
+        {
+          "type": "practice",
+          "item": "desired-retention"
+        },
+        {
+          "type": "text",
+          "body": "A new card, or one you forgot, first comes back after a few minutes, in the same session, until you remember it. These short intervals are its **learning steps**. After them, its reviews are days apart."
+        },
+        {
+          "type": "practice",
+          "item": "learning-steps"
+        }
+      ],
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:aad03e1ac20545bd66447f164e37a0e00401a827bf61bc1db9536fc7af68c24f"
+    },
+    {
+      "id": "ratings",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "The four ratings",
+      "body": "How well you remembered a card, after turning it over:\n\n- **Again**: you forgot\n- **Hard**: you remembered with real effort\n- **Good**: you remembered after a moment's thought\n- **Easy**: you knew it at once\n\nEach rating shows when the card comes back if you choose it.",
+      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
+      "revision": "sha256:3e3392a79067f65e81f004bc90222041953ffa795dee25cb573e731c0ca74dd6"
     },
     {
       "id": "fsrs",
@@ -46,15 +145,6 @@
       "revision": "sha256:beb42b6578ab310ae910cffcb3645b5bae73f1b93f4c7ba024ce47e61405d981"
     },
     {
-      "id": "ratings",
-      "kind": "concept",
-      "policy": "memorize",
-      "term": "The four ratings",
-      "body": "How well you remembered a card, after turning it over:\n\n- **Again**: you forgot\n- **Hard**: you remembered with real effort\n- **Good**: you remembered after a moment's thought\n- **Easy**: you knew it at once\n\nEach rating shows when the card comes back if you choose it.",
-      "url": "https://docs.notablia.dev/guide/learning/answer-and-rate/",
-      "revision": "sha256:3e3392a79067f65e81f004bc90222041953ffa795dee25cb573e731c0ca74dd6"
-    },
-    {
       "id": "learning-steps",
       "kind": "concept",
       "policy": "memorize",
@@ -62,6 +152,40 @@
       "body": "The short intervals of a new or forgotten card, such as 1 and 10 minutes.\n\nThey bring the card back in the same session until you remember it; after that, its reviews are days apart.",
       "url": "https://docs.notablia.dev/guide/getting-started/your-first-session/",
       "revision": "sha256:1cc19227666fb6f84088e4306268ea16ece0cfaa2f246e05425c9eb9ec1e5b40"
+    },
+    {
+      "id": "lessons/your-day-with-notablia",
+      "kind": "lesson",
+      "policy": "study",
+      "title": "Your day with notablia",
+      "steps": [
+        {
+          "type": "text",
+          "body": "notablia's day starts at **4:00** in the morning, not at midnight, so a session late at night still belongs to the evening before. This is your **learning day**."
+        },
+        {
+          "type": "practice",
+          "item": "learning-day"
+        },
+        {
+          "type": "text",
+          "body": "Each day, **Learn** on Today starts a **session**: a short round of cards that are due, a few new items and today's quotes.\n\nYou can stop at any time. Every rating you made is kept."
+        },
+        {
+          "type": "practice",
+          "item": "session"
+        },
+        {
+          "type": "text",
+          "body": "Not every item comes back the same way. Its **learning policy** decides: a lesson like this one you study once, a term you memorize, a quote comes back now and then, and a cheat sheet you only look up."
+        },
+        {
+          "type": "practice",
+          "item": "learning-policy"
+        }
+      ],
+      "url": "https://docs.notablia.dev/guide/learning/run-a-session/",
+      "revision": "sha256:d9ed0905c0aa17d40e92952693b73c5b8f65ad38be6dc62f9053695b13eb953e"
     },
     {
       "id": "learning-day",
@@ -82,22 +206,73 @@
       "revision": "sha256:c4dcc81f9b2e9bf7720f16a69d1fa7f8d6d05b8d30c35c4033445bb4f487c4af"
     },
     {
+      "id": "learning-policy",
+      "kind": "concept",
+      "policy": "memorize",
+      "term": "Learning policy",
+      "body": "How an item comes back:\n\n- **Study**: once, as a lesson of a course\n- **Memorize**: on a spaced-repetition schedule, until you know it\n- **Resurface**: now and then, to read again\n- **Reference**: never scheduled, only searchable",
+      "url": "https://docs.notablia.dev/guide/content/learning-policies/",
+      "revision": "sha256:69f1799d5eab08208f704f313a1bb5662fbf27c49d51c179fba4bba4d96a788a"
+    },
+    {
+      "id": "lessons/where-your-items-come-from",
+      "kind": "lesson",
+      "policy": "study",
+      "title": "Where your items come from",
+      "steps": [
+        {
+          "type": "text",
+          "body": "Everything you learn comes from a **source**: this course, a feed someone else publishes, or your own notes."
+        },
+        {
+          "type": "practice",
+          "item": "source"
+        },
+        {
+          "type": "text",
+          "body": "A source publishes its items in a **feed**: one JSON file, usually called `learn.json`."
+        },
+        {
+          "type": "practice",
+          "item": "feed"
+        },
+        {
+          "type": "text",
+          "body": "Each thing to learn in a feed is an **item**: a term, a quote, or a lesson like this one. Its ID never changes, so your progress stays with it."
+        },
+        {
+          "type": "practice",
+          "item": "item"
+        },
+        {
+          "type": "text",
+          "body": "Authors improve their items over time. Each item carries a **revision**, a fingerprint of what you are tested on, so notablia notices when that changes and shows you the change before you update."
+        },
+        {
+          "type": "practice",
+          "item": "revision"
+        }
+      ],
+      "url": "https://docs.notablia.dev/guide/sources/add-a-source/",
+      "revision": "sha256:e61d30a442fa841e466662e171dcaec74f8177f163a860dc61600381402a3ca9"
+    },
+    {
       "id": "source",
       "kind": "concept",
       "policy": "memorize",
       "term": "Source",
-      "body": "A feed of learning items that someone publishes, such as your own notes. You add it by its address, and its items join your sessions.",
+      "body": "A feed of learning items that someone publishes, such as this course or your own notes. You add it by its address, and its items join your sessions.",
       "url": "https://docs.notablia.dev/guide/sources/add-a-source/",
-      "revision": "sha256:2688cf95f0a6a7493ba8c14ea1f232d8a26ffbd2e0c9bdaa04dacdb203beb61b"
+      "revision": "sha256:c2bab1c18228ac816099ac3e5e9a689665db29088b5b31d6c04eab9e8d63c0de"
     },
     {
       "id": "feed",
       "kind": "concept",
       "policy": "memorize",
       "term": "Feed",
-      "body": "One JSON file, usually `learn.json`, that holds every learning item of a source. This sample feed is one:\n\n```text\nhttps://docs.notablia.dev/feeds/how-notablia-works/learn.json\n```",
+      "body": "One JSON file, usually `learn.json`, that holds every learning item of a source. This course is one:\n\n```text\nhttps://docs.notablia.dev/feeds/how-notablia-works/learn.json\n```",
       "url": "https://docs.notablia.dev/guide/authors/feed-format/",
-      "revision": "sha256:d7421cd92e6d81b8628e390c67c8128fce1fe4591a83a3343f66f3f2ec62f26a"
+      "revision": "sha256:246142c7dce4f059fcbb6e214fc88731b2ae4d3591360c3ad433491cd4d2a13c"
     },
     {
       "id": "item",
@@ -118,15 +293,6 @@
       "revision": "sha256:759908cb6a7aaed3477a664589da1d10199d2f69e30a67260bcba6a010e7a090"
     },
     {
-      "id": "learning-policy",
-      "kind": "concept",
-      "policy": "memorize",
-      "term": "Learning policy",
-      "body": "How an item comes back:\n\n- **Memorize**: on a spaced-repetition schedule, until you know it\n- **Resurface**: now and then, to read again\n- **Reference**: never scheduled, only searchable\n- **Off**: not learning material",
-      "url": "https://docs.notablia.dev/guide/content/learning-policies/",
-      "revision": "sha256:f191734ca6d11812ff8af502e7e4a4b51755b537a83d226a4d1b8bca4eefda80"
-    },
-    {
       "id": "cheat-sheets/ratings",
       "kind": "concept",
       "policy": "reference",
@@ -140,18 +306,18 @@
       "kind": "concept",
       "policy": "reference",
       "term": "Learning policies compared",
-      "body": "| Policy | For | Comes back | Right or wrong |\n| --- | --- | --- | --- |\n| **Memorize** | What you want to recall | Just before you would forget it | Yes |\n| **Resurface** | What you want to meet again | Now and then, at random | No |\n| **Reference** | What you want to look up | Never: you find it with Search | No |",
+      "body": "| Policy | For | Comes back | Right or wrong |\n| --- | --- | --- | --- |\n| **Study** | What teaches you something new | Once, as a lesson of a course | In its exercises |\n| **Memorize** | What you want to recall | Just before you would forget it | Yes |\n| **Resurface** | What you want to meet again | Now and then, at random | No |\n| **Reference** | What you want to look up | Never: you find it with Search | No |",
       "url": "https://docs.notablia.dev/guide/content/learning-policies/",
-      "revision": "sha256:36d3d66b42245091bca8d4f815a96b1b8d1dd7b8122bc97b512cf84a5a2a0e93"
+      "revision": "sha256:ac4671db7e4decefd51b44fb9127d21de3c5eeb73c482f857dd5978cecdda925"
     },
     {
       "id": "cheat-sheets/feed-fields",
       "kind": "concept",
       "policy": "reference",
       "term": "Feed item fields",
-      "body": "Every item in a `learn.json` feed has these fields, besides the content of its kind:\n\n| Field | Holds |\n| --- | --- |\n| `id` | The item's ID, unique in its feed and never changed |\n| `kind` | `concept` or `quote` |\n| `policy` | `memorize`, `resurface` or `reference`, one its kind allows |\n| `url` | The page the item comes from (optional) |\n| `revision` | The fingerprint of its learning content |",
+      "body": "Every item in a `learn.json` feed has these fields, besides the content of its kind:\n\n| Field | Holds |\n| --- | --- |\n| `id` | The item's ID, unique in its feed and never changed |\n| `kind` | `concept`, `quote` or `lesson` |\n| `policy` | `memorize`, `resurface`, `reference` or `study`, one its kind allows |\n| `url` | The page the item comes from (optional) |\n| `revision` | The fingerprint of its learning content |",
       "url": "https://docs.notablia.dev/architecture/feed-format/",
-      "revision": "sha256:77b54a3d1a9a5f05e10a76e3e016faad0b476c99a6e81439c35b69376d792742"
+      "revision": "sha256:ae8693223a721d7c71883e13122602dd61c5b0da4e5a483a9caf7b3056e3655d"
     },
     {
       "id": "quotes/james-overlook",
@@ -180,20 +346,6 @@
       "note": "Letter 2, translated by Richard Mott Gummere. A few sources read well beat many skimmed.",
       "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
       "revision": "sha256:2645b8c02d34b3cb890e16181653233261bb9a4d3326638d82fb80478e84f614"
-    },
-    {
-      "id": "quotes/ebbinghaus-spacing",
-      "kind": "quote",
-      "policy": "resurface",
-      "text": "…*with any considerable number of repetitions* a suitable distribution of them over a space of time is decidedly more advantageous than the massing of them at a single time.",
-      "work": {
-        "type": "book",
-        "title": "Memory: A Contribution to Experimental Psychology",
-        "author": "Hermann Ebbinghaus"
-      },
-      "note": "Chapter 8, from 1885: the idea behind spaced repetition.",
-      "url": "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
-      "revision": "sha256:818e083284c609480a0ff82359b7d1a2b518477c2966e76e5525943e38bb0551"
     }
   ]
 }
