@@ -131,7 +131,7 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 
 - Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state, also after a reset event (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
 - Unit tests of the app check the Today screen's counts (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
-- End-to-end tests run a whole first session with the sample feed, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**.
+- End-to-end tests run a whole first session with a common feed without lessons, Learning science basics, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**. The sample feed is a course, so its items wait for its lessons (CRS-4).
 
 ## Trade-offs
 

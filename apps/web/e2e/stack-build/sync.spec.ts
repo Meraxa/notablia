@@ -7,24 +7,24 @@ import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import {
   deleteFeeds,
-  openSample,
-  previewSampleFrom,
-  SAMPLE_FEED,
+  openCommonFeed,
+  previewAs,
+  SCIENCE,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
 import { signInBuild } from "./sign-in";
 
 const USER = "E2E_SYNC";
-let sample: ServedFeed;
+let science: ServedFeed;
 
 test.beforeAll(async () => {
-  sample = await serveFeed(SAMPLE_FEED);
+  science = await serveFeed(SCIENCE.body);
 });
 
 test.afterAll(async () => {
-  await sample.close();
-  await deleteFeeds([sample.url]);
+  await science.close();
+  await deleteFeeds([science.url]);
 });
 
 /** A second browser profile: another device of the same account. */
@@ -112,10 +112,10 @@ test("SYNC-1 to SYNC-9: two devices learn offline and end up the same, and a new
   context: desk,
   page: deskPage,
 }) => {
-  // The desk adds the sample feed; the phone signs in and loads it (SYNC-9).
-  await previewSampleFrom(desk, sample);
+  // The desk adds a common feed; the phone signs in and loads it (SYNC-9).
+  await previewAs(desk, SCIENCE.url, science);
   await signInBuild(desk, deskPage, USER);
-  await openSample(deskPage);
+  await openCommonFeed(deskPage, SCIENCE);
   await deskPage.getByRole("button", { name: messages.preview.add, exact: true }).click();
   // Back on Today once its items are on the device (SRC-9, DEV-5).
   await expect(deskPage.getByRole("button", { name: messages.today.learn })).toBeVisible({

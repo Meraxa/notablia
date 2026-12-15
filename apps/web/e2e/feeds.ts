@@ -45,24 +45,43 @@ export async function conceptFeed(title: string, terms: readonly string[]): Prom
   return JSON.stringify({ format: 1, source: { title, language: "en" }, items });
 }
 
-/** Where the docs site publishes the sample feed, the first common feed (CF-1). */
-export const SAMPLE_FEED_URL = `${COMMON_FEEDS_URL}how-notablia-works/learn.json`;
-
-/** The sample feed as the docs site serves it at SAMPLE_FEED_URL (docs/feeds/how-notablia-works/learn.json). */
-export const SAMPLE_FEED = readFileSync(
-  new URL("../../../docs/feeds/how-notablia-works/learn.json", import.meta.url),
-  "utf8",
-);
-export const SAMPLE = JSON.parse(SAMPLE_FEED) as {
-  source: { title: string };
+/** A common feed as the docs site publishes it (CF-1), read from docs/feeds/<slug>/learn.json. */
+export interface CommonFeed {
+  /** Its address on the docs site. */
+  url: string;
+  /** The file, as the docs site serves it. */
+  body: string;
+  title: string;
   items: { policy: string }[];
-};
+  /** Its items by policy, as the preview counts them (SRC-6). */
+  policies: Record<string, number>;
+}
 
-/** The sample's items by policy, as the preview counts them (SRC-6). */
-export const SAMPLE_POLICIES = SAMPLE.items.reduce<Record<string, number>>((counts, { policy }) => {
-  counts[policy] = (counts[policy] ?? 0) + 1;
-  return counts;
-}, {});
+function commonFeed(slug: string): CommonFeed {
+  const body = readFileSync(
+    new URL(`../../../docs/feeds/${slug}/learn.json`, import.meta.url),
+    "utf8",
+  );
+  const { source, items } = JSON.parse(body) as {
+    source: { title: string };
+    items: CommonFeed["items"];
+  };
+  const policies: Record<string, number> = {};
+  for (const { policy } of items) policies[policy] = (policies[policy] ?? 0) + 1;
+  return {
+    url: `${COMMON_FEEDS_URL}${slug}/learn.json`,
+    body,
+    title: source.title,
+    items,
+    policies,
+  };
+}
+
+/** The sample feed, a short course (feed-format.md, "The sample feed"). */
+export const SAMPLE = commonFeed("how-notablia-works");
+
+/** A common feed without lessons, so its concepts are new items from the start (CRS-4). */
+export const SCIENCE = commonFeed("learning-science-basics");
 
 /**
  * Sends the app's previews of `address` to `served` instead: the source
@@ -117,17 +136,12 @@ export async function previewAs(
 }
 
 /**
- * Opens the sample feed's preview from the empty Today screen: **Add a
- * source**, then its row in the catalog of common feeds (CF-5, CF-7).
+ * Opens a common feed's preview from the empty Today screen: **Add a
+ * source**, then its row in the catalog (CF-5, CF-7).
  */
-export async function openSample(page: Page) {
+export async function openCommonFeed(page: Page, feed: CommonFeed) {
   await page.getByRole("button", { name: messages.today.addSource }).click();
-  await page.getByRole("button", { name: new RegExp(`^${SAMPLE.source.title}`) }).click();
-}
-
-/** The sample feed from `served`, so the tests don't depend on the docs site. */
-export function previewSampleFrom(target: Page | BrowserContext, served: ServedFeed) {
-  return previewAs(target, SAMPLE_FEED_URL, served);
+  await page.getByRole("button", { name: new RegExp(`^${feed.title}`) }).click();
 }
 
 /** Deletes everything stored for the feeds at these addresses, subscriptions included. */

@@ -1,14 +1,13 @@
 // Searching offline in a production build (docs/architecture/search.md, "How
 // the rules are checked"): the sample feed's reference items are found,
 // opened and remembered on the device, without the backend.
-import { NEW_ITEMS_PER_DAY } from "@notablia/scheduler";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import {
   deleteFeeds,
-  openSample,
-  previewSampleFrom,
-  SAMPLE_FEED,
+  openCommonFeed,
+  previewAs,
+  SAMPLE,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
@@ -18,7 +17,7 @@ const CHEAT_SHEET = "The four ratings at a glance";
 let sample: ServedFeed;
 
 test.beforeAll(async () => {
-  sample = await serveFeed(SAMPLE_FEED);
+  sample = await serveFeed(SAMPLE.body);
 });
 
 test.afterAll(async () => {
@@ -33,11 +32,12 @@ test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline a
   context,
   page,
 }) => {
-  await previewSampleFrom(context, sample);
+  await previewAs(context, SAMPLE.url, sample);
   await signInBuild(context, page, "E2E_SEARCH");
-  await openSample(page);
+  await openCommonFeed(page, SAMPLE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
+  // Back on Today once its items are on the device: the course card (CRS-14).
+  await expect(page.getByText(messages.lesson.which(1, SAMPLE.policies.study ?? 0))).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
 
