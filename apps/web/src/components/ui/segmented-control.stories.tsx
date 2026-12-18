@@ -5,8 +5,9 @@ export default { title: "UI / Segmented control" };
 
 const OPTIONS = [
   { value: "all", label: "All" },
-  { value: "memorize", label: "Memorize" },
-  { value: "resurface", label: "Resurface" },
+  { value: "study", label: "Lessons" },
+  { value: "memorize", label: "Cards" },
+  { value: "resurface", label: "Quotes" },
   { value: "reference", label: "Reference" },
 ] as const;
 

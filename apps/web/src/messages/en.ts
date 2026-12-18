@@ -53,8 +53,17 @@ const policyWords: Readonly<Record<string, string>> = {
   reference: "For reference",
 };
 
-/** The policies' names (Learning policies in the guide). */
-const policies = { memorize: "Memorize", resurface: "Resurface", reference: "Reference" } as const;
+/**
+ * What an item is by its policy, as a search result says it (SEARCH-11). The
+ * filter uses the same words (SEARCH-4): the policies' own names don't fit
+ * five side by side on a phone.
+ */
+const itemWords = {
+  study: "Lesson",
+  memorize: "Card",
+  resurface: "Quote",
+  reference: "Reference",
+} as const;
 
 /**
  * Every text the app shows (DS-9). Components read them from here and never
@@ -393,10 +402,15 @@ export const en = {
     field: "Search your items",
     // SEARCH-4: the filter's name for screen readers, and its choices.
     filter: "Policy",
-    filters: { all: "All", study: "Lessons", ...policies },
-    /** A result's source and policy: "Security notes · Reference" (SEARCH-11). */
-    detail: (source: string, policy: keyof typeof policies | "study") =>
-      `${source} · ${policy === "study" ? "Lesson" : policies[policy]}`,
+    filters: {
+      all: "All",
+      study: "Lessons",
+      memorize: "Cards",
+      resurface: "Quotes",
+      reference: "Reference",
+    },
+    /** A result's source and what it is: "Security notes · Reference" (SEARCH-11). */
+    detail: (source: string, policy: keyof typeof itemWords) => `${source} · ${itemWords[policy]}`,
     // SEARCH-8, SEARCH-9: the lists before a query.
     recent: "Recently opened",
     referenceItems: "Reference items",

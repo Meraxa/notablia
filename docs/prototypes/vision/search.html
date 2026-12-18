@@ -28,8 +28,8 @@
         <div class="segmented" id="filter">
           <label><input type="radio" name="p" value="" checked>All</label>
           <label><input type="radio" name="p" value="Reference">Reference</label>
-          <label><input type="radio" name="p" value="Memorize">Memorize</label>
-          <label><input type="radio" name="p" value="Resurface">Resurface</label>
+          <label><input type="radio" name="p" value="Card">Cards</label>
+          <label><input type="radio" name="p" value="Quote">Quotes</label>
         </div>
       </fieldset>
       <section class="card" aria-live="polite">
@@ -47,17 +47,17 @@
         body: "<table class='ref'><tr><td><code>kubectl get pods -o wide</code></td><td>List pods with their node</td></tr><tr><td><code>kubectl describe pod &lt;name&gt;</code></td><td>Events and state</td></tr><tr><td><code>kubectl logs -f &lt;pod&gt;</code></td><td>Follow the logs</td></tr><tr><td><code>kubectl exec -it &lt;pod&gt; -- sh</code></td><td>Open a shell</td></tr></table>" },
       { t: "HTTP status codes", src: "Notes › web", p: "Reference", when: "Never scheduled",
         body: "<table class='ref'><tr><td>201</td><td>Created</td></tr><tr><td>204</td><td>No Content</td></tr><tr><td>304</td><td>Not Modified</td></tr><tr><td>401</td><td>Unauthorized: not signed in</td></tr><tr><td>403</td><td>Forbidden: signed in, not allowed</td></tr><tr><td>409</td><td>Conflict</td></tr><tr><td>429</td><td>Too Many Requests</td></tr></table>" },
-      { t: "Broken access control", src: "Security notes", p: "Memorize", when: "Next review in 8 days",
+      { t: "Broken access control", src: "Security notes", p: "Card", when: "Next review in 8 days",
         body: "<p class='content'>Users can act outside their intended permissions, for example reading another user's records by changing an ID in the address.</p>" },
-      { t: "OWASP Top 10 (2021)", src: "Security notes", p: "Memorize", when: "Next review in 3 days",
+      { t: "OWASP Top 10 (2021)", src: "Security notes", p: "Card", when: "Next review in 3 days",
         body: "<ol class='content' style='margin:0'><li>Broken access control</li><li>Cryptographic failures</li><li>Injection</li><li>Insecure design</li><li>Security misconfiguration</li><li>Vulnerable and outdated components</li><li>Identification and authentication failures</li><li>Software and data integrity failures</li><li>Security logging and monitoring failures</li><li>Server-side request forgery</li></ol>" },
-      { t: "Undo the last commit, keep its changes", src: "Notes › git", p: "Memorize", when: "Next review tomorrow",
+      { t: "Undo the last commit, keep its changes", src: "Notes › git", p: "Card", when: "Next review tomorrow",
         body: "<pre><code>git reset --soft HEAD~1</code></pre>" },
-      { t: "thorough", src: "English vocabulary", p: "Memorize", when: "Next review in 2 days",
+      { t: "thorough", src: "English vocabulary", p: "Card", when: "Next review in 2 days",
         body: "<p class='content'><strong>gründlich</strong>, adjective<br><em>He gave the draft a thorough read.</em></p>" },
-      { t: "“We suffer more often in imagination than in reality.”", src: "Notes › Letters from a Stoic", p: "Resurface", when: "Came back 5 weeks ago",
+      { t: "“We suffer more often in imagination than in reality.”", src: "Notes › Letters from a Stoic", p: "Quote", when: "Came back 5 weeks ago",
         body: "<p class='content'>Seneca, Letters from a Stoic, letter 13.</p>" },
-      { t: "“Waste no more time arguing about what a good man should be. Be one.”", src: "Notes › Meditations", p: "Resurface", when: "Came back yesterday",
+      { t: "“Waste no more time arguing about what a good man should be. Be one.”", src: "Notes › Meditations", p: "Quote", when: "Came back yesterday",
         body: "<p class='content'>Marcus Aurelius, Meditations, book 10.</p>" },
     ];
     const $ = (id) => document.getElementById(id);
@@ -70,7 +70,7 @@
         ? hits
             .map(
               (i) => `<details class="item"><summary><span><strong>${i.t}</strong><br><span class="small muted">${i.src}. ${i.when}.</span></span>
-                <span class="chip ${i.p === "Reference" ? "" : i.p === "Memorize" ? "accent" : "quiet"}">${i.p}</span></summary>
+                <span class="chip ${i.p === "Reference" ? "" : i.p === "Card" ? "accent" : "quiet"}">${i.p}</span></summary>
                 <div class="body stack">${i.body}<a class="link small" href="https://docs.notablia.dev/" target="_blank" rel="noopener">Open in source ${window.proto.icon("ext")}</a></div></details>`,
             )
             .join("")
