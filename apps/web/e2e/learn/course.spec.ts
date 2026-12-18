@@ -1,0 +1,187 @@
+// A course on the local stack, through the app's screens (courses.md, "How
+// the rules are checked"): the sample feed's first lesson finished with one
+// exercise missed, its answers on the account and its items in the next
+// session, the second lesson left halfway, and the first read again. The test
+// serves the sample, as the docs site serves it; its user is its own, so Today
+// shows only this course.
+
+import { checkFeed, type LessonItem } from "@notablia/feed";
+import { expect, type Page, test } from "@playwright/test";
+import { messages } from "../../src/messages/en";
+import { expectAccessible } from "../accessible";
+import { accountEvents, signIn } from "../client";
+import {
+  deleteFeeds,
+  openCommonFeed,
+  previewAs,
+  SAMPLE,
+  type ServedFeed,
+  serveFeed,
+} from "../feeds";
+import { learnAll } from "../learn";
+
+const m = messages.lesson;
+let sample: ServedFeed;
+/** The sample's lessons, in course order (CRS-1), and its first two. */
+let lessons: LessonItem[];
+let first: LessonItem;
+let second: LessonItem;
+
+test.beforeAll(async () => {
+  sample = await serveFeed(SAMPLE.body);
+  const check = await checkFeed(JSON.parse(SAMPLE.body));
+  if (!check.ok) throw new Error("The sample feed fails its checks.");
+  lessons = check.learnable.filter((item): item is LessonItem => item.kind === "lesson");
+  const [one, two] = lessons;
+  if (!one || !two) throw new Error("The sample course has fewer than two lessons.");
+  [first, second] = [one, two];
+});
+
+test.afterAll(async () => {
+  await sample.close();
+  await deleteFeeds([sample.url]);
+});
+
+/** The lesson's bar of the steps done (CRS-7). */
+function expectSteps(page: Page, done: number, total: number) {
+  return expect(page.getByRole("progressbar", { name: m.stepsDone })).toHaveAttribute(
+    "aria-valuetext",
+    m.steps(done, total),
+  );
+}
+
+/** Turns the card on screen over and rates it, as in a session (SCH-1). */
+async function rate(page: Page, term: string, key: "1" | "3") {
+  await expect(page.getByRole("heading", { level: 1, name: term })).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+  await page.keyboard.press(key);
+}
+
+/** A row of the Lessons card (CRS-17). */
+function lessonRow(page: Page, number: number, title: string) {
+  return page.getByRole("button", { name: messages.lessons.row(number, title) });
+}
+
+test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18: a course's first lesson is finished and comes back in sessions, the second is left, and the first is read again", async ({
+  page,
+}) => {
+  await previewAs(page, SAMPLE.url, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_COURSE")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SAMPLE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+
+  // Today offers the course's first lesson (CRS-14). Its concepts wait for
+  // their lessons, so none is new (CRS-4).
+  await expect(page.getByText(m.which(1, lessons.length), { exact: true })).toBeVisible();
+  await expect(page.getByText(first.title, { exact: true })).toBeVisible();
+  await expect(page.getByText(`0 ${messages.today.new}`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: messages.lessons.start }).click();
+
+  // One step at a time, with a bar of the steps done (CRS-7).
+  await expectSteps(page, 0, first.steps.length);
+  await expect(page.getByText(m.which(1, lessons.length), { exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: m.continue }).click();
+  // Missed: it comes back once more at the end, one step more (CRS-8).
+  await rate(page, "Spaced repetition", "1");
+  await expectSteps(page, 2, first.steps.length + 1);
+  await page.getByRole("button", { name: m.continue }).click();
+  await rate(page, "Retrieval practice", "3");
+  await page.getByRole("button", { name: m.continue }).click();
+  // The quote, answered as in a session (RES-6).
+  await expect(page.getByRole("button", { name: messages.session.feedback.fine })).toBeFocused();
+  await page.keyboard.press("2");
+  await expect(page.getByText(`${m.which(1, lessons.length)} · ${m.onceMore}`)).toBeVisible();
+  await expectSteps(page, first.steps.length, first.steps.length + 1);
+  await rate(page, "Spaced repetition", "3");
+
+  // Finished: the two concepts and the quote join the reviews (CRS-9).
+  await expect(page.getByRole("heading", { name: m.finished })).toBeVisible();
+  await expect(page.getByText(m.joined(3))).toBeVisible();
+  await expect(page.getByRole("button", { name: m.nextLesson })).toBeVisible();
+  await expectAccessible(page);
+
+  // Each answer, the missed one twice, then the study event reach the
+  // account (CRS-5, CRS-9, SYNC-1). Skills without their feed ID (KIND-7).
+  const answers = async () =>
+    (await accountEvents(page)).map(({ kind, skill_id, rating, feedback }) => [
+      kind,
+      skill_id.slice(skill_id.indexOf("/") + 1),
+      rating ?? feedback,
+    ]);
+  await expect.poll(answers, { timeout: 15_000 }).toEqual([
+    ["review", "spaced-repetition/recall", 1],
+    ["review", "retrieval-practice/recall", 3],
+    ["resurface", "quotes/ebbinghaus-spacing/resurface", "fine"],
+    ["review", "spaced-repetition/recall", 3],
+    ["study", `${first.id}/study`, null],
+  ]);
+
+  // Back on Today, the next lesson is the second (CRS-2), and the next
+  // session brings the first lesson's concepts back (SCH-11).
+  await page.getByRole("button", { name: m.done }).click();
+  await expect(page.getByText(m.which(2, lessons.length), { exact: true })).toBeVisible();
+  await expect(page.getByText(second.title, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  const learned = await learnAll(page);
+  expect([...new Set(learned.terms)].sort()).toEqual(["Retrieval practice", "Spaced repetition"]);
+  await page.getByRole("button", { name: messages.done.backToToday }).click();
+  // Nothing left for sessions, but a lesson is (CRS-16).
+  await expect(page.getByText(messages.today.noCards)).toBeVisible();
+
+  // The second lesson, left halfway, isn't finished (CRS-10).
+  await page.getByRole("button", { name: messages.lessons.continue, exact: true }).click();
+  await expectSteps(page, 0, second.steps.length);
+  await page.getByRole("button", { name: m.continue }).click();
+  await rate(page, "The four ratings", "3");
+  await expectSteps(page, 2, second.steps.length);
+  await page.getByRole("button", { name: m.leave }).click();
+  const leave = page.getByRole("alertdialog", { name: m.leaveDialog.title });
+  await expect(leave).toContainText(m.leaveDialog.body);
+  await expectAccessible(page);
+  await leave.getByRole("button", { name: m.leaveDialog.leave }).click();
+  await expect(page.getByText(m.which(2, lessons.length), { exact: true })).toBeVisible();
+
+  // Sources says how far the course is (CRS-18); its screen lists the
+  // lessons with their states, the locked ones disabled (CRS-17).
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  const source = page.getByRole("button", { name: new RegExp(`^${SAMPLE.title}`) });
+  await expect(source).toContainText(messages.sources.lessons(1, lessons.length));
+  await source.click();
+  await expect(page.getByText(messages.lessons.progress(1, lessons.length))).toBeVisible();
+  await expect(lessonRow(page, 1, first.title)).toContainText(messages.lessons.states.finished);
+  await expect(lessonRow(page, 2, second.title)).toContainText(messages.lessons.states.next);
+  for (const [index, lesson] of lessons.slice(2).entries()) {
+    const row = lessonRow(page, index + 3, lesson.title);
+    await expect(row).toContainText(messages.lessons.states.locked);
+    await expect(row).toBeDisabled();
+  }
+  await expectAccessible(page);
+
+  // The first lesson read again: each exercise with its answer at once,
+  // without ratings or feedback (CRS-11).
+  await lessonRow(page, 1, first.title).click();
+  await expect(page.getByText(`${m.which(1, lessons.length)} · ${m.readingAgain}`)).toBeVisible();
+  for (let done = 0; done < first.steps.length; done++) {
+    await expectSteps(page, done, first.steps.length);
+    await expect(page.getByRole("button", { name: messages.session.showAnswer })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Good/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: messages.session.feedback.fine })).toHaveCount(0);
+    await page.getByRole("button", { name: m.continue }).click();
+  }
+  await expect(page.getByRole("heading", { name: m.endOfLesson })).toBeVisible();
+  await expect(page.getByText(m.readAgain)).toBeVisible();
+  await page.getByRole("button", { name: m.done }).click();
+
+  // Back on the course's screen, which the lesson was opened from: the first
+  // is still the only one finished, and the second starts from the beginning
+  // (CRS-10).
+  await expect(page.getByText(messages.lessons.progress(1, lessons.length))).toBeVisible();
+  await page.getByRole("button", { name: messages.lessons.continue, exact: true }).click();
+  await expect(page.getByText(m.which(2, lessons.length), { exact: true })).toBeVisible();
+  await expectSteps(page, 0, second.steps.length);
+});
