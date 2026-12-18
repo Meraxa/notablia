@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1>Add a source</h1>
+      </header>
+      <main>
+        <section class="card">
+          <form id="form" class="stack" novalidate>
+            <!-- SRC-11 -->
+            <p id="offline-note" class="note" role="status" hidden>You're offline. Adding a source needs a connection.</p>
+            <div>
+              <label for="url">Feed address</label>
+              <p id="hint" class="small muted">The address of a learn.json file, starting with https://</p>
+            </div>
+            <input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/learn.json" aria-describedby="hint url-error">
+            <p id="url-error" class="field-error" role="alert" hidden></p>
+            <button id="check" class="primary wide" type="submit">Check</button>
+          </form>
+        </section>
+        <!-- HOST-1: a file an agent wrote -->
+        <section class="card stack" aria-labelledby="file-title">
+          <h2 id="file-title">From a file</h2>
+          <p class="small muted" id="file-hint">A learn.json file that your agent wrote, for example Claude on your phone.</p>
+          <button id="choose" class="wide" type="button" aria-describedby="file-hint file-error">Choose a file</button>
+          <!-- HOST-2, HOST-4: errors below Choose a file -->
+          <p id="file-error" class="field-error" role="alert" hidden></p>
+          <a class="link" href="https://docs.notablia.dev/guide/authors/write-with-your-agent/" target="_blank" rel="noopener">How to get one from your agent<span class="visually-hidden"> (opens in a new tab)</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+        </section>
+        <!-- CF-4 to CF-6: the catalog, as before -->
+        <section class="card" aria-labelledby="catalog-title">
+          <h2 id="catalog-title">Feeds from notablia</h2>
+          <p class="small muted">Free to add, written for anyone who wants to learn these topics.</p>
+          <ul class="list" id="catalog"></ul>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    proto.select(
+      "nextFile",
+      "Choose a file picks:",
+      Object.entries(proto.fileOutcomes).map(([value, outcome]) => [value, outcome.label]),
+    );
+
+    const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    const $ = (element) => document.getElementById(element);
+
+    function render() {
+      const { added, offline } = proto.get();
+      $("offline-note").hidden = !offline;
+      $("check").disabled = offline;
+      $("choose").disabled = offline;
+      $("catalog").innerHTML = ["how", "science"]
+        .map((id) => {
+          const feed = proto.feeds[id];
+          const detail = added.includes(id) ? "Added" : feed.count;
+          const text = `<span class="row-text"><span>${feed.title}</span><span class="small muted">${feed.description}</span></span><span class="row-detail small muted">${detail}</span>${chevron}`;
+          return offline
+            ? `<li><a class="row two-line" aria-disabled="true">${text}</a></li>`
+            : `<li><a class="row two-line" href="preview.html?id=${id}">${text}</a></li>`;
+        })
+        .join("");
+    }
+    document.addEventListener("proto-change", render);
+    render();
+
+    // The prototype opens no file picker: Choose a file acts as if the file named in the bar was picked.
+    $("choose").addEventListener("click", () => {
+      const outcome = proto.fileOutcomes[proto.get().nextFile];
+      if (outcome.error) {
+        $("file-error").textContent = outcome.error;
+        $("file-error").hidden = false;
+        return;
+      }
+      $("file-error").hidden = true;
+      location.href = "preview.html?id=hokusai";
+    });
+
+    $("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      let valid = false;
+      try {
+        valid = new URL($("url").value).protocol === "https:";
+      } catch {}
+      $("url-error").textContent = valid ? "" : "Enter an address that starts with https://.";
+      $("url-error").hidden = valid;
+      if (valid) location.href = "preview.html?id=science";
+    });
+  </script>
+</body>
+</html>

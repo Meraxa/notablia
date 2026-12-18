@@ -47,6 +47,7 @@ Once it is added, its items are on your device, and you can learn them offline.
 
 If you already publish a feed, select **Add a source** on the empty Today screen and enter its address.
 [Add a source by URL](../sources/add-a-source.md) explains the steps and what each error means.
+If your agent wrote you a course as a file, select **Choose a file** there instead ([Add a source from a file](../sources/add-from-a-file.md)).
 The sample feed and notablia's other feeds stay on **Add a source**, so you can add them later ([Add a common feed](../sources/add-a-common-feed.md)).
 
 ## Next steps

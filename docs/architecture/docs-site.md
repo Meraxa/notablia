@@ -27,7 +27,7 @@ Pages is free for a public repository, and the tim-gross website already runs th
 
 | ID | Rule |
 | --- | --- |
-| DOCS-1 | Every Markdown file in `docs/` is published. `docs/<path>.md` is served at `/<path>/`, and `docs/<dir>/index.md` at `/<dir>/`. Nothing outside `docs/` is published. |
+| DOCS-1 | Every Markdown file in `docs/` is published. `docs/<path>.md` is served at `/<path>/`, and `docs/<dir>/index.md` at `/<dir>/`. Nothing outside `docs/` is published, except the public skill (DOCS-10). |
 | DOCS-2 | A page's title and description come from its frontmatter. An `index.md` without frontmatter takes them from its entry in the parent directory's `index.md`. |
 | DOCS-3 | The sidebar follows the `index.md` files. Each `#` section of the root `index.md` is a group, a directory entry becomes a nested group, and entries keep the order their index lists them in. An index with a single section, or a section with a single directory, shows its entries directly, so no group repeats the name of the one above it. |
 | DOCS-4 | Relative links to `.md` files and to directories lead to the published page, anchors included. A link or image to a page, file or anchor that doesn't exist fails the build. |
@@ -36,9 +36,13 @@ Pages is free for a public repository, and the tim-gross website already runs th
 | DOCS-7 | Files in `docs/prototypes/` are served unchanged at `/prototypes/`, files in `docs/feeds/` (the [common feeds](./common-feeds.md), the [sample feed](./feed-format.md#the-sample-feed) among them) unchanged at `/feeds/`, files in `docs/schema/` (the [published feed schema](./feed-format.md#the-published-schema)) unchanged at `/schema/`, and files in every `images/` folder unchanged at their path, such as `docs/guide/getting-started/images/sign-in.png` at `/guide/getting-started/images/sign-in.png`. They are not part of the sidebar; guide pages link to prototypes and show images. |
 | DOCS-8 | Mermaid code blocks are shown as diagrams. |
 | DOCS-9 | Every page links to its source file on GitHub. |
+| DOCS-10 | The build packs the public skill `.agents/skills/notablia-feed/` into `/skills/notablia-feed.zip`, with the folder `notablia-feed/` at the zip's root, as Claude's apps expect ([Hosted sources](./hosted-sources.md#the-notablia-feed-skill), HOST-16). |
 
 **Why DOCS-6:** readers see which pages are still being worked out.
 Whether a feature exists is a separate question, which DOCS-5 answers.
+
+**Why DOCS-10 packs a skill from outside `docs/`:** Claude's apps refuse a `SKILL.md` with frontmatter keys other than their own, so the skill can't be a concept of the OKF bundle, which needs `type`, `title` and `status`.
+In `.agents/skills/`, agents working in this repository use the same copy that users download.
 
 ## Build and deployment
 
@@ -59,7 +63,7 @@ These settings live outside the repository, like Amplify's (see [Infrastructure]
 
 ## How the rules are checked
 
-- `pnpm test` in `apps/docs` builds the site and checks DOCS-1 to DOCS-9 with Vitest. The tests name the rule they check.
+- `pnpm test` in `apps/docs` builds the site and checks DOCS-1 to DOCS-10 with Vitest, including that the skill's zip holds `notablia-feed/SKILL.md` and is byte for byte the skill in the repository. The tests name the rule they check.
 - Unit tests check the helpers against a small bundle in `apps/docs/test/fixtures/docs`.
 - DOCS-4 also runs at the end of every build: a check of the built HTML fails the build when a link or anchor leads nowhere. It checks the HTML rather than the Markdown, so it sees every link as readers click it, including the sidebar's.
 

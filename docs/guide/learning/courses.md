@@ -12,7 +12,7 @@ A course teaches a topic in short lessons, one after another.
 Each lesson takes a few minutes: you read a little, then answer an exercise about it, and so on to the end.
 What a lesson taught then comes back in your sessions, like everything else you learn.
 
-Any source can be a course: **How notablia works**, the sample feed, is a short one with four lessons, and your agent can write one on any topic ([Add content with an agent](../authors/add-content-with-an-agent.md)).
+Any source can be a course: **How notablia works**, the sample feed, is a short one with four lessons, and your agent can write one on any topic ([Write with your agent](../authors/write-with-your-agent.md)).
 
 ## Lessons and sessions
 

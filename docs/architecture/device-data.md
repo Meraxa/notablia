@@ -19,7 +19,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | Table | Holds | Key |
 | --- | --- | --- |
-| `sources` | The user's subscriptions: feed ID, URL, the accepted version and its title, author, homepage, description, license, credits and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), and the version put off with **Later** (UPD-20) | feed ID |
+| `sources` | The user's subscriptions: feed ID, URL (none for a source from a file, HOST-14), the accepted version and its title, author, homepage, description, license, credits and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), and the version put off with **Later** (UPD-20) | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
 | `media` | The media files of the accepted versions, as blobs with their type (MEDIA-10) | SHA-256 |
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
@@ -40,14 +40,14 @@ Dexie's schema versions upgrade it when the app changes.
 | --- | --- |
 | DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, a lesson, the course screen, Search and Settings read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. A lesson writes its answers only when it is finished (CRS-5): closing the app in the middle of one drops them (CRS-10). |
-| DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10). Only its mark as not yet saved changes (SYNC-1). |
+| DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
 ### Getting items onto the device
 
 | ID | Rule |
 | --- | --- |
-| DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and stores each source's pause, switch, last update and pending update (UPD-7). |
+| DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and with a source from a file also its cards and events (HOST-14), and stores each source's pause, switch, last update and pending update (UPD-7). |
 | DEV-6 | A download replaces a source's items in one transaction, so a session never sees half a source. |
 | DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. |
 | DEV-8 | Once the first source is on the device, the app asks the browser to keep its storage (`navigator.storage.persist()`), so the browser doesn't delete it when space runs low. |

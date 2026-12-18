@@ -41,7 +41,7 @@ A new URL would be a new feed, and every subscriber would lose the old one's upd
 **Why the catalog is built into the app:** the common feeds and the app live in one repository, and the same merge to `main` deploys both.
 Reading the feeds at build time needs no request at runtime, works offline, and needs no new address in the page's `connect-src` ([App shell](./app-shell.md)).
 
-**If the common feeds move to their own repository** ([Vision](../vision.md#open-questions), question 9), this has to change.
+**If the common feeds move to their own repository** ([Vision](../vision.md#open-questions), question 8), this has to change.
 The app's build can then no longer read them.
 The feeds' repository would publish the catalog as a file instead, and the app would fetch it, with its address in `connect-src` and a state for when it can't be loaded.
 
@@ -49,9 +49,9 @@ The feeds' repository would publish the catalog as a file instead, and the app w
 
 An agent writes common feeds with the project skill `write-feed` (`.agents/skills/write-feed/SKILL.md`).
 It turns an idea, a topic, a text or a link into items of a new or an existing common feed, and opens a pull request that the owner reviews.
-With M7c, the same guidance writes hosted sources through notablia's MCP server.
+How to plan and write items and lessons lives in one place, the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill), which anyone's agent uses to write a file for the app; `write-feed` reads it and adds what a common feed needs.
 
-The skill tells the agent how to:
+Together, the two skills tell the agent how to:
 
 - **Choose kinds and policies** from the descriptions in the [published schema](./feed-format.md#the-published-schema): a concept to memorize for something to recall, a reference concept for a cheat sheet to look up, a quote to resurface.
 - **Size items:** one idea per item, a term that asks for exactly one thing, and a body short enough to recall. Items come in the order they are best learned, basics first, because new items are learned in feed order (SCH-6).
@@ -83,6 +83,6 @@ A cited source makes the owner's review quicker, and **Open in source** lets lea
 | Option | Why not |
 | --- | --- |
 | A catalog file that the app fetches | It needs a request, a `connect-src` address and a failure state, for feeds that ship with the app anyway. It comes if the feeds move to their own repository. |
-| Common feeds as hosted sources written through the MCP server | No pull request to review, and no history in git. The MCP server comes with M7c, for content that has no repository. |
+| Common feeds as hosted sources | A hosted source has one owner, and no pull request to review or history in git. Hosted sources are for content that has no repository ([Hosted sources](./hosted-sources.md)). |
 | A docs page per feed for its license and credits | The app wouldn't show them. License fields in the feed serve every source, not only common feeds. |
 | Keeping the sample feed at `/sample/` | Two layouts, and a special case in the catalog's build. |

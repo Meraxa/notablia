@@ -32,18 +32,21 @@ erDiagram
 
 ### `feeds`
 
-One row per normalized feed URL (SRC-7), shared by every user who subscribes to it.
+One row per normalized feed URL (SRC-7), shared by every user who subscribes to it, and one row per hosted source, which only its owner subscribes to ([Hosted sources](./hosted-sources.md)).
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `uuid` | Primary key |
-| `url` | `text` | Normalized URL, unique |
-| `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
+| `url` | `text` | Normalized URL, unique; null for a hosted feed |
+| `owner_id` | `text` | The owner of a hosted feed (HOST-15), null for a feed with a URL. A feed has a URL or an owner, never both |
+| `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3), or for a hosted feed the last file (HOST-7); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
 | `etag`, `last_modified` | `text` | The validators of the last successful fetch, or null (UPD-3) |
 | `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2) |
 | `fetch_error` | `text` | The reason the fetches fail, as the source function's error code with its detail in JSON, such as `{"error":"not-reachable","detail":"The server answered 404 Not Found."}`, or null (UPD-4) |
 | `failing_since` | `timestamptz` | When the fetches began to fail, or null (UPD-23) |
 | `created_at` | `timestamptz` | |
+
+A trigger refuses a user's subscription to a 51st feed they own (HOST-4).
 
 ### `feed_versions`
 
@@ -159,7 +162,7 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 | `stored_at` | `timestamptz` | When the backend stored it |
 
 `save_learning_events(events)` stores up to 500 events of the caller in one transaction and returns their count.
-It skips events whose ID the user already has (SYNC-2), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4).
+It skips events whose ID the user already has and events that name a skill of a feed that no longer exists (SYNC-2, HOST-14), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4).
 It numbers the new events after the user's highest number, in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
 Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-9).
 Devices read the table through the Data API, ordered by `number` (SYNC-5); the primary key serves that order.
@@ -190,7 +193,7 @@ The source function calls these database functions, so that what belongs togethe
 
 | Function | Does |
 | --- | --- |
-| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. |
+| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. For a file, it takes the owner instead of a URL and stores a new hosted feed, or the ID of the owner's hosted feed and stores a new version of it (HOST-2, HOST-7). |
 | `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
 | `feeds_to_check(owner, reader, limit)` | Returns up to `limit` feeds of the user's subscriptions that UPD-2 fetches, least recently fetched first, and marks them as fetched now, so two checks at once don't fetch a feed twice. The source function calls it for each batch it fetches, so a feed it doesn't reach stays due. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
@@ -199,19 +202,25 @@ The source function calls these database functions, so that what belongs togethe
 
 Only `service_role` can execute them.
 
+Users execute one more function, which runs with its owner's rights and acts only on the caller's rows (`auth.uid()`):
+
+| Function | Does |
+| --- | --- |
+| `remove_hosted_source(feed)` | If the caller owns the hosted feed, deletes their subscription to it, the feed with its versions and their items, and the caller's learning events that name one of its skills, in one transaction (HOST-13). |
+
 ## Rules
 
 | ID | Rule |
 | --- | --- |
 | DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews` and `source_checks`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
-| DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns. A subscription's accepted version belongs to its feed. |
+| DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user subscribes to a hosted feed only if they own it (HOST-15). A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns, and never switches on `auto_update` for a hosted feed (HOST-10). A subscription's accepted version belongs to its feed. |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
-| DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user. |
+| DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user, or by removing a source from a file, which deletes its events through `remove_hosted_source` (HOST-13). |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
-| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). A subscribed hosted feed keeps only its accepted and its newest version: a version that a newer file replaced is deleted at once (HOST-9). |
 
 **Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
 Without the reader, reading the same file after the backend learns their kind would find the old version, and those items would never arrive.
@@ -229,15 +238,16 @@ Few versions also keep DATA-2's policies cheap: they look at every version of a 
 A feed outlives its subscriptions while events name its skills, so a user who removes a source and adds it again gets the same feed and the same skill IDs back (SRC-24).
 When an account is deleted (M13), its subscriptions and events go with it, and DATA-7 removes what nobody else uses.
 
-## Public feeds and private sources
+## Public feeds and owned feeds
 
-Every feed in these tables is public: anyone who enters its URL gets the same content.
+Every feed with a URL is public: anyone who enters its URL gets the same content.
 Common feeds, which notablia publishes from its own repository (M7a), are such public feeds too.
-That is why DATA-3 lets a user subscribe to any feed whose ID they know; an ID is no secret.
-Private sources (M12) can't work that way: their feeds get an owner, and only the owner can subscribe to them.
-The same holds for hosted sources (M7c), whose items an agent writes through notablia's MCP server: notablia keeps their feed itself, in these same tables, and each change becomes a new version the owner accepts like any other update.
-Because a hosted source is stored like any other feed, its newest version can be exported as a `learn.json` that follows the [feed format](./feed-format.md).
-This page gets the rules for hosted sources with M7c and for private sources with M12.
+That is why DATA-3 lets a user subscribe to any public feed whose ID they know; an ID is no secret.
+
+A hosted feed has no URL but an owner, and only its owner can subscribe to it (HOST-15).
+Its versions come from the owner's files, and from M7d from agents writing through notablia's MCP server; each becomes a new version the owner accepts like any other update ([Hosted sources](./hosted-sources.md)).
+Because a hosted feed is stored like any other, its accepted version can be exported as a `learn.json` that follows the [feed format](./feed-format.md) (HOST-11).
+Private sources (M12) get owners in the same way, and this page gets their rules then.
 
 ## How the rules are checked
 
@@ -247,6 +257,7 @@ This page gets the rules for hosted sources with M7c and for private sources wit
 - End-to-end tests against the local stack call the database functions as `service_role`: the same file read by a newer reader makes a new version (DATA-5), and versions, feeds and item revisions are deleted exactly when DATA-7 no longer keeps them.
 - Unit tests in `packages/sources` check that only items whose revision was recomputed reach the store (DATA-6).
 - End-to-end tests against the local stack check that a user reads only their own learning events and can't write, change or delete them except through `save_learning_events` (DATA-9), with the rules of [Sync](./sync.md).
+- End-to-end tests against the local stack check that a user subscribes to a hosted feed only as its owner, never switches on `auto_update` for one (DATA-3), and deletes events only through `remove_hosted_source`, and only their own (DATA-9), with the rules of [Hosted sources](./hosted-sources.md).
 
 ## Not chosen
 

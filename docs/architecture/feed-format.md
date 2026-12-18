@@ -60,7 +60,7 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `items[].kind` | yes | The item's kind (see [Kinds](#kinds)). |
 | `items[].policy` | yes | The item's policy, one its kind allows. |
 | `items[].url` | no | An `https` address of the page the item comes from, for the "Open in source" link. |
-| `items[].revision` | yes | The item's revision (FEED-6). |
+| `items[].revision` | yes | The item's revision (FEED-6). A file added in the app may leave it out (HOST-3). |
 | `items[].x-…` | no | Anything the source wants to keep with the item. notablia ignores it. |
 
 Every other field of an item belongs to its kind.
@@ -162,7 +162,7 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 | FEED-3 | A feed is at most 5 MB and holds at most 10,000 items. |
 | FEED-4 | A feed whose `format` is higher than the backend knows is refused as "newer format", not checked against an older schema. |
 | FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is part of the feed's version but left out of learning: the backend doesn't store it until it learns that kind or policy ([Data model](./data-model.md), DATA-5). The preview counts such items. All other errors refuse the whole feed. |
-| FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
+| FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. In a file the user adds in the app, the backend fills in the missing revisions of the items it can learn before the checks (HOST-3). |
 | FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
 | FEED-11 | Media objects follow [Media](./media.md) (MEDIA-1 to MEDIA-5). Their files are not part of the feed and don't count towards FEED-3. |
 | FEED-14 | `source.license` and `source.credits[].license` are identifiers from the [SPDX License List](https://spdx.org/licenses/), written as the list writes them, such as `CC-BY-SA-4.0`. `@notablia/feed` ships the list. The app links the source's license to its page, `https://spdx.org/licenses/<id>.html`. |
@@ -212,6 +212,7 @@ Re-wrapping a paragraph changes its line breaks, and so its revision. The backen
 
 `@notablia/feed` exports `revision(item)`.
 A source's build computes revisions with it, and the backend recomputes them to check FEED-6.
+An agent that writes a file for the app leaves them out, and the backend fills them in (HOST-3).
 `policy`, `url`, `x-` fields and the `src` of media are not part of the revision: changing them doesn't count as a new revision.
 
 ## Versions and the content hash
@@ -231,7 +232,7 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items, whether in a git repository with a skill, such as the [`write-feed` skill](./common-feeds.md#writing-common-feeds), or through notablia's MCP server (M7c), reads the same descriptions.
+An agent that writes items reads the same descriptions, whether it writes a common feed in this repository with the [`write-feed` skill](./common-feeds.md#writing-common-feeds), a file for the app with the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill), or, with M7d, a hosted source through notablia's MCP server.
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed

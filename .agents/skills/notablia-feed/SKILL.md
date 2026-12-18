@@ -1,0 +1,197 @@
+---
+name: notablia-feed
+description: Use when the user asks for a notablia course, a notablia source or a learn.json file, or wants to learn a topic, their notes or a text with notablia. Plans and writes a course of short lessons, or a collection of items to memorize, resurface or look up, backs each fact with the page it comes from, and hands over a learn.json file that the user adds in the notablia app. Also use to change a learn.json file that the user exported from notablia.
+---
+
+# Writing a notablia feed
+
+notablia is a learning app. It teaches courses in short lessons and brings back what they taught with spaced repetition.
+You write the content as one JSON file, `learn.json`, and the user adds it in the app: **Sources → Add a source → Choose a file**.
+notablia checks the file, shows the user a preview, and keeps the source and the user's progress. It runs no AI of its own: you do the writing.
+
+- The format, with a description of every field: <https://docs.notablia.dev/schema/feed-1.json>
+- A complete course to look at: <https://docs.notablia.dev/feeds/how-notablia-works/learn.json>
+- What the user sees: <https://docs.notablia.dev/guide/authors/write-with-your-agent/>
+
+The user learns what you write as facts. Write it as carefully as a textbook.
+
+## 1. Understand the request
+
+- What should the user be able to recall or look up afterwards? If the request leaves it open, ask one short question before you start; it saves a rewrite.
+- Decide whether it is a **course**: a topic the user wants to be taught, step by step, gets lessons. A collection to keep, such as commands to memorize or a cheat sheet, gets no lessons. Ask when it isn't clear.
+- Find the works you base it on, and their licenses (see [7. Credits and licenses](#7-credits-and-licenses)).
+
+## 2. The file
+
+```json
+{
+  "format": 1,
+  "source": {
+    "title": "Hokusai",
+    "author": "Claude",
+    "language": "en",
+    "description": "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in twelve short lessons.",
+    "credits": [
+      {
+        "title": "Hokusai",
+        "author": "Wikipedia contributors",
+        "url": "https://en.wikipedia.org/wiki/Hokusai",
+        "license": "CC-BY-SA-4.0"
+      }
+    ]
+  },
+  "items": []
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `format` | yes | Always `1`. |
+| `source.title` | yes | The source's name, at most 100 characters. |
+| `source.author` | no | Your name, such as `Claude`, unless the user names someone else. The preview shows "by Claude", so the user knows who wrote it. |
+| `source.language` | yes | The language of the items, such as `en` or `de`. Write in the user's language unless they ask otherwise. |
+| `source.description` | no | One plain sentence, at most 200 characters, shown in the preview. Always write one. |
+| `source.homepage` | no | An `https` address where the source can be read, if there is one. |
+| `source.license` | no | See [7. Credits and licenses](#7-credits-and-licenses). |
+| `source.credits` | no | The works the source is based on, at most 20: `title` (required), `author`, an `https` `url`, `license`. Texts are plain, at most 200 characters. |
+| `items` | yes | The items, in the order they are learned. At most 10,000, and the file at most 5 MB. |
+
+Every item has:
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `id` | yes | 1 to 128 characters from `a-z`, `0-9`, `-`, `_`, `.` and `/`, starting with a letter or digit, unique in the file. See [IDs](#ids). |
+| `kind` | yes | `concept`, `quote` or `lesson`. |
+| `policy` | yes | One the kind allows (see below). |
+| `url` | no, but see [6](#6-back-up-every-fact) | An `https` address of the page the item's facts come from. The app links it as **Open in source**. |
+| `revision` | – | **Leave it out.** notablia computes it when the user adds the file. |
+
+Nothing else is allowed, except fields that start with `x-`, which notablia ignores and doesn't keep.
+
+### Kinds
+
+| Kind | Policies | Fields |
+| --- | --- | --- |
+| `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters) |
+| `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional), `note` (Markdown, at most 2,000, optional) |
+| `lesson` | `study` | `title` (plain, at most 200), `unit` (plain, at most 100, optional), `steps` (1 to 50, see [5. A course](#5-a-course)) |
+
+| What it is | Kind and policy |
+| --- | --- |
+| Something to recall: a term, a rule, a fact, a definition | `concept`, `memorize`: `term` is the question side of a flip card, `body` the answer |
+| Something to look up, not learn by heart: a table, a list of options, a cheat sheet | `concept`, `reference`: `term` names the sheet, `body` usually holds a table. It never comes up in sessions; the user finds it with Search |
+| A sentence worth meeting again now and then | `quote`, `resurface` |
+| A few minutes of teaching that introduces some of the items above | `lesson`, `study` |
+
+A topic often wants both: memorize items for the core ideas, and one or two reference sheets for the details.
+
+## 3. Write the items
+
+### Size and order
+
+- **One idea per item.** If a body needs "and also", it is two items.
+- **The term asks for exactly one thing.** "Thirty-six Views of Mount Fuji" is good; "Hokusai's major series and their themes" is several items.
+- **A memorize body is short enough to recall:** two to four sentences, or a short list. Put the essential part in **bold**, so the user can check themselves quickly.
+- **Order from basics to details.** New items are learned in the order of the file, so an item never depends on one further down.
+- **10 to 60 items** is a good size. A bigger topic is better as two sources, or a later version.
+
+### Bodies
+
+- Bodies are Markdown, of which the app renders paragraphs, emphasis, inline code, code blocks, lists, block quotes, links and tables. Headings, images and HTML show as plain text, so don't use them.
+- Write in your own words. Never copy a passage from a source, except in a quote.
+- Plain, short sentences, read on a phone.
+
+### IDs
+
+- Make each ID once from the term: lowercase, words joined with `-`, such as `great-wave`. Lessons start with `lessons/`, such as `lessons/born-in-edo`.
+- The user's progress belongs to the ID. **In a file you are given, never change an existing ID**, even when you fix the term: a changed ID counts as a removed item and a new one, and the user loses its progress.
+- Never reuse the ID of a removed item for something else.
+
+## 4. Quotes
+
+- Quote only what a work really says, word for word, and name the work in `work`. If you can't find the exact wording in a source you can read, leave the quote out.
+- Keep quotes short: a sentence or two.
+- Put your own thought about it, if any, in `note`.
+
+## 5. A course
+
+A course is a source with lessons. Each lesson teaches a few of the source's items: the user reads a little, then answers an exercise about it. When the user finishes a lesson, its items join their reviews.
+
+### Plan it
+
+1. **Write the items first**, as in section 3. They are what the user keeps; lessons only introduce them.
+2. **Split them into lessons** of three to six items, about five minutes each. Each item is practised by at most one lesson.
+3. **Order the lessons.** The user takes them strictly in order and can't skip one, so a lesson builds only on the lessons before it.
+4. **Give lessons a `unit`** when the course has more than about six, such as "Life", "Works" and "Legacy". Consecutive lessons with the same unit form a group.
+5. **Leave some items out of lessons** when they aren't for learning in order: reference sheets, and a few quotes, so the user's sessions have some from the first day. Items no lesson practises are learned as usual.
+
+### Write a lesson
+
+```json
+{
+  "id": "lessons/great-wave",
+  "kind": "lesson",
+  "policy": "study",
+  "title": "The Great Wave",
+  "unit": "Works",
+  "steps": [
+    { "type": "text", "body": "Around 1831, Hokusai published a series of prints of **Mount Fuji** seen from many places…" },
+    { "type": "practice", "item": "thirty-six-views" },
+    { "type": "text", "body": "The best known of them shows a huge wave about to break over three boats…" },
+    { "type": "practice", "item": "great-wave" }
+  ]
+}
+```
+
+- **Titles** say what the lesson is about in a few words; the app shows "Lesson 2 of 12" next to them.
+- **A text step** (`body`, Markdown, at most 10,000 characters) is a paragraph or two, read on a phone. It explains one idea, in other words than the item's body, and names the item's term in **bold**, so the exercise right after it can be answered.
+- **A practice step** (`item`) names an item of the same file whose policy is `memorize` or `resurface`, never a lesson or a reference item. Put it right after the text that explains its item: the user recalls what they just read.
+- **Alternate** text and practice, and end with a practice step, so a lesson doesn't end on reading.
+- **Only `text` and `practice`** exist. Don't invent other step types.
+- **Place** each lesson right before the items it practises, so the file reads in order.
+
+## 6. Back up every fact
+
+An agent can get facts wrong, and the user can't tell. notablia shows where each item comes from, so the user can check it when it matters.
+
+- **Check each fact you can** against a reliable page: an official site, a museum, a standard, the original author, a well-known reference work. Put that page in the item's `url`. Give lessons a `url` too, for the page their text relies on most.
+- **Leave out what you can't back up.** Don't write it vaguely instead; leave it out, and list it in your summary.
+- Common knowledge, such as a word and its translation or the definition of a well-known term, needs no `url`.
+- Never invent a URL. Use only pages you have read.
+
+## 7. Credits and licenses
+
+- Name every work you base the source on in `source.credits`: its title, author, address, and its license as an [SPDX identifier](https://spdx.org/licenses/), such as `CC-BY-SA-4.0`, when the work states one. Check the license on the work's own site, not from memory.
+- `source.license` says how the source may be shared. Leave it out for a source the user keeps for themselves.
+- If the user wants to share or publish the source: use `CC-BY-4.0`, unless a work it is based on requires adaptations to keep its license, such as `CC-BY-SA-4.0`; then use that. Don't base a source you share on a work with a no-derivatives license or no license; such a work can still back up a fact as an item's `url`.
+
+## 8. Change a file the user exported
+
+The user exports a source from notablia and gives you the file with what to change, such as "Add a lesson on Hokusai's last years in Obuse".
+
+- Start from this file, not from your memory of an earlier conversation: it is the version the user accepted.
+- **Remove every `revision` field** before you change anything. notablia computes them again.
+- **Keep every ID**, and the order of what is already there. Change only what the user asked for.
+- Add new lessons at the end of the course where you can: a lesson added before ones the user finished becomes their next lesson.
+- Tell the user what you added, changed and removed. In the app, they choose **Update from a file** on the source's screen, and see the changes before they accept them.
+
+## 9. Check and hand over
+
+Before you hand over the file, check:
+
+- [ ] It is valid JSON, with `format`, `source.title`, `source.language` and `items`.
+- [ ] Every item has `id`, `kind` and `policy`, and the fields its kind needs; no item has `revision`.
+- [ ] IDs follow the rules and are unique; in a changed file, every existing ID is still there.
+- [ ] Every practice step names a `memorize` or `resurface` item of the file, and no item is practised twice.
+- [ ] Every `url` and `homepage` starts with `https://`.
+- [ ] Texts stay within their lengths.
+
+Then hand over the file, named after the source's title in lowercase with `-` between words, such as `hokusai.json`. If you can't create files, put the JSON in one code block and ask the user to save it with that name.
+Add a short summary:
+
+- the lessons in order, each with the items it practises, or the items by kind for a source without lessons
+- the works in `source.credits`
+- what you left out because you couldn't back it up
+- how to add it: in notablia, **Sources → Add a source → Choose a file**; for a changed file, **Update from a file** on the source's screen
+
+If notablia refuses the file, it names the first error, such as "items[3].term is missing." Fix it and hand over the file again.
