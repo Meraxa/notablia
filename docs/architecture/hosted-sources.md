@@ -1,0 +1,178 @@
+---
+type: Explanation
+title: Hosted sources
+description: Sources whose feed notablia keeps itself because they have no address - how one is added from a file, updated with a newer file, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes the file.
+status: draft
+tags: [architecture, sources, hosted, files, skills]
+---
+
+# Hosted sources
+
+A hosted source is a source whose feed notablia keeps itself, because it has no address to fetch it from.
+With M7c, a hosted source comes from a file: an agent, such as Claude on the phone, writes a `learn.json` with the public [`notablia-feed` skill](#the-notablia-feed-skill), and the user adds the file in the app.
+With M7d, coding agents write hosted sources straight into notablia through its MCP server, and this page gets the server and its personal access tokens.
+[Add a source from a file](../guide/sources/add-from-a-file.md) describes what users see, and [Write with your agent](../guide/authors/write-with-your-agent.md) how they get the file.
+
+Apart from where its versions come from, a hosted source is an ordinary source.
+Its feed passes the same checks ([Feed format](./feed-format.md)) and is stored in the same tables ([Data model](./data-model.md)); its versions reach the user as updates ([Content updates](./content-updates.md)); and its items are learned, paused, searched and synced like those of any source ([Sources](./sources.md)).
+Users never see the term: the app speaks of "a source from a file".
+
+## How a file is added
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Fn as Source function (Lambda)
+    participant DB as Data API (Postgres)
+    App->>App: read the file, compress it with gzip
+    App->>Fn: POST /file with the user's JWT
+    Fn->>Fn: check the JWT, the limits and the file (@notablia/feed)
+    Fn->>DB: store a feed owned by the user, its version and item revisions (service_role)
+    Fn-->>App: preview: title, author, item counts, version
+    App->>DB: on Add: insert the subscription (as the user)
+    App->>DB: download the version's items
+```
+
+1. On Add a source, the user selects **Choose a file** and picks a file (HOST-1). The app reads it and sends it, compressed, to the source function (HOST-2).
+2. The function checks the user's JWT (SRC-1), the limits (SRC-5, HOST-4) and the file: it fills in missing revisions (HOST-3) and checks the feed with `@notablia/feed`.
+3. It stores a new feed with the user as its owner and no address, with the version and its item revisions, and returns the preview, as for an address (SRC-6).
+4. On **Add**, the app inserts the subscription as the user (SRC-9), and the items reach the device like those of any source (DEV-5).
+
+A preview that is never added leaves a feed without a subscription behind, which the cleanup deletes a day later, like the preview of an address (DATA-7).
+
+## The source function
+
+- **Interface:** `POST /file` with the file as its body, `Content-Type: application/json` and `Content-Encoding: gzip`, and the user's JWT (SRC-1). With `?feed=<feed ID>`, the file is a new version of that source (HOST-7); without it, a new source.
+- **Answers:** 200 with the preview of [Sources](./sources.md#the-source-function), or an error code: 401 `unauthorized`, 404 `not-found` for a feed the user doesn't own or no longer subscribes to, 409 `too-many-files` (HOST-4), 429 `rate-limited` (SRC-5), 422 `not-a-feed`, `invalid` with a `detail` sentence, `newer-format` or `too-big`. Anything else counts as SRC-19. On `not-found`, the app reads the subscriptions again (DEV-5).
+- **Storing:** `store_feed_version` gets the owner for a new hosted feed, or the feed's ID for a new version of one ([Data model](./data-model.md#functions)).
+
+**Why gzip:** a Lambda function URL accepts at most 6 MB per request, and a feed of 5 MB grows past that once escaped into the request's event.
+Compressed, a feed is a fraction of its size; the function counts the 5 MB of FEED-3 while it decompresses, as it does for a fetched feed (SRC-4).
+
+## Rules
+
+### Adding a file
+
+| ID | Rule |
+| --- | --- |
+| HOST-1 | The Add a source screen shows a card **From a file** below the feed address, with "A learn.json file that your agent wrote, for example Claude on your phone.", **Choose a file**, and the link "How to get one from your agent" to [Write with your agent](../guide/authors/write-with-your-agent.md) on the docs site. **Choose a file** opens the device's file picker for JSON files. Without a connection, it is disabled under SRC-11. |
+| HOST-2 | The app sends the chosen file to `POST /file`, compressed with gzip, and shows the preview it gets back. The preview shows the file's name where the preview of an address shows the address, and is otherwise the same (SRC-6). The app refuses a file over 5 MB before sending it (SRC-17). The function checks the file like a fetched feed (FEED-1 to FEED-17). Its errors show below **Choose a file** in the words of SRC-15 to SRC-19, with "This file isn't a notablia feed." for a file that isn't JSON or has no `format` (SRC-14). Every file counts as a preview (SRC-5). |
+| HOST-3 | Before the checks, notablia fills in the revision (FEED-6) of each item it can learn that has none. A revision the file gives is checked as in any feed, so a wrong one refuses the file. An item notablia can't learn yet (FEED-5) keeps the rule of FEED-6: it needs its revision. |
+| HOST-4 | A user has at most 50 sources from files. When they have 50, a new file isn't checked or counted; it gets "You have 50 sources from files, the most notablia keeps for now. Remove one to add another." below **Choose a file**. The database refuses a 51st subscription to feeds the user owns, so the limit holds without the app too. |
+| HOST-5 | A file with the same content hash ([Feed format](./feed-format.md#versions-and-the-content-hash)) as the accepted copy of one of the user's sources from a file shows that source's preview with "You already have this source." and **Back**, like SRC-8, and stores no new feed. Any other file becomes a new source, even one that shares item IDs with a source the user has. |
+
+**Why HOST-3:** an agent in Claude's apps writes the file in a chat, where hashing normalized text exactly right is easy to get wrong, and notablia computes every revision anyway to check it (DATA-6).
+A revision in the file is still checked, so no stored revision ever differs from its content.
+The skill leaves revisions out, and removes them from an exported file before it changes it ([The notablia-feed skill](#the-notablia-feed-skill)).
+
+**Why 50 (HOST-4):** a source from a file is kept for good, unlike a preview (DATA-7), so the limit bounds what one account stores: at most 50 files of 5 MB.
+Fifty courses are more than one person works through in a long time, and the limit can rise once usage shows what is needed.
+
+**Why HOST-5:** a file added twice would put every item into sessions twice.
+Matching by item IDs instead could update the wrong source, since two courses can share IDs such as `lessons/introduction`; updating is a choice the user makes on the source's screen (HOST-7).
+
+### The source's screen
+
+| ID | Rule |
+| --- | --- |
+| HOST-6 | The screen of a source from a file shows "Added from a file on 18 December." where the screen of other sources shows the feed's address, and has no **Update automatically**. Its last card holds **Update from a file** and **Export**, then **Pause** or **Resume** and **Remove**. Everything else is as on any source's screen ([Sources](./sources.md#the-source-screen)), starting with the **Lessons** card for a course (CRS-17). Without a connection, its buttons are disabled under SRC-25. |
+
+### Updating from a file
+
+| ID | Rule |
+| --- | --- |
+| HOST-7 | **Update from a file** opens the file picker. The chosen file is sent and checked as in HOST-2 and HOST-3, as a new version of the source, which becomes its feed's newest version. The app then opens the changes view of the update (UPD-22); its **Update** accepts it (UPD-12) and returns to the source's screen with "Hokusai is up to date." (UPD-21). Errors show below the source's buttons, in the words of HOST-2. |
+| HOST-8 | A file without new, changed or removed items (UPD-5), such as one that changes only the description, is accepted at once, as a check accepts a silent version (UPD-6), and the source's screen says "Hokusai is up to date." without the changes view. |
+| HOST-9 | Leaving the changes view with **Back** keeps the update waiting, like any update: the source's screen, the Today line and the Sources mark show it (UPD-18 to UPD-21). A newer file replaces it. notablia keeps the accepted copy of a source from a file and at most one waiting update (DATA-7). |
+| HOST-10 | Update checks don't fetch hosted feeds (UPD-2): their versions come only from files. They have no **Update automatically** (UPD-17). |
+
+**Why no automatic updates:** a new version arrives only when the user chooses a file, so there is nobody else to wait for.
+The changes view is where the user sees what the agent changed, including a rewritten item that should start over (UPD-10).
+
+### Exporting
+
+| ID | Rule |
+| --- | --- |
+| HOST-11 | **Export** downloads the accepted copy as a file named after the source's title: lowercase, each run of characters other than `a-z` and `0-9` as one `-`, and `.json`, such as `hokusai.json`, or `learn.json` when no letter or digit is left. The app reads the version through the Data API and builds the file with `@notablia/feed`: `format`, the version's `source` fields, and each item in feed order with its ID, kind, policy, URL, the content its revision covers (KIND-3) and its revision. The file passes the feed's checks (FEED-1 to FEED-17) as it is, and gives the same content hash as the version. Export needs a connection. |
+
+**Why from the backend:** the file is the version the user accepted, the same on every device, with the revisions notablia checked.
+It holds everything notablia learns from, so it can be added again, published at an address, or given to an agent to change (HOST-7).
+
+### Removing
+
+| ID | Rule |
+| --- | --- |
+| HOST-12 | **Remove** asks "Remove Hokusai for good?" with "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items." and **Cancel**, **Export** and **Remove**. **Export** downloads the file (HOST-11) and keeps the dialog open. |
+| HOST-13 | **Remove** calls `remove_hosted_source(feed)`, which deletes, in one transaction, the user's subscription, the feed with its versions, and the user's learning events that name one of its skills (KIND-7). The cleanup then deletes the item revisions and media nobody else uses (DATA-7). The app returns to the Sources screen, which says "Hokusai was removed." (SRC-23). |
+| HOST-14 | Every device, at its next read of the subscriptions (DEV-5), deletes a removed source from a file with its items, media, cards and events, including events it hasn't uploaded yet. A session that runs meanwhile keeps its cards (DEV-7); its ratings of them are deleted at the next read. `save_learning_events` skips events that name a skill of a feed that no longer exists, as it skips an event it already has (SYNC-2), so a device that learned offline can't bring the progress back. |
+
+**Why for good:** other sources keep their progress when removed, because the same address brings them back (SRC-24).
+A source from a file has no address: a file added again becomes a new source with new skill IDs, so kept progress could never be used again.
+The content is the user's own, too, and shouldn't outlive the source.
+Export keeps the items; their progress starts fresh when the file is added again.
+
+### Who can read it
+
+| ID | Rule |
+| --- | --- |
+| HOST-15 | A hosted feed has an owner, the user it was stored for, and no address. Only its owner can subscribe to it (DATA-3), so only its owner can read it (DATA-2). It reaches the owner's devices like any source (DEV-5). |
+
+## The notablia-feed skill
+
+| ID | Rule |
+| --- | --- |
+| HOST-16 | The public skill `notablia-feed` is `.agents/skills/notablia-feed/SKILL.md`, in the [Agent Skills](https://agentskills.io/) format. Its frontmatter holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10). |
+
+The skill turns a topic, the user's notes or a link into a feed, a course or a collection, and tells the agent how to:
+
+- **Understand the request:** what the user should be able to recall or look up afterwards, and whether it is a course; it asks one question when that isn't clear.
+- **Plan and write** items and lessons: kinds and policies from the [published schema](./feed-format.md#the-published-schema), one idea per item, lessons of three to six items in order, units for a long course, its own words. This guidance lives only here; the repository's `write-feed` skill reads it and adds what common feeds need ([Common feeds](./common-feeds.md#writing-common-feeds)).
+- **Back up every fact:** it checks each fact it can against a reliable page and puts that page in the item's `url`, so **Open in source** leads to it. It names the works the source is based on in `source.credits`, with their licenses. What it can't back up, it leaves out and lists in the chat. The app doesn't require a `url`: common knowledge, such as words and their translations, needs none.
+- **Name the writer:** `source.author` is the agent's name, such as "Claude", unless the user names another, so the preview shows who wrote it.
+- **Leave out revisions:** notablia fills them in (HOST-3). In an exported file it changes, it removes every `revision` first.
+- **Keep IDs:** in a file it is given, it keeps every item's ID, and changes nothing it wasn't asked to change, since progress belongs to the ID ([Content updates](./content-updates.md)).
+- **Hand over the file** as `<title>.json`, with a short summary: the lessons in order, the item counts, the works it used, and what it left out.
+
+**Why a public skill:** most users who want a course don't have a repository, and Claude's apps load a skill once installed.
+The skill and the published schema are all an agent needs; notablia runs no AI model ([Vision](../vision.md#non-goals-for-now)).
+
+**Why sources on every item, not a full read-through:** an agent can get facts wrong, and a user can't check a course they haven't learned yet by reading all of it first.
+A link on each item lets them check a fact the moment it matters, in a lesson or a session; the preview shows what the course holds and what it is based on (SRC-6), and every later version shows its changes item by item (UPD-22).
+
+## Storage
+
+- `feeds` gets `owner_id`, the owner of a hosted feed, and its `url` stays empty for one. A feed has an address or an owner, never both ([Data model](./data-model.md)).
+- `store_feed_version` stores a hosted feed for its owner, or a new version of one, and a trigger on `subscriptions` enforces HOST-4.
+- `remove_hosted_source(feed)` removes a source from a file for its owner (HOST-13).
+- The device's `sources` table keeps no address for a source from a file, which tells it apart (HOST-14, [Device data](./device-data.md)).
+
+## How the rules are checked
+
+- Unit tests in `packages/feed` check filled-in revisions, a given revision that is wrong, an item that can't be learned yet without one (HOST-3), and that an exported file passes `checkFeed` with the content hash of its version, for each kind (HOST-11).
+- Unit tests in `packages/sources` check `POST /file` with a stubbed store: gzip and the 5 MB counted while decompressing, each error, the preview count, the limit of 50 before anything is counted, a file the user already has, a new version of a feed the user doesn't own, and a silent new version accepted at once (HOST-2 to HOST-5, HOST-7, HOST-8).
+- End-to-end tests against the local stack's Data API check that only the owner subscribes to a hosted feed, that the 51st subscription is refused, that `remove_hosted_source` deletes exactly the caller's subscription, feed and events of that feed, that `save_learning_events` skips events of a feed that no longer exists, and which versions the cleanup keeps (HOST-4, HOST-9, HOST-13 to HOST-15).
+- Unit tests and stories of the app show the From a file card with its errors and offline state, the preview of a file, the screen of a source from a file, and the Remove dialog with Export; unit tests with `fake-indexeddb` check that a removed source from a file takes its cards and events with it (HOST-1, HOST-2, HOST-6, HOST-12, HOST-14).
+- An end-to-end test adds a course from a file, finishes its first lesson, updates it with a newer file through the changes view, exports it and compares the file with the version, then removes it, and finds it gone with its progress on a second browser context (HOST-2, HOST-7, HOST-11, HOST-13, HOST-14).
+- A test in `apps/docs` checks the published zip (DOCS-10).
+
+## Trade-offs
+
+- **An export is not the file the user added.** It holds what notablia learns from: `x-` fields, items notablia can't learn yet (FEED-5) and the file's formatting are not kept.
+- **One file, one source.** A file that should have updated a source but was added as a new one becomes a second source; only a file with the same content is caught (HOST-5).
+- **Files count as previews.** Adding and updating files share the 30 previews an hour (SRC-5).
+- **Removing deletes progress,** unlike removing a source with an address (SRC-23). The dialog says so and offers **Export** (HOST-12).
+- **Media come later.** No kind has media fields yet. M10 and M11, which add them, decide how a file carries media, since a file has no address to resolve a relative `src` against (MEDIA-2).
+- **Files are chosen by hand.** There is no share target on Android yet, so a file from Claude's phone app is saved first, then picked.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| Reading the file in the app and writing it through the Data API | Users don't write the shared tables (DATA-1), and only revisions the backend recomputed are stored (DATA-6). The source function already checks and stores feeds. |
+| Uploading the file to S3 first, with a presigned address | A bucket, its permissions and its cleanup, for files that fit into one request once compressed. |
+| Keeping progress when a source from a file is removed | It could never be used again: a file added again is a new source. |
+| Updating a source from a file automatically | Its versions come only from files the user chooses, and the changes view shows what the agent changed (HOST-10). |
+| A preview that shows every lesson and item before **Add** | Slow on a phone for a course of 40 items, and it can't show whether a fact is right. Links on items and the changes view of later versions serve checking better. |
+| Requiring `url` on every item | Common knowledge has no page to link, and an agent would invent one to pass the check. |
+| Matching a file to a source by its item IDs, to update it | Two courses can share IDs, and updating the wrong source would be worse than adding a second one. See HOST-5. |
+| A share target on Android | Choosing a file covers Claude's phone app; a share target can follow. |

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="add-source.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1>Add a source</h1>
+      </header>
+      <main class="card stack">
+        <!-- HOST-2: a file's name where an address would be -->
+        <p class="small muted" id="address"></p>
+        <h2 class="source-title" id="title">Hokusai</h2>
+        <p id="author"></p>
+        <p id="description"></p>
+        <p><strong id="count"></strong></p>
+        <a class="link" id="homepage" href="https://docs.notablia.dev/" target="_blank" rel="noopener">docs.notablia.dev<span class="visually-hidden"> (opens in a new tab)</span></a>
+        <!-- SRC-6: the license and the works it is based on -->
+        <div class="stack" id="license"></div>
+        <!-- SRC-8, HOST-5 -->
+        <p id="had-note" class="note" role="status" hidden>You already have this source.</p>
+        <div class="actions">
+          <a class="button" href="add-source.html" data-back>Back</a>
+          <button class="primary" type="button" id="add">Add</button>
+        </div>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id") ?? "hokusai";
+    const feed = proto.feeds[id];
+    const $ = (element) => document.getElementById(element);
+    $("address").textContent = feed.file ?? feed.address;
+    $("title").textContent = feed.title;
+    $("author").textContent = `by ${feed.author}`;
+    $("description").textContent = feed.description;
+    $("count").textContent = feed.items;
+    $("homepage").hidden = !feed.homepage;
+    proto.renderLicense($("license"), feed);
+    const had = proto.get().added.includes(id);
+    $("had-note").hidden = !had;
+    $("add").hidden = had;
+    $("add").addEventListener("click", () => {
+      // SRC-9: back where Add a source was opened from, here the Sources screen.
+      proto.set({ added: [...proto.get().added, id] });
+      location.href = "sources.html";
+    });
+  </script>
+</body>
+</html>

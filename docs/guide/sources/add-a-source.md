@@ -11,6 +11,7 @@ tags: [guide, sources]
 A source is a feed of learning items, a file usually called `learn.json`, published at a web address.
 Your notes can become one, as described in [Publish a feed from an Astro site](../authors/publish-from-astro.md), other people can publish their own, and notablia publishes a few for everyone ([Add a common feed](./add-a-common-feed.md)).
 You add a source by its address, and notablia keeps its items on your device.
+A file that your agent wrote needs no address: you add the file itself ([Add a source from a file](./add-from-a-file.md)).
 
 ## Add a source
 
@@ -20,7 +21,7 @@ You add a source by its address, and notablia keeps its items on your device.
 
    ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them Feeds from notablia](./images/add-source.png)
 
-   Below it, **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
+   Below it, **From a file** adds a file that your agent wrote ([Add a source from a file](./add-from-a-file.md)), and **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
 3. Select **Check**.
    notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.".

@@ -18,7 +18,7 @@ Nothing changes behind the user's back, and progress survives edits ([Vision](..
 | Term | Means |
 | --- | --- |
 | Accepted copy | The version a subscription accepts (`subscriptions.accepted_version_id`). The user's devices learn from it. |
-| Newest version | The version the last successful read of a feed stored, by the current reader (`feeds.newest_version_id`, DATA-5). |
+| Newest version | The version the last successful read of a feed stored, by the current reader (`feeds.newest_version_id`, DATA-5), or for a source from a file the version of its last file (HOST-7). |
 | Update | The difference between a subscription's accepted copy and its feed's newest version, when it holds at least one new, changed or removed item (UPD-5). |
 | Big change | A changed item whose tested text was mostly rewritten (UPD-9). |
 
@@ -61,7 +61,7 @@ The same code runs in a source's build from M9, to write a changelog into each p
 | ID | Rule |
 | --- | --- |
 | UPD-1 | Once the device has loaded the account's data (SYNC-9), the app asks the source function to check the user's sources (`POST /check`) at start with a connection, when it becomes visible again and when the browser reports that it is back online, at most once every 10 minutes. A check never waits for anything else, never blocks the Today screen, and fails silently without a connection. |
-| UPD-2 | The function fetches each feed the user subscribes to that no check fetched in the last hour, whichever user asked, and each feed whose newest version has an older reader (DATA-5), whatever its age, though not twice within a minute. It fetches at most 4 feeds at a time under the rules of a preview (SRC-2 to SRC-4), and starts another 4 only while a whole fetch still fits in its first 20 seconds; feeds it didn't reach are fetched by the next check. Checks don't count towards the preview limit (SRC-5). |
+| UPD-2 | The function fetches each feed with an address that the user subscribes to and that no check fetched in the last hour, whichever user asked, and each feed whose newest version has an older reader (DATA-5), whatever its age, though not twice within a minute. It fetches at most 4 feeds at a time under the rules of a preview (SRC-2 to SRC-4), and starts another 4 only while a whole fetch still fits in its first 20 seconds; feeds it didn't reach are fetched by the next check. Checks don't count towards the preview limit (SRC-5). |
 | UPD-3 | The function sends the `ETag` and `Last-Modified` of the feed's last successful fetch as `If-None-Match` and `If-Modified-Since`. A `304 Not Modified` counts as a successful fetch of the newest version. A `200` is checked like a preview (FEED-1 to FEED-7) and stored with `store_feed_version`; its version becomes the feed's newest version. A feed with the same content hash and reader gives the same version again (DATA-5). |
 | UPD-4 | A failed fetch, for any reason of SRC-13 to SRC-17, keeps the feed's newest version and records the reason and when the failures began. The next successful fetch clears them. |
 | UPD-24 | The function runs at most one check per user a minute, whichever device asks. A check asked for within a minute of the last one that ran answers 429 `rate-limited` and does nothing; the app treats it like any failed check (UPD-1). The minute is counted in the database (`source_checks`), so every instance of the function sees the same count. |
@@ -109,7 +109,7 @@ An item not started yet simply shows its new text when it comes up.
 
 | ID | Rule |
 | --- | --- |
-| UPD-17 | A subscription has **Update automatically**, off when it is added. While it is on, each check accepts the feed's newest version for it, with no item started over, and records it (UPD-13). Switching it needs a connection, and it applies to all of the user's devices. |
+| UPD-17 | A subscription to a feed with an address has **Update automatically**, off when it is added; a source from a file has none (HOST-10). While it is on, each check accepts the feed's newest version for it, with no item started over, and records it (UPD-13). Switching it needs a connection, and it applies to all of the user's devices. |
 
 **Why automatic updates start nothing over:** starting over is a decision about the user's progress, and an automatic update has nobody to ask.
 The user who wants to decide keeps the switch off.
@@ -150,7 +150,7 @@ A message after every failed fetch would worry the user about something that fix
 
 ## Trade-offs
 
-- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M9, a source's CI can announce a new version.
+- **An update shows only after the app is opened.** Until a user opens notablia, nobody fetches their feeds. With M9, a source's CI can announce a new version. A source from a file gets its new versions from the files the user chooses, and shows them at once ([Hosted sources](./hosted-sources.md), HOST-7).
 - **A second device within a minute checks nothing.** Its request answers 429 (UPD-24); it still reads what the first device's check stored, or the result arrives with its next check.
 - **A host is fetched at most once an hour.** An author who publishes twice within an hour sees the second version arrive up to an hour later.
 - **The comparison runs on each device.** Each device downloads the newest version's item list to compare it. That is the list it downloads anyway when the user accepts.

@@ -8,7 +8,7 @@ tags: [architecture, sources, lambda, feed]
 
 # Sources
 
-A source is a feed a user subscribes to by its URL.
+A source is a feed a user subscribes to by its URL, or a feed notablia keeps for the user because it has no address, such as one added from a file ([Hosted sources](./hosted-sources.md)).
 [Add a source by URL](../guide/sources/add-a-source.md) and [Pause or remove a source](../guide/sources/pause-or-remove.md) describe what users see.
 How a source's new versions reach the user is in [Content updates](./content-updates.md).
 The feed itself is described in [Feed format](./feed-format.md), the tables in [Data model](./data-model.md).
@@ -52,6 +52,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **How it writes:** as `service_role`, with requests signed by its IAM role (SigV4, signing name `amplifygen3`), which needs `amplifygen3:Connect`. No key is stored. On the local stack, placeholder credentials do the same.
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+- **Files:** `POST /file` checks and stores a file the user chose, as a new source or a new version of one, and answers with a preview ([Hosted sources](./hosted-sources.md#the-source-function)).
 - **Updates:** `POST /check` checks the user's sources for new versions and answers 204 ([Content updates](./content-updates.md), UPD-1 to UPD-6, UPD-17), 429 `rate-limited` within a minute of the user's last check (UPD-24), or 401 under SRC-1.
 - **Media:** `POST /media` with a list of SHA-256 hashes answers with a short-lived address for each file the user may load, and the hashes that aren't copied yet or failed (MEDIA-9). The copying itself runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
@@ -81,7 +82,7 @@ Any other port would let anyone use the function to find out which services a pu
 | SRC-8 | A preview of a URL the user already has says "You already have this source." and offers **Back** instead of **Add**. |
 | SRC-9 | Selecting **Add** subscribes the user to the version the preview showed, and the app returns to the screen **Add a source** was opened from: the Sources screen, where the source is listed, or the Today screen for a first source. |
 | SRC-10 | A feed selected in the catalog of common feeds opens its preview at once, without the URL field (CF-5). |
-| SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check**. |
+| SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check** and **Choose a file** (HOST-1). |
 
 ### Errors
 
@@ -106,12 +107,13 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
 It shows, from top to bottom:
 
-- its author, its description and its homepage, if it has them, and the feed's address
+- its author, its description and its homepage, if it has them, and the feed's address, or for a source from a file when it was added (HOST-6)
 - its items, counted by policy as in the preview (SRC-6)
 - its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)
-- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17)
+- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file (HOST-10)
+- for a source from a file, **Update from a file** and **Export** (HOST-7, HOST-11)
 - **Pause** or **Resume**, and **Remove**
 
 ## Pause and remove
@@ -122,8 +124,8 @@ It shows, from top to bottom:
 | SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. A paused course's lessons can't be started (CRS-19). |
 | SRC-22 | A pause ends when its moment passes by the device's clock, offline too, or with **Resume**. Its cards that fell due meanwhile are due, and sessions take them in the usual order (SCH-10). |
 | SRC-23 | **Remove** asks "Remove How notablia works?" with "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back." and **Remove** and **Cancel**. Removing deletes the subscription, and every device deletes the source's items and media at its next read of the subscriptions (DEV-5). Cards and events stay. The app returns to the Sources screen, where a notice says "How notablia works was removed." |
-| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. |
-| SRC-25 | Pausing, resuming, removing and switching **Update automatically** need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
+| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. A source from a file has no address to come back by, so it is removed for good instead, with its progress (HOST-12, HOST-13). |
+| SRC-25 | Pausing, resuming, removing, switching **Update automatically**, updating from a file and exporting (HOST-7, HOST-11) need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
 | SRC-26 | When every source is paused, the Today screen says "Nothing to learn right now." and "All your sources are paused." |
 
 **Why pausing keeps due dates:** a pause is a break from a source, not a promise to remember it.
@@ -146,7 +148,7 @@ Deleting an account deletes the progress (M13).
 
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
-- **Feeds must be public.** Private repositories upload with the CLI instead (M12).
+- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload with the CLI (M12).
 
 ## Not chosen
 

@@ -12,7 +12,7 @@ A course is a feed with lessons.
 Its items are the things worth keeping, such as concepts and quotes; its lessons teach them one after another, and each lesson hands the items it practised to the learner's reviews ([Work through a course](../learning/courses.md)).
 
 You rarely write a course by hand: an agent researches the topic and writes it for you to review.
-In the notablia repository, the `write-feed` skill writes common feeds and courses ([Common feeds](../../architecture/common-feeds.md)).
+notablia's skill `notablia-feed` tells any agent how, and the agent hands you a file to add in the app ([Write with your agent](./write-with-your-agent.md)); in the notablia repository, the `write-feed` skill builds on it to write common feeds ([Common feeds](../../architecture/common-feeds.md)).
 This page explains what a good course holds, so you can review what the agent wrote.
 
 ## Plan the course
