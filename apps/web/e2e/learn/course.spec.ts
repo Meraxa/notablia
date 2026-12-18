@@ -105,21 +105,31 @@ test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18: a course's
   await expect(page.getByRole("button", { name: m.nextLesson })).toBeVisible();
   await expectAccessible(page);
 
-  // Each answer, the missed one twice, then the study event reach the
+  // Each answer in order, the missed one twice, and the study event reach the
   // account (CRS-5, CRS-9, SYNC-1). Skills without their feed ID (KIND-7).
-  const answers = async () =>
-    (await accountEvents(page)).map(({ kind, skill_id, rating, feedback }) => [
+  // The study event is usually recorded in the millisecond of the last answer,
+  // and events of the same millisecond are numbered by their random IDs
+  // (SYNC-3), so its place among the answers isn't fixed.
+  const answers = async () => {
+    const events = (await accountEvents(page)).map(({ kind, skill_id, rating, feedback }) => [
       kind,
       skill_id.slice(skill_id.indexOf("/") + 1),
       rating ?? feedback,
     ]);
-  await expect.poll(answers, { timeout: 15_000 }).toEqual([
-    ["review", "spaced-repetition/recall", 1],
-    ["review", "retrieval-practice/recall", 3],
-    ["resurface", "quotes/ebbinghaus-spacing/resurface", "fine"],
-    ["review", "spaced-repetition/recall", 3],
-    ["study", `${first.id}/study`, null],
-  ]);
+    return {
+      answers: events.filter(([kind]) => kind !== "study"),
+      study: events.filter(([kind]) => kind === "study"),
+    };
+  };
+  await expect.poll(answers, { timeout: 15_000 }).toEqual({
+    answers: [
+      ["review", "spaced-repetition/recall", 1],
+      ["review", "retrieval-practice/recall", 3],
+      ["resurface", "quotes/ebbinghaus-spacing/resurface", "fine"],
+      ["review", "spaced-repetition/recall", 3],
+    ],
+    study: [["study", `${first.id}/study`, null]],
+  });
 
   // Back on Today, the next lesson is the second (CRS-2), and the next
   // session brings the first lesson's concepts back (SCH-11).
