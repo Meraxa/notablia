@@ -4,7 +4,6 @@ title: Work through a course
 description: Follow a course lesson by lesson, see how far you are, and how each lesson hands what it taught to your reviews.
 status: draft
 tags: [guide, learning, courses]
-x-notablia-planned: M7b
 ---
 
 # Work through a course
@@ -33,7 +32,7 @@ Lessons are where a course teaches, and they will gain more ways to do it over t
 When you have a course, **Today** shows it below the Learn card: its title, "Lesson 3 of 12", the next lesson's title, and **Continue**, or **Start** for a course you haven't begun.
 It shows the course you worked on last; your other courses are on the **Sources** tab.
 
-See the [Today prototype](../../prototypes/M7b/today.html).
+![Today with the course How notablia works below the Learn card: Lesson 1 of 4, Why things come back and the Start button](./images/today.png)
 
 To pick another course, open it on **Sources**: its screen starts with its lessons (see [Your courses](#your-courses)).
 
@@ -42,6 +41,8 @@ To pick another course, open it on **Sources**: its screen starts with its lesso
 A lesson fills the screen.
 At the top you see **Leave lesson**, which lesson it is, and a bar that shows how far you are.
 
+![A lesson: Leave lesson at the top left, Lesson 1 of 4 with a bar of six steps, two of them done, a text about retrieval practice, and Continue below](./images/lesson.png)
+
 1. **Read** each text step, then select **Continue**.
 2. **Answer** each exercise as you would in a session: for a term, recall what it means, select **Show answer**, and rate yourself ([Answer exercises and rate yourself](./answer-and-rate.md)). A quote asks whether you want it more or less often.
 3. An exercise you rated **Again** comes back once more at the end of the lesson.
@@ -49,7 +50,7 @@ At the top you see **Leave lesson**, which lesson it is, and a bar that shows ho
 After the last step, the lesson is finished.
 notablia says how many items join your reviews, and offers **Next lesson** and **Done**.
 
-See the [lesson prototype](../../prototypes/M7b/lesson.html).
+![The end of a lesson: Lesson finished, 3 items join your reviews, and the buttons Next lesson and Done](./images/lesson-finished.png)
 
 ### What a finished lesson does
 
@@ -78,7 +79,7 @@ A course's screen, opened from **Sources**, starts with its lessons: how many yo
 | Next | "Next" | Start it |
 | After the next one | "Locked" | Nothing yet: finish the lessons before it first |
 
-See the [course prototype](../../prototypes/M7b/course.html).
+![The screen of How notablia works: Lessons, 1 of 4 lessons finished and Continue, then 1. Why things come back Finished, 2. How a card comes back Next, and lessons 3 and 4 Locked](./images/course.png)
 
 On the **Sources** tab, each course says how far you are, such as "3 of 12 lessons", or "Course finished".
 

@@ -27,7 +27,7 @@ Back on **Today**, the items you just learned are waiting for their next review,
 Select **Learn**.
 The session fills the screen:
 
-![A session: End session at the top left, 13 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
+![A session: End session at the top left, 2 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
 
 ## Recall, then turn the card over
 
@@ -59,13 +59,14 @@ A session has 20 cards, and each time a card comes back it counts again.
 
 ## Finish
 
-Your first session is short: the cards from your first lesson come back until you have remembered each twice in a row, and a quote or two comes between them.
+Your first session is short: the cards from your first lesson and today's quotes.
+Each card comes back until you have remembered it twice in a row, your answer in the lesson included.
 A session that reaches its 20 cards says how many more are waiting today: select **Keep going** for another round.
 For more to learn, do the next lesson.
 
 When no card is left for today, notablia says that you're done for today and when your next review is due:
 
-![The done screen: Done for today, You went through 3 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
+![The done screen: Done for today, You went through 4 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
 
 Select **Back to Today**.
 

@@ -21,7 +21,7 @@ Today counts what is left to learn today:
 | **10 new** | New items you can still start today, up to your daily limit |
 | **3 quotes** | Today's quotes that you haven't seen yet. It appears once you have quotes. |
 
-![Today: 0 to review, 10 new, 3 quotes, the Learn button, and the tab bar with Today, Search, Sources and Account](./images/today.png)
+![Today: 0 to review, 0 new, 2 quotes and the Learn button, below it the course How notablia works with Lesson 1 of 4, Why things come back and Start, and the tab bar with Today, Search, Sources and Account](./images/today.png)
 
 The counts include what you did on your other devices ([Learn offline and on several devices](./offline-and-devices.md)).
 On the first start on a device, Today loads your sources and progress from your account before it shows them.
@@ -39,7 +39,7 @@ notablia starts a session of up to 20 cards that mixes all three: see [Run a ses
 When you have a course, Today shows it below the Learn button: the course's title, "Lesson 3 of 12", the next lesson's title and **Continue**, or **Start** for a course you haven't begun.
 It shows the course you worked on last; your other courses are on the **Sources** tab.
 Once your new items for today are used up, it reminds you that another lesson adds more to your reviews.
-See [Work through a course](./courses.md) and the [Today prototype](../../prototypes/M7b/today.html).
+See [Work through a course](./courses.md).
 
 ## When a source has an update
 

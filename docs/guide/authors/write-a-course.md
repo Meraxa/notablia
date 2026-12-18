@@ -4,7 +4,6 @@ title: Write a course
 description: Turn a topic into a course, with lessons in order, units, and the items each lesson teaches.
 status: draft
 tags: [guide, authors, courses]
-x-notablia-planned: M7b
 ---
 
 # Write a course
