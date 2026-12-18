@@ -15,7 +15,7 @@ They never come up in a session, and you find them with **Search** when you need
 Search finds every item in your sources: reference items, the items you memorize and your quotes.
 It runs on your device, so it works offline too.
 
-![Search before anything was opened: the field Search your items, the filter All, Memorize, Resurface and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
+![Search before anything was opened: the field Search your items, the filter All, Lessons, Memorize, Resurface and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
 
 ## Look something up
 

@@ -22,7 +22,7 @@ Concepts from your notes are learned with flip cards (see [Notes and concepts](.
 2. Select **Show answer**, or press the space bar.
 3. Compare what you recalled with the explanation, then rate yourself:
 
-   ![A card turned over: the term Spaced repetition, its explanation, Open in source, and the ratings Again 1 min, Hard 6 min, Good 10 min and Easy 2 mo](./images/answer.png)
+   ![A card turned over: the term Forgetting curve, its explanation, Open in source, and the ratings Again 1 min, Hard 6 min, Good 10 min and Easy 2 mo](./images/answer.png)
 
 **Open in source**, below the explanation, opens the page the item comes from.
 Use it to read more, or, if it is your own source, to fix an item that is wrong or unclear.

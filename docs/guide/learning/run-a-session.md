@@ -42,9 +42,9 @@ A session ends when it reaches its size, or when nothing is left for today.
 - **Nothing is left:** notablia says "Done for today", how many cards you went through and when your next review is due.
   Select **Back to Today**.
 
-![The done screen after a full session: Session done, You went through 20 cards, 3 more are waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
+![The done screen after a full session: Session done, You went through 20 cards, 1 more is waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
 
-![The done screen with nothing left: Done for today, You went through 3 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
+![The done screen with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
 
 ## Stop early
 

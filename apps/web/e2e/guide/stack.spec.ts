@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { signIn } from "../client";
 import {
@@ -19,9 +19,9 @@ import { offerInstall, shoot } from "./shoot";
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
-// "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL",
-// "Learn offline and on several devices", "Keep your content up to date" and
-// "Pause or remove a source". The test
+// "Work through a course", "Resurfacing quotes", "Reference items",
+// "Settings", "Add a source by URL", "Learn offline and on several devices",
+// "Keep your content up to date" and "Pause or remove a source". The test
 // users sign in through the backend client (ACC-14); the feeds are served here.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -66,6 +66,54 @@ test.afterAll(async () => {
   await deleteFeeds([sample.url, science.url, example.url]);
 });
 
+/** Shots `learnDay` takes the first time each moment comes. */
+type Shots = Partial<Record<"quote" | "card" | "answer" | "sessionDone", () => Promise<void>>>;
+
+/**
+ * Learns until the day is done, as e2e/learn.ts does: each card rated Good,
+ * each quote answered with Fine, and Keep going after a full session. On the
+ * way it takes each shot once: the first quote, the first card before and
+ * after it is turned over, and the end of the first full session.
+ */
+async function learnDay(page: Page, shots: Shots) {
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const fine = page.getByRole("button", { name: messages.session.feedback.fine });
+  const done = page.getByRole("heading", { level: 1, name: messages.done.title });
+  const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
+  const left = new Map(Object.entries(shots));
+  const take = async (moment: keyof Shots) => {
+    const shot = left.get(moment);
+    left.delete(moment);
+    await shot?.();
+  };
+  for (let step = 0; step < 200; step++) {
+    await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
+    if (await done.isVisible()) break;
+    if (await sessionDone.isVisible()) {
+      await take("sessionDone");
+      await page.getByRole("button", { name: messages.done.keepGoing }).click();
+      continue;
+    }
+    if (await fine.isVisible()) {
+      // Before the shot, which takes the focus ring away.
+      await expect(fine).toBeFocused();
+      await take("quote");
+      const quote = (await page.locator("blockquote").textContent()) ?? "";
+      await page.keyboard.press("2");
+      await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
+      continue;
+    }
+    await expect(show).toBeFocused();
+    await take("card");
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await take("answer");
+    await page.keyboard.press("3");
+  }
+  await expect(done).toBeVisible();
+  expect([...left.keys()], "every shot taken").toEqual([]);
+}
+
 test("sign-in screen", async ({ page }) => {
   await page.goto("/");
   await expect(
@@ -78,7 +126,8 @@ test("sign-in screen", async ({ page }) => {
   await shoot(page, "install");
 });
 
-test("first source, sessions and settings", async ({ page }) => {
+test("first source, a lesson, a session and settings", async ({ page }) => {
+  const lessons = SAMPLE.policies.study ?? 0;
   await previewAs(page, SAMPLE.url, sample);
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
@@ -102,12 +151,13 @@ test("first source, sessions and settings", async ({ page }) => {
   await expect(page.getByRole("heading", { name: SAMPLE.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  // The course card with the sample's first lesson (CRS-14).
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
   await shoot(page, "today", { area: "screen" });
   await shoot(page, "today", { folder: "learning", area: "screen" });
 
   await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SAMPLE.title)).toBeVisible();
+  await expect(page.getByText(messages.sources.lessons(0, lessons))).toBeVisible();
   await shoot(page, "sources", { area: "screen" });
 
   // "Add a common feed": the catalog with the sample "Added" (CF-4), and the
@@ -133,49 +183,73 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "search-result", { folder: "content", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await page.getByRole("button", { name: messages.today.learn }).click();
-  await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeVisible();
-  await shoot(page, "session", { area: "screen" });
-  await page.getByRole("button", { name: messages.session.showAnswer }).click();
-  await shoot(page, "answer", { folder: "learning", area: "screen" });
-  await page.keyboard.press("3");
-
-  // Each card rated Good twice and each quote answered with Fine. The first
-  // quote and the end of the first session are shot on the way.
+  // "Work through a course": the first lesson, with its second text, after
+  // the first exercise, shot on the way, and its end. Each text is read, each
+  // card rated Good and the quote answered with Fine.
+  await page.getByRole("button", { name: messages.lessons.start }).click();
+  const next = page.getByRole("button", { name: messages.lesson.continue });
   const show = page.getByRole("button", { name: messages.session.showAnswer });
   const fine = page.getByRole("button", { name: messages.session.feedback.fine });
-  const done = page.getByRole("heading", { level: 1, name: messages.done.title });
-  const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
-  let quoteShot = false;
-  let sessionDoneShot = false;
-  for (let step = 0; step < 200; step++) {
-    await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
-    if (await done.isVisible()) break;
-    if (await sessionDone.isVisible()) {
-      if (!sessionDoneShot)
-        await shoot(page, "session-done", { folder: "learning", area: "screen" });
-      sessionDoneShot = true;
-      await page.getByRole("button", { name: messages.done.keepGoing }).click();
-      continue;
-    }
-    if (await fine.isVisible()) {
-      // Before the shot, which takes the focus ring away.
-      await expect(fine).toBeFocused();
-      if (!quoteShot) await shoot(page, "quote", { folder: "content", area: "screen" });
-      quoteShot = true;
+  const finished = page.getByRole("heading", { level: 1, name: messages.lesson.finished });
+  const bar = page.getByRole("progressbar", { name: messages.lesson.stepsDone });
+  let lessonShot = false;
+  for (let step = 0; step < 50; step++) {
+    await expect(next.or(show).or(fine).or(finished)).toBeVisible();
+    if (await finished.isVisible()) break;
+    if (await next.isVisible()) {
+      if ((await bar.getAttribute("aria-valuenow")) === "2") {
+        await shoot(page, "lesson", { folder: "learning", area: "screen" });
+        lessonShot = true;
+      }
+      await next.click();
+    } else if (await fine.isVisible()) {
       const quote = (await page.locator("blockquote").textContent()) ?? "";
       await page.keyboard.press("2");
       await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
-      continue;
+    } else {
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+      await page.keyboard.press("3");
     }
-    await expect(show).toBeFocused();
-    await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
-    await page.keyboard.press("3");
   }
-  expect(quoteShot && sessionDoneShot).toBe(true);
+  await expect(finished).toBeVisible();
+  expect(lessonShot).toBe(true);
+  await shoot(page, "lesson-finished", { folder: "learning", area: "screen" });
+  await page.getByRole("button", { name: messages.lesson.done }).click();
+
+  // "Your first session": today's quotes, then the lesson's cards, a few
+  // minutes early (SCH-11).
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  await learnDay(page, {
+    quote: () => shoot(page, "quote", { folder: "content", area: "screen" }),
+    card: () => shoot(page, "session", { area: "screen" }),
+  });
   await shoot(page, "done", { area: "screen" });
   await shoot(page, "done", { folder: "learning", area: "screen" });
+  await page.getByRole("button", { name: messages.done.backToToday }).click();
+
+  // "Work through a course": the course's screen, its first lesson finished.
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SAMPLE.title}`) }).click();
+  await expect(page.getByText(messages.lessons.progress(1, lessons))).toBeVisible();
+  await shoot(page, "course", { folder: "learning", area: "screen" });
+});
+
+test("a day of sessions", async ({ page }) => {
+  // "Answer exercises and rate yourself" and "Run a session": Learning
+  // science basics has no lessons, so its first day takes more than one
+  // session (SCH-18). The account is a fresh one of its own.
+  await previewAs(page, SCIENCE.url, science);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_OFFLINE")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SCIENCE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  await learnDay(page, {
+    answer: () => shoot(page, "answer", { folder: "learning", area: "screen" }),
+    sessionDone: () => shoot(page, "session-done", { folder: "learning", area: "screen" }),
+  });
 });
 
 test("a source added by URL", async ({ page }) => {
@@ -206,14 +280,15 @@ test("a new device and the status line", async ({ context, page }) => {
       await route.continue();
     },
   );
-  await previewAs(page, SAMPLE.url, sample);
+  // Learning science basics, whose new items start without a lesson.
+  await previewAs(page, SCIENCE.url, science);
   await page.goto("/");
   expect(await signIn(page, "E2E_SYNC")).toBeNull();
   await page.reload();
   await expect(page.getByText(messages.firstLoad.loading)).toBeVisible();
   await shoot(page, "first-load", { folder: "learning", area: "screen" });
   release();
-  await openCommonFeed(page, SAMPLE);
+  await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
     timeout: 15_000,
