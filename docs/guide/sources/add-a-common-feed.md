@@ -16,10 +16,10 @@ You add one with two taps, without typing an address.
 
 1. On the **Sources** tab, select **Add a source**.
    Before your first source, **Today** offers **Add a source** too.
-2. Below the feed address, **Feeds from notablia** lists each feed with what it is about and how many items it holds.
+2. Below the feed address and **From a file**, **Feeds from notablia** lists each feed with what it is about and how many items it holds.
    A feed you already have says "Added":
 
-   ![Feeds from notablia below the feed address: How notablia works, marked Added, and Learning science basics, 26 items, each with what it is about](./images/catalog.png)
+   ![Feeds from notablia below the feed address and From a file: How notablia works, marked Added, and Learning science basics, 26 items, each with what it is about](./images/catalog.png)
 
 3. Select a feed.
    notablia loads it and shows its preview: its title, what it is about, its items by [learning policy](../content/learning-policies.md), its license, and the works it is based on:

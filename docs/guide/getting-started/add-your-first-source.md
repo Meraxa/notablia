@@ -20,9 +20,9 @@ The sample feed is the quickest way to start: it is a short course of four lesso
    ![Today with nothing to learn yet: notablia's own feeds are a good start, and the Add a source button](./images/today-empty.png)
 
 2. Select **Add a source**.
-   Below the feed address, **Feeds from notablia** lists the feeds notablia publishes for everyone:
+   Below the feed address and **From a file**, **Feeds from notablia** lists the feeds notablia publishes for everyone:
 
-   ![The Add a source screen: the Feed address field and the Check button, and below them Feeds from notablia with How notablia works, 23 items, and Learning science basics, 26 items, each with what it is about](./images/add-source.png)
+   ![The Add a source screen: the Feed address field and the Check button, From a file with Choose a file, and below them Feeds from notablia with How notablia works, 23 items, and Learning science basics, 26 items, each with what it is about](./images/add-source.png)
 
 3. Select **How notablia works**.
    notablia loads the feed and shows what it holds: its title, its author, what it is about, the number of items by policy and its license:

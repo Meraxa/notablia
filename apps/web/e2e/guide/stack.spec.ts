@@ -20,9 +20,10 @@ import { offerInstall, shoot } from "./shoot";
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
 // "Work through a course", "Resurfacing quotes", "Reference items",
-// "Settings", "Add a source by URL", "Learn offline and on several devices",
-// "Keep your content up to date" and "Pause or remove a source". The test
-// users sign in through the backend client (ACC-14); the feeds are served here.
+// "Settings", "Add a source by URL", "Add a source from a file", "Learn
+// offline and on several devices", "Keep your content up to date" and "Pause
+// or remove a source". The test users sign in through the backend client
+// (ACC-14); the feeds are served here, or picked as files.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
 let sample: ServedFeed;
@@ -264,6 +265,145 @@ test("a source added by URL", async ({ page }) => {
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await expect(page.getByRole("heading", { name: "Notes on security" })).toBeVisible();
   await shoot(page, "preview", { folder: "sources", area: "content" });
+});
+
+/**
+ * A course as Claude writes it with the notablia-feed skill: no revisions,
+ * each item with the page its facts come from, and the works it is based on.
+ * The newer version adds a concept and rewrites another.
+ */
+function hokusai(newer: boolean) {
+  const wiki = (page: string) => `https://en.wikipedia.org/wiki/${page}`;
+  const concept = (id: string, term: string, body: string, page: string) => ({
+    id,
+    kind: "concept",
+    policy: "memorize",
+    term,
+    body,
+    url: wiki(page),
+  });
+  return {
+    format: 1,
+    source: {
+      title: "Hokusai",
+      author: "Claude",
+      language: "en",
+      description:
+        "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in two short lessons.",
+      credits: [
+        {
+          title: "Hokusai",
+          author: "Wikipedia contributors",
+          url: wiki("Hokusai"),
+          license: "CC-BY-SA-4.0",
+        },
+        {
+          title: "The Great Wave off Kanagawa",
+          author: "Wikipedia contributors",
+          url: wiki("The_Great_Wave_off_Kanagawa"),
+          license: "CC-BY-SA-4.0",
+        },
+      ],
+    },
+    items: [
+      {
+        id: "lessons/born-in-edo",
+        kind: "lesson",
+        policy: "study",
+        title: "Born in Edo",
+        url: wiki("Hokusai"),
+        steps: [
+          { type: "text", body: "Hokusai was born in **Edo**, today's Tokyo, in 1760." },
+          { type: "practice", item: "edo" },
+          { type: "text", body: "He trained in the studio of **Katsukawa Shunshō**." },
+          { type: "practice", item: "ukiyo-e" },
+        ],
+      },
+      {
+        id: "lessons/the-great-wave",
+        kind: "lesson",
+        policy: "study",
+        title: "The Great Wave",
+        url: wiki("The_Great_Wave_off_Kanagawa"),
+        steps: [
+          { type: "text", body: "Around 1831 he published **Thirty-six Views of Mount Fuji**." },
+          { type: "practice", item: "great-wave" },
+        ],
+      },
+      concept(
+        "edo",
+        "Edo",
+        "The old name of **Tokyo**, the seat of the shoguns, where Hokusai was born.",
+        "Edo",
+      ),
+      concept(
+        "ukiyo-e",
+        "Ukiyo-e",
+        newer
+          ? "Woodblock prints and paintings of the **floating world**: actors, landscapes and the pleasures of city life in Edo."
+          : "Pictures of the floating world.",
+        "Ukiyo-e",
+      ),
+      concept(
+        "great-wave",
+        "The Great Wave off Kanagawa",
+        "Hokusai's best-known print: a wave about to break over three boats, with **Mount Fuji** behind it.",
+        "The_Great_Wave_off_Kanagawa",
+      ),
+      ...(newer
+        ? [
+            concept(
+              "mount-fuji",
+              "Mount Fuji",
+              "Japan's highest mountain, in every print of the **Thirty-six Views**.",
+              "Mount_Fuji",
+            ),
+          ]
+        : []),
+    ],
+  };
+}
+
+/** Picks the course with the file picker that `button` opens. */
+async function chooseHokusai(page: Page, button: string, newer: boolean) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await (await chooser).setFiles({
+    name: "hokusai.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(hokusai(newer), null, 2)),
+  });
+}
+
+test("a course from a file", async ({ page }) => {
+  await page.goto("/");
+  expect(await signIn(page, "E2E_FILE_COURSE")).toBeNull();
+  await page.reload();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await shoot(page, "add-file", { folder: "sources", area: "content" });
+
+  await chooseHokusai(page, messages.addSource.chooseFile, false);
+  await expect(page.getByRole("heading", { name: "Hokusai" })).toBeVisible();
+  await shoot(page, "preview-file", { folder: "sources", area: "content" });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Added from a file on /)).toBeVisible();
+  await shoot(page, "source-file", { folder: "sources", area: "content" });
+
+  await chooseHokusai(page, messages.source.updateFromFile, true);
+  await expect(page.getByRole("heading", { name: messages.changes.added(1) })).toBeVisible();
+  await page.getByRole("button", { name: /^Ukiyo-e/ }).click();
+  await expect(page.getByText(messages.changes.before)).toBeVisible();
+  await shoot(page, "changes-file", { folder: "sources", area: "screen" });
+  await page.getByRole("button", { name: messages.updates.update, exact: true }).click();
+  await expect(page.getByText(messages.updates.upToDate("Hokusai"))).toBeVisible();
+
+  await page.getByRole("button", { name: messages.source.remove, exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await shoot(page, "remove-file", { folder: "sources", area: "screen" });
+  await page.getByRole("button", { name: messages.dialog.cancel }).click();
 });
 
 test("a new device and the status line", async ({ context, page }) => {

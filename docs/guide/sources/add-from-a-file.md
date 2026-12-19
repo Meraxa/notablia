@@ -4,7 +4,6 @@ title: Add a source from a file
 description: Add a learn.json file that an agent wrote, for example Claude on your phone, update it with a newer file, export it, and remove it.
 status: draft
 tags: [guide, sources, agents]
-x-notablia-planned: M7c
 ---
 
 # Add a source from a file
@@ -18,9 +17,15 @@ You add the file in notablia, and notablia keeps the source for you: there is no
 1. Save the file your agent gave you on your device, for example in your downloads.
 2. On the **Sources** tab, select **Add a source**.
    Before your first source, **Today** offers **Add a source** too.
-3. Below the feed address, in **From a file**, select **Choose a file**, and pick the file (see the [Add a source prototype](../../prototypes/M7c/add-source.html)).
+3. Below the feed address, in **From a file**, select **Choose a file**, and pick the file:
+
+   ![The Add a source screen: the Feed address field and Check, then From a file with its hint, Choose a file and the link How to get one from your agent, then Feeds from notablia](./images/add-file.png)
+
 4. notablia checks the file and shows its preview, as for a feed at an address: its title, who wrote it, what it is about, its items by [learning policy](../content/learning-policies.md), its license and the works it is based on.
-   The file's name stands where an address would be (see the [preview prototype](../../prototypes/M7c/preview.html)).
+   The file's name stands where an address would be:
+
+   ![The preview of hokusai.json: Hokusai by Claude, what it is about, 5 items: 2 lessons, 3 to memorize, and Based on two Wikipedia articles, with Back and Add](./images/preview-file.png)
+
 5. If it is what you asked for, select **Add**.
    Otherwise select **Back**, and ask your agent to change the file.
 
@@ -53,11 +58,13 @@ notablia shows what went wrong below **Choose a file**.
 ## Open a source from a file
 
 On the **Sources** tab, select the source.
-Its screen is like that of any source ([Pause or remove a source](./pause-or-remove.md)), with a few differences (see the [source prototype](../../prototypes/M7c/source.html)):
+Its screen is like that of any source ([Pause or remove a source](./pause-or-remove.md)), with a few differences:
 
 - "Added from a file on 18 December." stands where other sources show their address.
 - **Update from a file** and **Export** come before **Pause** and **Remove**.
 - There is no **Update automatically**: a new version only comes from a file you choose.
+
+![The screen of Hokusai: its Lessons, then By Claude, what it is about, Added from a file on 19 December, its items and the works it is based on, then Update from a file, Export, Pause and Remove](./images/source-file.png)
 
 ## Update it with a newer file
 
@@ -67,7 +74,9 @@ To change a course, for example to add lessons or fix an item, ask your agent fo
 2. Save the file the agent gives back.
 3. On the source's screen, select **Update from a file**, and pick the new file.
 4. notablia shows what changed: the new, changed and removed items, as for any update ([Keep your content up to date](./content-updates.md)).
-   Look through them, then select **Update** (see the [changes prototype](../../prototypes/M7c/changes.html)).
+   Look through them, then select **Update**:
+
+   ![Changes in Hokusai: New (1), Mount Fuji, and Changed (1), Ukiyo-e, open with its explanation before and now, then Update](./images/changes-file.png)
 
 Your progress stays, as with every update.
 Changed items keep their progress, unless they were mostly rewritten and you start them over.
@@ -90,7 +99,10 @@ Use it to change the source with your agent, to keep a copy, or to publish it at
 Removing a source from a file deletes it, unlike removing a source at an address:
 
 1. On the source's screen, select **Remove**.
-2. notablia asks "Remove Hokusai for good?" and says "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items."
+2. notablia asks "Remove Hokusai for good?" and says "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items.":
+
+   ![The dialog Remove Hokusai for good? over the source's screen, with its text and the buttons Cancel, Export and Remove](./images/remove-file.png)
+
 3. To keep a copy, select **Export** first. Then select **Remove**.
 
 The source's items leave your sessions, Today and **Search** on all your devices, and your progress on them is deleted.

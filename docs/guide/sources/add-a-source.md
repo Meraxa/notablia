@@ -19,7 +19,7 @@ A file that your agent wrote needs no address: you add the file itself ([Add a s
    Before your first source, **Today** offers the same as **Add a source by URL**.
 2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
 
-   ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them Feeds from notablia](./images/add-source.png)
+   ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them From a file and Feeds from notablia](./images/add-source.png)
 
    Below it, **From a file** adds a file that your agent wrote ([Add a source from a file](./add-from-a-file.md)), and **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
