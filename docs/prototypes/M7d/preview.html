@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New from your agent – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1>New from your agent</h1>
+      </header>
+      <main class="card stack">
+        <!-- HOST-20: who wrote it and when, where a file's name stands -->
+        <p class="small muted" id="origin"></p>
+        <h2 class="source-title" id="title">Hokusai</h2>
+        <p id="author"></p>
+        <p id="description"></p>
+        <p><strong id="count"></strong></p>
+        <div class="stack" id="credits"></div>
+        <!-- SRC-11: Add and Discard need a connection -->
+        <p class="note" id="offline-note" role="status" hidden>You're offline. Adding a source needs a connection.</p>
+        <div class="actions">
+          <button type="button" id="discard">Discard</button>
+          <button class="primary" type="button" id="add">Add</button>
+        </div>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+
+  <!-- HOST-21 -->
+  <dialog id="discard-dialog" aria-labelledby="discard-title" aria-describedby="discard-text">
+    <h2 id="discard-title">Discard Hokusai?</h2>
+    <p id="discard-text">The source your agent wrote is deleted. Ask your agent to write it again if you change your mind.</p>
+    <div class="actions">
+      <button type="button" id="discard-cancel">Cancel</button>
+      <button class="primary" type="button" id="discard-confirm">Discard</button>
+    </div>
+  </dialog>
+
+  <script src="proto.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id") ?? "hokusai";
+    const feed = proto.feeds[id];
+    const $ = (element) => document.getElementById(element);
+    $("origin").textContent = `Written by your agent on ${proto.day()}.`;
+    $("title").textContent = feed.title;
+    $("author").textContent = `by ${feed.author}`;
+    $("description").textContent = feed.description;
+    $("count").textContent = feed.items;
+    $("discard-title").textContent = `Discard ${feed.title}?`;
+    proto.renderCredits($("credits"), feed);
+
+    function render() {
+      const offline = proto.get().offline;
+      $("add").disabled = offline;
+      $("discard").disabled = offline;
+      $("offline-note").hidden = !offline;
+    }
+    document.addEventListener("proto-change", render);
+    render();
+
+    $("add").addEventListener("click", () => {
+      // HOST-20: accepts the version shown, then back to Sources, where it is listed (SRC-9).
+      const state = proto.get();
+      proto.set({ added: [...state.added, id], waiting: state.waiting.filter((other) => other !== id) });
+      location.href = "sources.html";
+    });
+    $("discard").addEventListener("click", () => $("discard-dialog").showModal());
+    $("discard-cancel").addEventListener("click", () => $("discard-dialog").close());
+    $("discard-confirm").addEventListener("click", () => {
+      const state = proto.get();
+      proto.set({ waiting: state.waiting.filter((other) => other !== id), notice: `${feed.title} was discarded.` });
+      location.href = "sources.html";
+    });
+  </script>
+</body>
+</html>

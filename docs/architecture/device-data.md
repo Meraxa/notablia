@@ -27,7 +27,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |
 | `resetEvents` | Every reset of a skill (UPD-11), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
-| `removedSources` | The sources from files removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
+| `removedSources` | The hosted sources removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 | `sync` | One row: the highest event number fetched (SYNC-5), and whether the device has loaded the account's data (SYNC-9) | – |
 
@@ -48,7 +48,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and with a source from a file also its cards and events (HOST-14), and stores each source's pause, switch, last update and pending update (UPD-7). |
+| DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and with a hosted source also its cards and events (HOST-14), and stores each source's pause, switch, last update and pending update (UPD-7). A new source from an agent that waits (HOST-17) is stored with its title, item counts, newest version and when the agent created it, without items, apart from the user's sources. |
 | DEV-6 | A download replaces a source's items in one transaction, so a session never sees half a source. |
 | DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. |
 | DEV-8 | Once the first source is on the device, the app asks the browser to keep its storage (`navigator.storage.persist()`), so the browser doesn't delete it when space runs low. |

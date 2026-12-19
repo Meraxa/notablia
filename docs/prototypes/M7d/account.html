@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <h1>Account</h1>
+      </header>
+      <main>
+        <section class="card stack" aria-label="Your account">
+          <p class="small muted">Signed in as</p>
+          <p>sam@example.com</p>
+          <p class="small muted">All your progress is saved to your account.</p>
+          <button type="button" class="wide">Sign out</button>
+        </section>
+        <section class="card" aria-labelledby="settings-title">
+          <h2 id="settings-title">Settings</h2>
+          <fieldset class="setting"><legend>New items per day</legend><p class="small muted setting-hint">Over all your sources</p><div class="stepper"><button type="button" aria-label="Fewer">−</button><output>10</output><button type="button" aria-label="More">+</button></div></fieldset>
+          <fieldset class="setting"><legend>Quotes per day</legend><p class="small muted setting-hint">From your books and podcasts</p><div class="stepper"><button type="button" aria-label="Fewer">−</button><output>3</output><button type="button" aria-label="More">+</button></div></fieldset>
+          <fieldset class="setting"><legend>Cards per session</legend><p class="small muted setting-hint">Before Keep going</p><div class="stepper"><button type="button" aria-label="Fewer">−</button><output>20</output><button type="button" aria-label="More">+</button></div></fieldset>
+        </section>
+        <!-- MCP-1: the tokens for coding agents, below Settings -->
+        <section class="card stack" aria-labelledby="tokens-title">
+          <h2 id="tokens-title">Access tokens</h2>
+          <p class="small muted">Let a coding agent, such as Claude Code, write sources into notablia.</p>
+          <a class="link" href="https://docs.notablia.dev/guide/authors/add-content-with-an-agent/" target="_blank" rel="noopener">How to connect an agent<span class="visually-hidden"> (opens in a new tab)</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+          <!-- MCP-7: the notice after Revoke -->
+          <p class="note" role="status" id="notice" hidden></p>
+          <!-- MCP-8: offline, no list and no button -->
+          <p class="note" id="offline-note" role="status" hidden>You're offline. Access tokens need a connection.</p>
+          <div id="online">
+            <p class="muted" id="empty" hidden>You have no tokens.</p>
+            <ul class="list" id="tokens"></ul>
+            <a class="button wide" id="create" href="create-token.html">Create a token</a>
+            <!-- MCP-4 -->
+            <p class="small muted" id="limit-note" hidden>You have 10 tokens, the most notablia allows. Revoke one to create another.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="account"></nav>
+  </div>
+
+  <!-- MCP-7 -->
+  <dialog id="revoke-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-text">
+    <h2 id="revoke-title">Revoke this token?</h2>
+    <p id="revoke-text">Agents that use it can no longer reach notablia.</p>
+    <div class="actions">
+      <button type="button" id="revoke-cancel">Cancel</button>
+      <button class="primary" type="button" id="revoke-confirm">Revoke</button>
+    </div>
+  </dialog>
+
+  <script src="proto.js"></script>
+  <script>
+    const $ = (element) => document.getElementById(element);
+    proto.select(
+      "Tokens:",
+      [
+        ["two", "one in use, one expired"],
+        ["none", "none"],
+        ["ten", "ten, the limit"],
+      ],
+      proto.get().tokenSet,
+      (value) => ({ tokenSet: value, tokens: proto.tokenSets[value] }),
+    );
+    let revoking = null;
+
+    function render() {
+      const state = proto.get();
+      const tokens = state.tokens;
+      $("offline-note").hidden = !state.offline;
+      $("online").hidden = state.offline;
+      $("empty").hidden = tokens.length > 0;
+      $("tokens").hidden = tokens.length === 0;
+      $("tokens").innerHTML = tokens
+        .map(
+          (token, index) =>
+            `<li class="token"><span class="token-name">${token.name}</span><button type="button" data-revoke="${index}" aria-label="Revoke ${token.name}">Revoke</button><span class="small muted">Created ${token.created} · ${token.used} · ${token.expires}</span></li>`,
+        )
+        .join("");
+      for (const button of document.querySelectorAll("[data-revoke]")) {
+        button.addEventListener("click", () => {
+          revoking = Number(button.dataset.revoke);
+          $("revoke-title").textContent = `Revoke ${tokens[revoking].name}?`;
+          $("revoke-dialog").showModal();
+        });
+      }
+      // MCP-4: expired tokens don't count.
+      const atLimit = tokens.filter((token) => !token.expired).length >= 10;
+      $("limit-note").hidden = !atLimit;
+      $("create").toggleAttribute("aria-disabled", atLimit);
+      if (atLimit) $("create").removeAttribute("href");
+      else $("create").href = "create-token.html";
+    }
+    document.addEventListener("proto-change", render);
+    render();
+
+    $("revoke-cancel").addEventListener("click", () => $("revoke-dialog").close());
+    $("revoke-confirm").addEventListener("click", () => {
+      const tokens = proto.get().tokens;
+      const name = tokens[revoking].name;
+      proto.set({ tokens: tokens.filter((_, index) => index !== revoking) });
+      $("revoke-dialog").close();
+      render();
+      $("notice").textContent = `${name} was revoked.`;
+      $("notice").hidden = false;
+    });
+  </script>
+</body>
+</html>

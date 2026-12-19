@@ -118,7 +118,7 @@ The user who wants to decide keeps the switch off.
 
 | ID | Rule |
 | --- | --- |
-| UPD-18 | The Sources destination in the tab bar and the side rail shows a dot while any source has an update; its name for screen readers becomes "Sources, updates available". The source's row on the Sources screen says "Update available" after its item count. |
+| UPD-18 | The Sources destination in the tab bar and the side rail shows a dot while any source has an update or a new source from an agent waits (HOST-18); its name for screen readers becomes "Sources, updates available". The source's row on the Sources screen says "Update available" after its item count. |
 | UPD-19 | Below the Learn card and the course card (CRS-14), the Today screen says "An update for How notablia works" or "Updates for 2 sources", with **Review** and **Later**, while a source has an update that wasn't put off. It never shows during a session, and it doesn't move the counts or **Learn**. |
 | UPD-20 | **Later** puts off the updates on the line: their versions are kept on the device, and the line comes back only when a source gets a newer version. **Later** works offline and is not synced. The Sources mark stays. |
 | UPD-21 | **Review** opens the Updates screen, with **Back**. It lists each source with an update: its title, "3 new, 2 changed, 1 removed", with only the parts that aren't zero, "1 big change starts over." when there are big changes, **Show changes** and **Update**. With two or more sources it starts with **Update all**. An updated source leaves the list, and a notice says "How notablia works is up to date."; with none left, the screen says "Everything is up to date." with **Back to Today**. |

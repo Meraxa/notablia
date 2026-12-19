@@ -88,7 +88,7 @@ notablia never converts, resizes or cuts media.
 The source's build prepares every file: it converts photos, cuts the clip from a podcast episode, generates the sound of a word.
 This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
 
-Hosted sources receive their media through notablia's MCP server (M7d), into the same storage and under the same checks; how a file carries media is decided with the kinds that have media fields (M10, M11).
+Hosted sources will receive their media into the same storage and under the same checks; how a file and an agent's write through the [MCP server](./mcp-server.md) carry media is decided with the kinds that have media fields (M10, M11).
 
 ## Storage
 

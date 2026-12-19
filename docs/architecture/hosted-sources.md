@@ -1,21 +1,23 @@
 ---
 type: Explanation
 title: Hosted sources
-description: Sources whose feed notablia keeps itself because they have no address - how one is added from a file, updated with a newer file, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes the file.
+description: Sources whose feed notablia keeps itself because they have no address - how one is added from a file or written by an agent, updated, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes them.
 status: draft
-tags: [architecture, sources, hosted, files, skills]
+tags: [architecture, sources, hosted, files, agents, skills]
 ---
 
 # Hosted sources
 
 A hosted source is a source whose feed notablia keeps itself, because it has no address to fetch it from.
-With M7c, a hosted source comes from a file: an agent, such as Claude on the phone, writes a `learn.json` with the public [`notablia-feed` skill](#the-notablia-feed-skill), and the user adds the file in the app.
-With M7d, coding agents write hosted sources straight into notablia through its MCP server, and this page gets the server and its personal access tokens.
-[Add a source from a file](../guide/sources/add-from-a-file.md) describes what users see, and [Write with your agent](../guide/authors/write-with-your-agent.md) how they get the file.
+A hosted source comes from a file or from a coding agent.
+An agent, such as Claude on the phone, writes a `learn.json` with the public [`notablia-feed` skill](#the-notablia-feed-skill), and the user adds the file in the app.
+A coding agent, such as Claude Code, writes straight into notablia through its MCP server, with an access token from the Account screen ([MCP server](./mcp-server.md)); a new source it creates waits for the user to add it ([New sources from agents](#new-sources-from-agents)).
+[Add a source from a file](../guide/sources/add-from-a-file.md) and [Add content with an agent](../guide/authors/add-content-with-an-agent.md) describe what users see, and [Write with your agent](../guide/authors/write-with-your-agent.md) how they get the file.
 
 Apart from where its versions come from, a hosted source is an ordinary source.
 Its feed passes the same checks ([Feed format](./feed-format.md)) and is stored in the same tables ([Data model](./data-model.md)); its versions reach the user as updates ([Content updates](./content-updates.md)); and its items are learned, paused, searched and synced like those of any source ([Sources](./sources.md)).
-Users never see the term: the app speaks of "a source from a file".
+Files and agents write the same sources: an agent can change a source the user added from a file, and the user can update a source from an agent with a file.
+Users never see the term: the app speaks of "a source from a file" and of "a new source from your agent".
 
 ## How a file is added
 
@@ -59,14 +61,14 @@ A function URL hands a body of a text type such as `application/json` to the fun
 | HOST-1 | The Add a source screen shows a card **From a file** below the feed address, with "A learn.json file that your agent wrote, for example Claude on your phone.", **Choose a file**, and the link "How to get one from your agent" to [Write with your agent](../guide/authors/write-with-your-agent.md) on the docs site. **Choose a file** opens the device's file picker for JSON files. Without a connection, it is disabled under SRC-11. |
 | HOST-2 | The app sends the chosen file to `POST /file`, compressed with gzip, and shows the preview it gets back. The preview shows the file's name where the preview of an address shows the address, and is otherwise the same (SRC-6). The app refuses a file over 5 MB before sending it (SRC-17). The function checks the file like a fetched feed (FEED-1 to FEED-17). Its errors show below **Choose a file** in the words of SRC-15 to SRC-19, with "This file isn't a notablia feed." for a file that isn't JSON or has no `format` (SRC-14). Every file counts as a preview (SRC-5). |
 | HOST-3 | Before the checks, notablia fills in the revision (FEED-6) of each item it can learn that has none. A revision the file gives is checked as in any feed, so a wrong one refuses the file. An item notablia can't learn yet (FEED-5) keeps the rule of FEED-6: it needs its revision. |
-| HOST-4 | A user has at most 50 sources from files. When they have 50, a new file isn't checked or counted; it gets "You have 50 sources from files, the most notablia keeps for now. Remove one to add another." below **Choose a file**. The database refuses a 51st subscription to feeds the user owns, so the limit holds without the app too. |
-| HOST-5 | A file with the same content hash ([Feed format](./feed-format.md#versions-and-the-content-hash)) as the accepted copy of one of the user's sources from a file shows that source's preview with "You already have this source." and **Back**, like SRC-8, and stores no new feed. Any other file becomes a new source, even one that shares item IDs with a source the user has. |
+| HOST-4 | A user has at most 50 sources from files and agents together, those waiting to be added included (HOST-17). When they have 50, a new file isn't checked or counted; it gets "You have 50 sources from files and agents, the most notablia keeps for now. Remove one to add another." below **Choose a file**, and an agent's new source gets the error of MCP-15. The database refuses a 51st subscription to feeds the user owns, so the limit holds without the app too. |
+| HOST-5 | A file with the same content hash ([Feed format](./feed-format.md#versions-and-the-content-hash)) as the accepted copy of one of the user's hosted sources shows that source's preview with "You already have this source." and **Back**, like SRC-8, and stores no new feed. Any other file becomes a new source, even one that shares item IDs with a source the user has. |
 
 **Why HOST-3:** an agent in Claude's apps writes the file in a chat, where hashing normalized text exactly right is easy to get wrong, and notablia computes every revision anyway to check it (DATA-6).
 A revision in the file is still checked, so no stored revision ever differs from its content.
 The skill leaves revisions out, and removes them from an exported file before it changes it ([The notablia-feed skill](#the-notablia-feed-skill)).
 
-**Why 50 (HOST-4):** a source from a file is kept for good, unlike a preview (DATA-7), so the limit bounds what one account stores: at most 50 files of 5 MB.
+**Why 50 (HOST-4):** a hosted source is kept for good, unlike a preview (DATA-7), so the limit bounds what one account stores: at most 50 sources of 5 MB, each with at most two versions (HOST-9).
 Fifty courses are more than one person works through in a long time, and the limit can rise once usage shows what is needed.
 
 **Why HOST-5:** a file added twice would put every item into sessions twice.
@@ -76,7 +78,7 @@ Matching by item IDs instead could update the wrong source, since two courses ca
 
 | ID | Rule |
 | --- | --- |
-| HOST-6 | The screen of a source from a file shows "Added from a file on 18 December." where the screen of other sources shows the feed's address, and has no **Update automatically**. Its last card holds **Update from a file** and **Export**, then **Pause** or **Resume** and **Remove**. Everything else is as on any source's screen ([Sources](./sources.md#the-source-screen)), starting with the **Lessons** card for a course (CRS-17). Without a connection, its buttons are disabled under SRC-25. |
+| HOST-6 | The screen of a hosted source shows "Added from a file on 18 December." for one the user added from a file, and "Added by your agent on 19 December." for one an agent created, with the day the file was added or the agent created it, where the screen of other sources shows the feed's address. It has no **Update automatically**. Its last card holds **Update from a file** and **Export**, then **Pause** or **Resume** and **Remove**, for a source from a file and from an agent alike. Everything else is as on any source's screen ([Sources](./sources.md#the-source-screen)), starting with the **Lessons** card for a course (CRS-17). Without a connection, its buttons are disabled under SRC-25. |
 
 ### Updating from a file
 
@@ -84,11 +86,12 @@ Matching by item IDs instead could update the wrong source, since two courses ca
 | --- | --- |
 | HOST-7 | **Update from a file** opens the file picker. The chosen file is sent and checked as in HOST-2 and HOST-3, as a new version of the source, which becomes its feed's newest version. The app then opens the changes view of the update (UPD-22); its **Update** accepts it (UPD-12) and returns to the source's screen with "Hokusai is up to date." (UPD-21). Errors show below the source's buttons, in the words of HOST-2. |
 | HOST-8 | A file without new, changed or removed items (UPD-5), such as one that changes only the description, is accepted at once, as a check accepts a silent version (UPD-6), and the source's screen says "Hokusai is up to date." without the changes view. |
-| HOST-9 | Leaving the changes view with **Back** keeps the update waiting, like any update: the source's screen, the Today line and the Sources mark show it (UPD-18 to UPD-21). A newer file replaces it. notablia keeps the accepted copy of a source from a file and at most one waiting update (DATA-7). |
-| HOST-10 | Update checks don't fetch hosted feeds (UPD-2): their versions come only from files. They have no **Update automatically** (UPD-17). |
+| HOST-9 | Leaving the changes view with **Back** keeps the update waiting, like any update: the source's screen, the Today line and the Sources mark show it (UPD-18 to UPD-21). A newer file or an agent's newer write replaces it. notablia keeps the accepted copy of a hosted source and at most one waiting update (DATA-7). |
+| HOST-10 | Update checks don't fetch hosted feeds (UPD-2): their versions come only from files and from agents' writes (MCP-16). They have no **Update automatically** (UPD-17). |
 
-**Why no automatic updates:** a new version arrives only when the user chooses a file, so there is nobody else to wait for.
+**Why no automatic updates:** a file arrives only when the user chooses it, and an agent's change is one the user asked for but hasn't seen.
 The changes view is where the user sees what the agent changed, including a rewritten item that should start over (UPD-10).
+An agent's version arrives like a newer file: it becomes the waiting update, and a newer one, from a file or an agent, replaces it (HOST-9, MCP-16).
 
 ### Exporting
 
@@ -103,9 +106,9 @@ It holds everything notablia learns from, so it can be added again, published at
 
 | ID | Rule |
 | --- | --- |
-| HOST-12 | **Remove** asks "Remove Hokusai for good?" with "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items." and **Cancel**, **Export** and **Remove**. **Export** downloads the file (HOST-11) and keeps the dialog open. |
+| HOST-12 | **Remove**, on the screen of any hosted source, asks "Remove Hokusai for good?" with "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items." and **Cancel**, **Export** and **Remove**. **Export** downloads the file (HOST-11) and keeps the dialog open. |
 | HOST-13 | **Remove** calls `remove_hosted_source(feed)`, which deletes, in one transaction, the user's subscription, the feed with its versions, and the user's learning events that name one of its skills (KIND-7). The cleanup then deletes the item revisions and media nobody else uses (DATA-7). The app returns to the Sources screen, which says "Hokusai was removed." (SRC-23). |
-| HOST-14 | Every device, at its next read of the subscriptions (DEV-5), deletes a removed source from a file with its items, media, cards and events, including events it hasn't uploaded yet. A session that runs meanwhile keeps its cards (DEV-7); its ratings of them are deleted at the next read. `save_learning_events` skips events that name a skill of a feed that no longer exists, as it skips an event it already has (SYNC-2), so a device that learned offline can't bring the progress back. |
+| HOST-14 | Every device, at its next read of the subscriptions (DEV-5), deletes a removed hosted source with its items, media, cards and events, including events it hasn't uploaded yet. A session that runs meanwhile keeps its cards (DEV-7); its ratings of them are deleted at the next read. `save_learning_events` skips events that name a skill of a feed that no longer exists, as it skips an event it already has (SYNC-2), so a device that learned offline can't bring the progress back. |
 
 **Why for good:** other sources keep their progress when removed, because the same address brings them back (SRC-24).
 A source from a file has no address: a file added again becomes a new source with new skill IDs, so kept progress could never be used again.
@@ -116,13 +119,32 @@ Export keeps the items; their progress starts fresh when the file is added again
 
 | ID | Rule |
 | --- | --- |
-| HOST-15 | A hosted feed has an owner, the user it was stored for, and no address. Only its owner can subscribe to it (DATA-3), so only its owner can read it (DATA-2). It reaches the owner's devices like any source (DEV-5). |
+| HOST-15 | A hosted feed has an owner, the user it was stored for, and no address. Only its owner can subscribe to it (DATA-3), so only its owner can read it (DATA-2), in the app or through their agents (MCP-13). It reaches the owner's devices like any source (DEV-5). |
+
+## New sources from agents
+
+A new source an agent creates is stored at once, but the user hasn't added it yet: it waits, like a preview the user opens later.
+
+| ID | Rule |
+| --- | --- |
+| HOST-17 | `create_source` (MCP-15) stores a hosted feed from an agent and, in the same transaction, a waiting subscription: one without an accepted version. A waiting source's items aren't downloaded; it isn't in sessions, Today's counts, Search or the Sources list, and it counts towards HOST-4. The agent can change it with `update_source` and discard it with `discard_source` while it waits. |
+| HOST-18 | While a source waits, the Sources screen starts with a card **New from your agent**, above the user's sources, with a row for each waiting source, newest first: its title, its item count ("41 items") and a chevron, opening its preview. The Sources destination shows its dot (UPD-18). |
+| HOST-19 | Below the Learn card and the course card (CRS-14), above the line of updates (UPD-19), the Today screen says "Your agent wrote a new source: Hokusai." or "Your agent wrote 2 new sources." with **Review** and **Later**, while a source waits that wasn't put off. **Review** opens the preview of the one source, or the Sources screen for several. **Later** puts the line off like UPD-20, until another source starts waiting. It never shows during a session. |
+| HOST-20 | The preview of a waiting source is the preview of a file (HOST-2), with "Written by your agent on 19 December." where a file's name stands, and **Discard** and **Add** instead of **Back** and **Add**. It shows the newest version when it opens. **Add** sets the subscription's accepted version to the version it shows, through the Data API as the user, only while the subscription still waits, and returns to the Sources screen, where the source is listed (SRC-9); a version the agent stored meanwhile then waits as an update (UPD-7). Without a connection, both are disabled under SRC-11. |
+| HOST-21 | **Discard** asks "Discard Hokusai?" with "The source your agent wrote is deleted. Ask your agent to write it again if you change your mind." and **Cancel** and **Discard**. **Discard** calls `remove_hosted_source(feed)` (HOST-13) and returns to the Sources screen, which says "Hokusai was discarded." Every device drops the waiting source at its next read of the subscriptions (DEV-5). |
+
+**Why a new source waits:** the user asked an agent for it, but hasn't seen it.
+The preview shows what it holds and what it is based on before anything joins the user's sessions, as for a file (SRC-6).
+Unlike a preview of a file, nobody is looking at the app when the agent writes, so the source waits where the user looks next: Today and Sources.
+
+**Why the agent can still change it (HOST-17):** an agent often writes a course in several steps, and the user may open the preview between two of them.
+The preview shows the newest version when it opens, and **Add** accepts exactly the version the user saw.
 
 ## The notablia-feed skill
 
 | ID | Rule |
 | --- | --- |
-| HOST-16 | The public skill `notablia-feed` is `.agents/skills/notablia-feed/SKILL.md`, in the [Agent Skills](https://agentskills.io/) format. Its frontmatter holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10). |
+| HOST-16 | The public skill `notablia-feed` is `.agents/skills/notablia-feed/SKILL.md`, in the [Agent Skills](https://agentskills.io/) format. Its frontmatter holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10), and the MCP server hands it to every agent that connects, from the same file (`get_writing_guide`, MCP-11). |
 
 The skill turns a topic, the user's notes or a link into a feed, a course or a collection, and tells the agent how to:
 
@@ -133,19 +155,23 @@ The skill turns a topic, the user's notes or a link into a feed, a course or a c
 - **Leave out revisions:** notablia fills them in (HOST-3). In an exported file it changes, it removes every `revision` first.
 - **Keep IDs:** in a file it is given, it keeps every item's ID, and changes nothing it wasn't asked to change, since progress belongs to the ID ([Content updates](./content-updates.md)).
 - **Hand over the file** as `<title>.json`, with a short summary: the lessons in order, the item counts, the works it used, and what it left out.
+- **Write through the MCP server** instead, when the agent is connected to it: `create_source` for a new source, `get_source` and `update_source` to change one, keeping every ID as in a file, and the same summary, which says that the user reviews it in the app ([MCP server](./mcp-server.md#the-tools)).
 
 **Why a public skill:** most users who want a course don't have a repository, and Claude's apps load a skill once installed.
 The skill and the published schema are all an agent needs; notablia runs no AI model ([Vision](../vision.md#non-goals-for-now)).
+
+**Why the server hands out the skill:** a coding agent connected to the server needs nothing else installed, and the guidance stays in one file, so a file and a write through the server follow the same rules.
 
 **Why sources on every item, not a full read-through:** an agent can get facts wrong, and a user can't check a course they haven't learned yet by reading all of it first.
 A link on each item lets them check a fact the moment it matters, in a lesson or a session; the preview shows what the course holds and what it is based on (SRC-6), and every later version shows its changes item by item (UPD-22).
 
 ## Storage
 
-- `feeds` gets `owner_id`, the owner of a hosted feed, and its `url` stays empty for one. A feed has an address or an owner, never both ([Data model](./data-model.md)).
-- `store_feed_version` stores a hosted feed for its owner, or a new version of one, and a trigger on `subscriptions` enforces HOST-4.
-- `remove_hosted_source(feed)` removes a source from a file for its owner (HOST-13).
-- The device's `sources` table keeps no address for a source from a file, which tells it apart (HOST-14, [Device data](./device-data.md)).
+- `feeds` gets `owner_id`, the owner of a hosted feed, and its `url` stays empty for one. A feed has an address or an owner, never both ([Data model](./data-model.md)). `origin` says whether a file or an agent created it (HOST-6).
+- `store_feed_version` stores a hosted feed for its owner, or a new version of one, and a trigger on `subscriptions` enforces HOST-4. For an agent's new source, it also inserts the waiting subscription (HOST-17).
+- A subscription without an accepted version waits to be added (HOST-17).
+- `remove_hosted_source(feed)` removes a hosted source for its owner, waiting or added (HOST-13, HOST-21).
+- The device's `sources` table keeps no address for a hosted source, which tells it apart, and its origin (HOST-6, HOST-14, [Device data](./device-data.md)). A waiting source is kept apart from the user's sources, without items (HOST-17).
   When such a source is gone from the subscriptions, the device notes its feed ID in `removedSources`, and deletes the cards and events of every noted feed at each read, so ratings a running session gave after the removal go too.
 
 ## How the rules are checked
@@ -155,6 +181,8 @@ A link on each item lets them check a fact the moment it matters, in a lesson or
 - End-to-end tests against the local stack's Data API check that only the owner subscribes to a hosted feed, that the 51st subscription is refused, that `remove_hosted_source` deletes exactly the caller's subscription, feed and events of that feed, that `save_learning_events` skips events of a feed that no longer exists, and which versions the cleanup keeps (HOST-4, HOST-9, HOST-13 to HOST-15).
 - Unit tests and stories of the app show the From a file card with its errors and offline state, the preview of a file, the screen of a source from a file, and the Remove dialog with Export; unit tests with `fake-indexeddb` check that a removed source from a file takes its cards and events with it (HOST-1, HOST-2, HOST-6, HOST-12, HOST-14).
 - An end-to-end test adds a course from a file, finishes its first lesson, updates it with a newer file through the changes view, exports it and compares the file with the version, then removes it, and finds it gone with its progress on a second browser context (HOST-2, HOST-7, HOST-11, HOST-13, HOST-14).
+- End-to-end tests against the local stack's Data API check that a user can't insert a waiting subscription, adds a waiting source only by accepting a version of its feed, and that a waiting source counts towards the 50 (HOST-4, HOST-17, HOST-20).
+- Unit tests and stories of the app show the **New from your agent** card, the Today line with one and with several waiting sources, the preview of a waiting source with its Discard dialog, offline, and the screen of a source from an agent (HOST-6, HOST-18 to HOST-21). An end-to-end test of the [MCP server](./mcp-server.md#how-the-rules-are-checked) covers the way from an agent's write to the user's sessions.
 - A test in `apps/docs` checks the published zip (DOCS-10).
 
 ## Trade-offs
