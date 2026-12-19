@@ -19,7 +19,8 @@ export type TestUser =
   | "E2E_UPDATES"
   | "E2E_CHECK"
   | "E2E_CONTENT"
-  | "E2E_COURSE";
+  | "E2E_COURSE"
+  | "E2E_HOSTED";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];

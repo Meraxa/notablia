@@ -46,7 +46,8 @@ One row per normalized feed URL (SRC-7), shared by every user who subscribes to 
 | `failing_since` | `timestamptz` | When the fetches began to fail, or null (UPD-23) |
 | `created_at` | `timestamptz` | |
 
-A trigger refuses a user's subscription to a 51st feed they own (HOST-4).
+A trigger on `subscriptions` refuses a subscription to a hosted feed by anyone but its owner, one with **Update automatically**, and a user's subscription to a 51st feed they own (DATA-3, HOST-4, HOST-10).
+It checks what the policies can't: they see a feed only through the user's own subscriptions (DATA-2), so not yet the feed of a new one.
 
 ### `feed_versions`
 
@@ -206,7 +207,7 @@ Users execute one more function, which runs with its owner's rights and acts onl
 
 | Function | Does |
 | --- | --- |
-| `remove_hosted_source(feed)` | If the caller owns the hosted feed, deletes their subscription to it, the feed with its versions and their items, and the caller's learning events that name one of its skills, in one transaction (HOST-13). |
+| `remove_hosted_source(feed)` | If the caller owns the hosted feed, deletes their subscription to it, the feed with its versions and their items, and the caller's learning events that name one of its skills, in one transaction (HOST-13). Returns whether it removed the feed. It takes the lock per user that `save_learning_events` takes, so an upload of the same user waits for it and then finds the feed gone (HOST-14). |
 
 ## Rules
 

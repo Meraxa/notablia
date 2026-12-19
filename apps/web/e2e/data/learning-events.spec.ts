@@ -29,7 +29,9 @@ const admin = createClient(BACKEND, {
 });
 
 // Skill IDs and revisions of the forms KIND-7 and FEED-6 give them (SYNC-2).
-const FEED = "0f8fad5b-d9cb-469f-a165-70867728950e";
+// The feed exists, since events of a feed that doesn't are skipped (HOST-14).
+let feedId: string;
+const feedUrl = `https://events.example/${randomUUID()}/learn.json`;
 const revisionOf = (digit: string) => `sha256:${digit.repeat(64)}`;
 
 let owner: { client: Client; id: string };
@@ -40,7 +42,7 @@ function review(at: string, rating = 3) {
   return {
     id: randomUUID(),
     kind: "review",
-    skill_id: `${FEED}/item-1/recall`,
+    skill_id: `${feedId}/item-1/recall`,
     revision: revisionOf("a"),
     rating,
     shown_at: at,
@@ -54,7 +56,7 @@ function feedback(at: string, value = "fine") {
   return {
     id: randomUUID(),
     kind: "resurface",
-    skill_id: `${FEED}/quote-1/resurface`,
+    skill_id: `${feedId}/quote-1/resurface`,
     revision: revisionOf("d"),
     feedback: value,
     shown_at: at,
@@ -68,7 +70,7 @@ function reset(at: string) {
   return {
     id: randomUUID(),
     kind: "reset",
-    skill_id: `${FEED}/item-1/recall`,
+    skill_id: `${feedId}/item-1/recall`,
     revision: revisionOf("e"),
     shown_at: at,
     answered_at: at,
@@ -81,7 +83,7 @@ function study(at: string) {
   return {
     id: randomUUID(),
     kind: "study",
-    skill_id: `${FEED}/lessons/rating/study`,
+    skill_id: `${feedId}/lessons/rating/study`,
     revision: revisionOf("f"),
     rating: null,
     feedback: null,
@@ -116,10 +118,30 @@ async function clean() {
 
 test.beforeAll(async () => {
   [owner, other] = await Promise.all([signedIn("E2E"), signedIn("E2E_OTHER")]);
+  const { data, error } = await admin.rpc("store_feed_version", {
+    p_url: feedUrl,
+    p_content_hash: `sha256:${randomUUID()}`,
+    p_reader: 1,
+    p_format: 1,
+    p_title: "Events",
+    p_author: null,
+    p_homepage: null,
+    p_language: "en",
+    p_skipped_count: 0,
+    p_items: [],
+  });
+  if (error) throw new Error(error.message);
+  const [row] = (Array.isArray(data) ? data : [data]) as Array<{ feed_id: string }>;
+  if (!row) throw new Error("store_feed_version returned no IDs");
+  feedId = row.feed_id;
   await clean();
 });
 
-test.afterAll(clean);
+test.afterAll(async () => {
+  await clean();
+  // Deleting the feed deletes its version.
+  await admin.from("feeds").delete().eq("url", feedUrl);
+});
 
 test("SYNC-2, SYNC-3: events are stored once and numbered in the order they happened", async () => {
   const later = review("2026-12-01T10:05:00Z", 4);
@@ -240,10 +262,10 @@ test("SYNC-2: an event that can't be read refuses the whole request", async () =
     { ...review(at), id: undefined },
     { ...review(at), skill_id: "" },
     { ...review(at), skill_id: "feed-a/item-1/recall" },
-    { ...review(at), skill_id: `${FEED}/item-1` },
-    { ...review(at), skill_id: `${FEED}/Item-1/recall` },
-    { ...review(at), skill_id: `${FEED}/${"a".repeat(129)}/recall` },
-    { ...review(at), skill_id: `${FEED}/item-1/recall`.padEnd(100_000, "x") },
+    { ...review(at), skill_id: `${feedId}/item-1` },
+    { ...review(at), skill_id: `${feedId}/Item-1/recall` },
+    { ...review(at), skill_id: `${feedId}/${"a".repeat(129)}/recall` },
+    { ...review(at), skill_id: `${feedId}/item-1/recall`.padEnd(100_000, "x") },
     { ...review(at), revision: undefined },
     { ...review(at), revision: "sha256:abc" },
     { ...review(at), revision: revisionOf("A") },
