@@ -7,6 +7,7 @@ import { linkCheck } from "./src/link-check";
 import { okfMarkdown } from "./src/markdown";
 import { buildSidebar, REPO_URL } from "./src/okf";
 import { prototypes } from "./src/prototypes";
+import { skill } from "./src/skill";
 
 export default defineConfig({
   site: "https://docs.notablia.dev",
@@ -22,7 +23,8 @@ export default defineConfig({
       components: { PageTitle: "./src/components/PageTitle.astro" },
     }),
     prototypes(),
-    // DOCS-4: runs after the prototypes are copied, so links to them are checked too.
+    skill(),
+    // DOCS-4: runs after the prototypes and the skill are copied, so links to them are checked too.
     linkCheck(),
   ],
 });
