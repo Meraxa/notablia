@@ -146,7 +146,7 @@ export function feedSchema(): JsonSchema {
       },
       revision: {
         description:
-          "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6).",
+          "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6). A file the user adds in the notablia app may leave it out of the items notablia learns: notablia fills it in (HOST-3).",
         type: "string",
         pattern: "^sha256:[0-9a-f]{64}$",
       },
