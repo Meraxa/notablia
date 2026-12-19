@@ -1,7 +1,7 @@
 // Reading a feed: fetch it, check it, and turn it into the version the store
 // keeps. A preview and an update check read feeds the same way.
 // docs/architecture/sources.md and content-updates.md (UPD-3)
-import { checkFeed, kindOf, READER } from "@notablia/feed";
+import { checkFeed, fillRevisions, kindOf, READER } from "@notablia/feed";
 import type { FetchResult, Validators } from "./fetch-feed.ts";
 import type { VersionToStore } from "./store.ts";
 
@@ -16,15 +16,19 @@ export type ReadError =
   | { error: "newer-format" }
   | { error: "too-big" };
 
+/** Why a feed's content can't be stored (SRC-14 to SRC-17). */
+export type ContentError = Exclude<ReadError, { error: "not-reachable" }>;
+
+/** A checked feed, as the store keeps it. */
+export interface DescribedVersion {
+  version: VersionToStore;
+  /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
+  policyCounts: Record<string, number>;
+}
+
 export type ReadResult =
   | { ok: true; notModified: true }
-  | {
-      ok: true;
-      notModified?: false;
-      version: VersionToStore;
-      /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
-      policyCounts: Record<string, number>;
-    }
+  | ({ ok: true; notModified?: false } & DescribedVersion)
   | ({ ok: false } & ReadError);
 
 /**
@@ -44,13 +48,26 @@ export async function readFeed(
       : { ok: false, error: "not-reachable", detail: fetched.reason };
   }
   if (fetched.notModified) return { ok: true, notModified: true };
+  return describeVersion(fetched.body, storedUrl, fetched.validators);
+}
 
+/**
+ * Checks a feed's text and describes the version to store under `storedUrl`,
+ * or under no URL for a file, whose missing revisions are filled in first
+ * (HOST-3).
+ */
+export async function describeVersion(
+  text: string,
+  storedUrl: string | null,
+  validators: Validators,
+): Promise<({ ok: true } & DescribedVersion) | ({ ok: false } & ContentError)> {
   let json: unknown;
   try {
-    json = JSON.parse(fetched.body.replace(/^﻿/, ""));
+    json = JSON.parse(text.replace(/^﻿/, ""));
   } catch {
     return { ok: false, error: "not-a-feed" };
   }
+  if (storedUrl === null) await fillRevisions(json);
   const checked = await checkFeed(json);
   if (!checked.ok) {
     const { problem } = checked;
@@ -90,7 +107,7 @@ export async function readFeed(
         policy: item.policy,
         url: item.url ?? null,
       })),
-      validators: fetched.validators,
+      validators,
     },
     policyCounts: countByPolicy(learnable),
   };

@@ -1,5 +1,6 @@
-// @notablia/sources: adding a source by URL and checking sources for updates
-// (docs/architecture/sources.md, content-updates.md).
+// @notablia/sources: adding a source by URL or from a file, and checking
+// sources for updates (docs/architecture/sources.md, hosted-sources.md,
+// content-updates.md).
 export { isPublicAddress } from "./address.ts";
 export {
   CHECK_BATCH,
@@ -22,8 +23,17 @@ export {
   TIMEOUT_MS,
   type Validators,
 } from "./fetch-feed.ts";
+export {
+  addFile,
+  type FileDeps,
+  type FileError,
+  type FilePreview,
+  type FileResult,
+  MAX_HOSTED_SOURCES,
+} from "./file.ts";
 export { type HandlerDeps, handleRequest } from "./handler.ts";
 export {
+  describePreview,
   PREVIEWS_PER_HOUR,
   type Preview,
   type PreviewDeps,
@@ -31,9 +41,18 @@ export {
   type PreviewResult,
   previewSource,
 } from "./preview.ts";
-export { type FetchFeed, type ReadError, type ReadResult, readFeed } from "./read-feed.ts";
+export {
+  type ContentError,
+  type DescribedVersion,
+  describeVersion,
+  type FetchFeed,
+  type ReadError,
+  type ReadResult,
+  readFeed,
+} from "./read-feed.ts";
 export type {
   FeedToCheck,
+  HostedSource,
   PendingSubscription,
   Store,
   StoredItem,

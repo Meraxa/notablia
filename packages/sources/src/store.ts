@@ -16,7 +16,11 @@ export interface StoredItem {
 }
 
 export interface VersionToStore {
-  url: string;
+  /** The normalized URL (SRC-7), or null for a file (HOST-15). */
+  url: string | null;
+  /** The user a file is stored for: a new hosted feed of theirs, or a new version of `feedId` (HOST-2, HOST-7). */
+  owner?: string;
+  feedId?: string;
   contentHash: string;
   /** READER of @notablia/feed (DATA-5). */
   reader: number;
@@ -34,6 +38,15 @@ export interface VersionToStore {
   items: StoredItem[];
   /** The fetch's validators, for the next update check (UPD-3). */
   validators: Validators;
+}
+
+/** A user's subscription to a feed they own: a source from a file (HOST-4, HOST-5, HOST-7). */
+export interface HostedSource {
+  subscriptionId: string;
+  feedId: string;
+  acceptedVersionId: string;
+  /** The accepted version's content hash. */
+  contentHash: string;
 }
 
 /** A feed an update check fetches (UPD-2). */
@@ -66,6 +79,8 @@ export interface Store {
   /** Stores a version, makes it its feed's newest, and clears a failure (UPD-3, UPD-4). */
   storeVersion(version: VersionToStore): Promise<{ feedId: string; versionId: string }>;
   isSubscribed(userId: string, feedId: string): Promise<boolean>;
+  /** The user's sources from files. */
+  hostedSources(userId: string): Promise<HostedSource[]>;
   /** Deletes what DATA-7 no longer keeps. */
   deleteUnusedFeedData(): Promise<void>;
 
