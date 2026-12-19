@@ -42,12 +42,13 @@ A preview that is never added leaves a feed without a subscription behind, which
 
 ## The source function
 
-- **Interface:** `POST /file` with the file as its body, `Content-Type: application/json` and `Content-Encoding: gzip`, and the user's JWT (SRC-1). With `?feed=<feed ID>`, the file is a new version of that source (HOST-7); without it, a new source.
-- **Answers:** 200 with the preview of [Sources](./sources.md#the-source-function), or an error code: 401 `unauthorized`, 404 `not-found` for a feed the user doesn't own or no longer subscribes to, 409 `too-many-files` (HOST-4), 429 `rate-limited` (SRC-5), 422 `not-a-feed`, `invalid` with a `detail` sentence, `newer-format` or `too-big`. Anything else counts as SRC-19. On `not-found`, the app reads the subscriptions again (DEV-5).
-- **Storing:** `store_feed_version` gets the owner for a new hosted feed, or the feed's ID for a new version of one ([Data model](./data-model.md#functions)).
+- **Interface:** `POST /file` with the file compressed with gzip as its body, `Content-Type: application/gzip`, and the user's JWT (SRC-1). With `?feed=<feed ID>`, the file is a new version of that source (HOST-7); without it, a new source.
+- **Answers:** 200 with the preview of [Sources](./sources.md#the-source-function), without `url`, or an error code: 401 `unauthorized`, 404 `not-found` for a feed the user doesn't own or no longer subscribes to, 409 `too-many-files` (HOST-4), 429 `rate-limited` (SRC-5), 422 `not-a-feed`, `invalid` with a `detail` sentence, `newer-format` or `too-big`. A body that isn't gzip is `not-a-feed`. With `?feed=`, the preview also says with `accepted` whether the new version was accepted at once (HOST-8). The function URL refuses a request over 6 MB with 413 before the function runs; the app counts it as `too-big`. Anything else counts as SRC-19. On `not-found`, the app reads the subscriptions again (DEV-5).
+- **Storing:** `hosted_sources(owner)` gives the user's sources from files, for the limit, the feed of `?feed=` and HOST-5, before the preview is counted. `store_feed_version` gets the owner for a new hosted feed, or the feed's ID for a new version of one, and the cleanup runs afterwards, so a version the new one replaced goes at once (HOST-9, [Data model](./data-model.md#functions)).
 
 **Why gzip:** a Lambda function URL accepts at most 6 MB per request, and a feed of 5 MB grows past that once escaped into the request's event.
 Compressed, a feed is a fraction of its size; the function counts the 5 MB of FEED-3 while it decompresses, as it does for a fetched feed (SRC-4).
+A function URL hands a body of a text type such as `application/json` to the function as text, which would break the compressed bytes; `application/gzip` arrives base64-encoded and intact.
 
 ## Rules
 

@@ -96,6 +96,10 @@ export function dataApiStore(client: DataApiClient): Store {
           p_items: version.items,
           p_etag: version.validators.etag,
           p_last_modified: version.validators.lastModified,
+          // Only for a file: a backend without hosted feeds keeps taking
+          // feeds with an address until its next deployment (sources.md).
+          ...(version.owner === undefined ? {} : { p_owner: version.owner }),
+          ...(version.feedId === undefined ? {} : { p_feed_id: version.feedId }),
         }),
       );
       const [row] = rows<{ feed_id?: string; version_id?: string }>(result);
@@ -111,6 +115,21 @@ export function dataApiStore(client: DataApiClient): Store {
         client.selectWhere("subscriptions", "id", { owner_id: userId, feed_id: feedId }),
       );
       return rows(found).length > 0;
+    },
+
+    async hostedSources(userId) {
+      const found = await call("hosted_sources", client.rpc("hosted_sources", { p_owner: userId }));
+      return rows<{
+        subscription_id: string;
+        feed_id: string;
+        accepted_version_id: string;
+        content_hash: string;
+      }>(found).map((row) => ({
+        subscriptionId: row.subscription_id,
+        feedId: row.feed_id,
+        acceptedVersionId: row.accepted_version_id,
+        contentHash: row.content_hash,
+      }));
     },
 
     async deleteUnusedFeedData() {

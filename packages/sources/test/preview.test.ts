@@ -30,6 +30,7 @@ function memoryStore() {
     async isSubscribed(userId, feedId) {
       return subscribed.has(`${userId} ${feedId}`);
     },
+    hostedSources: async () => [],
     async deleteUnusedFeedData() {
       cleanups.count++;
     },

@@ -70,6 +70,7 @@ function memoryStore() {
       return true;
     },
     isSubscribed: async () => false,
+    hostedSources: async () => [],
     async storeVersion(version) {
       stored.push(version);
       const feedId =

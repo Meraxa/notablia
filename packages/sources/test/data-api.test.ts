@@ -56,6 +56,38 @@ describe("the Data API store", () => {
     });
   });
 
+  it("HOST-2, HOST-7: stores a file for its owner, and sends neither owner nor feed for an address", async () => {
+    const version = {
+      url: null,
+      contentHash: "sha256:x",
+      reader: 4,
+      format: 1,
+      title: "Hokusai",
+      author: "Claude",
+      homepage: null,
+      language: "en",
+      description: null,
+      license: null,
+      credits: null,
+      skippedCount: 0,
+      items: [],
+      validators: { etag: null, lastModified: null },
+    };
+    const { client, calls } = fakeClient(() => [{ feed_id: "f", version_id: "v" }]);
+    const store = dataApiStore(client);
+    await store.storeVersion({ ...version, owner: "u1" });
+    await store.storeVersion({ ...version, owner: "u1", feedId: "f" });
+    await store.storeVersion({ ...version, url: "https://example.com/learn.json" });
+    expect(
+      calls.map((call) => [call.args?.p_url, call.args?.p_owner, call.args?.p_feed_id]),
+    ).toEqual([
+      [null, "u1", undefined],
+      [null, "u1", "f"],
+      ["https://example.com/learn.json", undefined, undefined],
+    ]);
+    expect(calls[2]?.args).not.toHaveProperty("p_owner");
+  });
+
   it("UPD-24: records a check, and reads a refused one as false", async () => {
     const recorded = fakeClient(() => true);
     expect(await dataApiStore(recorded.client).recordCheck("u1", 60)).toBe(true);

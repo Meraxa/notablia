@@ -2,6 +2,7 @@
 // so the Lambda and the local server share it.
 // docs/architecture/sources.md, "The source function"
 import { CHECK_EVERY_SECONDS, checkSources } from "./check.ts";
+import { addFile, type FileError } from "./file.ts";
 import { type PreviewError, previewSource } from "./preview.ts";
 import type { FetchFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
@@ -19,8 +20,10 @@ export interface HandlerDeps {
   log?: (message: string, error: unknown) => void;
 }
 
-const STATUS: Record<PreviewError["error"], number> = {
+const STATUS: Record<PreviewError["error"] | FileError["error"], number> = {
   "invalid-url": 400,
+  "not-found": 404,
+  "too-many-files": 409,
   "rate-limited": 429,
   "not-reachable": 422,
   "not-a-feed": 422,
@@ -56,12 +59,43 @@ export async function handleRequest(request: Request, deps: HandlerDeps): Promis
 async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/health" && request.method === "GET") return json(200, { ok: true });
-  if (pathname !== "/preview" && pathname !== "/check") return json(404, { error: "not-found" });
+  if (pathname !== "/preview" && pathname !== "/check" && pathname !== "/file") {
+    return json(404, { error: "not-found" });
+  }
   if (request.method !== "POST") return json(405, { error: "method-not-allowed" });
 
   const caller = await deps.verifier.verify(request.headers.get("authorization"));
   if (!caller) return json(401, { error: "unauthorized" });
-  return pathname === "/check" ? check(caller, deps) : preview(request, caller, deps);
+  if (pathname === "/check") return check(caller, deps);
+  if (pathname === "/file") return file(request, caller, deps);
+  return preview(request, caller, deps);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * POST /file: a gzip-compressed file as a new source from a file, or with
+ * `?feed=` as a new version of one (hosted-sources.md, "The source function").
+ */
+async function file(request: Request, caller: Caller, deps: HandlerDeps): Promise<Response> {
+  const feed = new URL(request.url).searchParams.get("feed");
+  if (feed !== null && !UUID.test(feed)) return json(404, { error: "not-found" });
+  try {
+    const body = new Uint8Array(await request.arrayBuffer());
+    const result = await addFile(caller.userId, body, feed, {
+      store: deps.storeFor(caller.backend),
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+    if (result.ok) {
+      const { ok: _ok, ...preview } = result;
+      return json(200, preview);
+    }
+    const { ok: _ok, ...error } = result;
+    return json(STATUS[error.error], error);
+  } catch (error) {
+    (deps.log ?? console.error)("file failed", error);
+    return json(500, { error: "failed" });
+  }
 }
 
 /**

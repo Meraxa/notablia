@@ -2,7 +2,7 @@
 // (SRC-6, SRC-8, SRC-12 to SRC-18).
 // docs/architecture/sources.md, "How a source is added"
 import type { FeedCredit } from "@notablia/feed";
-import { type FetchFeed, type ReadError, readFeed } from "./read-feed.ts";
+import { type DescribedVersion, type FetchFeed, type ReadError, readFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
 import { type FetchPolicy, normalizeFeedUrl, parseFeedUrl, STRICT } from "./url.ts";
 
@@ -12,7 +12,8 @@ export const PREVIEWS_PER_HOUR = 30;
 export interface Preview {
   feedId: string;
   versionId: string;
-  url: string;
+  /** The normalized URL (SRC-7), or null for a file (HOST-2). */
+  url: string | null;
   title: string;
   author: string | null;
   homepage: string | null;
@@ -59,7 +60,7 @@ export async function previewSource(
   }
   if (read.notModified) throw new Error("a preview fetches unconditionally");
 
-  const { version, policyCounts } = read;
+  const { version } = read;
   const { feedId, versionId } = await store.storeVersion(version);
   try {
     await store.deleteUnusedFeedData();
@@ -70,9 +71,19 @@ export async function previewSource(
 
   return {
     ok: true,
-    feedId,
-    versionId,
-    url: normalized,
+    ...describePreview({ feedId, versionId }, read, await store.isSubscribed(userId, feedId)),
+  };
+}
+
+/** What a preview says about a stored version (SRC-6). */
+export function describePreview(
+  ids: { feedId: string; versionId: string },
+  { version, policyCounts }: DescribedVersion,
+  alreadySubscribed: boolean,
+): Preview {
+  return {
+    ...ids,
+    url: version.url,
     title: version.title,
     author: version.author,
     homepage: version.homepage,
@@ -82,6 +93,6 @@ export async function previewSource(
     itemCount: version.items.length,
     policyCounts,
     skippedCount: version.skippedCount,
-    alreadySubscribed: await store.isSubscribed(userId, feedId),
+    alreadySubscribed,
   };
 }
