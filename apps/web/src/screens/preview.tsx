@@ -12,7 +12,8 @@ import { messages } from "@/messages/en";
 export type PreviewState =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
-  | { kind: "ready"; preview: SourcePreview };
+  /** A file's preview shows the file's name where an address would be (HOST-2). */
+  | { kind: "ready"; preview: SourcePreview; fileName?: string };
 
 type PreviewProps = {
   state: PreviewState;
@@ -32,6 +33,7 @@ type PreviewProps = {
 export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
   const m = messages.preview;
   const preview = state.kind === "ready" ? state.preview : null;
+  const origin = state.kind === "ready" ? (state.preview.url ?? state.fileName) : undefined;
   const host = homepageHost(preview?.homepage ?? null);
   return (
     <Screen title={messages.addSource.title} onBack={onBack}>
@@ -43,7 +45,7 @@ export function Preview({ state, adding, error, onAdd, onBack }: PreviewProps) {
           {preview && (
             <>
               <Text tone="muted" size="sm">
-                {preview.url}
+                {origin}
               </Text>
               <Heading variant="title">{preview.title}</Heading>
               {preview.author && <Text>{m.by(preview.author)}</Text>}

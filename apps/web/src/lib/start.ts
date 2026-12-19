@@ -30,7 +30,8 @@ export interface StartSource {
   feedId: string;
   title: string;
   itemCount: number;
-  url: string;
+  /** The feed's address, or null for a source from a file (HOST-15). */
+  url: string | null;
   author: string | null;
   homepage: string | null;
   description: string | null;

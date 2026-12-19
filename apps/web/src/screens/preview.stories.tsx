@@ -75,6 +75,36 @@ export const Loading = story({ kind: "loading" });
 
 export const Failed = story({ kind: "failed", message: messages.addSource.errors.failed });
 
+/** A course an agent wrote, from a file: its name stands where an address would be (HOST-2). */
+const course: SourcePreview = {
+  ...sample,
+  url: null,
+  title: "Hokusai",
+  author: "Claude",
+  homepage: null,
+  description:
+    "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in twelve short lessons.",
+  credits: [
+    {
+      title: "Hokusai",
+      author: "Wikipedia contributors",
+      url: "https://en.wikipedia.org/wiki/Hokusai",
+      license: "CC-BY-SA-4.0",
+    },
+  ],
+  itemCount: 41,
+  policyCounts: { study: 12, memorize: 26, resurface: 2, reference: 1 },
+};
+
+export const FromAFile = story({ kind: "ready", preview: course, fileName: "hokusai.json" });
+
+/** The same file added before: Back only (HOST-5). */
+export const FileAlreadyAdded = story({
+  kind: "ready",
+  preview: { ...course, alreadySubscribed: true },
+  fileName: "hokusai.json",
+});
+
 /** A feed that describes itself, states its license and names the work it is based on (SRC-6, FEED-14, FEED-15). */
 export const WithCredits = story({
   kind: "ready",

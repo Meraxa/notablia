@@ -289,6 +289,11 @@ export const en = {
     catalog: "Feeds from notablia",
     catalogIntro: "Free to add, written for anyone who wants to learn these topics.",
     added: "Added",
+    // HOST-1: a file that an agent wrote.
+    fromFile: "From a file",
+    fileHint: "A learn.json file that your agent wrote, for example Claude on your phone.",
+    chooseFile: "Choose a file",
+    fileHelp: "How to get one from your agent",
     // SRC-12 to SRC-19; a detail sentence follows SRC-13 and SRC-15.
     errors: {
       "invalid-url": "Enter an address that starts with https://.",
@@ -298,8 +303,13 @@ export const en = {
       "newer-format": "This feed uses a newer format than notablia understands yet.",
       "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
       "rate-limited": "You've checked many feeds in a short time. Please wait a few minutes.",
+      /** HOST-4 */
+      "too-many-files":
+        "You have 50 sources from files, the most notablia keeps for now. Remove one to add another.",
       failed: "notablia can't be reached right now. Please try again.",
     },
+    /** HOST-2: a file that isn't JSON or has no format (SRC-14). */
+    fileNotAFeed: "This file isn't a notablia feed.",
   },
   preview: {
     loading: "Loading the feed…",
