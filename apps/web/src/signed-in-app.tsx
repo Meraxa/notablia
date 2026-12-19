@@ -20,6 +20,7 @@ import {
   type PauseLength,
   type PreviewFailure,
   pauseUntil,
+  previewFile,
   previewSource,
   removeSubscription,
   setAutoUpdate,
@@ -107,6 +108,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [url, setUrl] = useState("");
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
+  const [checkingFile, setCheckingFile] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState>({ kind: "loading" });
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -249,7 +252,27 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function leave() {
     request.current++;
     setChecking(false);
+    setCheckingFile(false);
     screens.back();
+  }
+
+  /** Sends a file the user chose and opens its preview (HOST-2). */
+  async function checkFile(file: File) {
+    const id = ++request.current;
+    setCheckingFile(true);
+    setFileError(null);
+    const result = await previewFile(file);
+    if (id !== request.current) return;
+    setCheckingFile(false);
+    if (!result.ok) {
+      setFileError(
+        result.error === "not-a-feed" ? messages.addSource.fileNotAFeed : failureMessage(result),
+      );
+      return;
+    }
+    setPreview({ kind: "ready", preview: result.preview, fileName: file.name });
+    setAddError(null);
+    screens.open("preview");
   }
 
   /** Opens the preview of a feed from the catalog at once, without the feed address (CF-5). */
@@ -315,6 +338,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function select(next: Destination) {
     request.current++;
     setChecking(false);
+    setCheckingFile(false);
     setSourcesNotice(null);
     setUpdatesNotice(null);
     screens.home();
@@ -324,6 +348,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
 
   function openAdd() {
     setCheckError(null);
+    setFileError(null);
     screens.open("add");
   }
 
@@ -374,8 +399,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             error={checkError}
             offline={!online}
             catalog={COMMON_FEEDS}
-            subscribed={new Set(data?.sources.map((source) => source.url))}
+            subscribed={new Set(data?.sources.flatMap((source) => source.url ?? []))}
             onOpenFeed={(feedUrl) => void openFeed(feedUrl)}
+            onFile={(file) => void checkFile(file)}
+            checkingFile={checkingFile}
+            fileError={fileError}
           />
         );
       case "source": {

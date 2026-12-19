@@ -7,11 +7,12 @@ import { PAUSED_INDEFINITELY } from "./db";
 
 const TIMEOUT_MS = 30_000;
 
-/** What the source function found at an address (SRC-6, SRC-8). */
+/** What the source function found at an address or in a file (SRC-6, SRC-8, HOST-2). */
 export interface SourcePreview {
   feedId: string;
   versionId: string;
-  url: string;
+  /** The normalized address, or null for a file. */
+  url: string | null;
   title: string;
   author: string | null;
   homepage: string | null;
@@ -27,16 +28,37 @@ export interface SourcePreview {
   /** Items left out of learning (FEED-5). */
   skippedCount: number;
   alreadySubscribed: boolean;
+  /** For a new version of a source from a file: whether it was accepted at once (HOST-8). */
+  accepted?: boolean;
 }
 
-/** Why a preview failed: the source function's error codes (SRC-12 to SRC-18), and `failed` for SRC-19. */
+/**
+ * Why a preview failed: the source function's error codes (SRC-12 to SRC-18,
+ * HOST-4), and `failed` for SRC-19.
+ */
 export type PreviewFailure =
-  | { error: "invalid-url" | "not-a-feed" | "newer-format" | "too-big" | "rate-limited" | "failed" }
+  | {
+      error:
+        | "invalid-url"
+        | "not-a-feed"
+        | "newer-format"
+        | "too-big"
+        | "rate-limited"
+        | "too-many-files"
+        | "failed";
+    }
   | { error: "not-reachable" | "invalid"; detail: string };
 
 export type PreviewResult = { ok: true; preview: SourcePreview } | ({ ok: false } & PreviewFailure);
 
-const KNOWN = new Set(["invalid-url", "not-a-feed", "newer-format", "too-big", "rate-limited"]);
+const KNOWN = new Set([
+  "invalid-url",
+  "not-a-feed",
+  "newer-format",
+  "too-big",
+  "rate-limited",
+  "too-many-files",
+]);
 const WITH_DETAIL = new Set(["not-reachable", "invalid"]);
 
 function failure(body: unknown): PreviewFailure {
@@ -79,6 +101,45 @@ export async function previewSource(
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) return { ok: true, preview: body as SourcePreview };
     return { ok: false, ...failure(body) };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** The largest file the app sends (FEED-3, SRC-17). */
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Sends a file the user chose to the source function, compressed with gzip,
+ * as a new source, or with `feedId` as a new version of that source from a
+ * file (HOST-2, HOST-7). A file over 5 MB isn't sent (SRC-17); the function
+ * URL's 413 for a request it doesn't take counts the same.
+ */
+export async function previewFile(
+  file: Blob,
+  feedId?: string,
+  send: typeof fetch = (input, init) => globalThis.fetch(input, init),
+): Promise<PreviewResult> {
+  if (file.size > MAX_FILE_BYTES) return { ok: false, error: "too-big" };
+  try {
+    const { data } = await backend().auth.token();
+    if (!data?.token) return { ok: false, error: "failed" };
+    const compressed = new Response(await file.arrayBuffer()).body?.pipeThrough(
+      new CompressionStream("gzip"),
+    );
+    const body = await new Response(compressed).arrayBuffer();
+    const query = feedId ? `?feed=${encodeURIComponent(feedId)}` : "";
+    const response = await send(sourcesEndpoint(`/file${query}`), {
+      method: "POST",
+      headers: { authorization: `Bearer ${data.token}`, "content-type": "application/gzip" },
+      body,
+      credentials: "omit",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.status === 413) return { ok: false, error: "too-big" };
+    const answer: unknown = await response.json().catch(() => null);
+    if (response.ok) return { ok: true, preview: answer as SourcePreview };
+    return { ok: false, ...failure(answer) };
   } catch {
     return { ok: false, error: "failed" };
   }

@@ -31,6 +31,9 @@ const base = {
   catalog,
   subscribed: new Set<string>(),
   onOpenFeed: noop,
+  onFile: noop,
+  checkingFile: false,
+  fileError: null,
 };
 
 export const Empty = () => <AddSource {...base} url="" />;
@@ -48,6 +51,23 @@ export const NotReachable = () => (
 
 export const InvalidAddress = () => (
   <AddSource {...base} url="http://example.com" error={messages.addSource.errors["invalid-url"]} />
+);
+
+/** A chosen file is being checked (HOST-2). */
+export const CheckingFile = () => <AddSource {...base} url="" checkingFile />;
+
+/** A file the function refused, in the words of HOST-2. */
+export const FileInvalid = () => (
+  <AddSource
+    {...base}
+    url=""
+    fileError={`${messages.addSource.errors.invalid} items[3].term is missing.`}
+  />
+);
+
+/** The limit of 50 sources from files (HOST-4). */
+export const TooManyFiles = () => (
+  <AddSource {...base} url="" fileError={messages.addSource.errors["too-many-files"]} />
 );
 
 /** Without a connection (SRC-11). */

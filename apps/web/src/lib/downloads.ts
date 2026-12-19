@@ -48,7 +48,7 @@ interface SubscriptionRecord {
   updated_changed: number | null;
   updated_removed: number | null;
   feeds: {
-    url: string;
+    url: string | null;
     newest_version_id: string | null;
     fetch_error: string | null;
     failing_since: string | null;

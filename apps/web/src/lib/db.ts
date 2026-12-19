@@ -46,7 +46,8 @@ export interface PendingUpdate {
 /** A subscription as the account keeps it, with its accepted version. */
 export interface Subscription {
   feedId: string;
-  url: string;
+  /** The feed's address, or null for a source from a file (HOST-15). */
+  url: string | null;
   versionId: string;
   title: string;
   author: string | null;
