@@ -25,6 +25,7 @@ const TEST_USERS = [
   { email: "e2e-course@example.com", name: "E2E course", env: "E2E_COURSE" },
   { email: "e2e-hosted@example.com", name: "E2E hosted sources", env: "E2E_HOSTED" },
   { email: "e2e-file@example.com", name: "E2E file", env: "E2E_FILE" },
+  { email: "e2e-file-course@example.com", name: "E2E course from a file", env: "E2E_FILE_COURSE" },
 ];
 
 function user(args: string[], password?: string) {
