@@ -16,7 +16,18 @@ export const FromAFile = () => (
     onOpenChange={noop}
     title="Hokusai"
     onRemove={noop}
-    exportFirst={{ onExport: noop, exporting: false, error: null }}
+    exportFirst={{ onExport: noop, exporting: false, error: null, offline: false }}
+  />
+);
+
+/** The file is being made: Export and Remove keep the focus but do nothing. */
+export const Exporting = () => (
+  <RemoveDialog
+    open
+    onOpenChange={noop}
+    title="Hokusai"
+    onRemove={noop}
+    exportFirst={{ onExport: noop, exporting: true, error: null, offline: false }}
   />
 );
 
@@ -31,6 +42,7 @@ export const ExportFailed = () => (
       onExport: noop,
       exporting: false,
       error: "notablia can't be reached right now. Please try again.",
+      offline: false,
     }}
   />
 );

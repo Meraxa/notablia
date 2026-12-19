@@ -52,6 +52,8 @@ type SourceScreenProps = {
   exporting?: boolean;
   /** Why the last export failed. */
   exportError?: string | null;
+  /** Forgets a failed export, as the Remove dialog opens or closes. */
+  onClearExportError?: () => void;
 };
 
 /** Why the checks fail, in the words of SRC-13 to SRC-17 (UPD-23). */
@@ -90,10 +92,16 @@ export function SourceScreen({
   onExport = () => {},
   exporting = false,
   exportError = null,
+  onClearExportError = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // An export's error belongs where it was asked for: the screen or the dialog.
+  const toggleRemoving = (open: boolean) => {
+    setRemoving(open);
+    onClearExportError();
+  };
   const host = homepageHost(source.homepage);
   // A source from a file has no address (HOST-15).
   const fromFile = source.url === null;
@@ -243,14 +251,14 @@ export function SourceScreen({
             className="flex-1"
             disabled={offline}
             aria-disabled={busy || undefined}
-            onClick={whenFree(() => setRemoving(true))}
+            onClick={whenFree(() => toggleRemoving(true))}
           >
             {m.remove}
           </Button>
         </div>
-        {offline && <Notice>{m.offline}</Notice>}
         {error && <Notice>{error}</Notice>}
         {exportError && <Notice>{exportError}</Notice>}
+        {offline && <Notice>{m.offline}</Notice>}
       </Card>
 
       <PauseDialog
@@ -261,10 +269,10 @@ export function SourceScreen({
       />
       <RemoveDialog
         open={removing}
-        onOpenChange={setRemoving}
+        onOpenChange={toggleRemoving}
         title={source.title}
         onRemove={onRemove}
-        exportFirst={fromFile ? { onExport, exporting, error: exportError } : undefined}
+        exportFirst={fromFile ? { onExport, exporting, error: exportError, offline } : undefined}
       />
     </Screen>
   );

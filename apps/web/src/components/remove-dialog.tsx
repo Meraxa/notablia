@@ -14,10 +14,12 @@ import { messages } from "@/messages/en";
 /** A source from a file is removed for good, and can be exported first (HOST-12). */
 type ExportFirst = {
   onExport: () => void;
-  /** The file is being made: **Export** keeps the focus but does nothing. */
+  /** The file is being made: **Export** and **Remove** keep the focus but do nothing. */
   exporting: boolean;
   /** Why the last export failed. */
   error: string | null;
+  /** Export needs a connection (HOST-11). */
+  offline: boolean;
 };
 
 type RemoveDialogProps = {
@@ -53,6 +55,7 @@ export function RemoveDialog({
           <AlertDialogCancel>{messages.dialog.cancel}</AlertDialogCancel>
           {exportFirst && (
             <Button
+              disabled={exportFirst.offline}
               aria-disabled={exportFirst.exporting || undefined}
               onClick={() => {
                 if (!exportFirst.exporting) exportFirst.onExport();
@@ -61,7 +64,14 @@ export function RemoveDialog({
               {messages.source.export}
             </Button>
           )}
-          <AlertDialogAction onClick={onRemove}>
+          <AlertDialogAction
+            aria-disabled={exportFirst?.exporting || undefined}
+            onClick={(event) => {
+              // Not before the file is saved: preventing the click keeps the dialog open.
+              if (exportFirst?.exporting) event.preventDefault();
+              else onRemove();
+            }}
+          >
             {messages.source.removeDialog.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

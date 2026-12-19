@@ -483,6 +483,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             onExport={() => void exportSource(source)}
             exporting={exporting}
             exportError={exportError}
+            onClearExportError={() => setExportError(null)}
           />
         );
       }

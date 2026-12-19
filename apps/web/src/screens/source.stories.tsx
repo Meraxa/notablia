@@ -234,3 +234,8 @@ export const FromAFileExportFailed = story(fromFile, {
 
 /** Offline: nothing can be changed or exported (SRC-25, HOST-6). */
 export const FromAFileOffline = story(fromFile, { offline: true });
+
+/** A course from a file starts with its lessons, like any course (HOST-6, CRS-17). */
+export const FromAFileCourse = story(fromFile, {
+  course: { ...course(false), title: "Hokusai", addedAt: new Date("2026-12-18T09:00:00Z") },
+});
