@@ -4,7 +4,6 @@ title: Write with your agent
 description: Install notablia's skill in Claude or a coding agent, ask it for a course or another source, add the file it writes, and change the source later.
 status: draft
 tags: [guide, authors, agents, skills, courses]
-x-notablia-planned: M7c
 ---
 
 # Write with your agent
