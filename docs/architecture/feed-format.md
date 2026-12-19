@@ -13,7 +13,7 @@ It is the contract between sources and notablia: a source can be built any way i
 The backend only accepts valid feeds and never parses Markdown (see [Vision](../vision.md)).
 
 The schema and the checks live in the package `@notablia/feed` (`packages/feed/`), plain TypeScript with no AWS code.
-The backend's source function, the app and, later, the Astro integration, the `learn` CLI and the MCP server for hosted sources all use it.
+The backend's source function, with the MCP server for hosted sources, the app and, later, the Astro integration and the `learn` CLI all use it.
 
 ## Format 1
 
@@ -232,7 +232,7 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items reads the same descriptions, whether it writes a common feed in this repository with the [`write-feed` skill](./common-feeds.md#writing-common-feeds), a file for the app with the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill), or, with M7d, a hosted source through notablia's MCP server.
+An agent that writes items reads the same descriptions, whether it writes a common feed in this repository with the [`write-feed` skill](./common-feeds.md#writing-common-feeds), a file for the app with the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill), or a hosted source through notablia's [MCP server](./mcp-server.md).
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed

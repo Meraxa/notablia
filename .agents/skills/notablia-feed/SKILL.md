@@ -1,6 +1,6 @@
 ---
 name: notablia-feed
-description: Use when the user asks for a notablia course, a notablia source or a learn.json file, or wants to learn a topic, their notes or a text with notablia. Plans and writes a course of short lessons, or a collection of items to memorize, resurface or look up, backs each fact with the page it comes from, and hands over a learn.json file that the user adds in the notablia app. Also use to change a learn.json file that the user exported from notablia.
+description: Use when the user asks for a notablia course, a notablia source or a learn.json file, or wants to learn a topic, their notes or a text with notablia. Plans and writes a course of short lessons, or a collection of items to memorize, resurface or look up, backs each fact with the page it comes from, and hands over a learn.json file that the user adds in the notablia app, or writes it through notablia's MCP server when connected to it. Also use to change a learn.json file that the user exported from notablia, or a source on the server.
 ---
 
 # Writing a notablia feed
@@ -8,6 +8,7 @@ description: Use when the user asks for a notablia course, a notablia source or 
 notablia is a learning app. It teaches courses in short lessons and brings back what they taught with spaced repetition.
 You write the content as one JSON file, `learn.json`, and the user adds it in the app: **Sources → Add a source → Choose a file**.
 notablia checks the file, shows the user a preview, and keeps the source and the user's progress. It runs no AI of its own: you do the writing.
+If you are connected to notablia's MCP server, which offers tools such as `create_source`, you write through the server instead of a file: see [10. Write through notablia's MCP server](#10-write-through-notablias-mcp-server).
 
 - The format, with a description of every field: <https://docs.notablia.dev/schema/feed-1.json>
 - A complete course to look at: <https://docs.notablia.dev/feeds/how-notablia-works/learn.json>
@@ -195,3 +196,15 @@ Add a short summary:
 - how to add it: in notablia, **Sources → Add a source → Choose a file**; for a changed file, **Update from a file** on the source's screen
 
 If notablia refuses the file, it names the first error, such as "items[3].term is missing." Fix it and hand over the file again.
+
+## 10. Write through notablia's MCP server
+
+When you are connected to notablia's MCP server, you write the same feed, with the same rules, but through its tools instead of a file.
+Everything you write waits for the user: a new source until they add it in the app, a change until they accept it in the changes view.
+
+- **A new source:** plan and write it as in sections 1 to 7, then call `create_source` with the whole feed: `format`, `source` and `items`, without `revision`. Check it against the list in section 9 first.
+- **A change:** call `list_sources` to find the source, and `get_source` to read its newest version, which includes your earlier changes that the user hasn't reviewed yet. Then call `update_source` with only what changes: `info` for fields of `source`, `put` for new items and items you rewrote as a whole, `remove` for item IDs to remove, and `order` with every item ID when new items shouldn't go at the end, such as a lesson before the items it practises. The rules of section 8 hold: keep every ID, change only what the user asked for, and add new lessons at the end of a course where you can.
+- **Work in steps** if it helps: each call is stored at once, and the user sees all your steps since they last accepted as one update.
+- **A mistake of your own:** a new source the user hasn't added yet can be deleted with `discard_source`, for example a duplicate. You can't remove a source the user added; tell them to remove it in the app.
+- **Errors:** the tools refuse a result that breaks the format and name the first error, such as "items[3].term is missing." Fix it and call the tool again.
+- **Your summary** is as in section 9, but instead of how to add a file, tell the user where to find it: a new source waits on **Sources** and **Today** in notablia, where they read its preview and select **Add**; a change waits as an update, which they review with **Show changes**.

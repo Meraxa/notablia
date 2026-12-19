@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <h1>Sources</h1>
+      </header>
+      <main>
+        <p class="note" role="status" id="notice" hidden></p>
+        <!-- HOST-18: new sources from the agent, above the user's sources -->
+        <section class="card" id="new-card" aria-labelledby="new-title" hidden>
+          <h2 id="new-title">New from your agent</h2>
+          <ul class="list flush" id="new-list"></ul>
+        </section>
+        <section class="card stack">
+          <h2 class="visually-hidden">Your sources</h2>
+          <ul class="list" id="list"></ul>
+          <a class="button wide" href="index.html">Add a source</a>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script src="agent.js"></script>
+  <script>
+    const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    const state = proto.get();
+    document.getElementById("new-card").hidden = state.waiting.length === 0;
+    document.getElementById("new-list").innerHTML = state.waiting
+      .map((id) => {
+        const feed = proto.feeds[id];
+        return `<li><a class="row" href="preview.html?id=${id}"><span>${feed.title}</span><span class="row-detail muted">${feed.count}</span>${chevron}</a></li>`;
+      })
+      .join("");
+    document.getElementById("list").innerHTML = state.added
+      .map((id) => {
+        const feed = proto.view(id);
+        const lessons = (Array.isArray(feed.lessons) ? feed.lessons.length : feed.lessons) || 0;
+        const progress = lessons > 0 ? `<span class="small muted">0 of ${lessons} lessons</span>` : "";
+        const update = id === "hokusai" && state.update === "waiting" ? " · Update available" : "";
+        // How notablia works looks as before; its link leads back to the list of screens.
+        const link = id === "how" ? 'href="index.html"' : `href="source.html?id=${id}"`;
+        return `<li><a class="row" ${link}><span class="row-text"><span>${feed.title}</span>${progress}</span><span class="row-detail muted">${feed.count}${update}</span>${chevron}</a></li>`;
+      })
+      .join("");
+    const notice = proto.takeNotice();
+    if (notice) {
+      document.getElementById("notice").textContent = notice;
+      document.getElementById("notice").hidden = false;
+    }
+  </script>
+</body>
+</html>

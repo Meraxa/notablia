@@ -16,13 +16,13 @@ What you must recall comes back as exercises on a schedule, and what you want to
 
 Something catches your interest: a painter in a museum, a period of history, a tool you use at work.
 Ask your agent for a notablia course on it.
-The agent researches the topic and writes a course of short lessons, with the facts worth keeping as items, as a file that you add in notablia.
+The agent researches the topic and writes a course of short lessons, with the facts worth keeping as items, as a file that you add in notablia, or a coding agent writes it straight into notablia.
 
 Each lesson takes a few minutes, and what it teaches then comes back in your sessions until you know it.
 Your progress through each course, your streak and your daily goal show how far you've come.
 notablia runs no AI of its own: your agent does the writing, and notablia teaches, schedules and keeps your progress.
 
-See [Work through a course](../learning/courses.md) and [Write with your agent](../authors/write-with-your-agent.md).
+See [Work through a course](../learning/courses.md), [Write with your agent](../authors/write-with-your-agent.md) and [Add content with an agent](../authors/add-content-with-an-agent.md).
 
 ## Your notes stay in git
 

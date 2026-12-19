@@ -38,7 +38,7 @@ If something looks wrong, ask the agent to check it, and update the source with 
 
 Adding a file needs a connection.
 Without one, **Choose a file** is disabled, and notablia says "You're offline. Adding a source needs a connection."
-You can keep up to 50 sources from files.
+You can keep up to 50 sources from files and agents together ([Add content with an agent](../authors/add-content-with-an-agent.md)).
 
 ## If notablia can't add the file
 
@@ -51,7 +51,7 @@ notablia shows what went wrong below **Choose a file**.
 | This feed uses a newer format than notablia understands yet. | The file was made for a newer notablia. | Try again after notablia has been updated. |
 | This feed is too big. | The file is over 5 MB or has over 10,000 items. | Ask your agent to split it into several files. |
 | You've checked many feeds in a short time. | notablia allows 30 checks an hour, files included. | Wait a few minutes. |
-| You have 50 sources from files, the most notablia keeps for now. | You reached the limit. | Remove a source from a file that you are done with. |
+| You have 50 sources from files and agents, the most notablia keeps for now. | You reached the limit. | Remove a source from a file or an agent that you are done with. |
 | notablia can't be reached right now. | notablia's servers didn't answer. | Try again later. |
 | You already have this source. | You added this same file before. | Nothing to do. To change a source, update it with a newer file. |
 
