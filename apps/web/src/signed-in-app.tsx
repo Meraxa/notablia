@@ -13,6 +13,7 @@ import {
   startOverByDefault,
 } from "@/lib/changes";
 import { syncSources } from "@/lib/downloads";
+import { saveFile, sourceFile } from "@/lib/export";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
 import { saveSetting } from "@/lib/settings";
@@ -22,11 +23,13 @@ import {
   pauseUntil,
   previewFile,
   previewSource,
+  removeHostedSource,
   removeSubscription,
   setAutoUpdate,
   setPause,
   subscribe,
 } from "@/lib/sources";
+import type { StartSource } from "@/lib/start";
 import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
 import {
   useLoaded,
@@ -120,6 +123,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
+  // Exporting a source from a file (HOST-11).
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   /** Opens a lesson full-screen, from Today, a course's screen or Search (CRS-7). */
   function openLesson(feedId: string, itemId: string) {
@@ -130,6 +136,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function openSource(feedId: string) {
     setSourceId(feedId);
     setChangeError(null);
+    setExportError(null);
     setSourcesNotice(null);
     screens.open("source");
   }
@@ -243,10 +250,53 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     else setChangesError(messages.updates.failed);
   }
 
-  async function removeSource(feedId: string, title: string) {
-    if (!(await changeSource(() => removeSubscription(feedId)))) return;
-    setSourcesNotice(messages.sources.removed(title));
+  async function removeSource(source: StartSource) {
+    // A source from a file is removed for good (HOST-13).
+    const remove = source.url === null ? removeHostedSource : removeSubscription;
+    if (!(await changeSource(() => remove(source.feedId)))) return;
+    setSourcesNotice(messages.sources.removed(source.title));
     screens.back();
+  }
+
+  /**
+   * Sends a newer file as a source's new version (HOST-7), then reads the
+   * subscriptions. A file that changes nothing learned is accepted at once
+   * (HOST-8); any other opens the changes view of its update.
+   */
+  async function updateFromFile(source: StartSource, file: File) {
+    const id = ++request.current;
+    setChanging(true);
+    setChangeError(null);
+    setUpdatesNotice(null);
+    const result = await previewFile(file, source.feedId);
+    if (result.ok) {
+      await syncSources().catch(() => {
+        // The next start, visit or "online" event reads them.
+      });
+    }
+    setChanging(false);
+    if (id !== request.current) return;
+    if (!result.ok) {
+      setChangeError(
+        result.error === "not-a-feed" ? messages.addSource.fileNotAFeed : failureMessage(result),
+      );
+    } else if (result.preview.accepted) {
+      setUpdatesNotice(messages.updates.upToDate(source.title));
+    } else {
+      void openChanges(source.feedId);
+    }
+  }
+
+  /** Saves a source's accepted copy as a file (HOST-11). */
+  async function exportSource(source: StartSource) {
+    setExporting(true);
+    setExportError(null);
+    try {
+      saveFile(await sourceFile(source.feedId, source.versionId));
+    } catch {
+      setExportError(messages.source.failed);
+    }
+    setExporting(false);
   }
 
   function leave() {
@@ -415,7 +465,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             source={source}
             now={new Date()}
             offline={!online}
-            busy={changing || updating !== null}
+            busy={changing || exporting || updating !== null}
             error={changeError}
             onBack={screens.back}
             onShowChanges={() => void openChanges(source.feedId)}
@@ -426,9 +476,13 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
               void changeSource(() => setPause(source.feedId, pauseUntil(length, new Date())))
             }
             onResume={() => void changeSource(() => setPause(source.feedId, null))}
-            onRemove={() => void removeSource(source.feedId, source.title)}
+            onRemove={() => void removeSource(source)}
             course={data?.courses.find((course) => course.feedId === source.feedId)}
             onOpenLesson={(itemId) => openLesson(source.feedId, itemId)}
+            onUpdateFromFile={(file) => void updateFromFile(source, file)}
+            onExport={() => void exportSource(source)}
+            exporting={exporting}
+            exportError={exportError}
           />
         );
       }

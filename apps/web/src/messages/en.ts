@@ -233,6 +233,12 @@ export const en = {
       "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
     } as Readonly<Record<string, string>>,
     itemsStay: "Your items stay as they are.",
+    /** HOST-6: where other sources show their address. */
+    addedFromFile: (at: Date) => `Added from a file on ${day(at)}.`,
+    /** HOST-7 */
+    updateFromFile: "Update from a file",
+    /** HOST-11 */
+    export: "Export",
     autoUpdate: "Update automatically",
     autoUpdateHint: "New versions are accepted without asking. Progress is always kept.",
     pause: "Pause",
@@ -251,6 +257,11 @@ export const en = {
       title: (title: string) => `Remove ${title}?`,
       body: "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back.",
       confirm: "Remove",
+    },
+    /** HOST-12: a source from a file is removed for good. */
+    removeFileDialog: {
+      title: (title: string) => `Remove ${title} for good?`,
+      body: "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items.",
     },
   },
   settings: {

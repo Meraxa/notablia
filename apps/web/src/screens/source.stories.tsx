@@ -11,9 +11,11 @@ const now = new Date("2026-12-12T10:00:00Z");
 
 const sample: StartSource = {
   feedId: "f1",
+  versionId: "v1",
   title: "How notablia works",
   itemCount: 19,
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  addedAt: new Date("2026-12-10T12:00:00Z"),
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
   description: null,
@@ -37,6 +39,7 @@ function story(
     error?: string;
     notice?: string;
     course?: DeviceCourse;
+    exportError?: string;
   } = {},
 ) {
   return () => (
@@ -57,6 +60,9 @@ function story(
         onRemove={noop}
         course={extra.course ?? null}
         onOpenLesson={noop}
+        onUpdateFromFile={noop}
+        onExport={noop}
+        exportError={extra.exportError ?? null}
       />
     </Navigation>
   );
@@ -174,3 +180,57 @@ export const PausedCourse = story(
   },
   { course: course(true) },
 );
+
+/** A course an agent wrote, added from a file (HOST-6). */
+const fromFile: Partial<StartSource> = {
+  title: "Hokusai",
+  url: null,
+  addedAt: new Date("2026-12-18T09:00:00Z"),
+  author: "Claude",
+  homepage: null,
+  description:
+    "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in twelve short lessons.",
+  license: null,
+  credits: [
+    {
+      title: "Hokusai",
+      author: "Wikipedia contributors",
+      url: "https://en.wikipedia.org/wiki/Hokusai",
+      license: "CC-BY-SA-4.0",
+    },
+  ],
+  itemCount: 41,
+  policyCounts: { study: 12, memorize: 26, resurface: 2, reference: 1 },
+};
+
+/** A source from a file: when it was added, Update from a file and Export (HOST-6). */
+export const FromAFile = story(fromFile);
+
+/** A source from a file after a newer file was accepted (HOST-8, UPD-13). */
+export const FromAFileUpToDate = story(
+  {
+    ...fromFile,
+    lastUpdate: { at: new Date("2026-12-19T08:00:00Z"), added: 2, changed: 1, removed: 0 },
+  },
+  { notice: "Hokusai is up to date." },
+);
+
+/** A newer file waits after Back in the changes view (HOST-9). */
+export const FromAFileUpdateWaiting = story({
+  ...fromFile,
+  update: { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 },
+});
+
+/** The chosen file isn't a feed: the error shows below the buttons (HOST-7). */
+export const FromAFileInvalid = story(fromFile, { error: "This file isn't a notablia feed." });
+
+/** Checking a newer file, or exporting: the buttons keep the focus but do nothing. */
+export const FromAFileBusy = story(fromFile, { busy: true });
+
+/** Export failed (HOST-11). */
+export const FromAFileExportFailed = story(fromFile, {
+  exportError: "notablia can't be reached right now. Please try again.",
+});
+
+/** Offline: nothing can be changed or exported (SRC-25, HOST-6). */
+export const FromAFileOffline = story(fromFile, { offline: true });

@@ -17,9 +17,11 @@ function source(
 ): StartSource {
   return {
     feedId,
+    versionId: `${feedId}-v1`,
     title,
     itemCount,
     url: `https://example.com/${feedId}/learn.json`,
+    addedAt: new Date("2026-12-10T12:00:00Z"),
     author: null,
     homepage: null,
     description: null,

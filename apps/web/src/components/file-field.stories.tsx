@@ -1,3 +1,4 @@
+import { FEED_FILE_TYPES } from "@/lib/sources";
 import { FileField } from "./file-field";
 
 export default { title: "Components / File field" };
@@ -6,12 +7,7 @@ const hint = "A learn.json file that your agent wrote, for example Claude on you
 
 export const WithHint = () => (
   <div className="max-w-sm">
-    <FileField
-      label="Choose a file"
-      hint={hint}
-      accept="application/json,.json"
-      onFile={() => {}}
-    />
+    <FileField label="Choose a file" hint={hint} accept={FEED_FILE_TYPES} onFile={() => {}} />
   </div>
 );
 
@@ -20,7 +16,7 @@ export const WithError = () => (
     <FileField
       label="Choose a file"
       hint={hint}
-      accept="application/json,.json"
+      accept={FEED_FILE_TYPES}
       onFile={() => {}}
       error="This feed has errors, so notablia can't add it. items[3].term is missing."
     />
@@ -32,7 +28,7 @@ export const Disabled = () => (
     <FileField
       label="Choose a file"
       hint={hint}
-      accept="application/json,.json"
+      accept={FEED_FILE_TYPES}
       onFile={() => {}}
       disabled
     />

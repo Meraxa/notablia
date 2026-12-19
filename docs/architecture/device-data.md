@@ -27,6 +27,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |
 | `resetEvents` | Every reset of a skill (UPD-11), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
+| `removedSources` | The sources from files removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 | `sync` | One row: the highest event number fetched (SYNC-5), and whether the device has loaded the account's data (SYNC-9) | – |
 

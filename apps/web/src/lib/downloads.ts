@@ -235,8 +235,8 @@ async function updateOf(
  * pending update (UPD-7). Each source's items are replaced in one
  * transaction, together with the source, so a session never sees half a
  * source (DEV-6). Sessions take their items when they start, so a download
- * never changes one (DEV-7). Cards and events stay. Resolves to how many
- * sources arrived.
+ * never changes one (DEV-7). Cards and events stay, except those of a
+ * removed source from a file (HOST-14). Resolves to how many sources arrived.
  */
 export async function downloadSources(
   api: SourcesApi = dataApi,
@@ -272,14 +272,39 @@ export async function downloadSources(
     (feedId) => !kept.has(feedId),
   );
   if (gone.length > 0) {
-    await db.transaction("rw", db.sources, db.items, async () => {
+    await db.transaction("rw", db.sources, db.items, db.removedSources, async () => {
+      // A source from a file is gone for good: its progress goes too (HOST-14).
+      const files = (await db.sources.bulkGet(gone)).flatMap((row) =>
+        row && row.url === null ? [{ feedId: row.feedId }] : [],
+      );
+      await db.removedSources.bulkPut(files);
       await db.items.where("feedId").anyOf(gone).delete();
       await db.sources.bulkDelete(gone);
     });
   }
+  await forgetRemovedSources(db);
 
   if (arrived > 0) await keep();
   return arrived;
+}
+
+/**
+ * Deletes the cards and events of every removed source from a file (HOST-14),
+ * at every read: a session that ran during the removal keeps its cards
+ * (DEV-7), and its ratings of them go at the next read.
+ */
+async function forgetRemovedSources(db: DeviceDb): Promise<void> {
+  const removed = await db.removedSources.toCollection().primaryKeys();
+  if (removed.length === 0) return;
+  const events = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+  await db.transaction("rw", [db.cards, ...events], async () => {
+    for (const feedId of removed) {
+      // A skill's ID starts with its feed's (KIND-7).
+      const prefix = `${feedId}/`;
+      await db.cards.where(":id").startsWith(prefix).delete();
+      for (const table of events) await table.where("skillId").startsWith(prefix).delete();
+    }
+  });
 }
 
 /**

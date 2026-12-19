@@ -8,9 +8,11 @@ export default { title: "Screens / Today" };
 const noop = () => {};
 const sample: StartSource = {
   feedId: "f1",
+  versionId: "v1",
   title: "How notablia works",
   itemCount: 15,
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  addedAt: new Date("2026-12-10T12:00:00Z"),
   author: "notablia",
   homepage: null,
   description: null,
