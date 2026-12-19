@@ -11,19 +11,21 @@ type FileFieldProps = {
   accept: string;
   onFile: (file: File) => void;
   disabled?: boolean;
+  /** Busy with its own file: it keeps the focus but opens nothing. */
+  busy?: boolean;
 };
 
 /**
  * A button that opens the file picker, with an optional hint above it and an
  * error below it, such as **Choose a file** on Add a source (HOST-1, HOST-2).
  */
-export function FileField({ label, hint, error, accept, onFile, disabled }: FileFieldProps) {
+export function FileField({ label, hint, error, accept, onFile, disabled, busy }: FileFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1">
       {hint && (
         <p id={hintId} className="text-sm text-muted">
           {hint}
@@ -34,6 +36,7 @@ export function FileField({ label, hint, error, accept, onFile, disabled }: File
         accept={accept}
         onFile={onFile}
         disabled={disabled}
+        aria-disabled={busy || undefined}
         aria-describedby={describedBy}
       >
         {label}

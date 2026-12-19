@@ -6,7 +6,12 @@ const hint = "A learn.json file that your agent wrote, for example Claude on you
 
 export const WithHint = () => (
   <div className="max-w-sm">
-    <FileField label="Choose a file" hint={hint} accept=".json" onFile={() => {}} />
+    <FileField
+      label="Choose a file"
+      hint={hint}
+      accept="application/json,.json"
+      onFile={() => {}}
+    />
   </div>
 );
 
@@ -15,7 +20,7 @@ export const WithError = () => (
     <FileField
       label="Choose a file"
       hint={hint}
-      accept=".json"
+      accept="application/json,.json"
       onFile={() => {}}
       error="This feed has errors, so notablia can't add it. items[3].term is missing."
     />
@@ -24,6 +29,12 @@ export const WithError = () => (
 
 export const Disabled = () => (
   <div className="max-w-sm">
-    <FileField label="Choose a file" hint={hint} accept=".json" onFile={() => {}} disabled />
+    <FileField
+      label="Choose a file"
+      hint={hint}
+      accept="application/json,.json"
+      onFile={() => {}}
+      disabled
+    />
   </div>
 );

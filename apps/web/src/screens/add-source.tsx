@@ -60,7 +60,6 @@ export function AddSource({
   fileError,
 }: AddSourceProps) {
   const m = messages.addSource;
-  const busy = checking || checkingFile;
   return (
     <Screen title={m.title} onBack={onBack}>
       <Card>
@@ -69,7 +68,7 @@ export function AddSource({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            onCheck();
+            if (!checking) onCheck();
           }}
         >
           {offline && <Notice>{m.offline}</Notice>}
@@ -84,7 +83,14 @@ export function AddSource({
             onChange={(event) => onUrlChange(event.target.value)}
             error={error}
           />
-          <Button type="submit" variant="primary" className="w-full" disabled={offline || busy}>
+          {/* Busy with its own check, it keeps the focus (aria-disabled); the other check disables it. */}
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={offline || checkingFile}
+            aria-disabled={checking || undefined}
+          >
             {checking ? m.checking : m.check}
           </Button>
         </form>
@@ -98,7 +104,8 @@ export function AddSource({
             error={fileError}
             accept="application/json,.json"
             onFile={onFile}
-            disabled={offline || busy}
+            disabled={offline || checking}
+            busy={checkingFile}
           />
         </div>
         <ExternalLink href={WRITE_WITH_YOUR_AGENT}>{m.fileHelp}</ExternalLink>
