@@ -1,4 +1,5 @@
-import { exportFeed, exportFileName, type StoredVersion } from "@notablia/feed";
+// The subpath keeps the feed checks and their schema validator out of the app.
+import { exportFeed, exportFileName, type StoredVersion } from "@notablia/feed/export";
 import { backend } from "./backend";
 import { allItems, dataApi, type SourcesApi } from "./downloads";
 

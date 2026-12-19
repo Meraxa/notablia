@@ -24,7 +24,8 @@ export {
   type VersionItem,
   wordSimilarity,
 } from "./compare.ts";
-export { exportFeed, exportFileName, fillRevisions, type StoredVersion } from "./file.ts";
+export { exportFeed, exportFileName, type StoredVersion } from "./export.ts";
+export { fillRevisions } from "./file.ts";
 export {
   type ConceptContent,
   type ConceptItem,
