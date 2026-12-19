@@ -11,9 +11,10 @@ import { SourceCredits } from "@/components/source-credits";
 import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { FileButton } from "@/components/ui/file-button";
 import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
-import { homepageHost, type PauseLength } from "@/lib/sources";
+import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
 import { messages } from "@/messages/en";
 
@@ -43,6 +44,16 @@ type SourceScreenProps = {
   /** The source's lessons, when it is a course (CRS-17). */
   course?: DeviceCourse | null;
   onOpenLesson?: (itemId: string) => void;
+  /** A source from a file: sends a newer file as its new version (HOST-7). */
+  onUpdateFromFile?: (file: File) => void;
+  /** A source from a file: saves its accepted copy as a file (HOST-11). */
+  onExport?: () => void;
+  /** The export's file is being made. */
+  exporting?: boolean;
+  /** Why the last export failed. */
+  exportError?: string | null;
+  /** Forgets a failed export, as the Remove dialog opens or closes. */
+  onClearExportError?: () => void;
 };
 
 /** Why the checks fail, in the words of SRC-13 to SRC-17 (UPD-23). */
@@ -57,7 +68,9 @@ function failureReason(failure: FetchFailure): string {
  * address and items, whether it is paused, why its updates can't be checked,
  * its last update, **Update automatically**, **Pause** or **Resume**, and
  * **Remove** (docs/architecture/sources.md, "The source screen"). A course's
- * screen starts with its lessons (CRS-17).
+ * screen starts with its lessons (CRS-17). A source from a file says when it
+ * was added instead of its address, and has **Update from a file** and
+ * **Export** instead of **Update automatically** (HOST-6).
  */
 export function SourceScreen({
   source,
@@ -75,11 +88,23 @@ export function SourceScreen({
   onRemove,
   course = null,
   onOpenLesson = () => {},
+  onUpdateFromFile = () => {},
+  onExport = () => {},
+  exporting = false,
+  exportError = null,
+  onClearExportError = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // An export's error belongs where it was asked for: the screen or the dialog.
+  const toggleRemoving = (open: boolean) => {
+    setRemoving(open);
+    onClearExportError();
+  };
   const host = homepageHost(source.homepage);
+  // A source from a file has no address (HOST-15).
+  const fromFile = source.url === null;
   const failing =
     source.failure !== null &&
     now.getTime() - source.failure.since.getTime() > FAILURE_SHOWS_AFTER_MS;
@@ -105,7 +130,7 @@ export function SourceScreen({
         {source.description && <Text>{source.description}</Text>}
         {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
         <Text tone="muted" size="sm">
-          {source.url}
+          {source.url ?? m.addedFromFile(source.addedAt)}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
         <SourceCredits license={source.license} credits={source.credits} />
@@ -171,14 +196,37 @@ export function SourceScreen({
             {m.lastUpdate(source.lastUpdate.at, source.lastUpdate)}
           </Text>
         )}
-        <SwitchField
-          label={m.autoUpdate}
-          hint={m.autoUpdateHint}
-          checked={source.autoUpdate}
-          onCheckedChange={onAutoUpdateChange}
-          disabled={offline}
-          busy={busy}
-        />
+        {fromFile ? (
+          // Sized by their labels, so "Update from a file" stays on one line.
+          <div className="flex flex-wrap gap-2">
+            <FileButton
+              className="grow"
+              accept={FEED_FILE_TYPES}
+              onFile={onUpdateFromFile}
+              disabled={offline}
+              aria-disabled={busy || undefined}
+            >
+              {m.updateFromFile}
+            </FileButton>
+            <Button
+              className="grow"
+              disabled={offline}
+              aria-disabled={busy || undefined}
+              onClick={whenFree(onExport)}
+            >
+              {m.export}
+            </Button>
+          </div>
+        ) : (
+          <SwitchField
+            label={m.autoUpdate}
+            hint={m.autoUpdateHint}
+            checked={source.autoUpdate}
+            onCheckedChange={onAutoUpdateChange}
+            disabled={offline}
+            busy={busy}
+          />
+        )}
         <div className="flex flex-wrap gap-2">
           {source.paused ? (
             <Button
@@ -203,13 +251,14 @@ export function SourceScreen({
             className="flex-1"
             disabled={offline}
             aria-disabled={busy || undefined}
-            onClick={whenFree(() => setRemoving(true))}
+            onClick={whenFree(() => toggleRemoving(true))}
           >
             {m.remove}
           </Button>
         </div>
-        {offline && <Notice>{m.offline}</Notice>}
         {error && <Notice>{error}</Notice>}
+        {exportError && <Notice>{exportError}</Notice>}
+        {offline && <Notice>{m.offline}</Notice>}
       </Card>
 
       <PauseDialog
@@ -220,9 +269,10 @@ export function SourceScreen({
       />
       <RemoveDialog
         open={removing}
-        onOpenChange={setRemoving}
+        onOpenChange={toggleRemoving}
         title={source.title}
         onRemove={onRemove}
+        exportFirst={fromFile ? { onExport, exporting, error: exportError, offline } : undefined}
       />
     </Screen>
   );

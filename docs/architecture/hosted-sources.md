@@ -146,6 +146,7 @@ A link on each item lets them check a fact the moment it matters, in a lesson or
 - `store_feed_version` stores a hosted feed for its owner, or a new version of one, and a trigger on `subscriptions` enforces HOST-4.
 - `remove_hosted_source(feed)` removes a source from a file for its owner (HOST-13).
 - The device's `sources` table keeps no address for a source from a file, which tells it apart (HOST-14, [Device data](./device-data.md)).
+  When such a source is gone from the subscriptions, the device notes its feed ID in `removedSources`, and deletes the cards and events of every noted feed at each read, so ratings a running session gave after the removal go too.
 
 ## How the rules are checked
 

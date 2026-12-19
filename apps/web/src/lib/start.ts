@@ -28,10 +28,14 @@ import { readSettings } from "./settings";
 /** A source as the Sources screen and the source screen show it (SRC-20 to SRC-25). */
 export interface StartSource {
   feedId: string;
+  /** The accepted version, which Export saves (HOST-11). */
+  versionId: string;
   title: string;
   itemCount: number;
   /** The feed's address, or null for a source from a file (HOST-15). */
   url: string | null;
+  /** When it was subscribed; a source from a file says so (HOST-6). */
+  addedAt: Date;
   author: string | null;
   homepage: string | null;
   description: string | null;
@@ -75,9 +79,11 @@ export function startSources(
   }
   return sources.map((source) => ({
     feedId: source.feedId,
+    versionId: source.versionId,
     title: source.title,
     itemCount: source.itemCount,
     url: source.url,
+    addedAt: source.addedAt,
     author: source.author,
     homepage: source.homepage,
     description: source.description,

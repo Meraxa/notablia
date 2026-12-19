@@ -154,6 +154,11 @@ export interface SyncRow {
   loaded: boolean;
 }
 
+/** A source from a file this device saw removed, whose progress it deletes (HOST-14). */
+export interface RemovedSourceRow {
+  feedId: string;
+}
+
 /** An item opened in Search (SEARCH-12). */
 export interface HistoryRow {
   feedId: string;
@@ -173,6 +178,7 @@ export type DeviceDb = Dexie & {
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
   searchHistory: Table<HistoryRow, [string, string]>;
+  removedSources: EntityTable<RemovedSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
 };
 
@@ -268,6 +274,9 @@ function open(): DeviceDb {
     });
   // Version 9: finished lessons (CRS-9, DEV-3).
   db.version(9).stores({ studyEvents: "id, skillId, studiedAt, unsaved" });
+  // Version 10: the sources from files removed on the account, whose cards
+  // and events the device deletes at every read of the subscriptions (HOST-14).
+  db.version(10).stores({ removedSources: "feedId" });
   return db;
 }
 

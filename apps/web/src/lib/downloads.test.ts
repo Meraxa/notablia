@@ -240,6 +240,62 @@ describe("SRC-23: sources the user no longer has", () => {
   });
 });
 
+describe("HOST-14: a removed source from a file", () => {
+  const fromFile = (feedId: string): SourceRow => ({
+    ...source(feedId, `${feedId}-v1`, 2),
+    url: null,
+  });
+  const review = (id: string, skillId: string) => ({
+    id,
+    skillId,
+    revision: "sha256:r",
+    rating: 3 as const,
+    shownAt: new Date(),
+    ratedAt: new Date(),
+    utcOffset: 60,
+    unsaved: 1 as const,
+  });
+  const studied = (id: string, skillId: string) => ({
+    id,
+    skillId,
+    revision: "sha256:r",
+    studiedAt: new Date(),
+    utcOffset: 60,
+  });
+
+  it("leaves the device with its cards and events, unsaved ones too; other sources keep theirs", async () => {
+    const db = deviceDb();
+    await downloadSources(api([fromFile("f1"), source("f2", "v2", 1)]), db, keep);
+    // f10 shares f1's first characters, not its feed ID.
+    for (const skillId of ["f1/i0/recall", "f10/i0/recall", "f2/i0/recall"]) {
+      await db.cards.put(await cardFor(skillId));
+    }
+    await db.reviews.bulkAdd([review("r1", "f1/i0/recall"), review("r2", "f2/i0/recall")]);
+    await db.studyEvents.add(studied("s1", "f1/lesson/study"));
+
+    await downloadSources(api([]), db, keep);
+
+    expect(await db.sources.count()).toBe(0);
+    expect(await db.cards.toCollection().primaryKeys()).toEqual(["f10/i0/recall", "f2/i0/recall"]);
+    expect(await db.reviews.toCollection().primaryKeys()).toEqual(["r2"]);
+    expect(await db.studyEvents.count()).toBe(0);
+  });
+
+  it("deletes at the next read what a session rated after the removal (DEV-7)", async () => {
+    const db = deviceDb();
+    await downloadSources(api([fromFile("f1")]), db, keep);
+    await downloadSources(api([]), db, keep);
+    // A session that started before the removal goes on rating its cards.
+    await db.cards.put(await cardFor("f1/i1/recall"));
+    await db.reviews.add(review("r3", "f1/i1/recall"));
+
+    await downloadSources(api([]), db, keep);
+
+    expect(await db.cards.count()).toBe(0);
+    expect(await db.reviews.count()).toBe(0);
+  });
+});
+
 describe("DEV-5: what the device keeps of each subscription", () => {
   it("keeps the pause, the switch, the last update and the failure, without downloading again", async () => {
     const plain = source("f1", "v1", 1);

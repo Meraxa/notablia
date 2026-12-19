@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import type { CatalogFeed } from "@/lib/catalog";
+import { FEED_FILE_TYPES } from "@/lib/sources";
 import { messages } from "@/messages/en";
 
 type AddSourceProps = {
@@ -102,7 +103,7 @@ export function AddSource({
             label={checkingFile ? m.checking : m.chooseFile}
             hint={m.fileHint}
             error={fileError}
-            accept="application/json,.json"
+            accept={FEED_FILE_TYPES}
             onFile={onFile}
             disabled={offline || checking}
             busy={checkingFile}

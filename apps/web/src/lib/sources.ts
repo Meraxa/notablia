@@ -109,6 +109,9 @@ export async function previewSource(
 /** The largest file the app sends (FEED-3, SRC-17). */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+/** The files the file picker offers for a feed (HOST-1, HOST-7). */
+export const FEED_FILE_TYPES = "application/json,.json";
+
 /**
  * Sends a file the user chose to the source function, compressed with gzip,
  * as a new source, or with `feedId` as a new version of that source from a
@@ -203,5 +206,11 @@ export function setPause(feedId: string, until: Date | null): Promise<void> {
 /** Removes a source; its progress stays with the account (SRC-23). */
 export async function removeSubscription(feedId: string): Promise<void> {
   const { error } = await backend().from("subscriptions").delete().eq("feed_id", feedId);
+  if (error) throw new Error(error.message);
+}
+
+/** Removes a source from a file for good, with the user's progress on it (HOST-13). */
+export async function removeHostedSource(feedId: string): Promise<void> {
+  const { error } = await backend().rpc("remove_hosted_source", { p_feed: feedId });
   if (error) throw new Error(error.message);
 }
