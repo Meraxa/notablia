@@ -93,7 +93,7 @@ The changes view is where the user sees what the agent changed, including a rewr
 
 | ID | Rule |
 | --- | --- |
-| HOST-11 | **Export** downloads the accepted copy as a file named after the source's title: lowercase, each run of characters other than `a-z` and `0-9` as one `-`, and `.json`, such as `hokusai.json`, or `learn.json` when no letter or digit is left. The app reads the version through the Data API and builds the file with `@notablia/feed`: `format`, the version's `source` fields, and each item in feed order with its ID, kind, policy, URL, the content its revision covers (KIND-3) and its revision. The file passes the feed's checks (FEED-1 to FEED-17) as it is, and gives the same content hash as the version. Export needs a connection. |
+| HOST-11 | **Export** downloads the accepted copy as a file named after the source's title: lowercase, each run of characters other than `a-z` and `0-9` as one `-`, none at either end, and `.json`, such as `hokusai.json`, or `learn.json` when no letter or digit is left. The app reads the version through the Data API and builds the file with `@notablia/feed`: `format`, the version's `source` fields, and each item in feed order with its ID, kind, policy, the content its revision covers (KIND-3), URL and revision. The file passes the feed's checks (FEED-1 to FEED-17) as it is, and gives the same content hash as the version, unless the version had items notablia can't learn yet, which are never stored (DATA-5). Export needs a connection. |
 
 **Why from the backend:** the file is the version the user accepted, the same on every device, with the revisions notablia checked.
 It holds everything notablia learns from, so it can be added again, published at an address, or given to an agent to change (HOST-7).
