@@ -1,5 +1,5 @@
-// Hosted feeds: sources from files (docs/architecture/hosted-sources.md and
-// data-model.md, DATA-3, DATA-7, DATA-9). Runs in Node against the local
+// Hosted feeds: sources from files and agents (docs/architecture/hosted-sources.md,
+// mcp-server.md and data-model.md, DATA-3, DATA-7, DATA-9). Runs in Node against the local
 // stack's Data API as service_role, as the owner, as another user and signed
 // out: SQL can't stand in for a user, because it bypasses row level security.
 // The owner is a user of its own, since HOST-4 counts every hosted feed it has.
@@ -14,6 +14,7 @@ const PUBLISHABLE_KEY = "hpk_v1.local";
 
 type Client = ReturnType<typeof createClient>;
 type Stored = { feedId: string; versionId: string; revision: string };
+type Target = { url?: string; owner?: string; feed?: string; origin?: string; base?: string };
 
 /** service_role: the local stack accepts any SigV4 signature, as the source function's role is accepted deployed. */
 const admin = createClient(BACKEND, {
@@ -45,7 +46,7 @@ async function signedIn(user: "E2E_HOSTED" | "E2E_OTHER") {
 }
 
 /** store_feed_version's call for one item, as the source function makes it. */
-function call(content: string, target: { url?: string; owner?: string; feed?: string }) {
+function call(content: string, target: Target) {
   // Of the form FEED-6 gives revisions, since an event names one (SYNC-2).
   const revision = `sha256:${createHash("sha256").update(`${run}/${content}`).digest("hex")}`;
   revisions.push(revision);
@@ -74,15 +75,15 @@ function call(content: string, target: { url?: string; owner?: string; feed?: st
       ],
       p_owner: target.owner ?? null,
       p_feed_id: target.feed ?? null,
+      // As the source function calls it for a file: without the two (HOST-6).
+      ...(target.origin === undefined ? {} : { p_origin: target.origin }),
+      ...(target.base === undefined ? {} : { p_base_version: target.base }),
     }),
   };
 }
 
 /** Stores a feed or a version of one; returns the feed's and the version's IDs. */
-async function store(
-  content: string,
-  target: { url?: string; owner?: string; feed?: string },
-): Promise<Stored> {
+async function store(content: string, target: Target): Promise<Stored> {
   const { revision, request } = call(content, target);
   const data = must(await request) as
     | Array<{ feed_id: string; version_id: string }>
@@ -94,6 +95,18 @@ async function store(
 
 /** A new hosted feed of the owner, as a file is stored (HOST-2). */
 const storeFile = (content: string, ownedBy = ownerId) => store(content, { owner: ownedBy });
+
+/** A new hosted feed of the owner, as create_source stores it (HOST-17). */
+const storeAgent = (content: string, ownedBy = ownerId) =>
+  store(content, { owner: ownedBy, origin: "agent" });
+
+/** The owner's subscription to a feed, as service_role sees it, or undefined. */
+async function subscriptionOf(feedId: string) {
+  const rows = must(
+    await admin.from("subscriptions").select("owner_id, accepted_version_id").eq("feed_id", feedId),
+  ) as Array<{ owner_id: string; accepted_version_id: string | null }>;
+  return rows[0];
+}
 
 function subscribe(client: Client, stored: Stored) {
   return client
@@ -160,13 +173,14 @@ test("HOST-15: a file is stored as a feed with an owner and no address", async (
   const feed = must(
     await admin
       .from("feeds")
-      .select("url, owner_id, newest_version_id, fetched_at, etag")
+      .select("url, owner_id, origin, newest_version_id, fetched_at, etag")
       .eq("id", file.feedId)
       .single(),
   );
   expect(feed).toEqual({
     url: null,
     owner_id: ownerId,
+    origin: "file",
     newest_version_id: file.versionId,
     fetched_at: null,
     etag: null,
@@ -392,4 +406,202 @@ test("HOST-4: a user subscribes to at most 50 hosted feeds", async () => {
   if (!first) throw new Error("no first file");
   expect(must(await owner.rpc("remove_hosted_source", { p_feed: first.feedId }))).toBe(true);
   expect((await subscribe(owner, last)).error).toBeNull();
+});
+
+test("HOST-6: a hosted feed knows whether a file or an agent created it", async () => {
+  await clean();
+  const file = await storeFile("from-a-file");
+  const agent = await storeAgent("from-an-agent");
+  const site = await store("from-an-address", { url: publicUrl });
+  const origins = must(
+    await admin
+      .from("feeds")
+      .select("id, origin")
+      .in("id", [file.feedId, agent.feedId, site.feedId]),
+  ) as Array<{ id: string; origin: string | null }>;
+  expect(Object.fromEntries(origins.map((row) => [row.id, row.origin]))).toEqual({
+    [file.feedId]: "file",
+    [agent.feedId]: "agent",
+    [site.feedId]: null,
+  });
+
+  // An origin belongs to a new hosted feed only.
+  for (const target of [
+    { url: `https://origin.example/${run}`, origin: "agent" },
+    { owner: ownerId, origin: "repository" },
+    { owner: ownerId, feed: agent.feedId, origin: "agent" },
+  ]) {
+    const { error } = await call("refused-origin", target).request;
+    expect(error, JSON.stringify(target)).not.toBeNull();
+  }
+});
+
+test("HOST-17, DATA-2: an agent's new source waits for its owner, without an accepted version", async () => {
+  const agent = await storeAgent("waiting");
+  expect(await subscriptionOf(agent.feedId)).toEqual({
+    owner_id: ownerId,
+    accepted_version_id: null,
+  });
+  // The owner reads it and its newest version, for the preview (HOST-20).
+  const mine = must(
+    await owner.from("subscriptions").select("accepted_version_id").eq("feed_id", agent.feedId),
+  );
+  expect(mine).toEqual([{ accepted_version_id: null }]);
+  const feed = must(
+    await owner.from("feeds").select("origin, newest_version_id").eq("id", agent.feedId),
+  );
+  expect(feed).toEqual([{ origin: "agent", newest_version_id: agent.versionId }]);
+  expect(must(await other.from("feeds").select("id").eq("id", agent.feedId))).toEqual([]);
+
+  // HOST-4: the source function counts it, without an accepted version.
+  const hosted = must(await admin.rpc("hosted_sources", { p_owner: ownerId })) as Array<{
+    feed_id: string;
+    accepted_version_id: string | null;
+    content_hash: string | null;
+  }>;
+  expect(hosted.find((row) => row.feed_id === agent.feedId)).toMatchObject({
+    accepted_version_id: null,
+    content_hash: null,
+  });
+});
+
+test("DATA-3: a user never inserts a waiting subscription, and nobody empties an accepted version", async () => {
+  const file = await storeFile("never-waiting");
+  const withNull = await owner
+    .from("subscriptions")
+    .insert({ feed_id: file.feedId, accepted_version_id: null });
+  expect(withNull.error).not.toBeNull();
+  const without = await owner.from("subscriptions").insert({ feed_id: file.feedId });
+  expect(without.error).not.toBeNull();
+  expect(await subscriptionOf(file.feedId)).toBeUndefined();
+
+  expect((await subscribe(owner, file)).error).toBeNull();
+  const emptied = await owner
+    .from("subscriptions")
+    .update({ accepted_version_id: null })
+    .eq("feed_id", file.feedId);
+  expect(emptied.error).not.toBeNull();
+  const byAdmin = await admin
+    .from("subscriptions")
+    .update({ accepted_version_id: null })
+    .eq("feed_id", file.feedId);
+  expect(byAdmin.error).not.toBeNull();
+  expect((await subscriptionOf(file.feedId))?.accepted_version_id).toBe(file.versionId);
+});
+
+test("HOST-20, MCP-16: a user adds a waiting source by accepting a version of its feed, and later writes wait as updates", async () => {
+  const agent = await storeAgent("to-add");
+  const elsewhere = await storeFile("another-feed");
+  const wrong = await owner
+    .from("subscriptions")
+    .update({ accepted_version_id: elsewhere.versionId })
+    .eq("feed_id", agent.feedId);
+  expect(wrong.error).not.toBeNull();
+
+  const added = await owner
+    .from("subscriptions")
+    .update({ accepted_version_id: agent.versionId })
+    .eq("feed_id", agent.feedId)
+    .is("accepted_version_id", null)
+    .select("accepted_version_id");
+  expect(added.error).toBeNull();
+  expect(added.data).toEqual([{ accepted_version_id: agent.versionId }]);
+
+  // The agent's next write becomes the newest version; the accepted one stays.
+  const next = await store("to-add-v2", {
+    owner: ownerId,
+    feed: agent.feedId,
+    base: agent.versionId,
+  });
+  const newest = must(
+    await admin.from("feeds").select("newest_version_id").eq("id", agent.feedId).single(),
+  ) as { newest_version_id: string };
+  expect(newest.newest_version_id).toBe(next.versionId);
+  expect((await subscriptionOf(agent.feedId))?.accepted_version_id).toBe(agent.versionId);
+});
+
+test("MCP-17: a write that started from an older version stores nothing", async () => {
+  const agent = await storeAgent("based");
+  const second = await store("based-v2", {
+    owner: ownerId,
+    feed: agent.feedId,
+    base: agent.versionId,
+  });
+  const stale = await call("based-v3", {
+    owner: ownerId,
+    feed: agent.feedId,
+    base: agent.versionId,
+  }).request;
+  expect(stale.error).toBeNull();
+  expect(stale.data).toEqual([]);
+  const newest = must(
+    await admin.from("feeds").select("newest_version_id").eq("id", agent.feedId).single(),
+  ) as { newest_version_id: string };
+  expect(newest.newest_version_id).toBe(second.versionId);
+  const versions = must(
+    await admin.from("feed_versions").select("title").eq("feed_id", agent.feedId),
+  ) as Array<{ title: string }>;
+  expect(versions.map((row) => row.title)).not.toContain("based-v3");
+
+  // A new feed has nothing to start from.
+  const { error } = await call("based-new", { owner: ownerId, base: agent.versionId }).request;
+  expect(error?.code).toBe("22023");
+});
+
+test("HOST-17: discard_waiting_source deletes only a waiting source of its owner", async () => {
+  const agent = await storeAgent("discarded");
+  const added = await storeAgent("discard-added");
+  must(
+    await owner
+      .from("subscriptions")
+      .update({ accepted_version_id: added.versionId })
+      .eq("feed_id", added.feedId),
+  );
+  const file = await storeFile("discard-file");
+  expect((await subscribe(owner, file)).error).toBeNull();
+
+  const discard = async (who: string, feed: string) =>
+    must(await admin.rpc("discard_waiting_source", { p_owner: who, p_feed: feed }));
+  expect(await discard(otherId, agent.feedId)).toBe(false);
+  expect(await discard(ownerId, added.feedId)).toBe(false);
+  expect(await discard(ownerId, file.feedId)).toBe(false);
+  for (const feed of [agent.feedId, added.feedId, file.feedId]) {
+    expect(await exists("feeds", feed)).toBe(true);
+  }
+
+  expect(await discard(ownerId, agent.feedId)).toBe(true);
+  expect(await exists("feeds", agent.feedId)).toBe(false);
+  expect(await exists("feed_versions", agent.versionId)).toBe(false);
+  expect(await subscriptionOf(agent.feedId)).toBeUndefined();
+  expect(await discard(ownerId, agent.feedId)).toBe(false);
+
+  // DATA-1: users discard in the app, with remove_hosted_source (HOST-21).
+  const waiting = await storeAgent("discarded-in-app");
+  const byUser = await owner.rpc("discard_waiting_source", {
+    p_owner: ownerId,
+    p_feed: waiting.feedId,
+  });
+  expect(byUser.error?.code).toBe("42501");
+  expect(must(await owner.rpc("remove_hosted_source", { p_feed: waiting.feedId }))).toBe(true);
+  expect(await exists("feeds", waiting.feedId)).toBe(false);
+});
+
+test("HOST-4: waiting sources count towards the 50", async () => {
+  await clean();
+  const files = await Promise.all(
+    Array.from({ length: 50 }, (_, index) => storeFile(`waiting-limit-${index}`)),
+  );
+  const subscribed = await Promise.all(files.slice(0, 49).map((file) => subscribe(owner, file)));
+  expect(subscribed.filter((result) => result.error)).toEqual([]);
+  await storeAgent("fiftieth");
+
+  const last = files[49];
+  if (!last) throw new Error("no 50th file");
+  expect((await subscribe(owner, last)).error).not.toBeNull();
+  // A 51st agent's source is refused with its feed: nothing is stored.
+  const before = must(await admin.from("feeds").select("id").eq("owner_id", ownerId)) as unknown[];
+  const { error } = await call("fifty-first", { owner: ownerId, origin: "agent" }).request;
+  expect(error?.code).toBe("23514");
+  const after = must(await admin.from("feeds").select("id").eq("owner_id", ownerId)) as unknown[];
+  expect(after).toHaveLength(before.length);
 });
