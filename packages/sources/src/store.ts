@@ -1,6 +1,6 @@
 // What the source function keeps in a backend, and how it reaches it: the
 // tables and functions of docs/architecture/data-model.md, as service_role.
-import type { FeedCredit, VersionItem } from "@notablia/feed";
+import type { FeedCredit, StoredVersion, VersionItem } from "@notablia/feed";
 import type { Validators } from "./fetch-feed.ts";
 
 /** A learnable item as the store keeps it (data-model.md, item_revisions and feed_version_items). */
@@ -21,6 +21,8 @@ export interface VersionToStore {
   /** The user a file is stored for: a new hosted feed of theirs, or a new version of `feedId` (HOST-2, HOST-7). */
   owner?: string;
   feedId?: string;
+  /** For a new hosted feed an agent wrote, which waits for its owner (HOST-6, HOST-17); a file's otherwise. */
+  origin?: "agent";
   contentHash: string;
   /** READER of @notablia/feed (DATA-5). */
   reader: number;
@@ -40,13 +42,23 @@ export interface VersionToStore {
   validators: Validators;
 }
 
-/** A user's subscription to a feed they own: a source from a file (HOST-4, HOST-5, HOST-7). */
+/** A user's subscription to a feed they own: a source from a file or an agent (HOST-4 to HOST-7, MCP-13). */
 export interface HostedSource {
   subscriptionId: string;
   feedId: string;
-  acceptedVersionId: string;
-  /** The accepted version's content hash. */
-  contentHash: string;
+  origin: "file" | "agent";
+  /** Null while an agent's new source waits to be added (HOST-17). */
+  acceptedVersionId: string | null;
+  /** The accepted version's content hash, null while the source waits. */
+  contentHash: string | null;
+  newestVersionId: string;
+  newestContentHash: string;
+  /** The newest version's title and author. */
+  title: string;
+  author: string | null;
+  /** The newest version's learnable items by policy (SRC-6). */
+  policyCounts: Record<string, number>;
+  skippedCount: number;
 }
 
 /** A feed an update check fetches (UPD-2). */
@@ -79,7 +91,7 @@ export interface Store {
   /** Stores a version, makes it its feed's newest, and clears a failure (UPD-3, UPD-4). */
   storeVersion(version: VersionToStore): Promise<{ feedId: string; versionId: string }>;
   isSubscribed(userId: string, feedId: string): Promise<boolean>;
-  /** The user's sources from files. */
+  /** The user's sources from files and agents, added or waiting. */
   hostedSources(userId: string): Promise<HostedSource[]>;
   /** Deletes what DATA-7 no longer keeps. */
   deleteUnusedFeedData(): Promise<void>;
@@ -105,4 +117,21 @@ export interface Store {
     to: string,
     counts: UpdateCounts | null,
   ): Promise<boolean>;
+
+  /** The owner of the access token with this SHA-256, if it hasn't expired (MCP-10). */
+  accessTokenOwner(tokenHash: string): Promise<string | null>;
+  /** Records an agent's write for the limit; false when the user already has `limit` in the last hour (MCP-18). */
+  recordAgentWrite(userId: string, limit: number): Promise<boolean>;
+  /** A version's source fields and items, with their URLs, as an export reads them. */
+  storedVersion(versionId: string): Promise<StoredVersion>;
+  /**
+   * Stores a new version of the owner's hosted feed `version.feedId` if its
+   * newest version is still `baseVersionId`, and returns null otherwise (MCP-17).
+   */
+  storeNewerVersion(
+    version: VersionToStore,
+    baseVersionId: string,
+  ): Promise<{ feedId: string; versionId: string } | null>;
+  /** Deletes the user's waiting source with its feed; false if it isn't waiting or theirs (HOST-17). */
+  discardWaitingSource(userId: string, feedId: string): Promise<boolean>;
 }

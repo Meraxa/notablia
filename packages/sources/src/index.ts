@@ -1,7 +1,23 @@
-// @notablia/sources: adding a source by URL or from a file, and checking
-// sources for updates (docs/architecture/sources.md, hosted-sources.md,
-// content-updates.md).
+// @notablia/sources: adding a source by URL or from a file, checking sources
+// for updates, and the MCP server for coding agents
+// (docs/architecture/sources.md, hosted-sources.md, content-updates.md,
+// mcp-server.md).
 export { isPublicAddress } from "./address.ts";
+export {
+  AGENT_WRITES_PER_HOUR,
+  type AgentContext,
+  type AgentResult,
+  applyChange,
+  createSource,
+  discardSource,
+  getSource,
+  listSources,
+  MAX_ANSWER_BYTES,
+  MESSAGES,
+  type SourceChange,
+  updateSource,
+  WRITE_ATTEMPTS,
+} from "./agent.ts";
 export {
   CHECK_BATCH,
   CHECK_EVERY_SECONDS,
@@ -33,6 +49,14 @@ export {
 } from "./file.ts";
 export { type HandlerDeps, handleRequest } from "./handler.ts";
 export {
+  accessTokenHash,
+  INSTRUCTIONS,
+  type McpDeps,
+  mcpServer,
+  serveMcp,
+  TOKEN_MESSAGE,
+} from "./mcp.ts";
+export {
   describePreview,
   PREVIEWS_PER_HOUR,
   type Preview,
@@ -59,7 +83,13 @@ export type {
   UpdateCounts,
   VersionToStore,
 } from "./store.ts";
-export { type Caller, originMatcher, type TokenVerifier, tokenVerifier } from "./token.ts";
+export {
+  branchBackend,
+  type Caller,
+  originMatcher,
+  type TokenVerifier,
+  tokenVerifier,
+} from "./token.ts";
 export {
   type FetchPolicy,
   isLocalHost,
@@ -68,3 +98,4 @@ export {
   parseFeedUrl,
   STRICT,
 } from "./url.ts";
+export { skillBody, writingGuide } from "./writing-guide.ts";

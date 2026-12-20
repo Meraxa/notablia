@@ -3,6 +3,7 @@
 // docs/architecture/sources.md, "The source function"
 import { CHECK_EVERY_SECONDS, checkSources } from "./check.ts";
 import { addFile, type FileError } from "./file.ts";
+import { serveMcp } from "./mcp.ts";
 import { type PreviewError, previewSource } from "./preview.ts";
 import type { FetchFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
@@ -17,8 +18,18 @@ export interface HandlerDeps {
   policy?: FetchPolicy;
   /** The app origins the function answers from a browser. */
   isAllowedOrigin?: (origin: string) => boolean;
+  /** The MCP server (mcp-server.md). */
+  mcp: {
+    /** The backend of `/mcp` (null) or of `/mcp/<branch>`, or undefined for none (MCP-9). */
+    backendFor: (branch: string | null) => string | undefined;
+    /** The text of .agents/skills/notablia-feed/SKILL.md (HOST-16). */
+    skill: string;
+  };
   log?: (message: string, error: unknown) => void;
 }
+
+/** `/mcp`, or `/mcp/<branch>` for a preview's backend (MCP-9). */
+const MCP_PATH = /^\/mcp(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?$/;
 
 const STATUS: Record<PreviewError["error"] | FileError["error"], number> = {
   "invalid-url": 400,
@@ -59,6 +70,8 @@ export async function handleRequest(request: Request, deps: HandlerDeps): Promis
 async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/health" && request.method === "GET") return json(200, { ok: true });
+  const mcp = MCP_PATH.exec(pathname);
+  if (mcp) return agent(request, mcp[1] ?? null, deps);
   if (pathname !== "/preview" && pathname !== "/check" && pathname !== "/file") {
     return json(404, { error: "not-found" });
   }
@@ -69,6 +82,25 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   if (pathname === "/check") return check(caller, deps);
   if (pathname === "/file") return file(request, caller, deps);
   return preview(request, caller, deps);
+}
+
+/** The MCP server, for coding agents with an access token instead of a JWT (sources.md). */
+async function agent(request: Request, branch: string | null, deps: HandlerDeps) {
+  const backend = deps.mcp.backendFor(branch);
+  if (!backend) return json(404, { error: "not-found" });
+  try {
+    return await serveMcp(request, {
+      store: deps.storeFor(backend),
+      skill: deps.mcp.skill,
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+  } catch (error) {
+    (deps.log ?? console.error)("mcp failed", error);
+    return Response.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error." } },
+      { status: 500, headers: { "cache-control": "no-store" } },
+    );
+  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

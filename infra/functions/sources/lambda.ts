@@ -2,6 +2,9 @@
 // 2.0). The NotabliaSources stack sets the environment variables.
 // docs/architecture/sources.md, "The source function"
 import { handleRequest } from "@notablia/sources";
+// Bundled as text (sources-stack.ts), so the function hands out the skill as
+// the repository holds it (HOST-16).
+import skill from "../../../.agents/skills/notablia-feed/SKILL.md";
 import { list, sourcesDeps } from "./deps.ts";
 
 /** The parts of a function URL event the adapter reads. */
@@ -41,6 +44,8 @@ const deps = sourcesDeps({
   },
   // Never relaxed here: SRC-2 and SRC-3 hold in full.
   policy: { allowLocalFeeds: false },
+  mcpBackend: required("SOURCES_MCP_BACKEND"),
+  skill,
 });
 
 export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResult> {

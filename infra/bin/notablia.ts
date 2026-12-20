@@ -27,6 +27,9 @@ new SourcesStack(app, "NotabliaSources", {
   // backend.amplify.app: prod--notablia for production, pr-<n>-<id>--notablia
   // for previews (`aws amplifygen3 branch get`).
   backends: ["https://*--notablia.backend.amplify.app"],
+  // The MCP server's /mcp writes to production's backend; /mcp/<branch> to
+  // a preview's (MCP-9).
+  mcpBackend: "https://prod--notablia.backend.amplify.app",
   // The production site, its Amplify host, and the preview environment's and
   // each deployment's hosts (<name>--notablia.amplify.app). The local app
   // calls the local server, not this function.

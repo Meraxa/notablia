@@ -1,6 +1,6 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { originMatcher, tokenVerifier } from "../src/index.ts";
+import { branchBackend, originMatcher, tokenVerifier } from "../src/index.ts";
 
 const BACKEND = "https://abc.backend.example";
 const OTHER = "https://evil.example";
@@ -110,5 +110,15 @@ describe("SRC-1: who may call", () => {
     expect(matches("https://a.b.preview.example")).toBe(false);
     expect(matches("https://preview.example")).toBe(false);
     expect(matches("http://pr-12.preview.example")).toBe(false);
+  });
+
+  it("MCP-9: names a preview's backend by its branch, only within the patterns", () => {
+    const patterns = ["http://localhost:3001", "https://*--notablia.backend.amplify.app"];
+    expect(branchBackend(patterns, "pr-117-kivs")).toBe(
+      "https://pr-117-kivs--notablia.backend.amplify.app",
+    );
+    expect(branchBackend(patterns, "x--evil")).toBeUndefined();
+    expect(branchBackend(patterns, "a.b")).toBeUndefined();
+    expect(branchBackend(["http://localhost:3001"], "prod")).toBeUndefined();
   });
 });

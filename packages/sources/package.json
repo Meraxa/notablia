@@ -2,7 +2,7 @@
   "name": "@notablia/sources",
   "private": true,
   "version": "0.0.0",
-  "description": "Adding a source by URL and checking sources for updates: checking the caller and the address, fetching and checking feeds, the preview and the update check (docs/architecture/sources.md, content-updates.md). No AWS code.",
+  "description": "Adding a source by URL or from a file, checking sources for updates, and the MCP server for coding agents: checking the caller and the address, fetching and checking feeds, the preview, the update check and the tools (docs/architecture/sources.md, content-updates.md, hosted-sources.md, mcp-server.md). No AWS code.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -13,10 +13,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@notablia/feed": "workspace:*",
-    "jose": "6.2.19"
+    "jose": "6.2.19",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.11",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"

@@ -7,7 +7,7 @@ import { compareVersions, isSilent } from "@notablia/feed";
 import { MAX_BYTES } from "./fetch-feed.ts";
 import { describePreview, PREVIEWS_PER_HOUR, type Preview } from "./preview.ts";
 import { type ContentError, describeVersion } from "./read-feed.ts";
-import type { HostedSource, Store } from "./store.ts";
+import type { Store } from "./store.ts";
 
 /** HOST-4 */
 export const MAX_HOSTED_SOURCES = 50;
@@ -15,7 +15,7 @@ export const MAX_HOSTED_SOURCES = 50;
 const gunzipped = promisify(gunzip);
 
 export type FileError =
-  /** `?feed=` names no source from a file of the user (HOST-7). */
+  /** `?feed=` names no hosted source the user added (HOST-7). */
   | { error: "not-found" }
   /** HOST-4 */
   | { error: "too-many-files" }
@@ -53,12 +53,14 @@ export async function addFile(
   feedId: string | null,
   { store, log = console.error }: FileDeps,
 ): Promise<FileResult> {
-  // Before the file is counted (HOST-4).
+  // Before the file is counted (HOST-4), waiting sources included (HOST-17).
   const hosted = await store.hostedSources(userId);
-  let target: HostedSource | undefined;
+  let target: { subscriptionId: string; feedId: string; acceptedVersionId: string } | undefined;
   if (feedId !== null) {
-    target = hosted.find((source) => source.feedId === feedId);
-    if (!target) return { ok: false, error: "not-found" };
+    const found = hosted.find((source) => source.feedId === feedId);
+    // A waiting source has no accepted copy for a file to update.
+    if (!found?.acceptedVersionId) return { ok: false, error: "not-found" };
+    target = { ...found, acceptedVersionId: found.acceptedVersionId };
   } else if (hosted.length >= MAX_HOSTED_SOURCES) {
     return { ok: false, error: "too-many-files" };
   }
@@ -79,7 +81,7 @@ export async function addFile(
   const same = target
     ? undefined
     : hosted.find((source) => source.contentHash === version.contentHash);
-  if (same) {
+  if (same?.acceptedVersionId) {
     return {
       ok: true,
       ...describePreview(
@@ -96,7 +98,14 @@ export async function addFile(
     ...(target ? { feedId: target.feedId } : {}),
   });
   let accepted: boolean | undefined;
-  if (target) accepted = await acceptIfSilent(target, stored.versionId, store);
+  if (target) {
+    accepted = await acceptIfSilent(
+      target.subscriptionId,
+      target.acceptedVersionId,
+      stored.versionId,
+      store,
+    );
+  }
   try {
     // After storing and accepting, so a version the new one replaced goes at once (HOST-9).
     await store.deleteUnusedFeedData();
@@ -112,20 +121,21 @@ export async function addFile(
 }
 
 /**
- * HOST-8: a new version without new, changed or removed items is accepted at
- * once, as a check accepts a silent version (UPD-6). Returns whether the
- * source's accepted copy is the new version.
+ * HOST-8, MCP-16: a new version of a hosted source without new, changed or
+ * removed items is accepted at once, as a check accepts a silent version
+ * (UPD-6). Returns whether the source's accepted copy is the new version.
  */
-async function acceptIfSilent(
-  source: HostedSource,
+export async function acceptIfSilent(
+  subscriptionId: string,
+  acceptedVersionId: string,
   versionId: string,
   store: Store,
 ): Promise<boolean> {
-  if (versionId === source.acceptedVersionId) return true;
+  if (versionId === acceptedVersionId) return true;
   const comparison = compareVersions(
-    await store.versionItems(source.acceptedVersionId),
+    await store.versionItems(acceptedVersionId),
     await store.versionItems(versionId),
   );
   if (!isSilent(comparison)) return false;
-  return store.acceptVersion(source.subscriptionId, source.acceptedVersionId, versionId, null);
+  return store.acceptVersion(subscriptionId, acceptedVersionId, versionId, null);
 }
