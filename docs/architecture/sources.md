@@ -53,6 +53,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
 - **Files:** `POST /file` checks and stores a file the user chose, as a new source or a new version of one, and answers with a preview ([Hosted sources](./hosted-sources.md#the-source-function)).
+- **Agents:** `/mcp` serves notablia's MCP server, for coding agents with an access token instead of a JWT ([MCP server](./mcp-server.md)). SRC-1 holds for every other path.
 - **Updates:** `POST /check` checks the user's sources for new versions and answers 204 ([Content updates](./content-updates.md), UPD-1 to UPD-6, UPD-17), 429 `rate-limited` within a minute of the user's last check (UPD-24), or 401 under SRC-1.
 - **Media:** `POST /media` with a list of SHA-256 hashes answers with a short-lived address for each file the user may load, and the hashes that aren't copied yet or failed (MEDIA-9). The copying itself runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
@@ -107,13 +108,13 @@ The source's own checks (the Astro integration, the `learn` CLI) list every erro
 Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
 It shows, from top to bottom:
 
-- its author, its description and its homepage, if it has them, and the feed's address, or for a source from a file when it was added (HOST-6)
+- its author, its description and its homepage, if it has them, and the feed's address, or for a source from a file or an agent where it came from and when (HOST-6)
 - its items, counted by policy as in the preview (SRC-6)
 - its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)
-- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file (HOST-10)
-- for a source from a file, **Update from a file** and **Export** (HOST-7, HOST-11)
+- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10)
+- for a source from a file or an agent, **Update from a file** and **Export** (HOST-7, HOST-11)
 - **Pause** or **Resume**, and **Remove**
 
 ## Pause and remove

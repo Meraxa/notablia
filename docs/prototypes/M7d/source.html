@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Source – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header">
+        <a class="button icon-button" href="sources.html" data-back><span class="visually-hidden">Back</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <h1 id="title">Hokusai</h1>
+      </header>
+      <main>
+        <p class="note" role="status" id="notice" hidden></p>
+
+        <!-- CRS-17: a course's screen starts with its lessons -->
+        <section class="card stack" id="lessons-card" aria-labelledby="lessons-title">
+          <h2 id="lessons-title">Lessons</h2>
+          <p id="progress"></p>
+          <a class="button primary wide" href="index.html">Start</a>
+          <div id="lessons"></div>
+        </section>
+
+        <section class="card stack" aria-label="About this source">
+          <p id="author"></p>
+          <p id="description"></p>
+          <!-- HOST-6: where it came from, where other sources show their address -->
+          <p class="small muted" id="origin"></p>
+          <p id="items"></p>
+          <div class="stack" id="credits"></div>
+        </section>
+
+        <!-- UPD-21: the agent's change waits like any update (MCP-16) -->
+        <section class="card stack" id="update-card" aria-labelledby="update-title" hidden>
+          <h2 id="update-title">Update available</h2>
+          <p>2 new, 1 changed</p>
+          <div class="actions">
+            <a class="button" id="show-changes" href="changes.html">Show changes</a>
+            <button class="primary" type="button" id="accept">Update</button>
+          </div>
+        </section>
+
+        <section class="card stack" aria-label="Settings of this source">
+          <!-- UPD-13 -->
+          <p class="small muted" id="last-update" hidden></p>
+          <!-- HOST-6: as for a source from a file, without Update automatically (HOST-10) -->
+          <div class="actions fit">
+            <button type="button" class="as-file">Update from a file</button>
+            <button type="button" class="as-file">Export</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="as-file">Pause</button>
+            <button type="button" id="remove">Remove</button>
+          </div>
+          <p class="small muted" id="as-file-note" role="status" hidden>These work as for a source from a file.</p>
+          <!-- SRC-25 -->
+          <p class="note" id="offline-note" role="status" hidden>You're offline. Changing a source needs a connection.</p>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="sources"></nav>
+  </div>
+
+  <!-- HOST-12 -->
+  <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-text">
+    <h2 id="remove-title">Remove Hokusai for good?</h2>
+    <p id="remove-text">Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items.</p>
+    <div class="actions">
+      <button type="button" id="remove-cancel">Cancel</button>
+      <button type="button" id="remove-export">Export</button>
+      <button class="primary" type="button" id="remove-confirm">Remove</button>
+    </div>
+  </dialog>
+
+  <script src="proto.js"></script>
+  <script src="agent.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id") ?? "hokusai";
+    const $ = (element) => document.getElementById(element);
+
+    function render() {
+      const state = proto.get();
+      const feed = proto.view(id);
+      $("title").textContent = feed.title;
+      document.title = `${feed.title} – notablia (prototype)`;
+      $("remove-title").textContent = `Remove ${feed.title} for good?`;
+
+      $("lessons-card").hidden = feed.lessons.length === 0;
+      $("progress").textContent = `0 of ${feed.lessons.length} lessons finished`;
+      let html = "";
+      let unit;
+      feed.lessons.forEach((lesson, index) => {
+        if (index === 0 || lesson.unit !== unit) {
+          if (index > 0) html += "</ol>";
+          if (lesson.unit) html += `<h3 class="unit-title">${lesson.unit}</h3>`;
+          html += '<ol class="lessons">';
+          unit = lesson.unit;
+        }
+        const next = index === 0;
+        const label = `<span>${index + 1}. ${lesson.title}</span><span class="state ${next ? "next" : "locked"}">${next ? "Next" : "Locked"}</span>`;
+        html += next
+          ? `<li class="lesson-item"><a class="lesson-row" href="index.html">${label}</a></li>`
+          : `<li class="lesson-item"><span class="lesson-row locked" aria-disabled="true">${label}</span></li>`;
+      });
+      $("lessons").innerHTML = feed.lessons.length > 0 ? `${html}</ol>` : "";
+
+      $("author").textContent = `By ${feed.author}`;
+      $("description").textContent = feed.description;
+      $("origin").textContent = `Added by your agent on ${proto.day()}.`;
+      $("items").textContent = feed.items;
+      proto.renderCredits($("credits"), feed);
+
+      $("update-card").hidden = state.update !== "waiting";
+      $("last-update").hidden = state.update !== "accepted";
+      $("last-update").textContent = `Updated ${proto.day()}: 2 new, 1 changed.`;
+
+      const offline = state.offline;
+      for (const button of document.querySelectorAll(".as-file, #remove, #accept")) button.disabled = offline;
+      $("show-changes").toggleAttribute("aria-disabled", offline);
+      if (offline) $("show-changes").removeAttribute("href");
+      else $("show-changes").href = "changes.html";
+      $("offline-note").hidden = !offline;
+    }
+    document.addEventListener("proto-change", render);
+    render();
+
+    const notice = proto.takeNotice();
+    if (notice) {
+      $("notice").textContent = notice;
+      $("notice").hidden = false;
+    }
+
+    for (const button of document.querySelectorAll(".as-file")) {
+      button.addEventListener("click", () => {
+        $("as-file-note").hidden = false;
+      });
+    }
+    $("accept").addEventListener("click", () => {
+      proto.set({ update: "accepted" });
+      render();
+      $("notice").textContent = "Hokusai is up to date.";
+      $("notice").hidden = false;
+    });
+    $("remove").addEventListener("click", () => $("remove-dialog").showModal());
+    $("remove-cancel").addEventListener("click", () => $("remove-dialog").close());
+    // HOST-12: Export downloads the file and keeps the dialog open; the prototype downloads nothing.
+    $("remove-export").addEventListener("click", () => {});
+    $("remove-confirm").addEventListener("click", () => {
+      const state = proto.get();
+      proto.set({ added: state.added.filter((other) => other !== id), update: null, notice: `${proto.feeds[id].title} was removed.` });
+      location.href = "sources.html";
+    });
+  </script>
+</body>
+</html>

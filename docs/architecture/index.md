@@ -10,7 +10,8 @@
 * [Media](./media.md) - How items carry images and sounds - the media object in a feed, how notablia copies each file into its own storage, and how the app keeps them for learning offline.
 * [Feed format](./feed-format.md) - The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
 * [Common feeds](./common-feeds.md) - The public feeds notablia publishes for anyone - where they live, how the app's catalog lists them, and how an agent writes them with the write-feed skill.
-* [Hosted sources](./hosted-sources.md) - Sources whose feed notablia keeps itself because they have no address - how one is added from a file, updated with a newer file, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes the file.
+* [Hosted sources](./hosted-sources.md) - Sources whose feed notablia keeps itself because they have no address - how one is added from a file or written by an agent, updated, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes them.
+* [MCP server](./mcp-server.md) - How coding agents write sources into notablia - access tokens on the Account screen, the MCP server at mcp.notablia.dev and its tools, how each write becomes a version the user reviews, and the limits that bound it.
 * [Sources](./sources.md) - How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription and the errors a user can see - and how a source is paused and removed.
 * [Content updates](./content-updates.md) - How notablia finds new versions of a user's sources, compares them with the accepted copy, flags big changes, and accepts updates by hand or automatically.
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.

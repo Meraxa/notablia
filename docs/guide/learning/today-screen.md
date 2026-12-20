@@ -47,6 +47,12 @@ When one of your sources has a new version, Today says so below the Learn button
 **Review** shows what changed; **Later** hides the line until there is something newer.
 See [Keep your content up to date](../sources/content-updates.md).
 
+## When your agent wrote a new source
+
+When a coding agent wrote a new source for you, Today says "Your agent wrote a new source: Hokusai.", above the line of updates, with **Review** and **Later**.
+**Review** opens its preview, where you add or discard it; **Later** hides the line until your agent writes another one.
+See [Add content with an agent](../authors/add-content-with-an-agent.md#review-a-new-source).
+
 ## When nothing is left
 
 When you're through everything for today, Today says "Nothing to learn right now." and when your next review is due, such as "Next review tomorrow.".
@@ -64,8 +70,8 @@ The tab bar at the bottom of the screen has four destinations:
 
 - **Today:** this screen.
 - **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
-- **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)). Select a source to update, pause or remove it. A dot on **Sources** means a source has an update.
-- **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, and your [Settings](../account/settings.md).
+- **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)). Select a source to update, pause or remove it. A dot on **Sources** means a source has an update, or a new source from your agent waits.
+- **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, your [Settings](../account/settings.md), and your access tokens for coding agents ([Add content with an agent](../authors/add-content-with-an-agent.md)).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
 Sessions fill the whole screen, without either.

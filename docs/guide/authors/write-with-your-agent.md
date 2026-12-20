@@ -75,8 +75,9 @@ notablia shows where each item comes from, so you can check a fact when it matte
 
 If an item is wrong, ask your agent to fix it, and update the source with the new file.
 
-## Coming later
+## Without a file
 
-Coding agents will write straight into notablia through its MCP server, without a file in between ([Add content with an agent](./add-content-with-an-agent.md)).
+A coding agent, such as Claude Code, opencode or Codex, can write straight into notablia through its MCP server instead, without a file in between and without installing the skill ([Add content with an agent](./add-content-with-an-agent.md)).
+It can also change the sources you added from files.
 
 How sources from files and the skill work inside is described in [Hosted sources](../../architecture/hosted-sources.md#the-notablia-feed-skill).
