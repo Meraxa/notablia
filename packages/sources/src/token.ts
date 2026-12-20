@@ -28,6 +28,19 @@ export function originMatcher(patterns: readonly string[]): (origin: string) => 
   return (origin) => expressions.some((expression) => expression.test(origin));
 }
 
+/**
+ * The backend of a preview's branch for `/mcp/<branch>` (MCP-9): the first
+ * backend pattern with one `*`, which the branch fills in, such as
+ * `https://pr-117-kivs--notablia.backend.amplify.app` for `pr-117-kivs`.
+ */
+export function branchBackend(patterns: readonly string[], branch: string): string | undefined {
+  for (const pattern of patterns) {
+    if (pattern.split("*").length !== 2) continue;
+    const backend = pattern.replace("*", branch);
+    if (originMatcher([pattern])(backend)) return backend;
+  }
+  return undefined;
+}
 export interface TokenVerifier {
   verify(authorization: string | null | undefined): Promise<Caller | undefined>;
 }

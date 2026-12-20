@@ -12,6 +12,7 @@ import {
   type Store,
   type VersionToStore,
 } from "../src/index.ts";
+import { hostedSource, NO_AGENTS, NO_MCP } from "./stores.ts";
 
 const USER = "u1";
 
@@ -22,6 +23,7 @@ function memoryStore(hosted: HostedSource[] = [], items = new Map<string, Versio
   const accepted: Array<[string, string, string]> = [];
   const events: string[] = [];
   const store: Store = {
+    ...NO_AGENTS,
     async recordPreview(_userId, limit) {
       if (previews.count >= limit) return false;
       previews.count++;
@@ -85,12 +87,13 @@ async function hostedFrom(json: unknown) {
   const first = memoryStore();
   const result = await addFile(USER, gz(json), null, { store: first.store });
   if (!result.ok) throw new Error(`expected a preview, got ${result.error}`);
-  const source: HostedSource = {
-    subscriptionId: "s1",
-    feedId: "f1",
+  const contentHash = first.stored[0]?.contentHash ?? "";
+  const source = hostedSource({
     acceptedVersionId: result.versionId,
-    contentHash: first.stored[0]?.contentHash ?? "",
-  };
+    contentHash,
+    newestVersionId: result.versionId,
+    newestContentHash: contentHash,
+  });
   return { source, items: first.items };
 }
 
@@ -172,12 +175,14 @@ describe("adding a file", () => {
   });
 
   it("HOST-4: refuses a new source when the user has 50, before the file is counted", async () => {
-    const hosted = Array.from({ length: MAX_HOSTED_SOURCES }, (_, index) => ({
-      subscriptionId: `s${index}`,
-      feedId: `f${index}`,
-      acceptedVersionId: `v${index}`,
-      contentHash: `sha256:${index}`,
-    }));
+    const hosted = Array.from({ length: MAX_HOSTED_SOURCES }, (_, index) =>
+      hostedSource({
+        subscriptionId: `s${index}`,
+        feedId: `f${index}`,
+        acceptedVersionId: `v${index}`,
+        contentHash: `sha256:${index}`,
+      }),
+    );
     const { store, previews, stored } = memoryStore(hosted);
     expect(await addFile(USER, gz(file()), null, { store })).toEqual({
       ok: false,
@@ -263,6 +268,7 @@ describe("updating a source from a file", () => {
 describe("POST /file", () => {
   function deps(store: Store): HandlerDeps {
     return {
+      mcp: NO_MCP,
       verifier: {
         verify: async (header) =>
           header === "Bearer good" ? { userId: USER, backend: "https://backend.test" } : undefined,
@@ -292,12 +298,14 @@ describe("POST /file", () => {
   });
 
   it("answers 401, 404, 409 and 422 with the error code", async () => {
-    const full = Array.from({ length: MAX_HOSTED_SOURCES }, (_, index) => ({
-      subscriptionId: `s${index}`,
-      feedId: `f${index}`,
-      acceptedVersionId: `v${index}`,
-      contentHash: `sha256:${index}`,
-    }));
+    const full = Array.from({ length: MAX_HOSTED_SOURCES }, (_, index) =>
+      hostedSource({
+        subscriptionId: `s${index}`,
+        feedId: `f${index}`,
+        acceptedVersionId: `v${index}`,
+        contentHash: `sha256:${index}`,
+      }),
+    );
     const cases: Array<[Request, Store, number, unknown]> = [
       [post(gz(file()), "", "bad"), memoryStore().store, 401, { error: "unauthorized" }],
       [post(gz(file()), "?feed=not-an-id"), memoryStore().store, 404, { error: "not-found" }],

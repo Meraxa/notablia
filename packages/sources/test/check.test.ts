@@ -14,6 +14,7 @@ import {
   type Validators,
   type VersionToStore,
 } from "../src/index.ts";
+import { NO_AGENTS, NO_MCP } from "./stores.ts";
 
 type Concept = { id: string; term: string; body: string; policy?: string };
 
@@ -62,6 +63,7 @@ function memoryStore() {
     }));
 
   const store: Store = {
+    ...NO_AGENTS,
     recordPreview: async () => true,
     async recordCheck(userId, seconds) {
       const last = checks.get(userId);
@@ -427,6 +429,7 @@ describe("POST /check", () => {
     users: Record<string, string> = { "Bearer good": "u1" },
   ): HandlerDeps {
     return {
+      mcp: NO_MCP,
       verifier: {
         verify: async (authorization) => {
           const userId = authorization ? users[authorization] : undefined;

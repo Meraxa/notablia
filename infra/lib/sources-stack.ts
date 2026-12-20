@@ -15,12 +15,14 @@ export interface SourcesStackProps extends StackProps {
   readonly backends: readonly string[];
   /** App origin patterns the function answers from a browser (CORS). */
   readonly origins: readonly string[];
+  /** The backend of the MCP server's `/mcp`, production's (MCP-9). */
+  readonly mcpBackend: string;
 }
 
 /**
  * The source function: fetches and checks a feed when a user adds a source,
- * and stores it in the backend that issued the user's token
- * (docs/architecture/sources.md).
+ * stores it in the backend that issued the user's token, and serves the MCP
+ * server for coding agents (docs/architecture/sources.md, mcp-server.md).
  */
 export class SourcesStack extends Stack {
   constructor(scope: Construct, id: string, props: SourcesStackProps) {
@@ -32,7 +34,7 @@ export class SourcesStack extends Stack {
     });
 
     const fn = new nodejs.NodejsFunction(this, "SourceFunction", {
-      description: "notablia: previews feeds and checks sources for updates",
+      description: "notablia: previews feeds, checks sources for updates and serves the MCP server",
       entry: fileURLToPath(new URL("../functions/sources/lambda.ts", import.meta.url)),
       handler: "handler",
       runtime: lambda.Runtime.NODEJS_24_X,
@@ -44,6 +46,7 @@ export class SourcesStack extends Stack {
       environment: {
         SOURCES_BACKENDS: props.backends.join(","),
         SOURCES_ALLOWED_ORIGINS: props.origins.join(","),
+        SOURCES_MCP_BACKEND: props.mcpBackend,
       },
       bundling: {
         format: nodejs.OutputFormat.ESM,
@@ -53,6 +56,8 @@ export class SourcesStack extends Stack {
         // Some dependencies still call require(); ESM bundles need it defined.
         banner:
           "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+        // The notablia-feed skill, which get_writing_guide hands out (HOST-16).
+        loader: { ".md": "text" },
       },
     });
 

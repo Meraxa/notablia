@@ -9,6 +9,7 @@ import {
   type Store,
   type VersionToStore,
 } from "../src/index.ts";
+import { NO_AGENTS, NO_MCP } from "./stores.ts";
 
 function memoryStore() {
   const previews = new Map<string, number>();
@@ -16,6 +17,7 @@ function memoryStore() {
   const subscribed = new Set<string>();
   const cleanups = { count: 0 };
   const store: Store = {
+    ...NO_AGENTS,
     recordCheck: async () => true,
     async recordPreview(userId, limit) {
       const count = previews.get(userId) ?? 0;
@@ -327,6 +329,7 @@ describe("previewing a source", () => {
 describe("the HTTP interface", () => {
   const caller = { userId: "u1", backend: "https://backend.example" };
   const deps = async (overrides: Partial<HandlerDeps> = {}): Promise<HandlerDeps> => ({
+    mcp: NO_MCP,
     verifier: {
       verify: async (header) => (header === "Bearer good" ? caller : undefined),
     },

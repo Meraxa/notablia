@@ -149,6 +149,13 @@ describe("the Data API store", () => {
         accepted_version_id: "v4",
         feeds: { newest_version_id: null },
       },
+      // HOST-17: an agent's new source waits; it has no update.
+      {
+        id: "s4",
+        auto_update: false,
+        accepted_version_id: null,
+        feeds: { newest_version_id: "v5" },
+      },
     ]);
     expect(await dataApiStore(client).pendingSubscriptions("u1")).toEqual([
       { subscriptionId: "s1", autoUpdate: false, acceptedVersionId: "v1", newestVersionId: "v2" },
@@ -181,6 +188,146 @@ describe("the Data API store", () => {
     ]);
   });
 
+  it("MCP-13: reads a version's source fields and items with their URLs, as an export does", async () => {
+    const { client, calls } = fakeClient((call) =>
+      call.name === "feed_versions"
+        ? [
+            {
+              format: 1,
+              title: "Hokusai",
+              author: null,
+              homepage: null,
+              language: "en",
+              description: "Prints.",
+              license: null,
+              credits: null,
+            },
+          ]
+        : [
+            {
+              item_id: "edo",
+              policy: "memorize",
+              url: "https://en.wikipedia.org/wiki/Edo",
+              revision: "r1",
+              item_revisions: [{ kind: "concept", content: { term: "Edo", body: "B" } }],
+            },
+          ],
+    );
+    expect(await dataApiStore(client).storedVersion("v1")).toEqual({
+      format: 1,
+      source: {
+        title: "Hokusai",
+        author: null,
+        homepage: null,
+        language: "en",
+        description: "Prints.",
+        license: null,
+        credits: null,
+      },
+      items: [
+        {
+          id: "edo",
+          kind: "concept",
+          policy: "memorize",
+          url: "https://en.wikipedia.org/wiki/Edo",
+          revision: "r1",
+          content: { term: "Edo", body: "B" },
+        },
+      ],
+    });
+    expect(calls.map((call) => [call.name, call.equal])).toEqual([
+      ["feed_versions", { id: "v1" }],
+      ["feed_version_items", { version_id: "v1" }],
+    ]);
+  });
+
+  it("HOST-17, MCP-17: stores an agent's new source, and a newer version only on the newest", async () => {
+    const version = {
+      url: null,
+      contentHash: "sha256:x",
+      reader: 4,
+      format: 1,
+      title: "Hokusai",
+      author: "Claude",
+      homepage: null,
+      language: "en",
+      description: null,
+      license: null,
+      credits: null,
+      skippedCount: 0,
+      items: [],
+      validators: { etag: null, lastModified: null },
+    };
+    const stored = fakeClient(() => [{ feed_id: "f", version_id: "v2" }]);
+    const store = dataApiStore(stored.client);
+    await store.storeVersion({ ...version, owner: "u1", origin: "agent" });
+    expect(await store.storeNewerVersion({ ...version, owner: "u1", feedId: "f" }, "v1")).toEqual({
+      feedId: "f",
+      versionId: "v2",
+    });
+    expect(stored.calls.map((call) => [call.args?.p_origin, call.args?.p_base_version])).toEqual([
+      ["agent", undefined],
+      [undefined, "v1"],
+    ]);
+    // store_feed_version returns no row when another write came first.
+    const beaten = dataApiStore(fakeClient(() => []).client);
+    expect(
+      await beaten.storeNewerVersion({ ...version, owner: "u1", feedId: "f" }, "v1"),
+    ).toBeNull();
+    await expect(beaten.storeVersion({ ...version, owner: "u1" })).rejects.toThrow("no IDs");
+  });
+
+  it("HOST-4, MCP-13: reads the user's hosted sources, waiting ones included", async () => {
+    const { client, calls } = fakeClient(() => [
+      {
+        subscription_id: "s1",
+        feed_id: "f1",
+        origin: "agent",
+        accepted_version_id: null,
+        content_hash: null,
+        newest_version_id: "v1",
+        newest_content_hash: "sha256:1",
+        title: "Hokusai",
+        author: "Claude",
+        skipped_count: 0,
+        policy_counts: { memorize: 26, lesson: 12 },
+      },
+    ]);
+    expect(await dataApiStore(client).hostedSources("u1")).toEqual([
+      {
+        subscriptionId: "s1",
+        feedId: "f1",
+        origin: "agent",
+        acceptedVersionId: null,
+        contentHash: null,
+        newestVersionId: "v1",
+        newestContentHash: "sha256:1",
+        title: "Hokusai",
+        author: "Claude",
+        skippedCount: 0,
+        policyCounts: { memorize: 26, lesson: 12 },
+      },
+    ]);
+    expect(calls[0]).toMatchObject({ name: "hosted_sources", args: { p_owner: "u1" } });
+  });
+
+  it("MCP-10, MCP-18, HOST-17: finds a token's owner, counts writes and discards waiting sources", async () => {
+    const { client, calls } = fakeClient((call) =>
+      call.name === "access_token_owner" ? (call.args?.p_hash === "h" ? "u1" : null) : true,
+    );
+    const store = dataApiStore(client);
+    expect(await store.accessTokenOwner("h")).toBe("u1");
+    expect(await store.accessTokenOwner("other")).toBeNull();
+    expect(await store.recordAgentWrite("u1", 300)).toBe(true);
+    expect(await store.discardWaitingSource("u1", "f1")).toBe(true);
+    expect(calls.slice(2).map((call) => [call.name, call.args])).toEqual([
+      ["record_agent_write", { p_owner: "u1", p_limit: 300 }],
+      ["discard_waiting_source", { p_owner: "u1", p_feed: "f1" }],
+    ]);
+    const refused = dataApiStore(fakeClient(() => false).client);
+    expect(await refused.recordAgentWrite("u1", 300)).toBe(false);
+    expect(await refused.discardWaitingSource("u1", "f1")).toBe(false);
+  });
   it("UPD-12, UPD-13: accepts only from the copy it compared, with or without counts", async () => {
     const { client, calls } = fakeClient((call) =>
       call.equal?.accepted_version_id === "v1" ? [{ id: "s1" }] : [],

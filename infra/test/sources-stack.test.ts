@@ -13,6 +13,7 @@ beforeAll(() => {
     environments: ["production", "preview"],
     backends: ["https://prod.backend.example", "https://*.preview.example"],
     origins: ["https://notablia.dev"],
+    mcpBackend: "https://prod.backend.example",
   });
   template = Template.fromStack(stack);
 }, 60_000);
@@ -27,6 +28,7 @@ describe("NotabliaSources", () => {
         Variables: {
           SOURCES_BACKENDS: "https://prod.backend.example,https://*.preview.example",
           SOURCES_ALLOWED_ORIGINS: "https://notablia.dev",
+          SOURCES_MCP_BACKEND: "https://prod.backend.example",
         },
       },
     });

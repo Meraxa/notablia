@@ -453,15 +453,23 @@ test("HOST-17, DATA-2: an agent's new source waits for its owner, without an acc
   expect(feed).toEqual([{ origin: "agent", newest_version_id: agent.versionId }]);
   expect(must(await other.from("feeds").select("id").eq("id", agent.feedId))).toEqual([]);
 
-  // HOST-4: the source function counts it, without an accepted version.
+  // HOST-4, MCP-13: the source function counts it, without an accepted
+  // version, and tells agents about its newest one.
   const hosted = must(await admin.rpc("hosted_sources", { p_owner: ownerId })) as Array<{
     feed_id: string;
-    accepted_version_id: string | null;
-    content_hash: string | null;
   }>;
-  expect(hosted.find((row) => row.feed_id === agent.feedId)).toMatchObject({
+  expect(hosted.find((row) => row.feed_id === agent.feedId)).toEqual({
+    subscription_id: expect.any(String),
+    feed_id: agent.feedId,
+    origin: "agent",
     accepted_version_id: null,
     content_hash: null,
+    newest_version_id: agent.versionId,
+    newest_content_hash: `sha256:${run}:waiting`,
+    title: "waiting",
+    author: "Claude",
+    skipped_count: 0,
+    policy_counts: { memorize: 1 },
   });
 });
 
