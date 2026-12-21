@@ -1,5 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type AccessToken,
+  createAccessToken,
+  loadAccessTokens,
+  revokeAccessToken,
+} from "./lib/access-tokens";
 import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
 import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
@@ -23,6 +29,12 @@ vi.mock("./lib/sources", async (original) => ({
   setAutoUpdate: vi.fn(),
   setPause: vi.fn(),
   removeSubscription: vi.fn(),
+}));
+vi.mock("./lib/access-tokens", async (original) => ({
+  ...(await original<typeof import("./lib/access-tokens")>()),
+  loadAccessTokens: vi.fn(),
+  createAccessToken: vi.fn(),
+  revokeAccessToken: vi.fn(),
 }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn() }));
 vi.mock("./lib/changes", async (original) => ({
@@ -104,6 +116,9 @@ beforeEach(async () => {
   vi.mocked(loadChanges).mockReset();
   vi.mocked(acceptUpdate).mockReset();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
+  vi.mocked(loadAccessTokens).mockReset().mockResolvedValue([]);
+  vi.mocked(createAccessToken).mockReset();
+  vi.mocked(revokeAccessToken).mockReset().mockResolvedValue();
   online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   history.replaceState(null, "");
 });
@@ -522,6 +537,78 @@ describe("the Account screen", () => {
     );
     expect(await within(size).findByText("21")).toBeDefined();
     expect((await deviceDb().settings.get("session-size"))?.value).toBe(21);
+  });
+
+  const token: AccessToken = {
+    id: "t1",
+    name: "Claude Code on my laptop",
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60_000),
+    lastUsedAt: null,
+  };
+  const t = messages.accessTokens;
+
+  it("reads the tokens when it opens, and Revoke says so and reads them again (MCP-7, MCP-8)", async () => {
+    vi.mocked(loadAccessTokens).mockResolvedValueOnce([token]).mockResolvedValue([]);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.revoked(token.name))).toBeDefined();
+    expect(revokeAccessToken).toHaveBeenCalledWith("t1");
+    expect(await screen.findByText(t.empty)).toBeDefined();
+    expect(loadAccessTokens).toHaveBeenCalledTimes(2);
+  });
+
+  it("says once that notablia can't be reached when neither Revoke nor reading the tokens works (MCP-7)", async () => {
+    vi.mocked(loadAccessTokens)
+      .mockResolvedValueOnce([token])
+      .mockRejectedValue(new Error("unreachable"));
+    vi.mocked(revokeAccessToken).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.failed)).toBeDefined();
+    await waitFor(() => expect(loadAccessTokens).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByText(t.failed)).toHaveLength(1);
+  });
+
+  it("says that notablia can't be reached when Revoke fails but the tokens can be read (MCP-7)", async () => {
+    vi.mocked(loadAccessTokens).mockResolvedValue([token]);
+    vi.mocked(revokeAccessToken).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.failed)).toBeDefined();
+    expect(screen.getByRole("button", { name: t.revokeLabel(token.name) })).toBeDefined();
+  });
+
+  it("creates a token, and Done returns to Account, which reads the tokens again (MCP-3, MCP-8)", async () => {
+    vi.mocked(createAccessToken).mockResolvedValue({ ok: true, token: "notablia_0123" });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.create }));
+    await focused(screen.getByRole("heading", { level: 1, name: messages.createToken.title }));
+    fireEvent.change(screen.getByRole("textbox", { name: messages.createToken.name }), {
+      target: { value: "Claude Code on my laptop" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.createToken.create }));
+    await focused(await screen.findByRole("heading", { level: 1, name: messages.newToken.title }));
+    expect(screen.getByText("notablia_0123")).toBeDefined();
+
+    vi.mocked(loadAccessTokens).mockResolvedValue([token]);
+    fireEvent.click(screen.getByRole("button", { name: messages.newToken.done }));
+    expect(await screen.findByRole("button", { name: t.revokeLabel(token.name) })).toBeDefined();
+    expect(screen.queryByText("notablia_0123")).toBeNull();
+    expect(loadAccessTokens).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -27,6 +27,34 @@ const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long
 /** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
 const day = (date: Date) => dayMonth.format(date);
 
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** The day a date falls on, at midnight on the device. */
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+/**
+ * "19 December", with the year for a day a year or more before or after
+ * today, such as "19 December 2027" (MCP-1).
+ */
+const dayNear = (date: Date, now: Date) => {
+  const today = startOfDay(now);
+  const yearBefore = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+  const yearAfter = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
+  const then = startOfDay(date);
+  return then <= yearBefore || then >= yearAfter ? dayMonthYear.format(date) : day(date);
+};
+
+/** When a token was last used, as its line in Access tokens says it (MCP-1). */
+const lastUsed = (at: Date | null, now: Date) => {
+  if (at === null) return "Never used";
+  if (startOfDay(at).getTime() === startOfDay(now).getTime()) return "Last used today";
+  return `Last used ${dayNear(at, now)}`;
+};
+
 /** "3 new, 2 changed, 1 removed", leaving out the parts that are zero (UPD-13, UPD-21). */
 const changeCounts = ({
   added,
@@ -287,6 +315,70 @@ export const en = {
     },
     offline:
       "You're offline. Your changes are saved on this device and reach your account when you're back online.",
+  },
+  // MCP-1 to MCP-8: the tokens that let a coding agent reach the MCP server.
+  accessTokens: {
+    title: "Access tokens",
+    intro: "Let a coding agent, such as Claude Code, write sources into notablia.",
+    help: "How to connect an agent",
+    empty: "You have no tokens.",
+    loading: "Loading your tokens…",
+    create: "Create a token",
+    /** MCP-4 */
+    limit: "You have 10 tokens, the most notablia allows. Revoke one to create another.",
+    /** MCP-8 */
+    offline: "You're offline. Access tokens need a connection.",
+    failed: "notablia can't be reached right now. Please try again.",
+    /** MCP-1, MCP-5: "Created 19 December · Last used today · Expires 19 March". */
+    detail: (token: { createdAt: Date; lastUsedAt: Date | null; expiresAt: Date }, now: Date) =>
+      [
+        `Created ${dayNear(token.createdAt, now)}`,
+        lastUsed(token.lastUsedAt, now),
+        token.expiresAt <= now
+          ? `Expired on ${dayNear(token.expiresAt, now)}`
+          : `Expires ${dayNear(token.expiresAt, now)}`,
+      ].join(" · "),
+    revoke: "Revoke",
+    /** The name of a token's Revoke button for screen readers. */
+    revokeLabel: (name: string) => `Revoke ${name}`,
+    /** MCP-7 */
+    revokeDialog: {
+      title: (name: string) => `Revoke ${name}?`,
+      body: "Agents that use it can no longer reach notablia.",
+    },
+    revoked: (name: string) => `${name} was revoked.`,
+  },
+  /** MCP-2 */
+  createToken: {
+    title: "Create a token",
+    name: "Name",
+    nameHint: "So you know where you use it, such as Claude Code on my laptop.",
+    nameMissing: "Enter a name.",
+    expiresIn: "Expires in",
+    days: { "30": "30 days", "90": "90 days", "365": "1 year" },
+    create: "Create",
+  },
+  /** MCP-3, MCP-6 */
+  newToken: {
+    title: "Your new token",
+    token: "Your token",
+    copyNow: "Copy your token now. You won't see it again.",
+    copyToken: "Copy your token",
+    connect: "Connect your agent",
+    agent: "Your agent",
+    agents: { claude: "Claude Code", opencode: "opencode", codex: "Codex" },
+    hints: {
+      claude: "Run this in a terminal.",
+      opencode: "Run this in a terminal.",
+      codex: "Add these lines to ~/.codex/config.toml.",
+    },
+    copySetup: (agent: string) => `Copy the setup for ${agent}`,
+    done: "Done",
+  },
+  /** MCP-3: a copy button says that it copied for two seconds. */
+  copy: {
+    copy: "Copy",
+    copied: "Copied",
   },
   addSource: {
     title: "Add a source",

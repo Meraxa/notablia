@@ -1,4 +1,6 @@
+import { SAMPLE_NOW, SAMPLE_TOKENS } from "@/components/access-tokens-card.sample";
 import { Navigation } from "@/components/navigation";
+import type { TokensState } from "@/lib/access-tokens";
 import type { Settings } from "@/lib/settings";
 import type { SyncLine } from "@/lib/sync";
 import { Account } from "./account";
@@ -14,6 +16,7 @@ function story(props: {
   settings?: Settings;
   offline?: boolean;
   sync?: SyncLine;
+  tokens?: TokensState;
 }) {
   const sync = props.sync ?? { kind: "saved" };
   return () => (
@@ -28,13 +31,24 @@ function story(props: {
         settings={props.settings ?? defaults}
         onSettingChange={noop}
         offline={props.offline ?? false}
+        tokens={
+          props.tokens ??
+          (props.offline ? { kind: "offline" } : { kind: "ready", tokens: SAMPLE_TOKENS })
+        }
+        tokensNotice={null}
+        now={SAMPLE_NOW}
+        onCreateToken={noop}
+        onRevokeToken={noop}
       />
     </Navigation>
   );
 }
 
-/** The account and the default settings (ACC-6, SET-1). */
+/** The account, the default settings and three access tokens (ACC-6, SET-1, MCP-1). */
 export const Default = story({});
+
+/** No access tokens yet (MCP-1). */
+export const WithoutTokens = story({ tokens: { kind: "ready", tokens: [] } });
 
 export const LongAddress = story({ email: "a.rather.long.name.for.an.address@googlemail.com" });
 
@@ -46,7 +60,7 @@ export const SettingsAtLimits = story({
   settings: { "new-per-day": 0, "quotes-per-day": 10, "session-size": 5 },
 });
 
-/** Offline, changes reach the account later (SET-4), and so do reviews (SYNC-11). */
+/** Offline, changes reach the account later (SET-4), and so do reviews (SYNC-11); tokens need a connection (MCP-8). */
 export const Offline = story({ offline: true, sync: { kind: "offline", count: 12 } });
 
 /** A sync is uploading reviews (SYNC-11). */
