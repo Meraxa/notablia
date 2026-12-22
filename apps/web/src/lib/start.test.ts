@@ -22,6 +22,7 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     license: null,
     credits: null,
     itemCount: items,
+    origin: null,
     addedAt,
     ...SOURCE_DEFAULTS,
   });
@@ -97,6 +98,7 @@ describe("SCH-8: the start screen's data", () => {
       next: null,
       allPaused: false,
       updates: [],
+      waiting: [],
       courses: [],
       course: null,
       newUsedUp: false,

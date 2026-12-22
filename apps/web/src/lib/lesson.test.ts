@@ -79,6 +79,7 @@ async function addCourse(pausedUntil: Date | null = null) {
     license: null,
     credits: null,
     itemCount: 7,
+    origin: null,
     addedAt: new Date("2026-12-01T00:00:00Z"),
     ...SOURCE_DEFAULTS,
     pausedUntil,

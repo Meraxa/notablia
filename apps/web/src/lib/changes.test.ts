@@ -130,13 +130,15 @@ describe("UPD-22: loading the changes of a source", () => {
       license: null,
       credits: null,
       itemCount: 1,
+      origin: null,
       addedAt: now,
       ...SOURCE_DEFAULTS,
       update: { versionId: "v2", added: 1, changed: 0, removed: 0, big: 0 },
     });
     await deviceDb().items.put(concept("a", "Alpha"));
     const api: SourcesApi = {
-      subscriptions: async () => [],
+      subscriptions: async () => ({ accepted: [], waiting: [] }),
+      policies: async () => [],
       items: async (_feedId, versionId, offset) =>
         versionId === "v2" && offset === 0 ? [concept("a", "Alpha"), concept("b", "Beta")] : [],
     };
@@ -256,6 +258,7 @@ describe("UPD-19, UPD-20: the Today line and Later", () => {
         license: null,
         credits: null,
         itemCount: 0,
+        origin: null,
         addedAt: now,
         ...SOURCE_DEFAULTS,
         update: { versionId: "v2", added: 1, changed: 0, removed: 0, big: 0 },

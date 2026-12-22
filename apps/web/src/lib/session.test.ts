@@ -34,6 +34,7 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     license: null,
     credits: null,
     itemCount: items,
+    origin: null,
     addedAt,
     ...SOURCE_DEFAULTS,
   });

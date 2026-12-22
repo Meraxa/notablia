@@ -1,6 +1,6 @@
 import type { FeedCredit } from "@notablia/feed";
 import { backend } from "./backend";
-import { PAUSED_INDEFINITELY } from "./db";
+import { type DeviceDb, deviceDb, PAUSED_INDEFINITELY } from "./db";
 
 // Adding a source: the preview from the source function and the subscription
 // through the Data API (docs/architecture/sources.md, "How adding a source works").
@@ -154,6 +154,28 @@ export async function subscribe(preview: SourcePreview): Promise<void> {
     .from("subscriptions")
     .insert({ feed_id: preview.feedId, accepted_version_id: preview.versionId });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Adds a new source from an agent (HOST-20): accepts the version its
+ * preview showed, only while the subscription still waits. Resolves to
+ * whether it was added; false when another device added it or it was
+ * discarded meanwhile.
+ */
+export async function addWaitingSource(feedId: string, versionId: string): Promise<boolean> {
+  const { data, error } = await backend()
+    .from("subscriptions")
+    .update({ accepted_version_id: versionId })
+    .eq("feed_id", feedId)
+    .is("accepted_version_id", null)
+    .select("feed_id");
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Puts off the Today line of the new sources waiting now, on this device only (HOST-19). */
+export async function putOffNewSources(db: DeviceDb = deviceDb()): Promise<void> {
+  await db.waitingSources.toCollection().modify({ putOff: true });
 }
 
 /** A homepage's host name, for a link that uses https only (FEED-7); null otherwise. */

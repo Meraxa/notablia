@@ -7,11 +7,13 @@ import {
   revokeAccessToken,
 } from "./lib/access-tokens";
 import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
-import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
+import { deviceDb, type ItemRow, SOURCE_DEFAULTS, type WaitingSourceRow } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import {
+  addWaitingSource,
   previewSource,
+  removeHostedSource,
   removeSubscription,
   type SourcePreview,
   setAutoUpdate,
@@ -26,6 +28,8 @@ vi.mock("./lib/sources", async (original) => ({
   ...(await original<typeof import("./lib/sources")>()),
   previewSource: vi.fn(),
   subscribe: vi.fn(),
+  addWaitingSource: vi.fn(),
+  removeHostedSource: vi.fn(),
   setAutoUpdate: vi.fn(),
   setPause: vi.fn(),
   removeSubscription: vi.fn(),
@@ -87,6 +91,7 @@ function downloadsOnSubscribe() {
         license: preview.license,
         credits: preview.credits,
         itemCount: preview.itemCount,
+        origin: preview.url === null ? "file" : null,
         addedAt: new Date(),
         ...SOURCE_DEFAULTS,
       });
@@ -113,6 +118,8 @@ beforeEach(async () => {
   vi.mocked(setAutoUpdate).mockReset().mockResolvedValue();
   vi.mocked(setPause).mockReset().mockResolvedValue();
   vi.mocked(removeSubscription).mockReset().mockResolvedValue();
+  vi.mocked(addWaitingSource).mockReset();
+  vi.mocked(removeHostedSource).mockReset();
   vi.mocked(loadChanges).mockReset();
   vi.mocked(acceptUpdate).mockReset();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
@@ -407,6 +414,7 @@ describe("the Search tab", () => {
       license: null,
       credits: null,
       itemCount: 3,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
     });
@@ -669,6 +677,7 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
       license: null,
       credits: null,
       itemCount: 2,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
     });
@@ -797,6 +806,7 @@ describe("updates (UPD-18 to UPD-22)", () => {
       license: null,
       credits: null,
       itemCount: 2,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
       update: { versionId: "v2", added: 1, changed: 1, removed: 0, big: 1 },
@@ -906,6 +916,158 @@ describe("updates (UPD-18 to UPD-22)", () => {
   });
 });
 
+describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
+  const hokusai: WaitingSourceRow = {
+    feedId: "h",
+    versionId: "h-v2",
+    title: "Hokusai",
+    author: "Claude",
+    homepage: null,
+    description: "The life and work of Katsushika Hokusai.",
+    license: null,
+    credits: null,
+    itemCount: 5,
+    skippedCount: 0,
+    policyCounts: { study: 2, memorize: 3 },
+    createdAt: new Date(2026, 11, 19, 9),
+    putOff: false,
+  };
+  const git: WaitingSourceRow = {
+    ...hokusai,
+    feedId: "g",
+    versionId: "g-v1",
+    title: "Git commands",
+    createdAt: new Date(2026, 11, 19, 10),
+  };
+
+  /** Adding moves the source to the user's sources, as the next read of the subscriptions would. */
+  function addsAsTheReadWould() {
+    vi.mocked(addWaitingSource).mockImplementation(async (feedId, versionId) => {
+      const row = await deviceDb().waitingSources.get(feedId);
+      if (!row) return false;
+      await deviceDb().waitingSources.delete(feedId);
+      await deviceDb().sources.put({
+        feedId,
+        url: null,
+        origin: "agent",
+        versionId,
+        title: row.title,
+        author: row.author,
+        homepage: null,
+        description: row.description,
+        license: null,
+        credits: null,
+        itemCount: row.itemCount,
+        addedAt: row.createdAt,
+        ...SOURCE_DEFAULTS,
+      });
+      return true;
+    });
+  }
+
+  it("names it on Today, lists it on Sources and marks Sources; Later hides the line but keeps the mark", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    renderApp();
+    expect(await screen.findByText(messages.today.newSources(["Hokusai"]))).toBeDefined();
+    fireEvent.click(button(messages.today.later));
+    await waitFor(() =>
+      expect(screen.queryByText(messages.today.newSources(["Hokusai"]))).toBeNull(),
+    );
+    fireEvent.click(button(messages.nav.sourcesMarked));
+    expect(
+      await screen.findByRole("heading", { name: messages.sources.newFromAgent }),
+    ).toBeDefined();
+    expect(screen.getByRole("button", { name: /Hokusai/ }).textContent).toContain(
+      messages.sources.items(5),
+    );
+  });
+
+  it("Review opens the one source's preview, and Add accepts the version it shows and returns to Sources (HOST-19, HOST-20)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    addsAsTheReadWould();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.preview.newFromAgent }),
+    ).toBeDefined();
+    expect(screen.getByText(messages.preview.writtenByAgent(hokusai.createdAt))).toBeDefined();
+    expect(screen.getByText(messages.preview.items(5, hokusai.policyCounts))).toBeDefined();
+    // The preview reads the subscriptions, so it shows the newest version.
+    expect(syncSources).toHaveBeenCalled();
+    fireEvent.click(button(messages.preview.add));
+    await waitFor(() => expect(addWaitingSource).toHaveBeenCalledWith("h", "h-v2"));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.nav.sources }),
+    ).toBeDefined();
+    expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull();
+    expect(screen.queryByRole("button", { name: messages.nav.sourcesMarked })).toBeNull();
+
+    // HOST-6: its screen says when the agent created it.
+    fireEvent.click(screen.getByRole("button", { name: /Hokusai/ }));
+    expect(await screen.findByText(messages.source.addedByAgent(hokusai.createdAt))).toBeDefined();
+  });
+
+  it("Review opens Sources for several, newest first (HOST-18, HOST-19)", async () => {
+    await deviceDb().waitingSources.bulkPut([hokusai, git]);
+    renderApp();
+    expect(
+      await screen.findByText(messages.today.newSources(["Git commands", "Hokusai"])),
+    ).toBeDefined();
+    fireEvent.click(button(messages.today.review));
+    await screen.findByRole("heading", { name: messages.sources.newFromAgent });
+    const rows = screen
+      .getAllByRole("button", { name: /Git commands|Hokusai/ })
+      .map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining("Git commands"),
+      expect.stringContaining("Hokusai"),
+    ]);
+  });
+
+  it("asks before discarding, and says on Sources that it was discarded (HOST-21)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    vi.mocked(removeHostedSource).mockImplementation(async () => {
+      await deviceDb().waitingSources.clear();
+    });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sourcesMarked }));
+    fireEvent.click(await screen.findByRole("button", { name: /Hokusai/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.discard }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(messages.preview.discardDialog.body)).toBeDefined();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.preview.discardDialog.confirm }),
+    );
+    await waitFor(() => expect(removeHostedSource).toHaveBeenCalledWith("h"));
+    expect(await screen.findByText(messages.sources.discarded("Hokusai"))).toBeDefined();
+  });
+
+  it("disables Add and Discard offline, and says so (SRC-11)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    online.mockReturnValue(false);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sourcesMarked }));
+    fireEvent.click(await screen.findByRole("button", { name: /Hokusai/ }));
+    expect(await screen.findByText(messages.addSource.offline)).toBeDefined();
+    expect((button(messages.preview.add) as HTMLButtonElement).disabled).toBe(true);
+    expect((button(messages.preview.discard) as HTMLButtonElement).disabled).toBe(true);
+    expect(syncSources).not.toHaveBeenCalled();
+  });
+
+  it("keeps the preview and says so when adding can't reach the account", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    vi.mocked(addWaitingSource).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
+    expect(await screen.findByText(messages.addSource.errors.failed)).toBeDefined();
+    expect(
+      screen.getByRole("heading", { level: 1, name: messages.preview.newFromAgent }),
+    ).toBeDefined();
+  });
+});
+
 describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
   async function withCourse() {
     await deviceDb().sources.put({
@@ -919,6 +1081,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
       license: null,
       credits: null,
       itemCount: 4,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
     });

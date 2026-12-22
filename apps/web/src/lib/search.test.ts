@@ -37,6 +37,7 @@ function source(feedId: string, title: string): SourceRow {
     license: null,
     credits: null,
     itemCount: 0,
+    origin: null,
     addedAt: now,
     ...SOURCE_DEFAULTS,
   };

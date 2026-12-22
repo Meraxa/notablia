@@ -46,8 +46,10 @@ export interface PendingUpdate {
 /** A subscription as the account keeps it, with its accepted version. */
 export interface Subscription {
   feedId: string;
-  /** The feed's address, or null for a source from a file (HOST-15). */
+  /** The feed's address, or null for a hosted source (HOST-15). */
   url: string | null;
+  /** Whether a file or an agent created a hosted source (HOST-6); null for a feed with an address. */
+  origin: "file" | "agent" | null;
   versionId: string;
   title: string;
   author: string | null;
@@ -76,6 +78,34 @@ export interface SourceRow extends Subscription {
   update: PendingUpdate | null;
   /** The version put off with Later, on this device only (UPD-20). */
   laterVersionId: string | null;
+}
+
+/**
+ * A new source from an agent that waits for the user to add it (HOST-17),
+ * kept apart from the user's sources and without its items (DEV-5).
+ */
+export interface WaitingSourceRow {
+  feedId: string;
+  /** The feed's newest version, which the preview shows and **Add** accepts (HOST-20). */
+  versionId: string;
+  title: string;
+  author: string | null;
+  homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
+  /** Items that can be learned. */
+  itemCount: number;
+  /** Items left out of learning (FEED-5). */
+  skippedCount: number;
+  /** The items that can be learned, by policy (SRC-6). */
+  policyCounts: Readonly<Record<string, number>>;
+  /** When the agent created it (HOST-18, HOST-20). */
+  createdAt: Date;
+  /** Put off with Later, on this device only (HOST-19). */
+  putOff: boolean;
 }
 
 /** A source's state before anything happened to it: no switch, pause, update or failure. */
@@ -179,6 +209,7 @@ export type DeviceDb = Dexie & {
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
   searchHistory: Table<HistoryRow, [string, string]>;
   removedSources: EntityTable<RemovedSourceRow, "feedId">;
+  waitingSources: EntityTable<WaitingSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
 };
 
@@ -277,6 +308,19 @@ function open(): DeviceDb {
   // Version 10: the sources from files removed on the account, whose cards
   // and events the device deletes at every read of the subscriptions (HOST-14).
   db.version(10).stores({ removedSources: "feedId" });
+  // Version 11: the new sources from agents that wait (HOST-17, DEV-5), and
+  // where each hosted source came from (HOST-6). Every hosted source so far
+  // came from a file; the next read of the subscriptions fills in the rest.
+  db.version(11)
+    .stores({ waitingSources: "feedId" })
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.origin ??= row.url === null ? "file" : null;
+        });
+    });
   return db;
 }
 

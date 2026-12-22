@@ -15,6 +15,10 @@ type TodayProps = {
   onReview: () => void;
   /** Puts off the updates on the line (UPD-20). */
   onLater: () => void;
+  /** Opens the preview of the one new source on the line, or Sources with null for several (HOST-19). */
+  onReviewNew: (feedId: string | null) => void;
+  /** Puts off the line of new sources (HOST-19). */
+  onLaterNew: () => void;
   /** Opens the course card's next lesson (CRS-14). */
   onOpenLesson: (feedId: string, itemId: string) => void;
 };
@@ -26,11 +30,38 @@ type TodayProps = {
  * today's quotes, with **Learn**; or that nothing is left, whether every
  * source is paused (SRC-26), and when the next review comes (SCH-8). Below
  * it, the course worked on last, with its next lesson (CRS-14 to CRS-16),
- * and a line naming the sources with updates, with **Review** and **Later**
+ * a line naming the new sources from agents that wait (HOST-19), and one
+ * naming the sources with updates, each with **Review** and **Later**
  * (UPD-19, UPD-20).
  */
-export function Today({ data, onAddSource, onLearn, onReview, onLater, onOpenLesson }: TodayProps) {
+export function Today({
+  data,
+  onAddSource,
+  onLearn,
+  onReview,
+  onLater,
+  onReviewNew,
+  onLaterNew,
+  onOpenLesson,
+}: TodayProps) {
   const m = messages.today;
+  const fresh = data.waiting.filter((source) => !source.putOff);
+  // Below the Learn card and the course card, above the line of updates (HOST-19).
+  const newSources = fresh.length > 0 && (
+    <Card>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex-1">
+          <Text>{m.newSources(fresh.map((source) => source.title))}</Text>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => onReviewNew(fresh.length === 1 ? fresh[0].feedId : null)}>
+            {m.review}
+          </Button>
+          <Button onClick={onLaterNew}>{m.later}</Button>
+        </div>
+      </div>
+    </Card>
+  );
   if (data.sources.length === 0) {
     return (
       <Screen wordmark>
@@ -41,6 +72,7 @@ export function Today({ data, onAddSource, onLearn, onReview, onLater, onOpenLes
             {m.addSource}
           </Button>
         </Card>
+        {newSources}
       </Screen>
     );
   }
@@ -94,6 +126,7 @@ export function Today({ data, onAddSource, onLearn, onReview, onLater, onOpenLes
           </Button>
         </Card>
       )}
+      {newSources}
       {/* Below the Learn card, so it never moves the counts or Learn (UPD-19). */}
       {data.updates.length > 0 && (
         <Card>

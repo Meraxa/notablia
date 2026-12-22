@@ -80,7 +80,8 @@ function stored(
       },
     },
     api: {
-      subscriptions: async () => [],
+      subscriptions: async () => ({ accepted: [], waiting: [] }),
+      policies: async () => [],
       items: async (_feedId, _versionId, offset, limit) => rows.slice(offset, offset + limit),
     },
   };

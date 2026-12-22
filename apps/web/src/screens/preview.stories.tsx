@@ -21,7 +21,14 @@ const sample: SourcePreview = {
   alreadySubscribed: false,
 };
 
-function story(state: PreviewState, extra: { adding?: boolean; error?: string } = {}) {
+type Extra = {
+  adding?: boolean;
+  error?: string;
+  /** A new source from an agent (HOST-20). */
+  waiting?: { discarding?: boolean; offline?: boolean };
+};
+
+function story(state: PreviewState, extra: Extra = {}) {
   return () => (
     <Preview
       state={state}
@@ -29,6 +36,11 @@ function story(state: PreviewState, extra: { adding?: boolean; error?: string } 
       error={extra.error ?? null}
       onAdd={noop}
       onBack={noop}
+      {...(extra.waiting && {
+        onDiscard: noop,
+        discarding: extra.waiting.discarding ?? false,
+        offline: extra.waiting.offline ?? false,
+      })}
     />
   );
 }
@@ -96,14 +108,36 @@ const course: SourcePreview = {
   policyCounts: { study: 12, memorize: 26, resurface: 2, reference: 1 },
 };
 
-export const FromAFile = story({ kind: "ready", preview: course, fileName: "hokusai.json" });
+export const FromAFile = story({ kind: "ready", preview: course, origin: "hokusai.json" });
 
 /** The same file added before: Back only (HOST-5). */
 export const FileAlreadyAdded = story({
   kind: "ready",
   preview: { ...course, alreadySubscribed: true },
-  fileName: "hokusai.json",
+  origin: "hokusai.json",
 });
+
+const fromAgent: PreviewState = {
+  kind: "ready",
+  preview: course,
+  origin: messages.preview.writtenByAgent(new Date(2026, 11, 19)),
+};
+
+/** A new source an agent wrote: Discard and Add (HOST-20). */
+export const FromAnAgent = story(fromAgent, { waiting: {} });
+
+export const FromAnAgentAdding = story(fromAgent, { adding: true, waiting: {} });
+
+export const FromAnAgentDiscarding = story(fromAgent, { waiting: { discarding: true } });
+
+/** Discarding failed. */
+export const FromAnAgentFailed = story(fromAgent, {
+  error: messages.addSource.errors.failed,
+  waiting: {},
+});
+
+/** Adding and discarding need a connection (SRC-11). */
+export const FromAnAgentOffline = story(fromAgent, { waiting: { offline: true } });
 
 /** A feed that describes itself, states its license and names the work it is based on (SRC-6, FEED-14, FEED-15). */
 export const WithCredits = story({

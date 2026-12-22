@@ -2,6 +2,7 @@ import { Navigation } from "@/components/navigation";
 import { SOURCE_DEFAULTS } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
 import { Sources } from "./sources";
+import { git, hokusai } from "./waiting-sources.sample";
 
 export default { title: "Screens / Sources" };
 
@@ -21,6 +22,7 @@ function source(
     title,
     itemCount,
     url: `https://example.com/${feedId}/learn.json`,
+    origin: null,
     addedAt: new Date("2026-12-10T12:00:00Z"),
     author: null,
     homepage: null,
@@ -47,7 +49,53 @@ const three = [
 /** Three sources in the order they were added, one paused (SRC-9, SRC-20). */
 export const Default = () => (
   <Navigation current="sources" onSelect={noop}>
-    <Sources sources={three} onOpenSource={noop} onAddSource={noop} />
+    <Sources
+      sources={three}
+      waiting={[]}
+      onOpenSource={noop}
+      onOpenWaiting={noop}
+      onAddSource={noop}
+    />
+  </Navigation>
+);
+
+/** Two new sources from agents wait, newest first, above the user's sources (HOST-18). */
+export const NewFromYourAgent = () => (
+  <Navigation current="sources" onSelect={noop} sourcesMarked>
+    <Sources
+      sources={three}
+      waiting={[git, hokusai]}
+      onOpenSource={noop}
+      onOpenWaiting={noop}
+      onAddSource={noop}
+    />
+  </Navigation>
+);
+
+/** The first source the user gets is one from an agent (HOST-18). */
+export const OnlyNewFromYourAgent = () => (
+  <Navigation current="sources" onSelect={noop} sourcesMarked>
+    <Sources
+      sources={[]}
+      waiting={[hokusai]}
+      onOpenSource={noop}
+      onOpenWaiting={noop}
+      onAddSource={noop}
+    />
+  </Navigation>
+);
+
+/** Right after a new source was discarded (HOST-21). */
+export const Discarded = () => (
+  <Navigation current="sources" onSelect={noop}>
+    <Sources
+      sources={three}
+      waiting={[]}
+      notice="Hokusai was discarded."
+      onOpenSource={noop}
+      onOpenWaiting={noop}
+      onAddSource={noop}
+    />
   </Navigation>
 );
 
@@ -56,8 +104,10 @@ export const Removed = () => (
   <Navigation current="sources" onSelect={noop}>
     <Sources
       sources={three.slice(1)}
+      waiting={[]}
       notice="How notablia works was removed."
       onOpenSource={noop}
+      onOpenWaiting={noop}
       onAddSource={noop}
     />
   </Navigation>
@@ -66,7 +116,13 @@ export const Removed = () => (
 /** No sources yet (SRC-10). */
 export const Empty = () => (
   <Navigation current="sources" onSelect={noop}>
-    <Sources sources={[]} onOpenSource={noop} onAddSource={noop} />
+    <Sources
+      sources={[]}
+      waiting={[]}
+      onOpenSource={noop}
+      onOpenWaiting={noop}
+      onAddSource={noop}
+    />
   </Navigation>
 );
 
@@ -79,7 +135,9 @@ export const Courses = () => (
         source("f2", "Japanese kana", 120, false, false, { finished: 12, total: 12 }),
         source("f3", "Book notes", 212),
       ]}
+      waiting={[]}
       onOpenSource={noop}
+      onOpenWaiting={noop}
       onAddSource={noop}
     />
   </Navigation>

@@ -17,7 +17,7 @@ const DESTINATIONS = [
 type NavigationProps = {
   current: Destination;
   onSelect: (destination: Destination) => void;
-  /** Sources has an update waiting (UPD-18). */
+  /** Sources has an update or a new source from an agent waiting (UPD-18). */
   sourcesMarked?: boolean;
   /** The screen of the current destination. */
   children: ReactNode;
