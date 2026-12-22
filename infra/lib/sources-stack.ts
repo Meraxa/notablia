@@ -25,6 +25,9 @@ export interface SourcesStackProps extends StackProps {
  * server for coding agents (docs/architecture/sources.md, mcp-server.md).
  */
 export class SourcesStack extends Stack {
+  /** The function's URL, which NotabliaMcp puts the MCP server's address in front of. */
+  readonly functionUrl: lambda.FunctionUrl;
+
   constructor(scope: Construct, id: string, props: SourcesStackProps) {
     super(scope, id, props);
 
@@ -75,10 +78,10 @@ export class SourcesStack extends Stack {
 
     // The function checks the user's JWT itself (SRC-1) and answers CORS
     // itself, with the origin patterns the local server uses too.
-    const url = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    this.functionUrl = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     new CfnOutput(this, "SourcesUrl", {
-      value: url.url,
+      value: this.functionUrl.url,
       description: "VITE_SOURCES_URL for the app (scripts/setup-amplify.sh sources)",
     });
   }

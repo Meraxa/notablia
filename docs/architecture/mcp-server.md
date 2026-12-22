@@ -123,8 +123,10 @@ The user sees the sum of the steps since they last accepted, as one update.
 
 ## Infrastructure
 
-- **Address:** `mcp.notablia.dev` is a CloudFront distribution in front of the source function's URL, in the CDK stack `NotabliaMcp` in us-east-1, where CloudFront takes its certificates. It forwards only `/mcp`, with every header but `Host`, caches nothing, and allows only HTTPS ([Infrastructure](./infrastructure.md)).
-- **DNS:** the owner adds a `CNAME` record `mcp.notablia.dev` to the distribution, and the certificate's validation record, at the DNS provider of `notablia.dev`.
+- **Address:** `mcp.notablia.dev` is a CloudFront distribution in front of the source function's URL, in the CDK stack `NotabliaMcp` in us-east-1, where CloudFront takes its certificates. It forwards only `/mcp`, with every header but `Host`, caches nothing, and allows only HTTPS ([Infrastructure](./infrastructure.md)). Every other path gets 404 from CloudFront itself, so the function's other paths have no second address.
+- **DNS:** the owner adds a `CNAME` record `mcp.notablia.dev` to the distribution, and the certificate's validation record, at the DNS provider of `notablia.dev` ([Environments](../development/environments.md#the-mcp-servers-address)).
+- **The app's setting:** the build variable `VITE_MCP_URL`, set per environment by `scripts/setup-amplify.sh mcp` once the address works (MCP-9).
+- **The 401's header:** Lambda function URLs rename `WWW-Authenticate` to `x-amzn-Remapped-WWW-Authenticate`, so behind AWS an agent sees only the status and the message of MCP-10. Both say what is wrong, and an agent with a fixed token has nothing to negotiate. OAuth would need the header back ([Vision](../vision.md#open-questions), question 7).
 - **Cost:** CloudFront's free tier covers 1 TB and 10 million requests a month, and the certificate is free, so the address costs nothing at notablia's size; the function already exists.
 - **Previews and local:** they use the function's URL and the local server directly (MCP-9). Only production gets the stable address, because only production's tokens sit in agents' configurations for long.
 

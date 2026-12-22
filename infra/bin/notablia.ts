@@ -1,6 +1,7 @@
 import { App } from "aws-cdk-lib";
 import { BudgetStack } from "../lib/budget-stack.ts";
 import { GitHubAccessStack } from "../lib/github-access-stack.ts";
+import { McpStack } from "../lib/mcp-stack.ts";
 import { SourcesStack } from "../lib/sources-stack.ts";
 
 const app = new App();
@@ -19,7 +20,7 @@ new GitHubAccessStack(app, "NotabliaGitHubAccess", {
   description: "notablia: GitHub Actions access to AWS through OpenID Connect",
 });
 
-new SourcesStack(app, "NotabliaSources", {
+const sources = new SourcesStack(app, "NotabliaSources", {
   env,
   amplifyApp: "notablia",
   environments: ["production", "preview"],
@@ -39,6 +40,14 @@ new SourcesStack(app, "NotabliaSources", {
     "https://*--notablia.amplify.app",
   ],
   description: "notablia: the source function, which previews feeds and checks sources for updates",
+});
+
+new McpStack(app, "NotabliaMcp", {
+  // CloudFront takes certificates only from us-east-1.
+  env: { account, region: "us-east-1" },
+  domainName: "mcp.notablia.dev",
+  functionUrl: sources.functionUrl,
+  description: "notablia: the MCP server's address, mcp.notablia.dev",
 });
 
 // The repository is public, so the alert address comes from the environment
