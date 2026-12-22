@@ -15,6 +15,7 @@ const sample: StartSource = {
   title: "How notablia works",
   itemCount: 19,
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  origin: null,
   addedAt: new Date("2026-12-10T12:00:00Z"),
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
@@ -185,6 +186,7 @@ export const PausedCourse = story(
 const fromFile: Partial<StartSource> = {
   title: "Hokusai",
   url: null,
+  origin: "file",
   addedAt: new Date("2026-12-18T09:00:00Z"),
   author: "Claude",
   homepage: null,
@@ -238,4 +240,19 @@ export const FromAFileOffline = story(fromFile, { offline: true });
 /** A course from a file starts with its lessons, like any course (HOST-6, CRS-17). */
 export const FromAFileCourse = story(fromFile, {
   course: { ...course(false), title: "Hokusai", addedAt: new Date("2026-12-18T09:00:00Z") },
+});
+
+/** A source an agent created: when it did, and the same buttons as from a file (HOST-6). */
+export const FromAnAgent = story({
+  ...fromFile,
+  origin: "agent",
+  addedAt: new Date("2026-12-19T09:00:00Z"),
+});
+
+/** The agent changed it: the change waits like any update (HOST-9, MCP-16). */
+export const FromAnAgentUpdateWaiting = story({
+  ...fromFile,
+  origin: "agent",
+  addedAt: new Date("2026-12-19T09:00:00Z"),
+  update: { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 },
 });

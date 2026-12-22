@@ -13,6 +13,7 @@ function source(feedId: string, title: string, update: StartSource["update"]): S
     title,
     itemCount: 19,
     url: `https://example.com/${feedId}/learn.json`,
+    origin: null,
     addedAt: new Date("2026-12-10T12:00:00Z"),
     author: null,
     homepage: null,

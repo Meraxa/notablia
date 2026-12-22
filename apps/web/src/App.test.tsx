@@ -57,6 +57,7 @@ async function deviceWithData() {
     license: null,
     credits: null,
     itemCount: 1,
+    origin: null,
     addedAt: new Date(),
     ...SOURCE_DEFAULTS,
   });

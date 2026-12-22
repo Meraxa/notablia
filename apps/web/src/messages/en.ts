@@ -172,6 +172,11 @@ export const en = {
     /** "An update for How notablia works", "Updates for 2 sources" (UPD-19). */
     updates: (titles: readonly string[]) =>
       titles.length === 1 ? `An update for ${titles[0]}` : `Updates for ${titles.length} sources`,
+    /** "Your agent wrote a new source: Hokusai.", "Your agent wrote 2 new sources." (HOST-19) */
+    newSources: (titles: readonly string[]) =>
+      titles.length === 1
+        ? `Your agent wrote a new source: ${titles[0]}.`
+        : `Your agent wrote ${titles.length} new sources.`,
     review: "Review",
     later: "Later",
   },
@@ -189,6 +194,10 @@ export const en = {
     lessons: (finished: number, total: number) =>
       finished === total ? "Course finished" : `${finished} of ${total} lessons`,
     removed: (title: string) => `${title} was removed.`,
+    /** HOST-18 */
+    newFromAgent: "New from your agent",
+    /** HOST-21 */
+    discarded: (title: string) => `${title} was discarded.`,
   },
   // The Updates screen (UPD-21).
   updates: {
@@ -263,6 +272,7 @@ export const en = {
     itemsStay: "Your items stay as they are.",
     /** HOST-6: where other sources show their address. */
     addedFromFile: (at: Date) => `Added from a file on ${day(at)}.`,
+    addedByAgent: (at: Date) => `Added by your agent on ${day(at)}.`,
     /** HOST-7 */
     updateFromFile: "Update from a file",
     /** HOST-11 */
@@ -408,7 +418,7 @@ export const en = {
       "rate-limited": "You've checked many feeds in a short time. Please wait a few minutes.",
       /** HOST-4 */
       "too-many-files":
-        "You have 50 sources from files, the most notablia keeps for now. Remove one to add another.",
+        "You have 50 sources from files and agents, the most notablia keeps for now. Remove one to add another.",
       failed: "notablia can't be reached right now. Please try again.",
     },
     /** HOST-2: a file that isn't JSON or has no format (SRC-14). */
@@ -443,6 +453,15 @@ export const en = {
     add: "Add",
     adding: "Adding…",
     back: "Back",
+    // HOST-20, HOST-21: the preview of a new source from an agent.
+    newFromAgent: "New from your agent",
+    writtenByAgent: (at: Date) => `Written by your agent on ${day(at)}.`,
+    discard: "Discard",
+    discardDialog: {
+      title: (title: string) => `Discard ${title}?`,
+      body: "The source your agent wrote is deleted. Ask your agent to write it again if you change your mind.",
+      confirm: "Discard",
+    },
   },
   session: {
     failed: "notablia couldn't open your cards. Please try again.",

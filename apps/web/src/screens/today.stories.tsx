@@ -2,6 +2,7 @@ import { Navigation } from "@/components/navigation";
 import type { DeviceCourse } from "@/lib/courses";
 import type { StartData, StartSource } from "@/lib/start";
 import { Today } from "./today";
+import { git, hokusai } from "./waiting-sources.sample";
 
 export default { title: "Screens / Today" };
 
@@ -12,6 +13,7 @@ const sample: StartSource = {
   title: "How notablia works",
   itemCount: 15,
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  origin: null,
   addedAt: new Date("2026-12-10T12:00:00Z"),
   author: "notablia",
   homepage: null,
@@ -30,9 +32,13 @@ const sample: StartSource = {
 
 // As in the app, Today sits in the navigation.
 function story(
-  data: Omit<StartData, "allPaused" | "updates" | "courses" | "course" | "newUsedUp"> & {
+  data: Omit<
+    StartData,
+    "allPaused" | "updates" | "waiting" | "courses" | "course" | "newUsedUp"
+  > & {
     allPaused?: boolean;
     updates?: string[];
+    waiting?: StartData["waiting"];
     course?: StartData["course"];
     newUsedUp?: boolean;
   },
@@ -43,6 +49,7 @@ function story(
         data={{
           allPaused: false,
           updates: [],
+          waiting: [],
           courses: [],
           course: null,
           newUsedUp: false,
@@ -52,6 +59,8 @@ function story(
         onLearn={noop}
         onReview={noop}
         onLater={noop}
+        onReviewNew={noop}
+        onLaterNew={noop}
         onOpenLesson={noop}
       />
     </Navigation>
@@ -125,6 +134,47 @@ export const OneUpdate = story({
   quotes: 0,
   next: { when: "tomorrow" },
   updates: ["How notablia works"],
+});
+
+/** An agent wrote a new source: the line above the updates (HOST-19). */
+export const NewSource = story({
+  sources: [sample],
+  due: 12,
+  newToday: 10,
+  quotes: 3,
+  next: null,
+  waiting: [hokusai],
+  updates: ["How notablia works"],
+});
+
+/** Two new sources wait, one put off: the line names the other (HOST-19). */
+export const NewSourcesOnePutOff = story({
+  sources: [sample],
+  due: 12,
+  newToday: 10,
+  quotes: 3,
+  next: null,
+  waiting: [git, { ...hokusai, putOff: true }],
+});
+
+/** Two new sources wait (HOST-19). */
+export const NewSources = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "tomorrow" },
+  waiting: [git, hokusai],
+});
+
+/** The first source the user gets is one from an agent (HOST-19). */
+export const EmptyWithNewSource = story({
+  sources: [],
+  due: 0,
+  newToday: 0,
+  quotes: null,
+  next: null,
+  waiting: [hokusai],
 });
 
 /** A course halfway through, its third lesson next (CRS-14). */

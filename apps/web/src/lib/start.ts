@@ -20,6 +20,7 @@ import {
   type PendingUpdate,
   recallSkill,
   type SourceRow,
+  type WaitingSourceRow,
 } from "./db";
 import { readSettings } from "./settings";
 
@@ -32,9 +33,11 @@ export interface StartSource {
   versionId: string;
   title: string;
   itemCount: number;
-  /** The feed's address, or null for a source from a file (HOST-15). */
+  /** The feed's address, or null for a hosted source (HOST-15). */
   url: string | null;
-  /** When it was subscribed; a source from a file says so (HOST-6). */
+  /** Whether a file or an agent created a hosted source (HOST-6); null for a feed with an address. */
+  origin: "file" | "agent" | null;
+  /** When it was subscribed, or for one from an agent created; a hosted source says so (HOST-6). */
   addedAt: Date;
   author: string | null;
   homepage: string | null;
@@ -83,6 +86,7 @@ export function startSources(
     title: source.title,
     itemCount: source.itemCount,
     url: source.url,
+    origin: source.origin,
     addedAt: source.addedAt,
     author: source.author,
     homepage: source.homepage,
@@ -113,6 +117,8 @@ export interface StartData {
   allPaused: boolean;
   /** The titles of the sources whose update the Today line names: not put off with Later (UPD-19, UPD-20). */
   updates: string[];
+  /** The new sources from agents that wait to be added, newest first (HOST-18). */
+  waiting: WaitingSourceRow[];
   /** The sources with lessons, in the order they were added (CRS-1 to CRS-3). */
   courses: DeviceCourse[];
   /** The course the Today screen shows (CRS-14), or null. */
@@ -209,16 +215,18 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events, feedback, resets, studies, settings] = await Promise.all([
-    db.sources.orderBy("addedAt").toArray(),
-    db.items.toArray(),
-    db.cards.toArray(),
-    db.reviews.toArray(),
-    db.resurfaceEvents.toArray(),
-    db.resetEvents.toArray(),
-    db.studyEvents.toArray(),
-    readSettings(db),
-  ]);
+  const [sources, items, cards, events, feedback, resets, studies, settings, waiting] =
+    await Promise.all([
+      db.sources.orderBy("addedAt").toArray(),
+      db.items.toArray(),
+      db.cards.toArray(),
+      db.reviews.toArray(),
+      db.resurfaceEvents.toArray(),
+      db.resetEvents.toArray(),
+      db.studyEvents.toArray(),
+      readSettings(db),
+      db.waitingSources.toArray(),
+    ]);
   const active = activeSources(sources, now);
   const gated = gatedOn(sources, items, studies);
   const quotes = quotesOf(active, items, gated);
@@ -252,6 +260,7 @@ export async function readStart(
     updates: sources.flatMap((source) =>
       source.update && source.laterVersionId !== source.update.versionId ? [source.title] : [],
     ),
+    waiting: waiting.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
     courses,
     course: todayCourse(sources, items, studies, now),
     newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],

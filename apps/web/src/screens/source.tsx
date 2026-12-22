@@ -130,7 +130,10 @@ export function SourceScreen({
         {source.description && <Text>{source.description}</Text>}
         {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
         <Text tone="muted" size="sm">
-          {source.url ?? m.addedFromFile(source.addedAt)}
+          {source.url ??
+            (source.origin === "agent"
+              ? m.addedByAgent(source.addedAt)
+              : m.addedFromFile(source.addedAt))}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
         <SourceCredits license={source.license} credits={source.credits} />

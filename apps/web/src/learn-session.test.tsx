@@ -43,6 +43,7 @@ async function addSource(items: number) {
     license: null,
     credits: null,
     itemCount: items,
+    origin: null,
     addedAt: new Date(),
     ...SOURCE_DEFAULTS,
   });

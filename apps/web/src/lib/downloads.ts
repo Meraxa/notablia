@@ -9,6 +9,7 @@ import {
   type PendingUpdate,
   type SourceRow,
   type Subscription,
+  type WaitingSourceRow,
 } from "./db";
 import { oneAtATime } from "./one-at-a-time";
 import { pendingUpdate } from "./updates";
@@ -20,12 +21,24 @@ import { pendingUpdate } from "./updates";
 /** The Data API returns at most this many rows per read. */
 export const PAGE_SIZE = 1000;
 
+/** A new source from an agent as the account keeps it, before the device counts its items (HOST-17). */
+export type WaitingSubscription = Omit<WaitingSourceRow, "policyCounts" | "putOff">;
+
+/** The user's subscriptions, read at once so a source is never in both or neither. */
+export interface Subscriptions {
+  /** Those with an accepted version. */
+  accepted: Subscription[];
+  /** New sources from agents that wait to be added, with their newest version (HOST-17). */
+  waiting: WaitingSubscription[];
+}
+
 /** What the download reads from the backend, as the signed-in user. */
 export interface SourcesApi {
-  /** The user's subscriptions with their accepted versions. */
-  subscriptions(): Promise<Subscription[]>;
+  subscriptions(): Promise<Subscriptions>;
   /** One page of a version's items, in feed order. */
   items(feedId: string, versionId: string, offset: number, limit: number): Promise<ItemRow[]>;
+  /** One page of the policies of a version's items (SRC-6). */
+  policies(versionId: string, offset: number, limit: number): Promise<string[]>;
 }
 
 interface Problem {
@@ -37,9 +50,21 @@ function rows<T>(result: { data: unknown; error: Problem | null }): T[] {
   return (result.data ?? []) as T[];
 }
 
+interface VersionRecord {
+  title: string;
+  author: string | null;
+  homepage: string | null;
+  description: string | null;
+  license: string | null;
+  credits: FeedCredit[] | null;
+  item_count: number;
+  skipped_count: number;
+}
+
 interface SubscriptionRecord {
   feed_id: string;
-  accepted_version_id: string;
+  /** Null while a new source from an agent waits (HOST-17). */
+  accepted_version_id: string | null;
   created_at: string;
   auto_update: boolean;
   paused_until: string | null;
@@ -49,19 +74,15 @@ interface SubscriptionRecord {
   updated_removed: number | null;
   feeds: {
     url: string | null;
+    origin: string | null;
     newest_version_id: string | null;
     fetch_error: string | null;
     failing_since: string | null;
+    /** The newest version, which a waiting source's preview shows (HOST-20). */
+    newest: VersionRecord | null;
   } | null;
-  feed_versions: {
-    title: string;
-    author: string | null;
-    homepage: string | null;
-    description: string | null;
-    license: string | null;
-    credits: FeedCredit[] | null;
-    item_count: number;
-  } | null;
+  /** The accepted version. */
+  feed_versions: VersionRecord | null;
 }
 
 interface ItemRecord {
@@ -101,15 +122,20 @@ export function fetchFailure(error: string | null, since: string | null): FetchF
   }
 }
 
+function originOf(value: string | null): Subscription["origin"] {
+  return value === "file" || value === "agent" ? value : null;
+}
+
 function subscriptionOf(record: SubscriptionRecord): Subscription[] {
-  const { feeds, feed_versions } = record;
-  if (!feeds || !feed_versions) return [];
+  const { feeds, feed_versions, accepted_version_id } = record;
+  if (!feeds || !feed_versions || accepted_version_id === null) return [];
   const { updated_at, updated_new, updated_changed, updated_removed } = record;
   return [
     {
       feedId: record.feed_id,
       url: feeds.url,
-      versionId: record.accepted_version_id,
+      origin: originOf(feeds.origin),
+      versionId: accepted_version_id,
       title: feed_versions.title,
       author: feed_versions.author,
       homepage: feed_versions.homepage,
@@ -138,6 +164,30 @@ function subscriptionOf(record: SubscriptionRecord): Subscription[] {
   ];
 }
 
+function waitingOf(record: SubscriptionRecord): WaitingSubscription[] {
+  const newest = record.feeds?.newest;
+  const versionId = record.feeds?.newest_version_id;
+  if (record.accepted_version_id !== null || !newest || !versionId) return [];
+  return [
+    {
+      feedId: record.feed_id,
+      versionId,
+      title: newest.title,
+      author: newest.author,
+      homepage: newest.homepage,
+      description: newest.description,
+      license: newest.license,
+      credits: newest.credits,
+      itemCount: newest.item_count,
+      skippedCount: newest.skipped_count,
+      createdAt: new Date(record.created_at),
+    },
+  ];
+}
+
+const VERSION_COLUMNS =
+  "title, author, homepage, description, license, credits, item_count, skipped_count";
+
 /** The Data API, read with the user's session (DATA-2, DATA-3). */
 export const dataApi: SourcesApi = {
   async subscriptions() {
@@ -145,11 +195,23 @@ export const dataApi: SourcesApi = {
       await backend()
         .from("subscriptions")
         .select(
-          "feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, newest_version_id, fetch_error, failing_since), feed_versions(title, author, homepage, description, license, credits, item_count)",
+          `feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, origin, newest_version_id, fetch_error, failing_since, newest:feed_versions!feeds_newest_version_fkey(${VERSION_COLUMNS})), feed_versions(${VERSION_COLUMNS})`,
         )
         .order("created_at"),
     );
-    return records.flatMap(subscriptionOf);
+    return { accepted: records.flatMap(subscriptionOf), waiting: records.flatMap(waitingOf) };
+  },
+
+  async policies(versionId, offset, limit) {
+    const records = rows<{ policy: string }>(
+      await backend()
+        .from("feed_version_items")
+        .select("policy")
+        .eq("version_id", versionId)
+        .order("position")
+        .range(offset, offset + limit - 1),
+    );
+    return records.map((record) => record.policy);
   },
 
   async items(feedId, versionId, offset, limit) {
@@ -195,6 +257,45 @@ export async function allItems(
   }
 }
 
+/** A version's items by policy, page by page, as a preview counts them (SRC-6). */
+async function policyCounts(api: SourcesApi, versionId: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await api.policies(versionId, offset, PAGE_SIZE);
+    for (const policy of page) counts[policy] = (counts[policy] ?? 0) + 1;
+    if (page.length < PAGE_SIZE) return counts;
+  }
+}
+
+/**
+ * Keeps the new sources from agents that wait (HOST-17) apart from the
+ * user's sources, without their items (DEV-5): what their preview shows, the
+ * items by policy counted again only for a new version, and whether this
+ * device put them off (HOST-19). Those no longer waiting leave.
+ */
+async function keepWaiting(
+  waiting: readonly WaitingSubscription[],
+  api: SourcesApi,
+  db: DeviceDb,
+): Promise<void> {
+  const rows: WaitingSourceRow[] = [];
+  for (const source of waiting) {
+    const local = await db.waitingSources.get(source.feedId);
+    rows.push({
+      ...source,
+      policyCounts:
+        local?.versionId === source.versionId
+          ? local.policyCounts
+          : await policyCounts(api, source.versionId),
+      putOff: local?.putOff ?? false,
+    });
+  }
+  await db.transaction("rw", db.waitingSources, async () => {
+    await db.waitingSources.clear();
+    await db.waitingSources.bulkPut(rows);
+  });
+}
+
 /** Asks the browser to keep the app's storage when space runs low (DEV-8). */
 export async function keepStorage(
   storage: Pick<StorageManager, "persist" | "persisted"> | undefined = navigator.storage,
@@ -236,7 +337,8 @@ async function updateOf(
  * transaction, together with the source, so a session never sees half a
  * source (DEV-6). Sessions take their items when they start, so a download
  * never changes one (DEV-7). Cards and events stay, except those of a
- * removed source from a file (HOST-14). Resolves to how many sources arrived.
+ * removed hosted source (HOST-14). New sources from agents that wait are kept
+ * apart, without items (HOST-17). Resolves to how many sources arrived.
  */
 export async function downloadSources(
   api: SourcesApi = dataApi,
@@ -244,7 +346,7 @@ export async function downloadSources(
   keep: () => Promise<void> = keepStorage,
 ): Promise<number> {
   let arrived = 0;
-  const subscriptions = await api.subscriptions();
+  const { accepted: subscriptions, waiting } = await api.subscriptions();
   for (const subscription of subscriptions) {
     const local = await db.sources.get(subscription.feedId);
     const download = local?.versionId !== subscription.versionId;
@@ -273,7 +375,7 @@ export async function downloadSources(
   );
   if (gone.length > 0) {
     await db.transaction("rw", db.sources, db.items, db.removedSources, async () => {
-      // A source from a file is gone for good: its progress goes too (HOST-14).
+      // A hosted source is gone for good: its progress goes too (HOST-14).
       const files = (await db.sources.bulkGet(gone)).flatMap((row) =>
         row && row.url === null ? [{ feedId: row.feedId }] : [],
       );
@@ -283,13 +385,14 @@ export async function downloadSources(
     });
   }
   await forgetRemovedSources(db);
+  await keepWaiting(waiting, api, db);
 
   if (arrived > 0) await keep();
   return arrived;
 }
 
 /**
- * Deletes the cards and events of every removed source from a file (HOST-14),
+ * Deletes the cards and events of every removed hosted source (HOST-14),
  * at every read: a session that ran during the removal keeps its cards
  * (DEV-7), and its ratings of them go at the next read.
  */

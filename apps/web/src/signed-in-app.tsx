@@ -14,17 +14,20 @@ import {
   type SourceChanges,
   startOverByDefault,
 } from "@/lib/changes";
+import type { WaitingSourceRow } from "@/lib/db";
 import { syncSources } from "@/lib/downloads";
 import { saveFile, sourceFile } from "@/lib/export";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
 import { saveSetting } from "@/lib/settings";
 import {
+  addWaitingSource,
   type PauseLength,
   type PreviewFailure,
   pauseUntil,
   previewFile,
   previewSource,
+  putOffNewSources,
   removeHostedSource,
   removeSubscription,
   setAutoUpdate,
@@ -58,6 +61,7 @@ type ScreenName =
   | "destination"
   | "add"
   | "preview"
+  | "new-source"
   | "session"
   | "lesson"
   | "source"
@@ -127,6 +131,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
+  // The preview of a new source from an agent (HOST-20, HOST-21): which one, and whether it is being discarded.
+  const [waitingId, setWaitingId] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   // Exporting a source from a file (HOST-11).
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -280,8 +287,71 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     else setChangesError(messages.updates.failed);
   }
 
+  /**
+   * Opens the preview of a new source from an agent, and reads the
+   * subscriptions, so it shows the newest version (HOST-20).
+   */
+  function openWaiting(feedId: string) {
+    setWaitingId(feedId);
+    setAddError(null);
+    setSourcesNotice(null);
+    screens.open("new-source");
+    if (navigator.onLine) {
+      syncSources().catch(() => {
+        // The preview shows what the device has; Add accepts exactly that.
+      });
+    }
+  }
+
+  /** Review on Today's line: the one new source's preview, or Sources for several (HOST-19). */
+  function reviewNew(feedId: string | null) {
+    if (feedId) openWaiting(feedId);
+    else select("sources");
+  }
+
+  /**
+   * Adds the new source in the version its preview shows, then reads the
+   * subscriptions and returns to Sources, where it is listed (HOST-20). If
+   * another device added or discarded it meanwhile, the read shows that.
+   */
+  async function addWaiting(source: WaitingSourceRow) {
+    setAdding(true);
+    setAddError(null);
+    try {
+      await addWaitingSource(source.feedId, source.versionId);
+    } catch {
+      setAdding(false);
+      setAddError(messages.addSource.errors.failed);
+      return;
+    }
+    await syncSources().catch(() => {
+      // The next start or "online" event downloads it.
+    });
+    setAdding(false);
+    select("sources");
+  }
+
+  /** Discards the new source for good, then returns to Sources with a notice (HOST-21). */
+  async function discardWaiting(source: WaitingSourceRow) {
+    setDiscarding(true);
+    setAddError(null);
+    try {
+      await removeHostedSource(source.feedId);
+    } catch {
+      setDiscarding(false);
+      setAddError(messages.addSource.errors.failed);
+      return;
+    }
+    await syncSources().catch(() => {
+      // The next start, visit or "online" event drops it.
+    });
+    setDiscarding(false);
+    select("sources");
+    setSourcesNotice(messages.sources.discarded(source.title));
+  }
+
   async function removeSource(source: StartSource) {
-    // A source from a file is removed for good (HOST-13).
+    // A hosted source is removed for good (HOST-13).
     const remove = source.url === null ? removeHostedSource : removeSubscription;
     if (!(await changeSource(() => remove(source.feedId)))) return;
     setSourcesNotice(messages.sources.removed(source.title));
@@ -350,7 +420,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       );
       return;
     }
-    setPreview({ kind: "ready", preview: result.preview, fileName: file.name });
+    setPreview({ kind: "ready", preview: result.preview, origin: file.name });
     setAddError(null);
     screens.open("preview");
   }
@@ -459,7 +529,10 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         <Navigation
           current={destination}
           onSelect={select}
-          sourcesMarked={data?.sources.some((source) => source.update !== null) ?? false}
+          sourcesMarked={
+            (data?.sources.some((source) => source.update !== null) ?? false) ||
+            (data?.waiting.length ?? 0) > 0
+          }
         >
           {current()}
         </Navigation>
@@ -563,6 +636,27 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             onBack={leave}
           />
         );
+      case "new-source": {
+        const source = data?.waiting.find((candidate) => candidate.feedId === waitingId);
+        // A source added or discarded on another device leaves its preview with the next read.
+        if (!source) return destinationScreen();
+        return (
+          <Preview
+            state={{
+              kind: "ready",
+              preview: { ...source, url: null, alreadySubscribed: false },
+              origin: messages.preview.writtenByAgent(source.createdAt),
+            }}
+            adding={adding}
+            discarding={discarding}
+            error={addError}
+            offline={!online}
+            onAdd={() => void addWaiting(source)}
+            onDiscard={() => void discardWaiting(source)}
+            onBack={screens.back}
+          />
+        );
+      }
       default:
         return destinationScreen();
     }
@@ -604,8 +698,10 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       return (
         <Sources
           sources={data.sources}
+          waiting={data.waiting}
           notice={sourcesNotice}
           onOpenSource={openSource}
+          onOpenWaiting={openWaiting}
           onAddSource={openAdd}
         />
       );
@@ -620,6 +716,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         }}
         onReview={openUpdates}
         onLater={() => void putOff()}
+        onReviewNew={reviewNew}
+        onLaterNew={() => void putOffNewSources()}
         onOpenLesson={openLesson}
       />
     );

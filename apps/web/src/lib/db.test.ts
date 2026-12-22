@@ -103,7 +103,37 @@ describe("UPD-7, SRC-20: upgrading a database from version 6", () => {
       description: null,
       license: null,
       credits: null,
+      origin: null,
     });
     expect(await deviceDb().resetEvents.count()).toBe(0);
+  });
+});
+
+describe("HOST-6: upgrading a database from version 10", () => {
+  it("marks every source without an address as one from a file", async () => {
+    closeDeviceDb();
+    const v10 = new Dexie(DATABASE_NAME);
+    v10.version(10).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      studyEvents: "id, skillId, studiedAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      removedSources: "feedId",
+      sync: "key",
+    });
+    await v10.table("sources").bulkPut([
+      { feedId: "file", url: null },
+      { feedId: "feed", url: "https://example.com/learn.json" },
+    ]);
+    v10.close();
+
+    expect((await deviceDb().sources.get("file"))?.origin).toBe("file");
+    expect((await deviceDb().sources.get("feed"))?.origin).toBeNull();
+    expect(await deviceDb().waitingSources.count()).toBe(0);
   });
 });
