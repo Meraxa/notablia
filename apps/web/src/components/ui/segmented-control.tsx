@@ -1,9 +1,13 @@
 import { RadioGroup } from "radix-ui";
+import { useId } from "react";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/cn";
 
 type SegmentedControlProps<T extends string> = {
   /** The group's name for screen readers, such as "Policy". */
   label: string;
+  /** Shows the name above the choices, like a form field's label, such as "Expires in" (MCP-2). */
+  showLabel?: boolean;
   options: readonly { value: T; label: string }[];
   value: T;
   onValueChange: (value: T) => void;
@@ -17,18 +21,21 @@ type SegmentedControlProps<T extends string> = {
  * choice is as wide as its label in bold, and the room left is shared out, so
  * a long label fits and choosing another moves nothing. On a screen too
  * narrow for all of them, such as 320 pixels, the choices wrap to a second
- * row (DS-10).
+ * row (DS-10). `showLabel` puts its name above it, as a form field's.
  */
 export function SegmentedControl<T extends string>({
   label,
+  showLabel = false,
   options,
   value,
   onValueChange,
   className,
 }: SegmentedControlProps<T>) {
-  return (
+  const id = useId();
+  const group = (
     <RadioGroup.Root
-      aria-label={label}
+      aria-label={showLabel ? undefined : label}
+      aria-labelledby={showLabel ? id : undefined}
       orientation="horizontal"
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
@@ -48,5 +55,14 @@ export function SegmentedControl<T extends string>({
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>
+  );
+  if (!showLabel) return group;
+  return (
+    <div className="grid gap-1">
+      <Label asChild>
+        <span id={id}>{label}</span>
+      </Label>
+      {group}
+    </div>
   );
 }

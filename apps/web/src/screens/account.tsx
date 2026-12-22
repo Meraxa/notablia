@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AccessTokensCard } from "@/components/access-tokens-card";
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
 import { Screen } from "@/components/screen";
@@ -6,6 +7,7 @@ import { SignOutWarning } from "@/components/sign-out-warning";
 import { Stepper } from "@/components/stepper";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { AccessToken, TokensState } from "@/lib/access-tokens";
 import { SETTINGS, type SettingName, type Settings } from "@/lib/settings";
 import type { SyncLine } from "@/lib/sync";
 import { messages } from "@/messages/en";
@@ -26,6 +28,13 @@ type AccountProps = {
   onSettingChange: (name: SettingName, value: number) => void;
   /** Says that changes reach the account once back online (SET-4). */
   offline: boolean;
+  /** The access tokens, read each time the screen opens (MCP-8). */
+  tokens: TokensState;
+  /** What just happened to a token, such as a revoke (MCP-7). */
+  tokensNotice: string | null;
+  now: Date;
+  onCreateToken: () => void;
+  onRevokeToken: (token: AccessToken) => void;
 };
 
 /** The status line's text (SYNC-11). */
@@ -38,7 +47,8 @@ function syncText(line: SyncLine): string {
  * The Account screen: the account's email address, whether this device's
  * progress is saved to it (SYNC-11), and a sign-out button (ACC-6), which
  * saves unsaved reviews first and asks only when that fails (ACC-11), the
- * Install button (APP-2), and the settings, saved as they change (SET-6).
+ * Install button (APP-2), the settings, saved as they change (SET-6), and
+ * the access tokens for coding agents (MCP-1).
  */
 export function Account({
   email,
@@ -50,6 +60,11 @@ export function Account({
   settings,
   onSettingChange,
   offline,
+  tokens,
+  tokensNotice,
+  now,
+  onCreateToken,
+  onRevokeToken,
 }: AccountProps) {
   const [warning, setWarning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -119,6 +134,13 @@ export function Account({
           </Text>
         )}
       </Card>
+      <AccessTokensCard
+        state={tokens}
+        now={now}
+        notice={tokensNotice}
+        onCreate={onCreateToken}
+        onRevoke={onRevokeToken}
+      />
     </Screen>
   );
 }

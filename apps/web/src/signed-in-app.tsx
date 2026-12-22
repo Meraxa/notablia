@@ -1,8 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type Destination, Navigation } from "@/components/navigation";
 import { MoveFocus } from "@/components/screen";
+import { CreateTokenFlow } from "@/create-token-flow";
 import { LearnLesson } from "@/learn-lesson";
 import { LearnSession } from "@/learn-session";
+import { type AccessToken, revokeAccessToken } from "@/lib/access-tokens";
 import type { User } from "@/lib/auth";
 import { COMMON_FEEDS } from "@/lib/catalog";
 import {
@@ -31,6 +33,7 @@ import {
 } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
 import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
+import { useAccessTokens } from "@/lib/use-access-tokens";
 import {
   useLoaded,
   useSettings,
@@ -59,7 +62,8 @@ type ScreenName =
   | "lesson"
   | "source"
   | "updates"
-  | "changes";
+  | "changes"
+  | "create-token";
 
 type SignedInAppProps = {
   user: User;
@@ -126,6 +130,32 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // Exporting a source from a file (HOST-11).
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  // The access tokens, read each time the Account screen opens (MCP-8).
+  const tokens = useAccessTokens(
+    destination === "account" && screens.screen === "destination",
+    online,
+  );
+  const [tokensNotice, setTokensNotice] = useState<string | null>(null);
+
+  function openCreateToken() {
+    setTokensNotice(null);
+    screens.open("create-token");
+  }
+
+  /** Revokes a token the user confirmed, says so, and reads the tokens again (MCP-7). */
+  async function revokeToken(token: AccessToken) {
+    setTokensNotice(null);
+    let revoked = true;
+    try {
+      await revokeAccessToken(token.id);
+    } catch {
+      revoked = false;
+    }
+    const read = await tokens.reload();
+    if (revoked) setTokensNotice(messages.accessTokens.revoked(token.name));
+    // When the tokens can't be read either, the card already says notablia can't be reached.
+    else if (read !== "failed") setTokensNotice(messages.accessTokens.failed);
+  }
 
   /** Opens a lesson full-screen, from Today, a course's screen or Search (CRS-7). */
   function openLesson(feedId: string, itemId: string) {
@@ -391,6 +421,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     setCheckingFile(false);
     setSourcesNotice(null);
     setUpdatesNotice(null);
+    setTokensNotice(null);
     screens.home();
     setDestination(next);
     setNavigated(true);
@@ -520,6 +551,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             onUpdate={() => void updateFromChanges()}
           />
         );
+      case "create-token":
+        return <CreateTokenFlow online={online} onLeave={screens.back} />;
       case "preview":
         return (
           <Preview
@@ -548,6 +581,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           settings={settings}
           onSettingChange={(name, value) => void saveSetting(name, value)}
           offline={!online}
+          tokens={tokens.state}
+          tokensNotice={tokensNotice}
+          now={new Date()}
+          onCreateToken={openCreateToken}
+          onRevokeToken={(token) => void revokeToken(token)}
         />
       );
     }

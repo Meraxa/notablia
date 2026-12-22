@@ -13,6 +13,15 @@ const SOURCES_URL =
   process.env.VITE_SOURCES_URL ??
   (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:") ? "http://localhost:3002" : "");
 
+// The MCP server's address that Your new token shows (MCP-9): set per
+// environment by scripts/setup-amplify.sh, with `{branch}` on previews;
+// against the local stack, the local server's /mcp.
+const MCP_URL =
+  process.env.VITE_MCP_URL ??
+  (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:")
+    ? "http://localhost:3002/mcp"
+    : "");
+
 /**
  * Puts the Content Security Policy into index.html (APP-9), right after the
  * charset, which must stay within the first 1024 bytes. Production builds
@@ -85,6 +94,7 @@ export default defineConfig({
       process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
     ),
     "import.meta.env.VITE_SOURCES_URL": JSON.stringify(SOURCES_URL),
+    "import.meta.env.VITE_MCP_URL": JSON.stringify(MCP_URL),
   },
   test: {
     environment: "jsdom",
