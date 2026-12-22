@@ -14,7 +14,7 @@ const SOURCES_URL =
   (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:") ? "http://localhost:3002" : "");
 
 // The MCP server's address that Your new token shows (MCP-9): set per
-// environment by scripts/setup-amplify.sh, with `{branch}` on previews;
+// environment by scripts/setup-amplify.sh mcp, with `{branch}` on previews;
 // against the local stack, the local server's /mcp.
 const MCP_URL =
   process.env.VITE_MCP_URL ??

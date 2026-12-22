@@ -4,8 +4,8 @@ name: Deploy the source function
 # it lands on main (docs/development/environments.md, "The CDK stack").
 # Production and previews share the function, and Amplify deploys the app
 # from the same push at the same time, so a function change must keep working
-# with the app that is already live. NotabliaGitHubAccess and NotabliaBudget
-# are deployed by the owner only.
+# with the app that is already live. The other stacks are deployed by the
+# owner only.
 on:
   push:
     branches: [main]
