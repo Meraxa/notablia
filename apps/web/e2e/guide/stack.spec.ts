@@ -4,6 +4,7 @@ import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { call, connect } from "../agent";
 import { signIn } from "../client";
 import {
   deleteFeeds,
@@ -21,11 +22,14 @@ import { offerInstall, shoot } from "./shoot";
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
 // "Work through a course", "Resurfacing quotes", "Reference items",
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
-// offline and on several devices", "Keep your content up to date" and "Pause
-// or remove a source". The test users sign in through the backend client
-// (ACC-14); the feeds are served here, or picked as files.
+// offline and on several devices", "Keep your content up to date", "Pause or
+// remove a source" and "Add content with an agent". The test users sign in
+// through the backend client (ACC-14); the feeds are served here, picked as
+// files, or written through the MCP server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
+const LOCAL_MCP_URL = "http://localhost:3002/mcp";
+const EXAMPLE_TOKEN = `notablia_${"0123456789abcdef".repeat(4)}`;
 let sample: ServedFeed;
 let science: ServedFeed;
 let example: ServedFeed;
@@ -404,6 +408,93 @@ test("a course from a file", async ({ page }) => {
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await shoot(page, "remove-file", { folder: "sources", area: "screen" });
   await page.getByRole("button", { name: messages.dialog.cancel }).click();
+});
+
+/**
+ * Shows the MCP server's production address and an example token on Your new
+ * token, as the guide's setups do. The returned function gives the token the
+ * backend really created, for the agent to connect with.
+ */
+async function showExampleToken(page: Page) {
+  let created = "";
+  await page.route("**/src/create-token-flow.tsx*", async (route) => {
+    const response = await fetch(route.request().url());
+    const code = await response.text();
+    expect(code).toContain(LOCAL_MCP_URL);
+    await route.fulfill({
+      contentType: "text/javascript",
+      body: code.replaceAll(LOCAL_MCP_URL, "https://mcp.notablia.dev/mcp"),
+    });
+  });
+  await page.route(
+    (url) => url.pathname.endsWith("/create_access_token"),
+    async (route) => {
+      // Node's fetch, as in previewAs.
+      const request = route.request();
+      const response = await fetch(request.url(), {
+        method: "POST",
+        headers: await request.allHeaders(),
+        body: request.postData(),
+      });
+      created = (await response.json()) as string;
+      const cors = response.headers.get("access-control-allow-origin");
+      await route.fulfill({
+        status: response.status,
+        headers: cors ? { "access-control-allow-origin": cors } : {},
+        json: EXAMPLE_TOKEN,
+      });
+    },
+  );
+  return () => created;
+}
+
+test("a course from an agent", async ({ page }) => {
+  const tokens = messages.accessTokens;
+  const tokenName = "Claude Code on my laptop";
+  const realToken = await showExampleToken(page);
+  // A course of the user's own, so Today and Sources look as they do in use.
+  await previewAs(page, SAMPLE.url, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_MCP")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SAMPLE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
+
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await page.getByRole("button", { name: tokens.create }).click();
+  await page.getByRole("textbox", { name: messages.createToken.name }).fill(tokenName);
+  await shoot(page, "create-token", { folder: "authors", area: "screen" });
+  await page.getByRole("button", { name: messages.createToken.create, exact: true }).click();
+  await expect(page.getByText(EXAMPLE_TOKEN, { exact: true })).toBeVisible();
+  await shoot(page, "new-token", { folder: "authors", area: "content" });
+  await page.getByRole("button", { name: messages.newToken.done }).click();
+  await expect(page.getByText(tokenName, { exact: true })).toBeVisible();
+
+  const agent = await connect(LOCAL_MCP_URL, realToken());
+  await call(agent, "create_source", hokusai(false));
+  await agent.close();
+  await page.reload();
+  await expect(page.getByText(messages.today.newSources(["Hokusai"]))).toBeVisible();
+  await shoot(page, "today-new-source", { folder: "authors", area: "screen" });
+
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await expect(page.getByText(/ · Last used today · /)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shoot(page, "access-tokens", { folder: "authors", area: "screen" });
+
+  await page.getByRole("button", { name: messages.nav.sourcesMarked }).click();
+  await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toBeVisible();
+  await shoot(page, "sources-new", { folder: "authors", area: "screen" });
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Written by your agent on /)).toBeVisible();
+  await shoot(page, "preview-agent", { folder: "authors", area: "content" });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Added by your agent on /)).toBeVisible();
+  await shoot(page, "source-agent", { folder: "authors", area: "content" });
 });
 
 test("a new device and the status line", async ({ context, page }) => {

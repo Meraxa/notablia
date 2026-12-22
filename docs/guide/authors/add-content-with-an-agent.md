@@ -4,7 +4,6 @@ title: Add content with an agent
 description: Create an access token and connect a coding agent, such as Claude Code, to notablia's MCP server, so it writes a course or another source straight into notablia, and review what it writes.
 status: draft
 tags: [guide, authors, agents, mcp]
-x-notablia-planned: M7d
 ---
 
 # Add content with an agent
@@ -21,14 +20,19 @@ Claude on the web, the desktop or the phone can't connect yet: it writes a file 
 
 ## Create an access token
 
-1. On the **Account** tab, find **Access tokens** and select **Create a token** (see the [Account prototype](../../prototypes/M7d/account.html)).
+1. On the **Account** tab, find **Access tokens** and select **Create a token**.
 2. Give the token a name that tells you where you use it, such as "Claude Code on my laptop".
 3. Choose when it expires: in 30 days, 90 days or a year.
-4. Select **Create** (see the [token prototype](../../prototypes/M7d/create-token.html)).
+
+   ![Create a token: the Name field with "Claude Code on my laptop", Expires in with 30 days, 90 days, which is selected, and 1 year, and the Create button](./images/create-token.png)
+
+4. Select **Create**.
 
 notablia shows the token once.
 Copy it now, or copy the setup for your agent right below it, which has the token filled in.
 Once you select **Done** or leave the screen, notablia can't show the token again; if you lose it, create a new one.
+
+![Your new token: the token with "Copy your token now. You won't see it again." and Copy, then Connect your agent with Claude Code, opencode and Codex, the command to run in a terminal with Copy, and Done](./images/new-token.png)
 
 Treat a token like a password: anyone who has it can read and change your sources from files and agents.
 It can't reach your other sources, your progress or your settings, and nothing it writes reaches your sessions until you accept it.
@@ -83,10 +87,17 @@ It keeps the ID of every item, so your progress stays.
 
 A new source from your agent waits for you on two screens:
 
-- **Today** says "Your agent wrote a new source: Hokusai." with **Review** and **Later** (see the [Today prototype](../../prototypes/M7d/today.html)).
-- **Sources** starts with **New from your agent**, which lists each new source (see the [Sources prototype](../../prototypes/M7d/sources.html)).
+- **Today** says "Your agent wrote a new source: Hokusai." with **Review** and **Later**:
 
-Select **Review**, or the source on **Sources**, to see its preview: what the source holds by learning policy, who wrote it, the works it is based on, and "Written by your agent on 19 December." (see the [preview prototype](../../prototypes/M7d/preview.html)).
+  ![Today with the Learn card, the course How notablia works, and below them "Your agent wrote a new source: Hokusai." with Review and Later; the Sources tab has a dot](./images/today-new-source.png)
+
+- **Sources** starts with **New from your agent**, which lists each new source:
+
+  ![Sources: New from your agent with Hokusai, 5 items, above the list of your sources with How notablia works and Add a source](./images/sources-new.png)
+
+Select **Review**, or the source on **Sources**, to see its preview: what the source holds by learning policy, who wrote it, the works it is based on, and "Written by your agent on 22 December.":
+
+![New from your agent: Written by your agent on 22 December, Hokusai by Claude, what it is about, 5 items: 2 lessons, 3 to memorize, and Based on two Wikipedia articles, with Discard and Add](./images/preview-agent.png)
 
 - **Add** adds the source as you saw it. It is listed on **Sources**, and its items join your sessions like those of any source.
 - **Discard** deletes it, after you confirm. Ask your agent to write it again if you change your mind.
@@ -101,14 +112,16 @@ A new source counts towards the 50 sources from files and agents you can keep, u
 ## Review changes
 
 When your agent changes a source you added, the change waits for you like any update: Today says "An update for Hokusai", and **Sources** shows a dot.
-Select **Review**, then **Show changes**, to see what is new, changed and removed, item by item, before you select **Update** (see the [changes prototype](../../prototypes/M7d/changes.html)).
-Your progress is kept, as with any update ([Keep your content up to date](../sources/content-updates.md)).
+Select **Review**, then **Show changes**, to see what is new, changed and removed, item by item, before you select **Update** ([Keep your content up to date](../sources/content-updates.md#review-an-update)).
+Your progress is kept, as with any update.
 
 If the agent changes the source again before you accept, the update holds all of its changes since you last accepted.
 A change that only touches the source's title or description is accepted at once.
 
-The source's screen says "Added by your agent on 19 December." where other sources show their address (see the [source prototype](../../prototypes/M7d/source.html)).
-It works like the screen of a source from a file: **Update from a file**, **Export**, **Pause** and **Remove**, and removing it deletes it with your progress ([Add a source from a file](../sources/add-from-a-file.md#remove-it-for-good)).
+The source's screen says "Added by your agent on 22 December." where other sources show their address.
+It works like the screen of a source from a file: **Update from a file**, **Export**, **Pause** and **Remove**, and removing it deletes it with your progress ([Add a source from a file](../sources/add-from-a-file.md#remove-it-for-good)):
+
+![The screen of Hokusai: its Lessons, then By Claude, what it is about, Added by your agent on 22 December, its items and the works it is based on, then Update from a file, Export, Pause and Remove](./images/source-agent.png)
 
 ## What your agent can and can't do
 
@@ -123,7 +136,9 @@ If the agent reports an error, it says what went wrong in its own words, such as
 
 ## See and revoke your tokens
 
-**Access tokens** on the **Account** tab lists your tokens with their names, when you created them, when an agent last used them and when they expire.
+**Access tokens** on the **Account** tab lists your tokens with their names, when you created them, when an agent last used them and when they expire:
+
+![The Account screen scrolled to Access tokens, below the Settings: the token Claude Code on my laptop, created 22 December, last used today, expires 22 March, with Revoke, and Create a token](./images/access-tokens.png)
 
 - To stop an agent from reaching notablia, select **Revoke** next to its token and confirm. The agent can't connect from then on.
 - An expired token stays in the list with "Expired on 19 March", so you know which agent stopped working. Create a new token and update the agent's setup, then revoke the old one.
