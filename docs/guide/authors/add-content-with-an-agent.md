@@ -138,7 +138,7 @@ If the agent reports an error, it says what went wrong in its own words, such as
 
 **Access tokens** on the **Account** tab lists your tokens with their names, when you created them, when an agent last used them and when they expire:
 
-![The Account screen scrolled to Access tokens, below the Settings: the token Claude Code on my laptop, created 22 December, last used today, expires 22 March, with Revoke, and Create a token](./images/access-tokens.png)
+![The Account screen scrolled to Access tokens, below the Settings: the token Claude Code on my laptop, created 23 December, last used today, expires 23 March, with Revoke, and Create a token](./images/access-tokens.png)
 
 - To stop an agent from reaching notablia, select **Revoke** next to its token and confirm. The agent can't connect from then on.
 - An expired token stays in the list with "Expired on 19 March", so you know which agent stopped working. Create a new token and update the agent's setup, then revoke the old one.

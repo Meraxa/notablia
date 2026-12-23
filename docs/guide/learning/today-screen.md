@@ -21,7 +21,7 @@ Today counts what is left to learn today:
 | **10 new** | New items you can still start today, up to your daily limit |
 | **3 quotes** | Today's quotes that you haven't seen yet. It appears once you have quotes. |
 
-![Today: 0 to review, 0 new, 2 quotes and the Learn button, below it the course How notablia works with Lesson 1 of 4, Why things come back and Start, and the tab bar with Today, Search, Sources and Account](./images/today.png)
+![Today: 0 to review, 0 new, 2 quotes and the Learn button, below it the course How notablia works with Lesson 1 of 4, Why things come back and Start, and the tab bar with Today, Search, Sources, Statistics and Account](./images/today.png)
 
 The counts include what you did on your other devices ([Learn offline and on several devices](./offline-and-devices.md)).
 On the first start on a device, Today loads your sources and progress from your account before it shows them.
