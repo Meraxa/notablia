@@ -42,7 +42,7 @@ Only a card that comes back on a later day tests what FSRS aims at, the desired 
 
 | ID | Rule |
 | --- | --- |
-| STAT-7 | History shows the cards of each of the last 30 days as bars: ratings and feedback on quotes, each time a card came up, as a session counts them (SCH-17), and the exercises of finished lessons (CRS-5). Above the bars it says "412 cards on 26 of the last 30 days." |
+| STAT-7 | History shows the cards of each of the last 30 days as bars: ratings and feedback on quotes, each time a card came up, as a session counts them (SCH-17), and the exercises of finished lessons (CRS-5). Above the bars it says "412 cards on 26 of the last 30 days." Without a card in the 30 days it says "No cards in the last 30 days." and shows no bars. |
 | STAT-8 | Forecast shows how many cards come due on each of the 14 learning days after today (SCH-5), as bars. It counts the rated cards of items in the user's sources, each once, on the day it is due now. Items of paused sources (SRC-21) and items a source no longer holds (UPD-16) are left out. |
 | STAT-9 | Above the forecast's bars it says "21 cards tomorrow, 141 in the next 7 days." and below them "New items, and cards you forget, come on top." Without a card due in the 14 days it says "No reviews due in the next 14 days." and shows no bars. |
 

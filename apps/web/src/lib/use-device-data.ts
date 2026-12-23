@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { unsavedReviewCount } from "./device-data";
 import { readSettings, type Settings } from "./settings";
 import { readStart, type StartData } from "./start";
+import { readStatistics, type StatisticsData } from "./statistics";
 import { isLoaded, onSyncActivity, type SyncActivity, syncActivity } from "./sync";
 
 /** Reviews and feedback not yet saved to the account, kept current as they are added (ACC-11, DEV-4). */
@@ -37,6 +38,16 @@ export function useStartData(account: string, paused = false): StartData | undef
   const last = useRef<StartData | undefined>(undefined);
   if (data !== undefined) last.current = data;
   return data ?? last.current;
+}
+
+/**
+ * The Statistics screen's data, kept current as events arrive and days pass
+ * (STAT-1); null before the first rating or feedback (STAT-2), undefined
+ * while it loads.
+ */
+export function useStatistics(): StatisticsData | null | undefined {
+  const now = useMinute();
+  return useLiveQuery(() => readStatistics(now), [now]);
 }
 
 /** The settings on this device, kept current as they change (SET-3); undefined while they load. */
