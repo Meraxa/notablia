@@ -78,8 +78,8 @@ Bar heights and widths are attributes of the SVG's shapes, because components se
 
 ## How the rules are checked
 
-- Unit tests in `packages/scheduler` check each number from events and cards with a fixed clock: the days around 4:00 and across time zones (STAT-3), what counts as a recall, also after a reset (STAT-5), the history (STAT-7), the forecast with paused sources and removed items (STAT-8), the 21-day line (STAT-10) and the quotes (STAT-12).
-- Unit tests of the app check the screen's texts and which cards it leaves out (STAT-2, STAT-6, STAT-9, STAT-11, STAT-12), and that a chart's days are there for screen readers (STAT-14). Stories show the screen after months, in the first days and before the first session.
+- Unit tests in `packages/scheduler` check each number from events and cards with a fixed clock: the days around 4:00 and across time zones (STAT-3), what counts as a recall, also after a reset (STAT-5), the history (STAT-7), the forecast (STAT-8), the 21-day line (STAT-10) and the quotes (STAT-12).
+- Unit tests of the app check that the forecast leaves out paused sources and removed items (STAT-8), the screen's texts and which cards it leaves out (STAT-2, STAT-6, STAT-9, STAT-11, STAT-12), and that a chart's days are there for screen readers (STAT-14). Stories show the screen after months, in the first days and before the first session.
 - An end-to-end test runs a session and finds its cards in the history, the forecast and the source's numbers, also offline (STAT-1, STAT-7, STAT-8, STAT-10).
 
 ## Trade-offs

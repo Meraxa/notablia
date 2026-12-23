@@ -41,7 +41,7 @@ export function recordReset(input: Omit<ResetEvent, "id">): ResetEvent {
 }
 
 /** Events in the order they happened, then by ID (SYNC-6). */
-function compareMoments(aAt: Date, aId: string, bAt: Date, bId: string): number {
+export function compareMoments(aAt: Date, aId: string, bAt: Date, bId: string): number {
   return aAt.getTime() - bAt.getTime() || aId.localeCompare(bId);
 }
 

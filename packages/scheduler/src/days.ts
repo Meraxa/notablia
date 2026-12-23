@@ -64,6 +64,11 @@ export function dayStart(day: string, timeZone: string): Date {
   return new Date(at);
 }
 
+/** The learning day `days` after `day`, both as YYYY-MM-DD. */
+export function addDays(day: string, days: number): string {
+  return isoDate(Date.parse(day) + days * DAY);
+}
+
 /** From when a card may be shown: its due time, or for a review card the start of its due day (SCH-5). */
 export function availableAt(card: Card, timeZone: string): Date {
   if (isLearning(card)) return card.dueAt;
