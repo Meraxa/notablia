@@ -1,6 +1,6 @@
 // What the start screen shows (SCH-8), and when the next review comes, as the
 // start and done screens say it (SCH-8, SCH-13).
-import { dayStart, learningDay } from "./days.ts";
+import { addDays, dayStart, learningDay } from "./days.ts";
 import type { ResetEvent, ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
 import { introducedToday, NEW_ITEMS_PER_DAY, type NewItem, newItemsForToday } from "./new-items.ts";
@@ -18,11 +18,6 @@ export interface Today {
   quotes: number;
   /** With nothing left today: when there is something to learn again; undefined without anything. */
   nextAt?: Date;
-}
-
-/** The learning day `days` after `day`, both as YYYY-MM-DD. */
-function addDays(day: string, days: number): string {
-  return new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
 }
 
 /**
