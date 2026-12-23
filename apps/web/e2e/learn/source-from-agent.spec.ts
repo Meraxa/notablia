@@ -3,10 +3,10 @@
 // client stands in for the agent and connects with the setup the app shows.
 // Its user is its own, so Today and Sources show only this course.
 
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
+import { call, connect } from "../agent";
 import { signIn } from "../client";
 
 const title = "Hokusai";
@@ -45,25 +45,6 @@ const COURSE = {
     concept("wave", "The Great Wave", "Hokusai's woodblock print of a wave off Kanagawa."),
   ],
 };
-
-/** Connects the MCP SDK's client, as a coding agent does with the setup's address and token. */
-async function connect(address: string, token: string) {
-  const client = new Client({ name: "e2e-agent", version: "1.0.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(address), {
-      requestInit: { headers: { authorization: `Bearer ${token}` } },
-    }),
-  );
-  return client;
-}
-
-/** Calls a tool; resolves to its JSON answer, or throws its error's words. */
-async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
-  const result = await client.callTool({ name, arguments: args });
-  const [first] = result.content as Array<{ text: string }>;
-  if (result.isError) throw new Error(first?.text);
-  return JSON.parse(first?.text ?? "null");
-}
 
 /** Creates a token on the Account screen, and copies Claude Code's setup (MCP-2, MCP-3, MCP-6). */
 async function createToken(page: Page) {

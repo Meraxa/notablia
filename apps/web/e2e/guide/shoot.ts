@@ -3,7 +3,7 @@ import { type Page, test } from "@playwright/test";
 
 type ShootOptions = {
   /** The guide folder whose images/ get the file. */
-  folder?: "getting-started" | "sources" | "learning" | "content" | "account";
+  folder?: "getting-started" | "sources" | "learning" | "content" | "account" | "authors";
   /**
    * What the image shows: `card` the account card, `content` a signed-in
    * screen down to its last element, without the tab bar, `screen` the whole
