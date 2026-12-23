@@ -24,7 +24,8 @@ export type TestUser =
   | "E2E_FILE"
   | "E2E_FILE_COURSE"
   | "E2E_TOKENS"
-  | "E2E_MCP";
+  | "E2E_MCP"
+  | "E2E_STATISTICS";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];
