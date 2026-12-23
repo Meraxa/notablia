@@ -70,7 +70,7 @@ An item stays known while it is overdue: only a rating changes it.
 
 | ID | Rule |
 | --- | --- |
-| STAT-13 | In a bar chart, the highest bar fills the height, and a line at its top carries its number. A day without cards has no bar. The first and the last day are named below the chart. |
+| STAT-13 | In a bar chart, the highest bar fills the height, and a line at its top carries its number. A day without cards has no bar, and one with few still shows one. The first and the last day are named below the chart. |
 | STAT-14 | Screen readers get each chart as a list of its days with their numbers, instead of the bars. Colors never carry a meaning alone: the parts of a source's bar stand in the order of the numbers above it, each with a marker in its color. |
 
 Charts are SVG drawn by the app's own components, without a chart library.

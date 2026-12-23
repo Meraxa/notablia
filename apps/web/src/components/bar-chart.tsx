@@ -1,6 +1,8 @@
 /** Units of the drawing per bar, and the height of the highest one; the SVG stretches to its box. */
 const SLOT = 10;
 const HEIGHT = 100;
+/** The least height of a bar, so that one card doesn't look like none next to a busy day. */
+const LEAST = 2;
 
 type BarChartProps = {
   /** One bar each, with its name for screen readers, such as "24 December: 21". At least one is above 0. */
@@ -28,7 +30,7 @@ export function BarChart({ bars, first, last }: BarChartProps) {
           className="block h-28 w-full border-b border-line-strong"
         >
           {bars.map(({ name, value }, index) => {
-            const height = (value / max) * HEIGHT;
+            const height = Math.max((value / max) * HEIGHT, LEAST);
             return value > 0 ? (
               <rect
                 key={name}

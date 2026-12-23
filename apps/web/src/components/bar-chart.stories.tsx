@@ -19,7 +19,7 @@ export const ThirtyDays = () => (
   </div>
 );
 
-/** Fourteen days (STAT-8), and a single day with a large number. */
+/** Fourteen days (STAT-8), and a busy day next to one with a single card, which still shows. */
 export const States = () => (
   <div className="grid max-w-sm gap-6">
     <BarChart
