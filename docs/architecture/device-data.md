@@ -39,7 +39,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, a lesson, the course screen, Search and Settings read and write only the local database. |
+| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, a lesson, the course screen, Search, Statistics and Settings read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. A lesson writes its answers only when it is finished (CRS-5): closing the app in the middle of one drops them (CRS-10). |
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |

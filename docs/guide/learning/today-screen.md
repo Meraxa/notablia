@@ -66,14 +66,15 @@ Without a source, Today says "Nothing to learn yet" and offers **Add a source**,
 
 ## Find your way around
 
-The tab bar at the bottom of the screen has four destinations:
+The tab bar at the bottom of the screen has five destinations:
 
 - **Today:** this screen.
 - **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
 - **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)). Select a source to update, pause or remove it. A dot on **Sources** means a source has an update, or a new source from your agent waits.
+- **Statistics:** what you remembered, your last 30 days, the reviews coming up and how far you are in each source (see [Statistics](./statistics.md)).
 - **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, your [Settings](../account/settings.md), and your access tokens for coding agents ([Add content with an agent](../authors/add-content-with-an-agent.md)).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
 Sessions fill the whole screen, without either.
 
-Today and Search work offline: everything they show is on your device.
+Today, Search and Statistics work offline: everything they show is on your device.
