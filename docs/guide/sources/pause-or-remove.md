@@ -23,7 +23,7 @@ Its screen shows:
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 12 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
+![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 23 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
 
 ## Pause a source
 

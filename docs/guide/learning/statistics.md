@@ -4,16 +4,17 @@ title: Statistics
 description: What you remembered, your last 30 days, the reviews coming up, how far you are in each source, and your quotes.
 status: draft
 tags: [guide, learning]
-x-notablia-planned: M8
 ---
 
 # Statistics
 
-The **Statistics** tab shows how your learning is going (see the [Statistics prototype](../../prototypes/M8/statistics.html)).
+The **Statistics** tab shows how your learning is going.
 It counts everything you've learned so far, on all your devices, and works offline.
 Reviews you made offline on another device join once that device is back online ([Learn offline and on several devices](./offline-and-devices.md)).
 
 Before your first session, it says "Nothing to show yet.".
+
+![The Statistics tab after a few weeks: Remembered with 92%, 35 of 38 cards; History with 98 cards on 23 of the last 30 days as bars, one per day; and the start of Forecast](./images/statistics.png)
 
 ## Remembered
 
@@ -52,6 +53,8 @@ How far you are with the items you memorize in each source:
 | **Known** | The item comes back after 21 days or more |
 | **Learning** | You've started the item, and it still comes back more often |
 | **Not started** | A new item, or one that waits for its lesson |
+
+![Further down on the Statistics tab: Forecast with 1 card tomorrow and 8 in the next 7 days as bars; By source with How notablia works, 12 known and 1 learning, and Learning science basics, 9 known, 9 learning and 5 not started, each with a divided bar; and Quotes, of which 13 came back, 3 more often and 3 less often](./images/statistics-sources.png)
 
 A known item that you forget goes back to learning.
 Quotes and reference items aren't counted, because there is nothing to recall.

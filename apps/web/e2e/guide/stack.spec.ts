@@ -15,6 +15,7 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { saveEvents, weeksOfLearning } from "./month";
 import { offerInstall, shoot } from "./shoot";
 
 // The guide's screenshots from the dev server and the local stack: "Create an
@@ -23,9 +24,9 @@ import { offerInstall, shoot } from "./shoot";
 // "Work through a course", "Resurfacing quotes", "Reference items",
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
-// remove a source" and "Add content with an agent". The test users sign in
-// through the backend client (ACC-14); the feeds are served here, picked as
-// files, or written through the MCP server.
+// remove a source", "Add content with an agent" and "Statistics". The test
+// users sign in through the backend client (ACC-14); the feeds are served
+// here, picked as files, or written through the MCP server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
 const LOCAL_MCP_URL = "http://localhost:3002/mcp";
@@ -495,6 +496,53 @@ test("a course from an agent", async ({ page }) => {
   await page.getByRole("button", { name: /^Hokusai/ }).click();
   await expect(page.getByText(/^Added by your agent on /)).toBeVisible();
   await shoot(page, "source-agent", { folder: "authors", area: "content" });
+});
+
+test("statistics after a few weeks", async ({ page }) => {
+  await previewAs(page, SAMPLE.url, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_STATISTICS")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SAMPLE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
+  await previewAs(page, SCIENCE.url, science);
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: messages.sources.addSource }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) }).click();
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toBeVisible();
+
+  const admin = createClient("http://localhost:3001", {
+    awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
+  });
+  const feedId = async ({ url }: ServedFeed) => {
+    const { data } = await admin.from("feeds").select("id").eq("url", url).single();
+    return (data as { id: string }).id;
+  };
+  await saveEvents(
+    page,
+    await weeksOfLearning(
+      { feedId: await feedId(sample), feed: SAMPLE },
+      { feedId: await feedId(science), feed: SCIENCE },
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: messages.nav.statistics }).click();
+  await expect(page.getByText(/^You remembered \d+ of \d+ cards/)).toBeVisible({
+    timeout: 15_000,
+  });
+  await shoot(page, "statistics", { folder: "learning", area: "screen" });
+  // The rest of the screen, from the forecast on, on a screen as tall as it.
+  const forecast = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: messages.statistics.forecast }) });
+  const rest = await forecast.evaluate(
+    (card) => document.documentElement.scrollHeight - card.getBoundingClientRect().top + 16,
+  );
+  await page.setViewportSize({ width: 390, height: Math.ceil(rest) });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shoot(page, "statistics-sources", { folder: "learning", area: "screen" });
 });
 
 test("a new device and the status line", async ({ context, page }) => {
