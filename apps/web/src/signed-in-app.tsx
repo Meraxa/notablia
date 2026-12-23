@@ -55,6 +55,7 @@ import { Sources } from "@/screens/sources";
 import { Today } from "@/screens/today";
 import { Updates } from "@/screens/updates";
 import { INITIAL_SEARCH, type SearchState, SearchTab } from "@/search-tab";
+import { StatisticsTab } from "@/statistics-tab";
 
 /** A destination's own screen, or a screen opened from it. */
 type ScreenName =
@@ -83,8 +84,8 @@ function failureMessage(failure: PreviewFailure): string {
 }
 
 /**
- * The signed-in app: the destinations Today, Search, Sources and Account
- * (ACC-6) in the tab bar or rail, adding a source from Today or Sources (SRC-6 to
+ * The signed-in app: the destinations Today, Search, Sources, Statistics and
+ * Account (ACC-6) in the tab bar or rail, adding a source from Today or Sources (SRC-6 to
  * SRC-11), and full-screen sessions from Today (SCH-9). Ending a session goes
  * back through the browser's history, like **Back**.
  */
@@ -693,6 +694,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         />
       );
     }
+    if (destination === "statistics") return <StatisticsTab />;
     if (!data) return null;
     if (destination === "sources") {
       return (

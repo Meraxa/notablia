@@ -27,6 +27,9 @@ const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long
 /** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
 const day = (date: Date) => dayMonth.format(date);
 
+/** "24 December" for a learning day, YYYY-MM-DD (STAT-13). */
+const learningDay = (isoDay: string) => day(new Date(`${isoDay}T12:00`));
+
 const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
@@ -112,6 +115,7 @@ export const en = {
     today: "Today",
     search: "Search",
     sources: "Sources",
+    statistics: "Statistics",
     /** The Sources destination while a source has an update (UPD-18). */
     sourcesMarked: "Sources, updates available",
     back: "Back",
@@ -573,6 +577,47 @@ export const en = {
       gated: (lesson: string) => `Comes with the lesson ${lesson}`,
     },
     openLesson: "Open lesson",
+  },
+  // The Statistics screen (docs/architecture/statistics.md).
+  statistics: {
+    /** STAT-2 */
+    empty: "Nothing to show yet. Your statistics start with your first session.",
+    // STAT-6
+    remembered: "Remembered",
+    /** "91%" */
+    share: (share: number) => `${Math.round(share * 100)}%`,
+    rememberedOf: (remembered: number, total: number) =>
+      `You remembered ${remembered} of ${total} cards when they came back in the last 30 days. notablia aims for about 90%.`,
+    notEnough: (needed: number, soFar: number) =>
+      `Not enough reviews yet. Your share shows after ${needed} cards have come back, ${soFar} so far.`,
+    // STAT-7
+    history: "History",
+    historyTotal: (count: number, days: number) =>
+      `${cards(count)} on ${days} of the last 30 days.`,
+    historyEmpty: "No cards in the last 30 days.",
+    // STAT-9
+    forecast: "Forecast",
+    forecastTotal: (tomorrow: number, week: number) =>
+      `${cards(tomorrow)} tomorrow, ${week} in the next 7 days.`,
+    forecastHint: "New items, and cards you forget, come on top.",
+    forecastEmpty: "No reviews due in the next 14 days.",
+    // STAT-13, STAT-14: the charts' days.
+    today: "Today",
+    tomorrow: "Tomorrow",
+    day: learningDay,
+    /** "24 December: 21 cards", for screen readers. */
+    dayCount: (isoDay: string, count: number) => `${learningDay(isoDay)}: ${cards(count)}`,
+    // STAT-11
+    bySource: "By source",
+    known: (count: number) => `${count} known`,
+    learning: (count: number) => `${count} learning`,
+    notStarted: (count: number) => `${count} not started`,
+    // STAT-12
+    quotes: "Quotes",
+    cameBack: "came back",
+    more: "more often",
+    less: "less often",
+    lastDays: "In the last 30 days",
   },
   signOutWarning: {
     title: "Sign out?",

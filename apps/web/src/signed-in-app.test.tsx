@@ -532,6 +532,30 @@ describe("the Search tab", () => {
   });
 });
 
+describe("the Statistics tab", () => {
+  it("opens from the tab bar, offline too, and follows events that arrive while it is open (STAT-1, STAT-2)", async () => {
+    online.mockReturnValue(false);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.statistics }));
+    expect(await screen.findByText(messages.statistics.empty)).toBeDefined();
+    await focused(screen.getByRole("heading", { level: 1, name: messages.nav.statistics }));
+    expect(button(messages.nav.statistics).getAttribute("aria-current")).toBe("page");
+
+    const at = new Date();
+    await deviceDb().reviews.add({
+      id: "r1",
+      skillId: "f1/a/recall",
+      revision: "sha256:r",
+      rating: 3,
+      shownAt: at,
+      ratedAt: at,
+      utcOffset: 0 - at.getTimezoneOffset(),
+    });
+    expect(await screen.findByText(messages.statistics.historyTotal(1, 1))).toBeDefined();
+    expect(screen.queryByText(messages.statistics.empty)).toBeNull();
+  });
+});
+
 describe("the Account screen", () => {
   it("shows the settings with their defaults, and a change applies at once (SET-1, SET-3, SET-6)", async () => {
     renderApp();
@@ -999,7 +1023,8 @@ describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: messages.nav.sources }),
     ).toBeDefined();
-    expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
+    // The list follows the device's data a moment after the screen opens.
+    expect(await screen.findByRole("button", { name: /Hokusai/ })).toBeDefined();
     expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull();
     expect(screen.queryByRole("button", { name: messages.nav.sourcesMarked })).toBeNull();
 
