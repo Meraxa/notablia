@@ -78,7 +78,8 @@ function entry(item: ItemRow): ChangeEntry {
 /**
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
  * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
- * lesson's steps as the Markdown of its text steps.
+ * word's other spellings as a list, a lesson's steps as the Markdown of its
+ * text steps.
  */
 function fieldValue(kind: string, field: string, value: unknown): FieldValue | null {
   if (value === undefined || value === null) return null;
@@ -88,6 +89,7 @@ function fieldValue(kind: string, field: string, value: unknown): FieldValue | n
     const text = shown?.steps.flatMap((step) => (step.type === "text" ? [step.body] : [])) ?? [];
     return { text: text.join("\n\n"), markdown: true };
   }
+  if (kind === "vocab" && Array.isArray(value)) return { text: value.join(", "), markdown: false };
   if (typeof value === "object" && "title" in value) {
     const { title, author } = value as { title: unknown; author?: unknown };
     const parts = [title, author].filter((part): part is string => typeof part === "string");

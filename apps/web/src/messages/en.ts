@@ -12,6 +12,32 @@ const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
 
+const unitWords = { min: "minute", h: "hour", d: "day", mo: "month", y: "year" } as const;
+
+/** "1 minute", "4 days", "1.5 years" (VOC-11). */
+const intervalWords = ({ amount, unit }: Interval) =>
+  `${amount} ${unitWords[unit]}${amount === 1 ? "" : "s"}`;
+
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+
+/** "English" for `en`. A feed's language tag can be well formed for the feed check and still unknown to `Intl`. */
+const languageName = (tag: string) => {
+  try {
+    return languageNames.of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+};
+
+/** "English to German": what a word's direction shows, and what it asks for (VOC-8). */
+const direction = (
+  shown: "understand" | "produce",
+  word: { language: string; translationLanguage: string },
+) => {
+  const names = [languageName(word.language), languageName(word.translationLanguage)];
+  return (shown === "understand" ? names : names.reverse()).join(" to ");
+};
+
 /** "Next review in 10 min", "Next review tomorrow", "Next review in 3 days" (SCH-13, SEARCH-13). */
 const nextReviewLine = (next: NextReview) => {
   if (next.when === "tomorrow") return "Next review tomorrow";
@@ -248,6 +274,13 @@ export const en = {
       title: "Title",
       unit: "Unit",
       steps: "Text",
+      word: "Word",
+      translation: "Translation",
+      language: "Language",
+      translationLanguage: "Language of the translation",
+      accept: "Also right",
+      example: "Example",
+      exampleTranslation: "Translation of the example",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -484,6 +517,22 @@ export const en = {
     ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
     interval,
   },
+  // A word's cards (VOC-8 to VOC-12).
+  word: {
+    direction,
+    typeIt: (language: string) => `Type it in ${languageName(language)}`,
+    check: "Check",
+    dontKnow: "I don't know",
+    right: "Right",
+    notQuite: "Not quite",
+    youTyped: (typed: string) => `You typed: ${typed}`,
+    /** VOC-12 */
+    alsoRight: ({ word, startsWith }: { word: string; startsWith: string }) =>
+      `${word} is right too, but another word is asked here. It starts with ${startsWith}.`,
+    /** "Comes back in 4 days." (VOC-11) */
+    comesBack: (interval: Interval) => `Comes back in ${intervalWords(interval)}.`,
+    continue: "Continue",
+  },
   done: {
     title: "Done for today",
     sessionDone: "Session done",
@@ -573,6 +622,8 @@ export const en = {
       /** "Lesson 3 of 12 · Finished" */
       lesson: (number: number, total: number, state: string) =>
         `Lesson ${number} of ${total} · ${state}`,
+      /** "English to German: Next review in 8 days" */
+      direction: (name: string, state: string) => `${name}: ${state}`,
       /** An item waiting for its lesson (CRS-4). */
       gated: (lesson: string) => `Comes with the lesson ${lesson}`,
     },

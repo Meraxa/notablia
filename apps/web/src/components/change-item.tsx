@@ -5,8 +5,10 @@ import { Switch } from "@/components/ui/switch";
 import { messages } from "@/messages/en";
 
 type ChangeItemProps = {
-  /** A concept's term, or a quote's first words. */
+  /** A concept's term, a word, or a quote's first words. */
   headline: string;
+  /** The headline's language, when it is a word. */
+  lang?: string | undefined;
   /** "Big change" next to the headline (UPD-9). */
   badge?: string | undefined;
   open: boolean;
@@ -32,6 +34,7 @@ type ChangeItemProps = {
  */
 export function ChangeItem({
   headline,
+  lang,
   badge,
   open,
   onOpenChange,
@@ -46,7 +49,9 @@ export function ChangeItem({
         onOpenChange={onOpenChange}
         summary={
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-content font-semibold text-foreground">{headline}</span>
+            <span lang={lang} className="truncate font-content font-semibold text-foreground">
+              {headline}
+            </span>
             {badge && <Badge>{badge}</Badge>}
           </span>
         }

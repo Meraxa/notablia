@@ -1,10 +1,12 @@
 import type { Interval, Rating } from "@notablia/scheduler";
-import { Session, type SessionCard, type SessionQuote } from "./session";
+import type { VocabContent } from "@/kinds";
+import { Session, type SessionCard, type SessionQuote, type SessionShown } from "./session";
 
 export default { title: "Screens / Session" };
 
 const noop = () => {};
 const card: SessionCard = {
+  kind: "concept",
   source: "How notablia works",
   term: "Spaced repetition",
   body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
@@ -33,6 +35,57 @@ function story(props: { card?: SessionCard; left?: number; revealed: boolean; ra
         }}
         left={props.left ?? 10}
         busy={props.rating ?? false}
+        onEnd={noop}
+      />
+    </div>
+  );
+}
+
+const word: VocabContent = {
+  word: "thorough",
+  translation: "gründlich",
+  language: "en",
+  translationLanguage: "de",
+  accept: [],
+  example: "He gave the draft a thorough read.",
+  exampleTranslation: "Er hat den Entwurf gründlich gelesen.",
+  note: "Say it like *THUH-ruh*. Not to be confused with “through”.",
+};
+const wordCard: SessionCard = {
+  kind: "word",
+  source: "English vocabulary",
+  direction: "understand",
+  word,
+  url: null,
+};
+
+function typeStory(props: Partial<SessionShown & { kind: "type" }> & { busy?: boolean }) {
+  const { busy = false, ...shown } = props;
+  return () => (
+    <div className="grid min-h-dvh">
+      <Session
+        step={0}
+        shown={{
+          kind: "type",
+          source: "English vocabulary",
+          word: {
+            ...word,
+            word: "board game",
+            translation: "Brettspiel",
+            example: "Do you know this board game?",
+            exampleTranslation: "Kennst du dieses Brettspiel?",
+            note: null,
+          },
+          url: null,
+          other: null,
+          outcome: null,
+          onCheck: () => true,
+          onGiveUp: noop,
+          onContinue: noop,
+          ...shown,
+        }}
+        left={4}
+        busy={busy}
         onEnd={noop}
       />
     </div>
@@ -89,11 +142,31 @@ export const LongAnswer = story({
   revealed: true,
   left: 3,
   card: {
+    kind: "concept",
     source: "How notablia works",
     term: "Rating",
     body: "How well you remembered a card:\n\n- **Again**: forgot\n- **Hard**: with effort\n- **Good**: after a moment\n- **Easy**: at once\n\nSee [Answer and rate](https://docs.notablia.dev/guide/learning/answer-and-rate/) for more.",
     url: "https://docs.notablia.dev/guide/learning/answer-and-rate/",
   },
+});
+
+/** A word's flip card: which direction it asks for (VOC-8). */
+export const WordFront = story({ revealed: false, card: wordCard });
+
+/** Turned over: the translation, an example and a note (VOC-8). */
+export const WordAnswer = story({ revealed: true, card: wordCard });
+
+/** A word to type from its translation (VOC-9). */
+export const TypeWord = typeStory({});
+
+/** A right answer, rated Good, with when the word comes back (VOC-11). */
+export const TypedRight = typeStory({
+  outcome: { right: true, typed: "board game", comesBack: { amount: 4, unit: "d" } },
+});
+
+/** A wrong answer, rated Again (VOC-11). */
+export const TypedWrong = typeStory({
+  outcome: { right: false, typed: "game board", comesBack: { amount: 1, unit: "min" } },
 });
 
 /** While the rating is being stored. */

@@ -6,27 +6,21 @@ import {
   type Rating,
   rateAndRecord,
 } from "@notablia/scheduler";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { firstSkillOf, skillsOf } from "@/kinds";
 import { acceptUpdate, describeChanges } from "./changes";
 import { gatingLessons } from "./courses";
 import { deviceDb, type ItemRow, SOURCE_DEFAULTS, skillId } from "./db";
 import { clearAccountData, recordReview } from "./device-data";
+import { finishLesson, openLesson, rateStep } from "./lesson";
 import { readProgress, statusOf } from "./search";
+import { checkAnswer, openSession, rateShown, showNext } from "./session";
 import { readStart } from "./start";
 import { readStatistics } from "./statistics";
 import { pendingUpdate } from "./updates";
 
-// An item with several skills: a word has two (VOC-1). The app has no cards
-// for words yet, so it doesn't schedule them; these tests say it does, to
-// check everything that reads an item's skills.
-vi.mock("@/kinds", async (original) => {
-  const kinds = await original<typeof import("@/kinds")>();
-  return {
-    ...kinds,
-    schedules: (item: ItemRow) => item.kind === "vocab" || kinds.schedules(item),
-  };
-});
+// An item with several skills: a word has two (VOC-1). Everything that reads
+// an item's skills, with words.
 
 const TZ = "Europe/Berlin";
 const now = new Date("2026-12-28T10:00:00Z");
@@ -111,6 +105,59 @@ describe("VOC-3, SCH-8: words on Today", () => {
   });
 });
 
+describe("VOC-3, VOC-6, VOC-11, VOC-12: words in a session", () => {
+  const session = (at: Date) => openSession(scheduler, at, TZ, "account-1");
+
+  it("shows a new word's first direction as a flip card, and the second one the next day", async () => {
+    await addWords([word("a", 0)]);
+    let learning = await session(now);
+    const shown = showNext(learning, now);
+    expect(shown).toMatchObject({ item: { kind: "vocab", skillId: first("a") }, way: "flip" });
+    if (!shown) throw new Error("nothing shown");
+    learning = await rateShown(learning, shown, RATINGS.easy, { shownAt: now, ratedAt: now });
+    expect(showNext(learning, now)).toBeNull();
+    expect(showNext(await session(now), now)).toBeNull();
+    const next = showNext(await session(tomorrow), tomorrow);
+    expect(next).toMatchObject({ item: { skillId: second("a") }, way: "flip" });
+  });
+
+  it("asks to type some of the words to produce, never those to understand or a sentence", async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `w${i}`);
+    const sentences = ids.map((id) => `s-${id}`);
+    const content = { ...word("s", 0).content, word: "How do you do?" };
+    await addWords([
+      ...ids.map((id, i) => word(id, i)),
+      ...sentences.map((id, i) => word(id, 30 + i, { content })),
+    ]);
+    const ways = async (direction: string, of: string[]) => {
+      const found = new Set<string>();
+      for (const id of of) {
+        await deviceDb().cards.clear();
+        await rate(skillId(FEED, id, direction), now, RATINGS.again);
+        const shown = showNext(await session(tomorrow), tomorrow);
+        expect(shown?.item.skillId).toBe(skillId(FEED, id, direction));
+        found.add(shown && "way" in shown ? shown.way : "");
+      }
+      return found;
+    };
+    expect(await ways("produce", ids)).toEqual(new Set(["flip", "type"]));
+    expect(await ways("understand", ids)).toEqual(new Set(["flip"]));
+    expect(await ways("produce", sentences)).toEqual(new Set(["flip"]));
+  });
+
+  it("knows the other words of the same source that fit", async () => {
+    await addWords([word("fault", 0), word("mistake", 1)]);
+    const learning = await session(now);
+    const item = learning.items.get(skillId(FEED, "mistake", "produce"));
+    if (item?.kind !== "vocab") throw new Error("no word");
+    expect(checkAnswer(learning, item, "fault")).toEqual({
+      verdict: "other",
+      other: { word: "fault", startsWith: "m" },
+    });
+    expect(checkAnswer(learning, item, "Mistake")).toEqual({ verdict: "right" });
+  });
+});
+
 describe("CRS-4, VOC-5: words a lesson practises", () => {
   it("wait in both directions until it is finished", async () => {
     const lesson = word("l", 0, {
@@ -131,6 +178,15 @@ describe("CRS-4, VOC-5: words a lesson practises", () => {
       policy: "memorize",
       gatedBy: "In the kitchen",
     });
+
+    // The lesson practises the first direction; the second one follows (VOC-4).
+    const run = await openLesson(scheduler, FEED, "l", "learn");
+    if (!run) throw new Error("no lesson");
+    expect(run.queue).toMatchObject([{ kind: "practice", item: { skillId: first("a") } }]);
+    const rated = rateStep(run, RATINGS.easy, { shownAt: now, ratedAt: now });
+    expect(await finishLesson(rated, now)).toBe(1);
+    expect((await deviceDb().cards.toArray()).map((card) => card.cardId)).toEqual([first("a")]);
+    expect((await start(tomorrow)).newToday).toBe(2);
   });
 });
 
@@ -196,9 +252,10 @@ describe("UPD-9 to UPD-11: a changed word", () => {
       async () => {},
     );
     const resets = await deviceDb().resetEvents.toArray();
-    expect(resets.map(({ skillId, revision }) => ({ skillId, revision }))).toEqual([
-      { skillId: "words/a/understand", revision: "sha256:new" },
-      { skillId: "words/a/produce", revision: "sha256:new" },
+    // Both have the same time, so their random IDs decide their order.
+    expect(resets.map(({ skillId, revision }) => `${skillId} ${revision}`).sort()).toEqual([
+      "words/a/produce sha256:new",
+      "words/a/understand sha256:new",
     ]);
     expect(await deviceDb().cards.count()).toBe(0);
   });

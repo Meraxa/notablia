@@ -8,6 +8,7 @@ export default { title: "Screens / Lesson" };
 
 const noop = () => {};
 const card: SessionCard = {
+  kind: "concept",
   source: "How notablia works",
   term: "Spaced repetition",
   body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",

@@ -92,6 +92,7 @@ export {
   type Direction,
   firstDirection,
   heldBack,
+  isDirection,
   otherDirection,
   wayToPractise,
 } from "./words.ts";

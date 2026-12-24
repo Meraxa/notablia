@@ -13,6 +13,11 @@ const OTHER: Record<string, Direction | undefined> = {
   produce: "understand",
 };
 
+/** Whether a skill's name is one of a word's. */
+export function isDirection(name: string): name is Direction {
+  return OTHER[name] !== undefined;
+}
+
 /** The skill of a word's other direction; undefined for a skill that isn't a word's. */
 export function otherDirection(skillId: string): string | undefined {
   // An item ID may hold slashes; the skill's name is what follows the last one (KIND-7).

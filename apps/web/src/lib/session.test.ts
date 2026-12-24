@@ -12,9 +12,11 @@ import {
 } from "./session";
 import { changeSetting } from "./settings";
 
-/** What a shown card says first: a concept's term or a quote's text. */
-const titleOf = (shown: Shown | null | undefined) =>
-  shown?.item.kind === "quote" ? shown.item.text : shown?.item.term;
+/** What a shown card says first: a concept's term, a word or a quote's text. */
+const titleOf = (shown: Shown | null | undefined) => {
+  if (shown?.item.kind === "quote") return shown.item.text;
+  return shown?.item.kind === "vocab" ? shown.item.word.word : shown?.item.term;
+};
 
 const TZ = "Europe/Berlin";
 const ACCOUNT = "account-1";
@@ -237,12 +239,12 @@ describe("KIND-5: items this app doesn't learn", () => {
     await deviceDb().items.bulkPut([
       {
         feedId: "a",
-        itemId: "vocab",
+        itemId: "video",
         position: 1,
         revision: "sha256:v",
-        kind: "vocab",
+        kind: "video",
         policy: "memorize",
-        content: { word: "Haus" },
+        content: { title: "A film" },
         url: null,
       },
       {

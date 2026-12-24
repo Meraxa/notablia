@@ -8,6 +8,7 @@ import {
   schedules,
   searchable,
   shownContent,
+  vocabContent,
 } from "./index";
 
 const concept = {
@@ -26,7 +27,19 @@ const quote = {
     work: { type: "book", title: "Walden", author: "Henry David Thoreau" },
   },
 };
-const vocabulary = { kind: "vocabulary", policy: "memorize", content: { word: "Haus" } };
+const video = { kind: "video", policy: "memorize", content: { title: "A film" } };
+const word = {
+  kind: "vocab",
+  policy: "memorize",
+  content: {
+    word: "thorough",
+    translation: "gründlich",
+    language: "en",
+    translationLanguage: "de",
+    accept: ["thoro"],
+    example: "A **thorough** read.",
+  },
+};
 
 describe("the kinds the app learns (KIND-5)", () => {
   it("learns each kind only with its own policies", () => {
@@ -35,14 +48,17 @@ describe("the kinds the app learns (KIND-5)", () => {
     expect(learns({ ...concept, policy: "resurface" })).toBe(false);
     expect(learns(quote)).toBe(true);
     expect(learns({ ...quote, policy: "memorize" })).toBe(false);
-    expect(learns(vocabulary)).toBe(false);
+    expect(learns(word)).toBe(true);
+    expect(learns({ ...word, policy: "reference" })).toBe(false);
+    expect(learns(video)).toBe(false);
   });
 
   it("schedules what it learns, except reference items (KIND-8)", () => {
     expect(schedules(concept)).toBe(true);
     expect(schedules({ ...concept, policy: "reference" })).toBe(false);
     expect(schedules(quote)).toBe(true);
-    expect(schedules(vocabulary)).toBe(false);
+    expect(schedules(word)).toBe(true);
+    expect(schedules(video)).toBe(false);
   });
 
   it("reads a kind's content only from an item of that kind", () => {
@@ -54,6 +70,8 @@ describe("the kinds the app learns (KIND-5)", () => {
       note: null,
     });
     expect(quoteContent(concept)).toBeNull();
+    expect(vocabContent(word)).toEqual({ ...word.content, exampleTranslation: null, note: null });
+    expect(vocabContent(concept)).toBeNull();
   });
 });
 
@@ -79,10 +97,20 @@ describe("what each kind shows", () => {
     });
   });
 
+  it("heads a word with itself, and searches everything it says", () => {
+    expect(headline(word)).toBe("thorough");
+    expect(shownContent(word)).toEqual({ kind: "vocab", word: vocabContent(word) });
+    expect(searchable(word)).toEqual({
+      name: "thorough",
+      text: ["thorough", "gründlich", "thoro", "A thorough read."],
+    });
+    expect(headline({ ...word, content: { word: "thorough" } })).toBeNull();
+  });
+
   it("knows nothing of a kind it doesn't learn, or of broken content", () => {
-    expect(headline(vocabulary)).toBeNull();
-    expect(shownContent(vocabulary)).toBeNull();
-    expect(searchable(vocabulary)).toBeNull();
+    expect(headline(video)).toBeNull();
+    expect(shownContent(video)).toBeNull();
+    expect(searchable(video)).toBeNull();
     const broken = { ...quote, content: { text: "Words", work: { type: "film", title: "X" } } };
     expect(headline(broken)).toBeNull();
     expect(shownContent(broken)).toBeNull();
@@ -94,6 +122,8 @@ describe("what each kind shows", () => {
     expect(isMarkdownField("quote", "text")).toBe(true);
     expect(isMarkdownField("quote", "note")).toBe(true);
     expect(isMarkdownField("quote", "body")).toBe(false);
-    expect(isMarkdownField("vocabulary", "body")).toBe(false);
+    expect(isMarkdownField("vocab", "example")).toBe(true);
+    expect(isMarkdownField("vocab", "word")).toBe(false);
+    expect(isMarkdownField("video", "body")).toBe(false);
   });
 });

@@ -111,12 +111,12 @@ describe("KIND-5: items this app doesn't learn", () => {
     await addSource("a", "Notes", 2, now);
     await deviceDb().items.put({
       feedId: "a",
-      itemId: "vocab",
+      itemId: "video",
       position: 2,
       revision: "sha256:v",
-      kind: "vocab",
+      kind: "video",
       policy: "memorize",
-      content: { word: "Haus" },
+      content: { title: "A film" },
       url: null,
     });
     expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(2);
