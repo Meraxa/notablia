@@ -42,7 +42,7 @@ An item is made of shared fields and the content of its kind.
 | `concept` | A term and its explanation, such as a `##` section of a notes page, or a cheat sheet | memorize, reference | `recall` | M3; reference from M4b |
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
 | `lesson` | A lesson of a course: text, with exercises of other items of the same feed along the way | study | `study` | M7b |
-| `vocab` | A word or phrase with its translation | worked out with M10 | one per direction | M10 |
+| `vocab` | A word or phrase with its translation ([Vocabulary](./vocabulary.md)) | memorize | `understand`, `produce` | M10a |
 | `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11 | worked out with M11 | M11 |
 
 A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once its milestone is worked out.

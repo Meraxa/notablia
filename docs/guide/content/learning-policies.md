@@ -49,10 +49,11 @@ In your own notes you set it per page or per item (see [Write notes and concepts
 | Kind | Policies it can have |
 | --- | --- |
 | Concept | Memorize (usual) or reference |
+| Word | Memorize, in both directions ([Vocabulary](./vocabulary.md)) |
 | Quote | Resurface |
 | Lesson | Study |
 
-Later kinds, such as vocabulary, lists and commands, bring their own (see [Milestones](../../milestones.md)).
+Later kinds, such as lists and commands, bring their own (see [Milestones](../../milestones.md)).
 
 ## When a policy changes
 

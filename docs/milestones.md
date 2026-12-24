@@ -31,17 +31,29 @@ A page can describe more than its milestone's core, for example every exercise f
 | M7c | Courses from a file | ask your agent, such as Claude on your phone, for a course or another source with notablia's `notablia-feed` skill; add the `learn.json` file it writes and review it in the app; update it with a newer file, export it, and remove it | [Add a source from a file](./guide/sources/add-from-a-file.md); [Write with your agent](./guide/authors/write-with-your-agent.md) | Done |
 | M7d | Agents through MCP | create an access token, connect a coding agent such as Claude Code to notablia's MCP server and let it write a course or another source straight into notablia; review its new sources and changes in the app | [Add content with an agent](./guide/authors/add-content-with-an-agent.md) | Done |
 | M8 | Statistics | see how much you remember, what you learned in the last 30 days, which reviews are coming up, and how far you are in each source | [Statistics](./guide/learning/statistics.md) | Done |
-| M9 | Publishing notes | publish `learn.json` from the tim-gross website and learn your real notes | [The feed format](./guide/authors/feed-format.md); [How notes become learning items](./guide/authors/how-notes-become-items.md); [Publish a feed from an Astro site](./guide/authors/publish-from-astro.md); [Write book notes](./guide/authors/write-book-notes.md); [Write notes and concepts](./guide/authors/write-notes-and-concepts.md); [Write podcast notes](./guide/authors/write-podcast-notes.md) | Next |
-| M10 | Vocabulary | practise vocabulary from your own vocabulary repository | [Build a vocabulary list](./guide/authors/build-a-vocabulary-list.md); [Vocabulary](./guide/content/vocabulary.md) | Planned |
+| M10a | Words | learn the words of your own vocabulary repository in both directions, with flip cards and by typing them | [Build a vocabulary list](./guide/authors/build-a-vocabulary-list.md); [Vocabulary](./guide/content/vocabulary.md) | Next |
+| M10b | Sounds and uploads | hear words and say them; have a private repository upload its feed and its sounds by itself | [Listen to words and say them](./guide/content/listen-and-speak.md); [Upload a private source with the CLI](./guide/authors/upload-with-cli.md) | Planned |
+| M10c | Ready for every day | rely on notablia for daily learning: it tells you when saving or syncing fails, stays fast with thousands of words, and lets you download your progress | [Download your progress](./guide/account/download-your-progress.md) | Planned |
+| M9 | Publishing notes | publish `learn.json` from the tim-gross website and learn your real notes | [The feed format](./guide/authors/feed-format.md); [How notes become learning items](./guide/authors/how-notes-become-items.md); [Publish a feed from an Astro site](./guide/authors/publish-from-astro.md); [Write book notes](./guide/authors/write-book-notes.md); [Write notes and concepts](./guide/authors/write-notes-and-concepts.md); [Write podcast notes](./guide/authors/write-podcast-notes.md) | Planned |
 | M11 | More exercises and media | practise lists, comparisons, commands and quotes in more ways, and learn items with images, sounds, diagrams and podcast clips | [Add images, sounds and diagrams](./guide/authors/add-images-and-sounds.md); [Write lists, comparisons and commands](./guide/authors/write-lists-comparisons-commands.md); [Book quotes](./guide/content/book-quotes.md); [Commands](./guide/content/commands.md); [Images, sounds and diagrams](./guide/content/images-sounds-diagrams.md); [Lists and comparisons](./guide/content/lists-and-comparisons.md); [Notes and concepts](./guide/content/notes-and-concepts.md); [Podcast quotes](./guide/content/podcast-quotes.md) | Planned |
-| M12 | Private sources | upload a feed from a private repository with the CLI | [Upload a private source with the CLI](./guide/authors/upload-with-cli.md) | Planned |
 | M13 | Invite-only | invite others, and let anyone export or delete their data | [Export your data and delete your account](./guide/account/export-and-delete.md); [Invite someone](./guide/account/invite-someone.md) | Planned |
 | M14 | Rewards | keep a daily streak, reach a daily goal, and collect points and badges | [Streak, daily goal, points and badges](./guide/learning/rewards.md) | Planned |
 
 M7a to M7d bring content in from outside and give it a shape to learn from: common feeds first, because they try out the item-writing skill cheaply in reviewed pull requests; then courses, tried out the same way as a common feed; then courses and other sources that your agent writes, first as a file and then through the MCP server.
 The file comes first because it works with any agent, Claude's phone app included, and needs no tokens; the MCP server then saves coding agents the detour through a file.
 Statistics follow right away: they show whether the learning works, from what the app already records.
-Rewards wait until the statistics have been in use for a while, so what earns a reward is chosen from experience ([Vision](./vision.md#open-questions), question 9).
-Publishing notes waits until the owner is ready to publish them.
+Rewards wait until the statistics have been in use for a while, so what earns a reward is chosen from experience ([Vision](./vision.md#open-questions), question 7).
+Vocabulary comes before publishing notes, which waits until the owner is ready to publish them.
+Its words come first, because they need nothing new on the backend; uploads from a private repository, once a milestone of their own (M12), come with the sounds, which a file can't carry.
+
+After M10c, the owner starts a trial: learning with notablia every day, on the phone and at the desk.
+M10c collects what that needs beyond features:
+
+- a rehearsed restore of the database from its backups
+- one learning event the server can't read no longer holds back all later ones
+- failures to save, sync or download that the user sees
+- an alarm when the source function fails
+- a check of the app's speed on a phone with 12,500 cards and 50,000 learning events
+- the user's own copy of their progress
 
 After M14 comes open registration, once a privacy policy, an Impressum, usage limits and cost alarms are in place. Reminders and notifications are not planned.

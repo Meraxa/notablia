@@ -22,7 +22,7 @@ The counter at the top right says how many cards are left in this session.
 notablia puts the session together as you go:
 
 1. **Cards in their first steps come first.** A card you just learned or forgot comes back after a few minutes, as soon as it is due.
-2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first.
+2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first, and your sources take turns with new items.
 3. **A quote comes after every four cards,** while today's quotes are left. When only quotes are left, they come one after another.
 
 Every card counts towards the session's 20, also a card that comes back in its first steps, and a quote.

@@ -1,0 +1,144 @@
+---
+type: Explanation
+title: Vocabulary
+description: How words are learned in both directions - two skills per word, never both on one day, flip cards and typing in turn, how a typed answer is compared and rated, and the tables a vocabulary repository keeps.
+status: draft
+tags: [architecture, vocabulary, scheduling, exercises]
+---
+
+# Vocabulary
+
+A word is an item of the kind `vocab`: a word or phrase in the language the user learns, with its translation ([Feed format](./feed-format.md#word)).
+Understanding a word and producing it are different abilities, so each direction is a skill of its own, with its own card ([Scheduling](./scheduling.md#skills-and-cards)).
+Each time a direction is due, notablia picks one of the ways to practise it.
+[Vocabulary](../guide/content/vocabulary.md) in the user guide describes what users see, and [Build a vocabulary list](../guide/authors/build-a-vocabulary-list.md) where the words come from.
+
+Everything on this page runs on the device, offline, like the rest of learning ([Device data](./device-data.md)).
+
+## Directions
+
+| Skill | Shown | Recalled | Named on the card |
+| --- | --- | --- | --- |
+| `understand` | The word | Its translation | "English to German" |
+| `produce` | The translation | The word | "German to English" |
+
+The names of the languages come from the item's `language` and `translationLanguage`.
+
+| ID | Rule |
+| --- | --- |
+| VOC-1 | A word has two skills, `understand` and `produce`, each with its own card, events and due time. Nothing a user does in one direction changes the other's card. |
+| VOC-2 | Which direction of a word comes first is drawn from its feed's and its item's ID, half of the words each way. It is the same on every device and never changes. |
+| VOC-3 | On a learning day (SCH-4), only one direction of a word comes up: the one already rated that day; otherwise the one whose card is due, the more overdue one if both are; otherwise the new one. The other waits for a later day. Sessions and Today's counts leave it out until then. |
+| VOC-4 | A word's second direction becomes a new item on the first learning day after the day its first direction was first rated on which VOC-3 lets it come up. Within a source, new items in feed order (SCH-6) and waiting second directions take turns: the next one is of the sort the source introduced fewer of that day, and a new item when they are equal. Waiting second directions come in the order their first directions were first rated. |
+| VOC-5 | A practice step of a lesson that names a word shows its first direction as a flip card. Until the lesson is finished, both directions are gated (CRS-4); afterwards, the second one follows VOC-4. |
+
+**Why two skills:** recognizing "thorough" in a text says little about finding it while speaking.
+With one card for both, the easy direction would push the hard one away, or the hard one would bring the easy one back too often.
+
+**Why never both on one day (VOC-3):** the first direction gives away the answer to the second.
+A card that waits is a day late at most each time its other direction is in the way, and the more overdue one always goes first, so neither can hold the other back for good.
+
+**Why both sorts take turns (VOC-4):** without it, a list of thousands of words would show every word in one direction before any second direction.
+
+## Ways to practise
+
+| ID | Rule |
+| --- | --- |
+| VOC-6 | A direction that has never been rated, or that was started over (UPD-11), comes as a flip card. After that, each time it comes up, its way is drawn from those that fit, each equally likely: `understand` has the flip card; `produce` has the flip card and, for words that can be typed (VOC-7), typing. The draw uses the skill's ID and the number of its ratings since it was last new, so it is the same on every device and after the app was closed. |
+| VOC-7 | A word can be typed when it has at most 3 words and 40 characters, doesn't end in `.`, `!`, `?` or `…`, and contains no `/`. Text in parentheses and the leading words of VOC-10 don't count. Whole sentences are therefore never typed. |
+
+M10b adds listening to `understand` and speaking to `produce`.
+They join the draw of VOC-6 for the words and devices that can use them.
+
+**Why a flip card first:** nobody can type a word they have never seen.
+The flip card introduces it, and its translation with it.
+
+**Why at random:** the owner wants the ways mixed.
+All ways of one direction rate the same card, because they test the same thing: whether the user can find the word, or its meaning.
+
+**Why the draw is repeatable:** closing a session on a typing card and opening it again must not turn it into an easier flip card.
+
+## The cards
+
+| ID | Rule |
+| --- | --- |
+| VOC-8 | A word's flip card shows the source's title, the direction and the word or the translation. Turned over, it adds the other side, the example sentence with its translation, the note and **Open in source**, each if the item has it, and the four ratings (SCH-1). |
+| VOC-9 | A typing card shows the source's title, the direction, the translation and a text field, "Type it in English". **Check**, or the Enter key, checks the answer and is disabled while the field is empty; **I don't know** gives up. The field switches off the keyboard's suggestions, correction, spell checking and capitals, and names the word's language, so the keyboard doesn't give the answer. |
+| VOC-10 | A typed answer is right when it equals the item's `word`, or one of its `accept` entries, after both are prepared: Unicode NFD without combining marks, lowercase, apostrophes removed, every other character that isn't a letter or digit turned into a space, and runs of spaces joined. Text in parentheses can be typed or left out. In English, a leading "to", "a", "an" or "the" is ignored. Everything else counts, so a spelling mistake is a wrong answer. |
+| VOC-11 | A right answer is rated **Good**; a wrong one and **I don't know** are rated **Again**. The rating is recorded when the answer is checked, as a review event like any other (SCH-15), and is final (SCH-3). The card then turns over: it says "Right" or, for a wrong answer, "Not quite" with what was typed; after **I don't know** it shows the word without a verdict. Below the card stands when it comes back ("Comes back in 4 days."). **Continue**, or the Enter key, shows the next card. |
+| VOC-12 | When the typed answer isn't right but is the word of another item of the same source with the same translation, both compared as in VOC-10, nothing is rated. The card says "fault is right too, but another word is asked here. It starts with m." and the user tries again, as often as needed. |
+
+**Why notablia rates a typed answer:** the answer is there to compare, so asking for a rating would add a step to every card.
+**Good** is the rating for most cards the user remembers ([Answer exercises and rate yourself](../guide/learning/answer-and-rate.md#rate-yourself)); how easy it was can't be told from the text.
+
+**Why a spelling mistake is wrong, but case and accents aren't:** typing is what trains spelling.
+A capital letter or an accent depends on the keyboard more than on what the user knows, and the card shows the right spelling afterwards.
+
+**Why VOC-12:** "Fehler" is "mistake" and "fault".
+In the owner's list, more than 100 translations belong to several words, and a user who knows one of them hasn't forgotten anything.
+
+## The vocabulary repository
+
+A vocabulary list is kept in a git repository of its own, as tables, and built into a feed.
+The tool that builds it, `vocabulary.mjs`, is part of the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill): the agent that sets up a repository copies it there.
+It is one file that needs only Node, so the repository has nothing to install.
+
+```text
+vocabulary/
+  source.json       the source's title, description and languages
+  words/
+    kitchen.csv     one table per topic
+    work.csv
+  vocabulary.mjs    builds learn.json
+  learn.json        the feed, not committed
+```
+
+| Column | Required | Holds |
+| --- | --- | --- |
+| `id` | the column | The word's ID. Left empty for a new word; the tool fills it in (VOC-15). |
+| `word` | yes | The word or phrase |
+| `translation` | yes | Its translation |
+| `accept` | no | Other answers that count as right, separated by a vertical bar |
+| `example`, `exampleTranslation` | no | A sentence with the word, and its translation |
+| `note` | no | Anything worth knowing about the word |
+
+| ID | Rule |
+| --- | --- |
+| VOC-13 | Every `words/*.csv` is a table in UTF-8 whose first row names the columns, separated by commas or by semicolons, as spreadsheets in German write them. A column whose name starts with `x-` is ignored; any other unknown column stops the build. |
+| VOC-14 | The feed holds one `vocab` item with the policy `memorize` for each row: the tables by file name, and the rows of each in order. `source.json` gives the feed's `source` fields, and with `language` and `translationLanguage` the languages of every word. |
+| VOC-15 | A row without an ID gets one from its table and its word, such as `kitchen/board-game`, with a number if it is taken. The tool writes it into the table, so the word keeps its ID and its progress when it is corrected later. It changes nothing else in a table. |
+| VOC-16 | The build stops without writing a feed when a row misses its word or its translation, two rows have the same ID, or two rows have the same word and translation, and it names the tables and rows. |
+
+**Why tables:** a spreadsheet program edits them, git shows a changed word as one changed line, and an agent adds rows without touching the rest.
+
+**Why the tool ships with the skill:** the vision gives exact work to scripts and judgment to the agent ([Vision](../vision.md#authoring-you-type-agents-wire)).
+An agent that wrote thousands of items by hand would drop some and invent IDs.
+
+The user adds the built file like any other ([Hosted sources](./hosted-sources.md)); M10b lets the repository upload it itself.
+
+## How the rules are checked
+
+- Unit tests in `packages/feed` check valid and invalid words and their revisions, and the tool: both separators, quoted cells, filled-in IDs that stay, and each reason to stop (VOC-13 to VOC-16).
+- Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
+- Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
+- An end-to-end test adds a source of words, learns one in its first direction, finds the second one missing on the same day and there on the next, and types an answer right and one wrong, also offline (VOC-1, VOC-3, VOC-4, VOC-11).
+
+## Trade-offs
+
+- **A slip of the finger counts as forgotten.** The card comes back within minutes, and FSRS shortens its interval. `accept` holds spellings that are right, not typical mistakes.
+- **Typing is harder than a flip card,** and both rate the same card, so FSRS sees more scatter than with one way.
+- **A long list takes long.** Each direction counts towards **New items per day** (SCH-7): 6,000 words are 12,000 new items, more than three years at 10 a day.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| One item per direction | The author would keep two items per word in step, and Search and Statistics would show every word twice. |
+| A skill for each way to practise | Five cards per word would test the same knowledge over and over, on five schedules. |
+| The user rates typed answers | The owner chose the quicker way. A slip costs one short repeat. |
+| Forgiving small typing mistakes | "Form" and "from" are one slip apart, and so are many real mistakes. |
+| Typing the translation | A German translation has many right wordings, so most checks would be unfair. |
+| Multiple choice | Picking is easier than recalling, and the owner left it out for now. |
+| A setting for the user's own language | Each word names its two languages, so there is nothing left for a setting to decide. |
+| Recording the way in the review event | Nothing uses it yet, and the event format and the database would have to change for it. |
+| Asking the first time by typing | A new word would always start with a wrong answer. |

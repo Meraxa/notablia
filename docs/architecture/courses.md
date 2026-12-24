@@ -13,7 +13,7 @@ A **course** is any source with at least one item of the kind `lesson`; nothing 
 A **lesson** is worked through once, step by step: text, with exercises of the course's items along the way ([Feed format](./feed-format.md#lesson)).
 
 Sessions and lessons do different jobs.
-**Sessions are simple and predictable:** each item comes back as the same card, on FSRS's schedule, and the user rates it.
+**Sessions are simple and predictable:** each item comes back as its kind's card, on FSRS's schedule, and is rated. Only words vary, between a flip card and typing (VOC-6).
 **Lessons are immersive and flexible:** they teach, and they may challenge the user in whatever form suits the topic.
 M7b starts lessons with two kinds of step, text and an exercise of an item, shown as that item's card.
 New kinds of step, such as multiple choice with an explanation for each answer, filling a gap, matching or ordering, and short scenarios, are added to lessons later, one at a time, without changing sessions (KIND-6).

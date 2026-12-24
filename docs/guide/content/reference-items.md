@@ -40,6 +40,7 @@ Search looks at:
 | Item | Searched |
 | --- | --- |
 | A concept or a reference item | Its term, its explanation and the name of its source |
+| A word | The word, its translation, its example sentence, its note and the name of its source |
 | A quote | The quote, the book or podcast, its author, the author's note and the name of its source |
 | A lesson | Its title, its unit, its text and the name of its course |
 
@@ -88,6 +89,7 @@ The status line depends on what the item is:
 | Item | Status, for example |
 | --- | --- |
 | A card | "Next review in 8 days", "Next review tomorrow", "Due now", or "New, not learned yet" |
+| A word | One line for each direction, such as "English to German: Next review in 8 days" ([Vocabulary](./vocabulary.md)) |
 | A quote | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
 | A reference item | "For reference, never in sessions" |
 | A lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Locked" in place of "Finished" |

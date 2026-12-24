@@ -54,7 +54,7 @@ Only a card that comes back on a later day tests what FSRS aims at, the desired 
 
 | ID | Rule |
 | --- | --- |
-| STAT-10 | By source counts the memorize items of each source's accepted version. An item is **known** when its card is in review and at least 21 days lie between its last review and its due time, **learning** when it has any other rated card, and **not started** otherwise, also while it waits for its lesson (CRS-4). |
+| STAT-10 | By source counts the memorize items of each source's accepted version. An item is **known** when its card is in review and at least 21 days lie between its last review and its due time, **learning** when it has any other rated card, and **not started** otherwise, also while it waits for its lesson (CRS-4). A word counts once: it is known when both its directions are, and learning when either has a rated card and they aren't both known. |
 | STAT-11 | Each source with memorize items has a row, in the order of the Sources screen, paused sources included: its title, "96 known", "210 learning" and "248 not started", and a bar with a part for each. Without such a source, the card is left out. |
 
 **Why 21 days:** it is where Anki draws the line between young and mature cards, so the word means the same to people who know Anki.
@@ -86,6 +86,7 @@ Bar heights and widths are attributes of the SVG's shapes, because components se
 
 - **Numbers can grow afterwards.** Reviews made offline on another device join their day once they are synced.
 - **The forecast is a lower bound.** New items, forgotten cards and lessons add to it.
+- **A word can move by a day.** When both its directions are due on one day, the forecast counts both, but one waits for the next (VOC-3).
 - **Removing a hosted source changes the past.** Its progress is deleted for good, and the numbers with it.
 
 ## Not chosen

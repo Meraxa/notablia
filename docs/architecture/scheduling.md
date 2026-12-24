@@ -20,6 +20,7 @@ The schedulers live in the package `@notablia/scheduler` (`packages/scheduler/`)
 Progress is tracked per **skill**: an item plus a direction or exercise family ([Vision](../vision.md#core-concepts)).
 A concept has one skill, `recall`: seeing the term and recalling the explanation.
 Its ID is `<feed ID>/<item ID>/recall`.
+A word has two, `understand` and `produce`, one per direction; [Vocabulary](./vocabulary.md) describes how they take turns and how each is practised.
 A quote has one skill, `resurface`: reading it again. It has no card; [Resurfacing](#resurfacing) describes how it comes back.
 A lesson has one skill, `study`, without a card; [Courses and lessons](./courses.md) describes how lessons come in order and hand their items to the schedulers.
 
@@ -66,8 +67,11 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 
 | ID | Rule |
 | --- | --- |
-| SCH-6 | New items are introduced in order: sources in the order they were added, and within a source in feed order. An item that a lesson practises is gated until that lesson is finished, and items first rated in a lesson count as introduced (CRS-4, CRS-6). |
-| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated, on any device whose events this one has fetched ([Sync](./sync.md)). Quotes are not new items: they come through the daily draw (RES-1). |
+| SCH-6 | The user's sources take turns with new items: the next one comes from the source that introduced the fewest that learning day, and from the one added first when several are equal. Within a source, new items come in feed order; the second directions of words come in between (VOC-4). An item that a lesson practises is gated until that lesson is finished, and items first rated in a lesson count as introduced (CRS-4, CRS-6). |
+| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated, on any device whose events this one has fetched ([Sync](./sync.md)); each direction of a word counts as one (VOC-1). Quotes are not new items: they come through the daily draw (RES-1). |
+
+**Why sources take turns:** a vocabulary list holds thousands of words.
+In the order they were added, every source added after it would wait for months.
 
 ### Sessions
 
@@ -76,7 +80,7 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 | SCH-8 | The Today screen shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. With a course, the Today screen also shows a course card (CRS-14 to CRS-16). |
 | SCH-9 | **Learn** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
 | SCH-17 | Every card the session shows counts towards its size: a card that comes back in its learning steps counts each time, and so does a quote. |
-| SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. |
+| SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. Of a word's two directions, only one comes up on a day (VOC-3). |
 | SCH-11 | When only learning or relearning cards are left and none is due yet, the session shows the one due soonest if it is due within 20 minutes. Otherwise the session is done. |
 | SCH-12 | The session shows how many cards are left: the cards still to come before the session reaches its size, or fewer when less is left to learn today. |
 | SCH-13 | When the session is done, the app shows how many cards the user went through. If nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"), with **Back to Today**. If the session reached its size and more is left, it says how much is left ("12 more are waiting today."), with **Keep going** and **Back to Today**. |
@@ -145,6 +149,8 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 | Two ratings (Again and Good) | FSRS works well with them, but the four ratings and their intervals show how rating schedules, which the first session is meant to teach. |
 | Showing each card once per session | New cards would get no practice on the day they are learned. |
 | Random order of new items | Notes often build on each other, so the author's order is the better default. |
+| Sources one after the other | The first long source would hold back every other one. |
+| A limit of new items for each source | Several numbers to balance, where one says how much new material a day holds. |
 | SM-2 (Anki's classic algorithm) | FSRS needs fewer reviews for the same retention. |
 | A time limit per session ("5 minutes") | It cuts cards off in the middle or makes the user hurry; a number of cards is as quick to finish and shows how far it is. |
 | Scheduling quotes with FSRS | A quote isn't recalled, so there is no rating to schedule from, and FSRS would bring back the same quotes in the same rhythm. |

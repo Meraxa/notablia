@@ -150,6 +150,7 @@ The skill turns a topic, the user's notes or a link into a feed, a course or a c
 
 - **Understand the request:** what the user should be able to recall or look up afterwards, and whether it is a course; it asks one question when that isn't clear.
 - **Plan and write** items and lessons: kinds and policies from the [published schema](./feed-format.md#the-published-schema), one idea per item, lessons of three to six items in order, units for a long course, its own words. This guidance lives only here; the repository's `write-feed` skill reads it and adds what common feeds need ([Common feeds](./common-feeds.md#writing-common-feeds)).
+- **Build a vocabulary list** as tables in a repository, with the tool `scripts/vocabulary.mjs` that is part of the skill's zip, instead of writing hundreds of words into a feed by hand ([Vocabulary](./vocabulary.md#the-vocabulary-repository)).
 - **Back up every fact:** it checks each fact it can against a reliable page and puts that page in the item's `url`, so **Open in source** leads to it. It names the works the source is based on in `source.credits`, with their licenses. What it can't back up, it leaves out and lists in the chat. The app doesn't require a `url`: common knowledge, such as words and their translations, needs none.
 - **Name the writer:** `source.author` is the agent's name, such as "Claude", unless the user names another, so the preview shows who wrote it.
 - **Leave out revisions:** notablia fills them in (HOST-3). In an exported file it changes, it removes every `revision` first.
@@ -191,7 +192,7 @@ A link on each item lets them check a fact the moment it matters, in a lesson or
 - **One file, one source.** A file that should have updated a source but was added as a new one becomes a second source; only a file with the same content is caught (HOST-5).
 - **Files count as previews.** Adding and updating files share the 30 previews an hour (SRC-5).
 - **Removing deletes progress,** unlike removing a source with an address (SRC-23). The dialog says so and offers **Export** (HOST-12).
-- **Media come later.** No kind has media fields yet. M10 and M11, which add them, decide how a file carries media, since a file has no address to resolve a relative `src` against (MEDIA-2).
+- **Media come later.** No kind has media fields yet. M10b and M11, which add them, decide how a file carries media, since a file has no address to resolve a relative `src` against (MEDIA-2).
 - **Files are chosen by hand.** There is no share target on Android yet, so a file from Claude's phone app is saved first, then picked.
 
 ## Not chosen
