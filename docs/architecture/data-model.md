@@ -228,6 +228,18 @@ One row per user who asked for an update check, so the source function can limit
 | `owner_id` | `text` | Primary key; the user who asked; deleted with the user |
 | `checked_at` | `timestamptz` | When the user's last check that ran began |
 
+### `feed_upload_parts`
+
+The items of a feed that is too large for one request, on their way into the database (DATA-11).
+A row exists only while its feed is being stored; what an interrupted upload leaves is deleted after an hour (DATA-7).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `upload_id` | `uuid` | One upload; primary key with `part` |
+| `part` | `integer` | The part's place, from 0 |
+| `content` | `text` | A piece of the items' JSON |
+| `uploaded_at` | `timestamptz` | |
+
 ## Functions
 
 The source function calls these database functions, so that what belongs together is written in one transaction.
@@ -235,12 +247,14 @@ The source function calls these database functions, so that what belongs togethe
 | Function | Does |
 | --- | --- |
 | `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. For a file or an agent's write, it takes the owner and the origin instead of a URL and stores a new hosted feed, or the ID of the owner's hosted feed and stores a new version of it (HOST-2, HOST-7, MCP-16). With the ID, it also takes the version the write started from, and stores nothing when the feed's newest version is another one by then (MCP-17). For an agent's new source, it inserts the waiting subscription too (HOST-17). |
+| `store_feed_part(upload, part, content)` | Keeps a part of the items of a feed that is too large for one request (DATA-11). |
+| `store_feed_version_from_parts(upload, parts, version)` | Puts the parts of an upload together, deletes them, and calls `store_feed_version` with these items and the arguments in `version`, in one transaction. Stores nothing unless all parts are there (DATA-11). |
 | `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
 | `hosted_sources(owner)` | Returns the user's subscriptions to the feeds they own, each with its feed and origin, its accepted version and that version's content hash, and its newest version with its content hash, title, author and item counts by policy, for HOST-4, HOST-5, HOST-7 and the MCP server's tools (MCP-13 to MCP-17). A waiting source has no accepted version (HOST-17). |
 | `feeds_to_check(owner, reader, limit)` | Returns up to `limit` feeds of the user's subscriptions that UPD-2 fetches, least recently fetched first, and marks them as fetched now, so two checks at once don't fetch a feed twice. The source function calls it for each batch it fetches, so a feed it doesn't reach stays due. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
 | `record_source_check(owner, seconds)` | Records a check for the user unless their last one began less than `seconds` ago. Returns whether it recorded one. Two checks at once record one: the second waits for the first's row and finds it recent (UPD-24). |
-| `delete_unused_feed_data()` | Deletes the versions, feeds and item revisions that DATA-7 no longer keeps. The source function calls it with every preview, every check and every agent's write. |
+| `delete_unused_feed_data()` | Deletes the versions, feeds, item revisions and upload parts that DATA-7 no longer keeps. The source function calls it with every preview, every check and every agent's write. |
 | `access_token_owner(hash)` | Returns the owner of the token with this hash if it hasn't expired, and sets its `last_used_at` to now when that is more than an hour ago (MCP-10). |
 | `record_agent_write(owner, limit)` | Deletes the user's writes older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another (MCP-18). |
 | `discard_waiting_source(owner, feed)` | If the user owns the hosted feed and their subscription to it still waits (HOST-17), deletes both with the feed's versions and their items. Returns whether it deleted them (`discard_source`). |
@@ -257,7 +271,7 @@ Users execute one more function, which runs with its owner's rights and acts onl
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`, `source_checks` and `agent_writes`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`, `source_checks`, `agent_writes` and `feed_upload_parts`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
 | DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user subscribes to a hosted feed only if they own it (HOST-15). A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns, and never switches on `auto_update` for a hosted feed (HOST-10). A subscription's accepted version belongs to its feed. A user never inserts a subscription without an accepted version, nor empties one; only `store_feed_version` creates a waiting one (HOST-17). |
 | DATA-4 | `anon` can read and write none of these tables. |
@@ -266,7 +280,8 @@ Users execute one more function, which runs with its owner's rights and acts onl
 | DATA-10 | A user reads only their own access tokens, and of them only `id`, `name`, `created_at`, `expires_at` and `last_used_at`, never `token_hash`. A user creates tokens only through `create_access_token` and deletes only their own. No one changes a token. Only `service_role` finds a token's owner (`access_token_owner`). |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
-| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). A subscribed hosted feed keeps only its accepted and its newest version: a version that a newer file or agent's write replaced is deleted at once (HOST-9, MCP-16). |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). A subscribed hosted feed keeps only its accepted and its newest version: a version that a newer file or agent's write replaced is deleted at once (HOST-9, MCP-16). The parts of an upload that was never finished are deleted after an hour (DATA-11). |
+| DATA-11 | The source function stores every feed FEED-3 allows. A request to the Data API that is signed for `service_role` holds at most 1 MiB, so when a version with its items needs more, the function sends the items' JSON as text in parts, one after another, and then stores the version from them. The version is stored whole or not at all. |
 
 **Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
 Without the reader, reading the same file after the backend learns their kind would find the old version, and those items would never arrive.
@@ -275,6 +290,9 @@ So the update check reads a feed again, whatever its ETag says, when its newest 
 
 **Why DATA-6:** `item_revisions` is shared by every feed, and the first write of a revision wins.
 A revision stored without being checked would let one feed decide what another feed's item says.
+
+**Why DATA-11:** the limit is a [quota of Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html) that can't be raised, and a list of a few thousand words passes it.
+Text can be split anywhere, while a single long lesson can be larger than a request.
 
 **Why DATA-7:** a preview stores whatever an address serves, before anyone decides to add it ([Sources](./sources.md)).
 Without cleanup, one account could store 30 versions of up to 5 MB an hour for good, for example from a feed that changes on every read, and a full database stops the service for everyone.
@@ -301,6 +319,7 @@ Private sources (M10b) get owners in the same way, and this page gets their rule
 - The Data API answers every refused write with `WRITE_CONFLICT`, whatever the constraint or policy, so the tests pair each refused write with one that succeeds.
 - `aws amplifygen3 local db lint` reports no table without row-level security and no unindexed foreign key.
 - End-to-end tests against the local stack call the database functions as `service_role`: the same file read by a newer reader makes a new version (DATA-5), and versions, feeds and item revisions are deleted exactly when DATA-7 no longer keeps them.
+- Unit tests in `packages/sources` check that each request stays within the limit, whatever characters a feed holds, and that the parts add up to its items. End-to-end tests store a file of 10,000 items and almost 5 MB, and check that an incomplete upload stores nothing (DATA-11).
 - Unit tests in `packages/sources` check that only items whose revision was recomputed reach the store (DATA-6).
 - End-to-end tests against the local stack check that a user reads only their own learning events and can't write, change or delete them except through `save_learning_events` (DATA-9), with the rules of [Sync](./sync.md).
 - End-to-end tests against the local stack check that a user subscribes to a hosted feed only as its owner, never switches on `auto_update` for one, never inserts or empties a waiting subscription (DATA-3), and deletes events only through `remove_hosted_source`, and only their own (DATA-9), with the rules of [Hosted sources](./hosted-sources.md).

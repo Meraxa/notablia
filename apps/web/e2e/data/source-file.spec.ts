@@ -142,6 +142,54 @@ test("HOST-7 to HOST-9: a newer file waits for the user, a silent one is accepte
   expect(await accepted(feedId)).toBe(silent.versionId);
 });
 
+test("FEED-3, DATA-11: a file near both limits, 10,000 items and 5 MB, is stored whole", async () => {
+  const file = {
+    format: 1,
+    source: { title: `Words ${run}`, language: "en" },
+    items: Array.from({ length: 10_000 }, (_, i) => ({
+      id: `w${i}`,
+      kind: "vocab",
+      policy: "memorize",
+      word: `word ${i} ${run}`,
+      translation: `"W\u00f6rtchen" ${i} \u{1f3b2}`,
+      language: "en",
+      translationLanguage: "de",
+      note: "\u00fc".repeat(140),
+    })),
+  };
+  const size = Buffer.byteLength(JSON.stringify(file));
+  expect(size).toBeGreaterThan(4.5 * 1024 * 1024);
+  expect(size).toBeLessThan(5 * 1024 * 1024);
+
+  const response = await send(file);
+  expect(response.status).toBe(200);
+  const preview = await response.json();
+  expect(preview).toMatchObject({ itemCount: 10_000, title: `Words ${run}` });
+
+  const { data } = await admin
+    .from("feed_version_items")
+    .select("item_id, item_revisions(content)")
+    .eq("version_id", preview.versionId)
+    .eq("position", 9_999)
+    .single();
+  const {
+    id: _id,
+    kind: _kind,
+    policy: _policy,
+    ...content
+  } = file.items[9_999] as {
+    id: string;
+    kind: string;
+    policy: string;
+  };
+  expect(data).toEqual({ item_id: "w9999", item_revisions: { content } });
+  const { count } = await admin
+    .from("feed_version_items")
+    .select("item_id", { count: "exact", head: true })
+    .eq("version_id", preview.versionId);
+  expect(count).toBe(10_000);
+});
+
 test("HOST-2, HOST-7: errors come back with their codes", async () => {
   const invalid = course(["Edo"]);
   delete (invalid.items[0] as Record<string, unknown>).term;

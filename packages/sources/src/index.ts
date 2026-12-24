@@ -27,7 +27,13 @@ export {
   checkSources,
   describeFailure,
 } from "./check.ts";
-export { type DataApiClient, dataApiStore, PAGE_SIZE, type SelectOptions } from "./data-api.ts";
+export {
+  type DataApiClient,
+  dataApiStore,
+  MAX_REQUEST_BYTES,
+  PAGE_SIZE,
+  type SelectOptions,
+} from "./data-api.ts";
 export {
   FEED_PORT,
   type FetchOptions,
