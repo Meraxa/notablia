@@ -24,11 +24,11 @@ export {
 } from "./events.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
 export {
+  type DayPlan,
   introducedToday,
   NEW_ITEMS_PER_DAY,
   type NewItem,
-  newItemsForToday,
-  orderNewItems,
+  planDay,
 } from "./new-items.ts";
 export {
   type Candidate,
@@ -88,3 +88,10 @@ export {
   recalls,
 } from "./statistics.ts";
 export { type NextReview, nextReview, type Today, today } from "./today.ts";
+export {
+  type Direction,
+  firstDirection,
+  heldBack,
+  otherDirection,
+  wayToPractise,
+} from "./words.ts";

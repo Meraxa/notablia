@@ -3,7 +3,7 @@
 import { addDays, dayStart, learningDay } from "./days.ts";
 import type { ResetEvent, ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
-import { introducedToday, NEW_ITEMS_PER_DAY, type NewItem, newItemsForToday } from "./new-items.ts";
+import { NEW_ITEMS_PER_DAY, type NewItem, planDay } from "./new-items.ts";
 import type { Card } from "./scheduler.ts";
 import { dueCount, nextDueAt } from "./session.ts";
 
@@ -24,8 +24,8 @@ export interface Today {
  * The start screen's counts (SCH-8). `newItems` are the items not rated yet,
  * `events` the review log, `quotesLeft` today's quotes left (RES-7) of the
  * user's `quoteCount` quotes. With nothing left today, `nextAt` is the
- * earliest due card, or the next learning day's start when new items or
- * quotes will come then.
+ * earliest due card, or the next learning day's start when new items, quotes
+ * or the held back direction of a word (VOC-3) will come then.
  */
 export function today(input: {
   cards: readonly Card[];
@@ -42,16 +42,21 @@ export function today(input: {
 }): Today {
   const { cards, newItems, events, resets = [], now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY, quotesLeft: quotes = 0, quoteCount = 0 } = input;
-  const due = dueCount(cards, now, timeZone);
-  const newToday = newItemsForToday(
-    newItems,
-    introducedToday(events, now, timeZone, resets),
-    newPerDay,
-  ).length;
+  const plan = planDay({ cards, newItems, events, resets, now, timeZone, newPerDay });
+  const due = dueCount(plan.cards, now, timeZone);
+  const newToday = plan.newItems.length;
   if (due + newToday + quotes > 0) return { due, newToday, quotes };
-  const candidates = [nextDueAt(cards, timeZone)];
-  if ((newItems.length > 0 && newPerDay > 0) || quoteCount > 0)
-    candidates.push(dayStart(addDays(learningDay(now, timeZone), 1), timeZone));
+  const tomorrow = dayStart(addDays(learningDay(now, timeZone), 1), timeZone);
+  const candidates = [nextDueAt(plan.cards, timeZone)];
+  if (plan.cards.length < cards.length) {
+    const ready = new Set(plan.cards);
+    const held = nextDueAt(
+      cards.filter((card) => !ready.has(card)),
+      timeZone,
+    );
+    if (held) candidates.push(new Date(Math.max(held.getTime(), tomorrow.getTime())));
+  }
+  if ((newItems.length > 0 && newPerDay > 0) || quoteCount > 0) candidates.push(tomorrow);
   const nextAt = candidates
     .filter((at): at is Date => at !== undefined)
     .sort((a, b) => a.getTime() - b.getTime())[0];
