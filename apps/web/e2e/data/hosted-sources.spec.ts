@@ -347,6 +347,35 @@ test("HOST-13, DATA-9: remove_hosted_source deletes the caller's subscription, f
   expect(must(await owner.rpc("remove_hosted_source", { p_feed: file.feedId }))).toBe(false);
 });
 
+test("SYNC-3: a removed source's event numbers are never given again", async () => {
+  const removed = await storeFile("newest-events");
+  const kept = await storeFile("learned-next");
+  const highest = async () => {
+    const rows = must(
+      await owner
+        .from("learning_events")
+        .select("number")
+        .order("number", { ascending: false })
+        .limit(1),
+    ) as Array<{ number: number }>;
+    return rows[0]?.number ?? 0;
+  };
+  const save = async (stored: Stored) =>
+    must(
+      await owner.rpc("save_learning_events", {
+        p_events: [event(`${stored.feedId}/a/recall`, stored.revision)],
+      }),
+    );
+  expect(await save(removed)).toBe(1);
+  // What another device has fetched up to (SYNC-5).
+  const fetched = await highest();
+  expect(must(await owner.rpc("remove_hosted_source", { p_feed: removed.feedId }))).toBe(true);
+
+  // The next event is one that device still fetches.
+  expect(await save(kept)).toBe(1);
+  expect(await highest()).toBe(fetched + 1);
+});
+
 test("HOST-14, SYNC-2: events of a feed that no longer exists are skipped", async () => {
   const file = await storeFile("learned-offline");
   expect((await subscribe(owner, file)).error).toBeNull();

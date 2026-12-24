@@ -114,6 +114,8 @@ test.describe.configure({ mode: "serial" });
 
 async function clean() {
   await admin.from("learning_events").delete().in("owner_id", [owner.id, other.id]);
+  // Numbers outlive their events (SYNC-3); the tests count from 1.
+  await admin.from("learning_event_numbers").delete().in("owner_id", [owner.id, other.id]);
 }
 
 test.beforeAll(async () => {
@@ -308,6 +310,8 @@ test("DATA-9: users write events only through save_learning_events, and never ch
   const remove = await owner.client.from("learning_events").delete().eq("number", 1);
   expect(remove.error?.code).toBe("42501");
   expect(await read(owner.client)).toHaveLength(2);
+  const numbers = await owner.client.from("learning_event_numbers").select();
+  expect(numbers.error?.code).toBe("42501");
 });
 
 test("DATA-4: signed out, events can't be read or saved", async () => {
