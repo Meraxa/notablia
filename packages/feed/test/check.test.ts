@@ -149,17 +149,17 @@ describe("FEED-4: format versions", () => {
 
 describe("FEED-5: items notablia can't learn yet", () => {
   it("keeps them in the feed, leaves them out of learning and counts them", async () => {
-    // Vocabulary arrives with M10; a concept can't resurface.
-    const vocab = {
+    // A kind of a later milestone; and a concept can't resurface.
+    const unknown = {
       id: "v",
-      kind: "vocab",
+      kind: "later",
       policy: "memorize",
       revision: `sha256:${"0".repeat(64)}`,
       word: "…",
     };
     const resurfacedConcept = { ...(await concept("c")), policy: "resurface" };
     const result = await checkFeed(
-      await feed({ items: [await concept("a"), vocab, resurfacedConcept] }),
+      await feed({ items: [await concept("a"), unknown, resurfacedConcept] }),
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -169,11 +169,11 @@ describe("FEED-5: items notablia can't learn yet", () => {
   });
 
   it("still needs their ID, kind, policy and a revision of the right form", async () => {
-    const vocab = { id: "v", kind: "vocab", policy: "memorize", revision: "abc" };
-    expect(await invalid(await feed({ items: [vocab] }))).toBe(
+    const unknown = { id: "v", kind: "later", policy: "memorize", revision: "abc" };
+    expect(await invalid(await feed({ items: [unknown] }))).toBe(
       "items[0].revision isn't a revision: sha256: followed by 64 lowercase hex digits.",
     );
-    expect(await invalid(await feed({ items: [{ id: "v", kind: "vocab" }] }))).toBe(
+    expect(await invalid(await feed({ items: [{ id: "v", kind: "later" }] }))).toBe(
       "items[0].policy is missing.",
     );
   });

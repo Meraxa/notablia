@@ -141,7 +141,7 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "description": "What the item is: concept, quote, lesson.",
+          "description": "What the item is: concept, vocab, quote, lesson.",
           "type": "string",
           "minLength": 1
         },
@@ -170,6 +170,23 @@
           },
           "then": {
             "$ref": "#/$defs/concept"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "vocab"
+              },
+              "policy": {
+                "enum": ["memorize"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/vocab"
           }
         },
         {
@@ -234,6 +251,92 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 10000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "vocab": {
+      "description": "A word, phrase or sentence of a language the user learns, with its translation. It is learned in both directions, each on a schedule of its own: understanding the word, and finding it from its translation, with a flip card or by typing it. One item holds one meaning: a word with two meanings is two items.",
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "policy",
+        "word",
+        "translation",
+        "language",
+        "translationLanguage",
+        "revision"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "vocab"
+        },
+        "policy": {
+          "description": "The item's policy: memorize.",
+          "enum": ["memorize"]
+        },
+        "word": {
+          "description": "The word, phrase or sentence in the language the user learns, such as board game or to rummage. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "translation": {
+          "description": "Its translation into a language the user knows. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "language": {
+          "description": "The language of word and example, a BCP 47 tag such as en or de-CH.",
+          "$ref": "#/$defs/language"
+        },
+        "translationLanguage": {
+          "description": "The language of translation and exampleTranslation, a BCP 47 tag such as en or de-CH.",
+          "$ref": "#/$defs/language"
+        },
+        "accept": {
+          "description": "Other ways to write the word that count as right when the user types it, such as color for colour. Capitals, accents and punctuation never matter, so they need no entry.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "description": "Another way to write the word. Plain text.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "example": {
+          "description": "A sentence that uses the word, in its language. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "exampleTranslation": {
+          "description": "The translation of example. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "note": {
+          "description": "Anything worth knowing about the word, such as its grammar. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",

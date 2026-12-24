@@ -23,6 +23,13 @@ const SAMPLES: Record<string, { kind: string }> = {
   concept: concept("Term", "Body"),
   quote: quote("Text", { type: "book", title: "Title" }),
   lesson: lesson("Title", [{ type: "text", body: "Body" }]),
+  vocab: {
+    kind: "vocab",
+    word: "house",
+    translation: "Haus",
+    language: "en",
+    translationLanguage: "de",
+  } as { kind: string },
 };
 
 describe("FEED-6: revisions", () => {
