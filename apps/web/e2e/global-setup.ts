@@ -29,6 +29,7 @@ const TEST_USERS = [
   { email: "e2e-tokens@example.com", name: "E2E access tokens", env: "E2E_TOKENS" },
   { email: "e2e-mcp@example.com", name: "E2E MCP server", env: "E2E_MCP" },
   { email: "e2e-statistics@example.com", name: "E2E statistics", env: "E2E_STATISTICS" },
+  { email: "e2e-words@example.com", name: "E2E words", env: "E2E_WORDS" },
 ];
 
 function user(args: string[], password?: string) {
