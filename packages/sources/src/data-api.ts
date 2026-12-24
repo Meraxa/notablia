@@ -1,8 +1,9 @@
 // The store on a backend's Data API, as service_role: the database functions
 // of data-model.md, "Functions", and reads and writes of `subscriptions`.
 // The caller passes a client; this file holds no AWS code.
+import { randomUUID } from "node:crypto";
 import type { StoredVersion, VersionItem } from "@notablia/feed";
-import type { Store, VersionToStore } from "./store.ts";
+import type { Store, StoredItem, VersionToStore } from "./store.ts";
 
 interface DataApiError {
   message: string;
@@ -45,6 +46,27 @@ const MISSING_FUNCTION = "PGRST202";
 /** The Data API returns at most this many rows a request. */
 export const PAGE_SIZE = 1000;
 
+/** A little less than the 1 MiB the Data API takes in a signed request (DATA-11). */
+export const MAX_REQUEST_BYTES = 1_000_000;
+
+/**
+ * The most UTF-16 units of a part. In a request, a unit takes at most 3
+ * bytes: as UTF-8, or as a quotation mark or backslash escaped once more.
+ */
+const PART_LENGTH = 300_000;
+
+/** Splits a text into parts of at most `length` units, never inside a surrogate pair. */
+function splitText(text: string, length: number): string[] {
+  const parts: string[] = [];
+  for (let from = 0; from < text.length; ) {
+    let to = Math.min(from + length, text.length);
+    if (to < text.length && /[\uD800-\uDBFF]/.test(text.charAt(to - 1))) to--;
+    parts.push(text.slice(from, to));
+    from = to;
+  }
+  return parts;
+}
+
 class DataApiStoreError extends Error {
   constructor(what: string, error: DataApiError) {
     super(`${what}: ${error.code ?? ""} ${error.message}`);
@@ -83,38 +105,62 @@ export function dataApiStore(client: DataApiClient): Store {
    * was given and is no longer the feed's newest (MCP-17).
    */
   async function store(version: VersionToStore, baseVersionId?: string) {
-    const result = await call(
-      "store_feed_version",
-      client.rpc("store_feed_version", {
-        p_url: version.url,
-        p_content_hash: version.contentHash,
-        p_reader: version.reader,
-        p_format: version.format,
-        p_title: version.title,
-        p_author: version.author,
-        p_homepage: version.homepage,
-        p_language: version.language,
-        p_description: version.description,
-        p_license: version.license,
-        p_credits: version.credits,
-        p_skipped_count: version.skippedCount,
-        p_items: version.items,
-        p_etag: version.validators.etag,
-        p_last_modified: version.validators.lastModified,
-        // Only for hosted feeds: a backend without them keeps taking feeds
-        // with an address until its next deployment (sources.md).
-        ...(version.owner === undefined ? {} : { p_owner: version.owner }),
-        ...(version.feedId === undefined ? {} : { p_feed_id: version.feedId }),
-        ...(version.origin === undefined ? {} : { p_origin: version.origin }),
-        ...(baseVersionId === undefined ? {} : { p_base_version: baseVersionId }),
-      }),
-    );
+    const args = {
+      p_url: version.url,
+      p_content_hash: version.contentHash,
+      p_reader: version.reader,
+      p_format: version.format,
+      p_title: version.title,
+      p_author: version.author,
+      p_homepage: version.homepage,
+      p_language: version.language,
+      p_description: version.description,
+      p_license: version.license,
+      p_credits: version.credits,
+      p_skipped_count: version.skippedCount,
+      p_etag: version.validators.etag,
+      p_last_modified: version.validators.lastModified,
+      // Only for hosted feeds: a backend without them keeps taking feeds
+      // with an address until its next deployment (sources.md).
+      ...(version.owner === undefined ? {} : { p_owner: version.owner }),
+      ...(version.feedId === undefined ? {} : { p_feed_id: version.feedId }),
+      ...(version.origin === undefined ? {} : { p_origin: version.origin }),
+      ...(baseVersionId === undefined ? {} : { p_base_version: baseVersionId }),
+    };
+    const whole = { ...args, p_items: version.items };
+    // Also keeps the call that a backend without parts knows for all it could take.
+    const result =
+      Buffer.byteLength(JSON.stringify(whole)) <= MAX_REQUEST_BYTES
+        ? await call("store_feed_version", client.rpc("store_feed_version", whole))
+        : await storeInParts(args, version.items);
     const [row] = rows<{ feed_id?: string; version_id?: string }>(result);
     if (!row && baseVersionId !== undefined) return null;
     if (!row?.feed_id || !row.version_id) {
       throw new Error("store_feed_version returned no IDs");
     }
     return { feedId: row.feed_id, versionId: row.version_id };
+  }
+
+  /** Sends the items as text in parts, then stores the version from them (DATA-11). */
+  async function storeInParts(args: Record<string, unknown>, items: StoredItem[]) {
+    const upload = randomUUID();
+    const parts = splitText(JSON.stringify(items), PART_LENGTH);
+    // One after another: the Data API turns large signed requests away while
+    // it is busy with others.
+    for (const [part, content] of parts.entries()) {
+      await call(
+        "store_feed_part",
+        client.rpc("store_feed_part", { p_upload: upload, p_part: part, p_content: content }),
+      );
+    }
+    return call(
+      "store_feed_version_from_parts",
+      client.rpc("store_feed_version_from_parts", {
+        p_upload: upload,
+        p_parts: parts.length,
+        p_version: args,
+      }),
+    );
   }
 
   /** A version's items in feed order, a page at a time. */

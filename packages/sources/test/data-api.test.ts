@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type DataApiClient, dataApiStore, PAGE_SIZE, type SelectOptions } from "../src/index.ts";
+import {
+  type DataApiClient,
+  dataApiStore,
+  MAX_REQUEST_BYTES,
+  PAGE_SIZE,
+  type SelectOptions,
+} from "../src/index.ts";
 
 /** A client that records each call and answers from `answer`. */
 function fakeClient(answer: (call: Call) => unknown) {
@@ -351,6 +357,90 @@ describe("the Data API store", () => {
       updated_new: 1,
       updated_changed: 2,
       updated_removed: 3,
+    });
+  });
+
+  describe("DATA-11: a version too large for one request", () => {
+    const version = (bodies: string[]) => ({
+      url: null,
+      owner: "u1",
+      feedId: "f",
+      contentHash: "sha256:x",
+      reader: 5,
+      format: 1,
+      title: "Words",
+      author: null,
+      homepage: null,
+      language: "en",
+      description: null,
+      license: null,
+      credits: null,
+      skippedCount: 0,
+      items: bodies.map((body, position) => ({
+        item_id: `i${position}`,
+        position,
+        revision: `sha256:${position}`,
+        kind: "concept",
+        content: { term: "t", body },
+        policy: "memorize",
+        url: null,
+      })),
+      validators: { etag: null, lastModified: null },
+    });
+    const bytes = (call: Call) => Buffer.byteLength(JSON.stringify(call.args));
+    const stored = () =>
+      fakeClient((call) =>
+        call.name === "store_feed_part" ? null : [{ feed_id: "f", version_id: "v" }],
+      );
+
+    // One item each, larger than a request: ASCII, and the text that grows the
+    // most as UTF-8, when it is escaped once more, and with surrogate pairs.
+    it.each([
+      ["letters", "x"],
+      ["three-byte characters", "\u65e5"],
+      ["quotation marks", '"'],
+      ["backslashes", "\\"],
+      ["surrogate pairs", "\u{1f3b2}"],
+      ["surrogate pairs at odd places", "a\u{1f3b2}\u{1f3b2}"],
+    ])("goes in parts that each fit, and add up to its items: %s", async (_, text) => {
+      const large = version([text.repeat(1_200_000 / text.length), "last"]);
+      const { client, calls } = stored();
+      expect(await dataApiStore(client).storeNewerVersion(large, "v1")).toEqual({
+        feedId: "f",
+        versionId: "v",
+      });
+      const parts = calls.slice(0, -1);
+      expect(parts.length).toBeGreaterThan(1);
+      for (const call of calls) expect(bytes(call)).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
+      expect(parts.map((call) => [call.name, call.args?.p_part])).toEqual(
+        parts.map((_, index) => ["store_feed_part", index]),
+      );
+      const content = parts.map((call) => call.args?.p_content as string);
+      // A half of a pair isn't valid text for the database.
+      for (const part of content) expect(Buffer.from(part).toString() === part).toBe(true);
+      expect(JSON.parse(content.join(""))).toEqual(large.items);
+
+      const last = calls.at(-1);
+      expect(last?.name).toBe("store_feed_version_from_parts");
+      expect(last?.args).toMatchObject({
+        p_upload: parts[0]?.args?.p_upload,
+        p_parts: parts.length,
+        p_version: { p_owner: "u1", p_feed_id: "f", p_base_version: "v1", p_title: "Words" },
+      });
+      expect(last?.args?.p_version).not.toHaveProperty("p_items");
+      expect(new Set(parts.map((call) => call.args?.p_upload)).size).toBe(1);
+    });
+
+    it("goes in one request as long as it fits", async () => {
+      const { client, calls } = stored();
+      const store = dataApiStore(client);
+      await store.storeVersion(version([""]));
+      const room = MAX_REQUEST_BYTES - bytes(calls[0] as Call);
+      await store.storeVersion(version(["x".repeat(room)]));
+      expect(calls.map((call) => call.name)).toEqual(["store_feed_version", "store_feed_version"]);
+      expect(bytes(calls[1] as Call)).toBe(MAX_REQUEST_BYTES);
+      await store.storeVersion(version(["x".repeat(room + 1)]));
+      expect(calls[2]?.name).toBe("store_feed_part");
     });
   });
 
