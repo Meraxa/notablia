@@ -3,10 +3,9 @@ import {
   type Feedback,
   type Interval,
   interval,
-  introducedToday,
-  newItemsForToday,
   nextCard,
   type Pick,
+  planDay,
   quotesForToday,
   type Rating,
   rateAndRecord,
@@ -105,12 +104,15 @@ export async function openSession(
   }
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
-  const cards = stored.filter((card) => items.get(card.cardId)?.kind === "concept");
-  const fresh = newItemsForToday(
-    newItemsOf(sources, rows, stored, gated),
-    introducedToday(events, now, timeZone, resets),
-    settings["new-per-day"],
-  );
+  const { cards, newItems } = planDay({
+    cards: stored.filter((card) => items.get(card.cardId)?.kind === "concept"),
+    newItems: newItemsOf(sources, rows, stored, gated),
+    events,
+    resets,
+    now,
+    timeZone,
+    newPerDay: settings["new-per-day"],
+  });
   const quotes = quotesForToday({
     quotes: [...items.values()].flatMap((item) =>
       item.kind === "quote" && !gated.has(item.skillId) ? [item.skillId] : [],
@@ -126,7 +128,7 @@ export async function openSession(
     timeZone,
     session: startSession({
       cards,
-      newItems: fresh.map((item) => item.skillId),
+      newItems,
       quotes: quotes.left,
       size: settings["session-size"],
       now,

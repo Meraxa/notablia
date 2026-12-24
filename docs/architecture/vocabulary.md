@@ -28,7 +28,7 @@ The names of the languages come from the item's `language` and `translationLangu
 | --- | --- |
 | VOC-1 | A word has two skills, `understand` and `produce`, each with its own card, events and due time. Nothing a user does in one direction changes the other's card. |
 | VOC-2 | Which direction of a word comes first is drawn from its feed's and its item's ID, half of the words each way. It is the same on every device and never changes. |
-| VOC-3 | On a learning day (SCH-4), only one direction of a word comes up: the one already rated that day; otherwise the one whose card is due, the more overdue one if both are; otherwise the new one. The other waits for a later day. Sessions and Today's counts leave it out until then. |
+| VOC-3 | On a learning day (SCH-4), only one direction of a word comes up: the one already rated that day, and the one rated first if two devices rated both; otherwise the one whose card is due, the more overdue one if both are; otherwise the new one. The other waits for a later day. Sessions and Today's counts leave it out until then. |
 | VOC-4 | A word's second direction becomes a new item on the first learning day after the day its first direction was first rated on which VOC-3 lets it come up. Within a source, new items in feed order (SCH-6) and waiting second directions take turns: the next one is of the sort the source introduced fewer of that day, and a new item when they are equal. Waiting second directions come in the order their first directions were first rated. |
 | VOC-5 | A practice step of a lesson that names a word shows its first direction as a flip card. Until the lesson is finished, both directions are gated (CRS-4); afterwards, the second one follows VOC-4. |
 

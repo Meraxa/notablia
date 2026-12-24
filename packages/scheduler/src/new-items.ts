@@ -1,10 +1,15 @@
-// New items: their order (SCH-6) and how many a learning day introduces (SCH-7).
-import { learningDay } from "./days.ts";
-import { isAfter, type ResetEvent, type ReviewEvent } from "./events.ts";
+// New items: how many a learning day introduces (SCH-7), and which come next:
+// sources take turns (SCH-6), and so do a source's new items and the second
+// directions of its words (VOC-4).
+import { addDays, dayStart, learningDay } from "./days.ts";
+import { compareMoments, isAfter, type ResetEvent, type ReviewEvent } from "./events.ts";
+import type { Card } from "./scheduler.ts";
+import { heldBack, isFirstDirection, otherDirection } from "./words.ts";
 
 /** At most this many new items a learning day, over all sources (SCH-7). */
 export const NEW_ITEMS_PER_DAY = 10;
 
+/** A skill that was never rated, or not since it was started over (UPD-11). */
 export interface NewItem {
   skillId: string;
   /** The source's place in the order sources were added (0 for the first). */
@@ -13,9 +18,50 @@ export interface NewItem {
   position: number;
 }
 
-/** Sources in the order they were added, each in feed order (SCH-6). */
-export function orderNewItems<T extends NewItem>(items: readonly T[]): T[] {
-  return [...items].sort((a, b) => a.sourceOrder - b.sourceOrder || a.position - b.position);
+/** The feed a skill belongs to (KIND-7). */
+function feedOf(skillId: string): string {
+  return skillId.slice(0, skillId.indexOf("/"));
+}
+
+function bySkill<T extends { skillId: string }>(all: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const one of all) {
+    const own = grouped.get(one.skillId);
+    if (own) own.push(one);
+    else grouped.set(one.skillId, [one]);
+  }
+  return grouped;
+}
+
+/**
+ * The ratings that introduced a skill (SCH-7): its first one, and the first
+ * one after each time it was started over (UPD-11).
+ */
+function introductions(
+  events: readonly ReviewEvent[],
+  resetsOf: ReadonlyMap<string, readonly ResetEvent[]>,
+): ReviewEvent[] {
+  // The first rating of each stretch between resets, keyed by skill and stretch.
+  const first = new Map<string, ReviewEvent>();
+  for (const event of events) {
+    const stretch = (resetsOf.get(event.skillId) ?? []).filter((reset) =>
+      isAfter(event, reset),
+    ).length;
+    const key = `${stretch} ${event.skillId}`;
+    const seen = first.get(key);
+    if (!seen || compareMoments(event.ratedAt, event.id, seen.ratedAt, seen.id) < 0) {
+      first.set(key, event);
+    }
+  }
+  return [...first.values()];
+}
+
+/** The events rated on the learning day of `now` (SCH-4). */
+function ratedOn(events: readonly ReviewEvent[], now: Date, timeZone: string): ReviewEvent[] {
+  const day = learningDay(now, timeZone);
+  const start = dayStart(day, timeZone);
+  const end = dayStart(addDays(day, 1), timeZone);
+  return events.filter((event) => event.ratedAt >= start && event.ratedAt < end);
 }
 
 /**
@@ -30,39 +76,112 @@ export function introducedToday(
   timeZone: string,
   resets: readonly ResetEvent[] = [],
 ): number {
-  const resetsOf = new Map<string, ResetEvent[]>();
-  for (const reset of resets) {
-    const own = resetsOf.get(reset.skillId) ?? [];
-    own.push(reset);
-    resetsOf.set(reset.skillId, own);
-  }
-  // The first rating of each stretch between resets, keyed by skill and stretch.
-  const first = new Map<string, ReviewEvent>();
-  for (const event of events) {
-    const stretch = (resetsOf.get(event.skillId) ?? []).filter((reset) =>
-      isAfter(event, reset),
-    ).length;
-    const key = `${stretch} ${event.skillId}`;
-    const seen = first.get(key);
-    if (
-      !seen ||
-      event.ratedAt < seen.ratedAt ||
-      (event.ratedAt.getTime() === seen.ratedAt.getTime() && event.id < seen.id)
-    ) {
-      first.set(key, event);
-    }
-  }
-  const today = learningDay(now, timeZone);
-  let count = 0;
-  for (const event of first.values()) if (learningDay(event.ratedAt, timeZone) === today) count++;
-  return count;
+  return ratedOn(introductions(events, bySkill(resets)), now, timeZone).length;
 }
 
-/** The new items still to introduce today, in order (SCH-6, SCH-7). */
-export function newItemsForToday<T extends NewItem>(
-  items: readonly T[],
-  introduced: number,
-  limit = NEW_ITEMS_PER_DAY,
-): T[] {
-  return orderNewItems(items).slice(0, Math.max(0, limit - introduced));
+export interface DayPlan {
+  /** The cards that may come up today: all but the directions that wait for a later day (VOC-3). */
+  cards: Card[];
+  /** The skills still to introduce today, in the order they come (SCH-6, SCH-7, VOC-4). */
+  newItems: string[];
+}
+
+/**
+ * What the learning day of `now` offers: Today counts it, and a session draws
+ * from it. `cards` are the rated cards of the user's items, `newItems` the
+ * skills without one, both directions of a word included, and `events` the
+ * whole review log.
+ */
+export function planDay(input: {
+  cards: readonly Card[];
+  newItems: readonly NewItem[];
+  events: readonly ReviewEvent[];
+  resets?: readonly ResetEvent[];
+  now: Date;
+  timeZone: string;
+  /** New items per day (SCH-7). */
+  newPerDay?: number;
+}): DayPlan {
+  const { cards, newItems, events, resets = [], now, timeZone } = input;
+  const { newPerDay = NEW_ITEMS_PER_DAY } = input;
+  const held = heldBack({ cards, events, now, timeZone });
+  const resetsOf = bySkill(resets);
+  const introduced = introductions(events, resetsOf);
+  const introducedNow = ratedOn(introduced, now, timeZone);
+  const introducedOf = bySkill(introduced);
+
+  /** When the word's other direction was introduced before `at`, unless it was started over since. */
+  const otherSince = (skillId: string, at?: ReviewEvent): Date | undefined => {
+    const other = otherDirection(skillId);
+    if (!other) return;
+    let since: Date | undefined;
+    for (const event of introducedOf.get(other) ?? []) {
+      if (at && compareMoments(event.ratedAt, event.id, at.ratedAt, at.id) >= 0) continue;
+      const startedOver = (resetsOf.get(other) ?? []).some(
+        (reset) => !isAfter(event, reset) && (!at || isAfter(at, reset)),
+      );
+      if (!startedOver) since = event.ratedAt;
+    }
+    return since;
+  };
+
+  // Each source's queues, and how many of each sort it introduced today.
+  interface Turn {
+    order: number;
+    fresh: NewItem[];
+    second: { skillId: string; since: Date }[];
+    freshToday: number;
+    secondToday: number;
+  }
+  const turns = new Map<string, Turn>();
+  const isNew = new Set(newItems.map((item) => item.skillId));
+  for (const item of newItems) {
+    const { skillId } = item;
+    if (held.has(skillId)) continue;
+    const feed = feedOf(skillId);
+    let turn = turns.get(feed);
+    if (!turn) {
+      turn = { order: item.sourceOrder, fresh: [], second: [], freshToday: 0, secondToday: 0 };
+      turns.set(feed, turn);
+    }
+    const other = otherDirection(skillId);
+    if (other && !isNew.has(other)) {
+      turn.second.push({ skillId, since: otherSince(skillId) ?? new Date(0) });
+    } else if (!other || isFirstDirection(skillId) || held.has(other)) {
+      turn.fresh.push(item);
+    }
+  }
+  for (const event of introducedNow) {
+    const turn = turns.get(feedOf(event.skillId));
+    if (!turn) continue;
+    if (otherSince(event.skillId, event)) turn.secondToday++;
+    else turn.freshToday++;
+  }
+  for (const turn of turns.values()) {
+    turn.fresh.sort((a, b) => a.position - b.position);
+    turn.second.sort((a, b) => compareMoments(a.since, a.skillId, b.since, b.skillId));
+  }
+
+  const inOrder = [...turns.values()].sort((a, b) => a.order - b.order);
+  const next: string[] = [];
+  const left = newPerDay - introducedNow.length;
+  while (next.length < left) {
+    // The source that introduced the fewest today, the one added first among equals (SCH-6).
+    let turn: Turn | undefined;
+    for (const other of inOrder) {
+      if (other.fresh.length + other.second.length === 0) continue;
+      const introducedByOther = other.freshToday + other.secondToday;
+      if (!turn || introducedByOther < turn.freshToday + turn.secondToday) turn = other;
+    }
+    if (!turn) break;
+    // Of the sort it introduced fewer of, a new item when equal (VOC-4).
+    const takesSecond = turn.fresh.length === 0 || turn.secondToday < turn.freshToday;
+    const second = takesSecond ? turn.second.shift() : undefined;
+    const item = second ?? turn.fresh.shift();
+    if (!item) break;
+    next.push(item.skillId);
+    if (second) turn.secondToday++;
+    else turn.freshToday++;
+  }
+  return { cards: cards.filter((card) => !held.has(card.cardId)), newItems: next };
 }

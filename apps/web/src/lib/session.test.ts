@@ -95,16 +95,16 @@ async function rateAll(learning: Learning, rating: Rating, from: Date) {
 beforeEach(() => clearAccountData());
 
 describe("SCH-9: a session's cards", () => {
-  it("starts with today's new items: sources in the order added, each in feed order, at most 10", async () => {
+  it("starts with today's new items: the sources in turn, each in feed order, at most 10 (SCH-6)", async () => {
     await addSource("b", "Second", 8, new Date("2026-12-02T00:00:00Z"));
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
     const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     expect(learning.session.newItems).toHaveLength(NEW_ITEMS_PER_DAY);
     expect(learning.session.newItems.slice(0, 4)).toEqual([
       recallSkill("a", "i0"),
-      recallSkill("a", "i1"),
-      recallSkill("a", "i2"),
       recallSkill("b", "i0"),
+      recallSkill("a", "i1"),
+      recallSkill("b", "i1"),
     ]);
     expect(showNext(learning, start)?.item).toEqual({
       kind: "concept",
