@@ -1,6 +1,6 @@
 ---
 name: notablia-feed
-description: Use when the user asks for a notablia course, a notablia source or a learn.json file, or wants to learn a topic, their notes or a text with notablia. Plans and writes a course of short lessons, or a collection of items to memorize, resurface or look up, backs each fact with the page it comes from, and hands over a learn.json file that the user adds in the notablia app, or writes it through notablia's MCP server when connected to it. Also use to change a learn.json file that the user exported from notablia, or a source on the server.
+description: Use when the user asks for a notablia course, a notablia source, a notablia vocabulary list or a learn.json file, or wants to learn a topic, words of a language, their notes or a text with notablia. Plans and writes a course of short lessons, or a collection of items to memorize, resurface or look up, backs each fact with the page it comes from, and hands over a learn.json file that the user adds in the notablia app, or writes it through notablia's MCP server when connected to it. Also use to set up a vocabulary repository, to import or add words to it, and to change a learn.json file that the user exported from notablia, or a source on the server.
 ---
 
 # Writing a notablia feed
@@ -20,6 +20,7 @@ The user learns what you write as facts. Write it as carefully as a textbook.
 
 - What should the user be able to recall or look up afterwards? If the request leaves it open, ask one short question before you start; it saves a rewrite.
 - Decide whether it is a **course**: a topic the user wants to be taught, step by step, gets lessons. A collection to keep, such as commands to memorize or a cheat sheet, gets no lessons. Ask when it isn't clear.
+- **Words of a language** that the user collects, or a list they already have, are kept as tables and built by a script: go to [11. A vocabulary list](#11-a-vocabulary-list).
 - Find the works you base it on, and their licenses (see [7. Credits and licenses](#7-credits-and-licenses)).
 
 ## 2. The file
@@ -62,7 +63,7 @@ Every item has:
 | Field | Required | Rules |
 | --- | --- | --- |
 | `id` | yes | 1 to 128 characters from `a-z`, `0-9`, `-`, `_`, `.` and `/`, starting with a letter or digit, unique in the file. See [IDs](#ids). |
-| `kind` | yes | `concept`, `quote` or `lesson`. |
+| `kind` | yes | `concept`, `quote`, `vocab` or `lesson`. |
 | `policy` | yes | One the kind allows (see below). |
 | `url` | no, but see [6](#6-back-up-every-fact) | An `https` address of the page the item's facts come from. The app links it as **Open in source**. |
 | `revision` | – | **Leave it out.** notablia computes it when the user adds the file. |
@@ -75,6 +76,7 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 | --- | --- | --- |
 | `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters) |
 | `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional), `note` (Markdown, at most 2,000, optional) |
+| `vocab` | `memorize` | `word` and `translation` (plain, at most 200 each), `language` and `translationLanguage` (their languages, such as `en` and `de`); optional: `accept` (a list of up to 10 other spellings that count as right), `example` and `exampleTranslation` (Markdown, at most 1,000 each), `note` (Markdown, at most 2,000) |
 | `lesson` | `study` | `title` (plain, at most 200), `unit` (plain, at most 100, optional), `steps` (1 to 50, see [5. A course](#5-a-course)) |
 
 | What it is | Kind and policy |
@@ -82,6 +84,7 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 | Something to recall: a term, a rule, a fact, a definition | `concept`, `memorize`: `term` is the question side of a flip card, `body` the answer |
 | Something to look up, not learn by heart: a table, a list of options, a cheat sheet | `concept`, `reference`: `term` names the sheet, `body` usually holds a table. It never comes up in sessions; the user finds it with Search |
 | A sentence worth meeting again now and then | `quote`, `resurface` |
+| A word or phrase of another language | `vocab`, `memorize`: learned in both directions, on flip cards and by typing it. How to write one: [Write a word](#write-a-word) |
 | A few minutes of teaching that introduces some of the items above | `lesson`, `study` |
 
 A topic often wants both: memorize items for the core ideas, and one or two reference sheets for the details.
@@ -208,3 +211,77 @@ Everything you write waits for the user: a new source until they add it in the a
 - **A mistake of your own:** a new source the user hasn't added yet can be deleted with `discard_source`, for example a duplicate. You can't remove a source the user added; tell them to remove it in the app.
 - **Errors:** the tools refuse a result that breaks the format and name the first error, such as "items[3].term is missing." Fix it and call the tool again.
 - **Your summary** is as in section 9, but instead of how to add a file, tell the user where to find it: a new source waits on **Sources** and **Today** in notablia, where they read its preview and select **Add**; a change waits as an update, which they review with **Show changes**.
+
+## 11. A vocabulary list
+
+A vocabulary list grows over years. It is a git repository with tables, and the tool `scripts/vocabulary.mjs` of this skill builds them into `learn.json`.
+Don't write or change that file by hand: in a long list, you would drop words and mix up IDs.
+
+Without a repository to work in, such as in a chat on the phone, write a few dozen words as `vocab` items into a file, as in sections 2 and 9, or through the MCP server. Suggest a repository when the user wants to go on with the list.
+
+### Set up the repository
+
+```text
+source.json       the list's title, description and languages
+words/            one CSV table per topic, such as kitchen.csv
+vocabulary.mjs    a copy of scripts/vocabulary.mjs
+.gitignore        with the line learn.json
+```
+
+```json
+{
+  "title": "English vocabulary",
+  "description": "Words and phrases I want to use.",
+  "language": "en",
+  "translationLanguage": "de"
+}
+```
+
+- `language` is the language the user learns, `translationLanguage` the one they know. `source.json` takes the other fields of `source` from section 2 too. One repository holds one pair of languages.
+- Copy the tool as it is. If you have only this text, get it from <https://docs.notablia.dev/skills/notablia-feed.zip>. It needs Node 24 or newer and nothing else.
+- The repository should be private if the words come from someone else's course or book. Say so if it is public.
+
+### The tables
+
+```csv
+id,word,translation,accept,example,exampleTranslation,note
+kitchen/board-game,board game,Brettspiel,,Do you know this board game?,Kennst du dieses Brettspiel?,
+kitchen/colour,colour,Farbe,color,"Wait, which colour was it?","Moment, welche Farbe war das?",British spelling
+,thorough,gründlich,,,,
+```
+
+- UTF-8, with commas or semicolons between the columns. Put a cell that contains the separator, a quotation mark or a line break in quotation marks, and write a quotation mark inside it twice.
+- `id`, `word` and `translation` are the columns every table needs. Leave the `id` of a new word empty: the tool fills it in. **Never change or reuse an ID**, also when you correct the word: the user's progress belongs to it.
+- `accept` separates its entries with `|`.
+- Columns that start with `x-` are for the user's own data; the tool ignores them.
+- New words are learned in the order of the tables, by file name, and of their rows.
+
+### Write a word
+
+- **One meaning per item.** "bank" for "Bank" and "bank" for "Ufer" are two.
+- **The base form,** as a dictionary has it: "to rummage", "board game". Write verbs, articles and capitals as the rest of the list does.
+- **A translation the user can answer from.** On the card for the other direction, they see only the translation. If it fits several words, add a hint in parentheses: "Fehler (Schuld)" for "fault".
+- **`accept`** holds spellings that are just as right, such as "color" for "colour". Capitals, accents, punctuation and a leading "to", "a" or "the" never matter, so they need no entry. Don't add synonyms or typical mistakes.
+- **`example`** is a short, natural sentence that shows how the word is used, with its translation. Write your own.
+- **`note`** only where it helps: an irregular form, a false friend, formal or informal.
+- If you aren't sure of a translation, look it up in a dictionary, or leave the word out and say so.
+
+### Import a list
+
+- Write a script that converts it, whatever its size, and don't copy rows by hand. Look at a sample of the list first: its columns, encoding, languages, and any markup in its cells.
+- **Keep the list's own IDs** if it has any, brought into the form of section 2, so a later import finds the same words.
+- Leave out rows whose word and translation are both repeated. The tool stops at them.
+- A long list without topics goes into one table, shuffled once, so similar words don't come up together. Never shuffle it again.
+- Check the result: the number of rows read, left out and written has to add up. Compare some rows with the original, and tell the user the numbers.
+
+### Add words
+
+1. Search all tables for each word, also in other forms. If it is there with the same meaning, don't add it again; tell the user.
+2. Add rows at the end of the table that fits, or start a new one for a new topic. Leave every other row as it is.
+3. Build the list, and show the user what you added, so they can check the translations before they commit.
+
+### Build and hand over
+
+Run `node vocabulary.mjs` in the repository. It checks the tables, writes missing IDs into them and builds `learn.json`. If something is wrong, it names each table and row and writes nothing: correct the rows and run it again.
+
+Commit the tables with their new IDs, not `learn.json`. Then tell the user how many words were added, changed and removed, and how to bring them into notablia: the first time with **Sources → Add a source → Choose a file**, later with **Update from a file** on the source's screen.
