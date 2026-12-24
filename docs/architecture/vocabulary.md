@@ -121,7 +121,7 @@ The user adds the built file like any other ([Hosted sources](./hosted-sources.m
 - Unit tests in `packages/feed` check valid and invalid words and their revisions, and the tool: both separators, quoted cells, filled-in IDs that stay, and each reason to stop (VOC-13 to VOC-16).
 - Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
 - Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
-- An end-to-end test adds a source of words, learns one in its first direction, finds the second one missing on the same day and there on the next, and types an answer right and one wrong, also offline (VOC-1, VOC-3, VOC-4, VOC-11).
+- An end-to-end test learns two words over two days in a production build, the second day offline: each comes in its first direction only, on the next day in the second one, and a word is typed wrong, comes back after the app was closed, and is typed right. Back online, every rating reaches the account (VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11). Its source has a fixed ID, so the drawn directions and ways are the same in every run.
 
 ## Trade-offs
 
