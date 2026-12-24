@@ -365,17 +365,22 @@ export function isPaused(source: Pick<SourceRow, "pausedUntil">, now: Date): boo
   return source.pausedUntil !== null && now < source.pausedUntil;
 }
 
-/** A skill's ID: one `recall` skill per concept (docs/architecture/scheduling.md). */
+/** A skill's ID (KIND-7): its item and the skill's name from the item's kind. */
+export function skillId(feedId: string, itemId: string, name: string): string {
+  return `${feedId}/${itemId}/${name}`;
+}
+
+/** A concept's one skill, `recall` (docs/architecture/scheduling.md). */
 export function recallSkill(feedId: string, itemId: string): string {
-  return `${feedId}/${itemId}/recall`;
+  return skillId(feedId, itemId, "recall");
 }
 
 /** A lesson's one skill, `study`, which has no card (CRS-9). */
 export function studySkill(feedId: string, itemId: string): string {
-  return `${feedId}/${itemId}/study`;
+  return skillId(feedId, itemId, "study");
 }
 
 /** A quote's one skill, `resurface` (docs/architecture/scheduling.md). */
 export function resurfaceSkill(feedId: string, itemId: string): string {
-  return `${feedId}/${itemId}/resurface`;
+  return skillId(feedId, itemId, "resurface");
 }

@@ -244,10 +244,14 @@ describe("SEARCH-13: an opened item's status", () => {
 
   it("says when a memorized item is new, due, or next due", () => {
     const item = concept("m", "M", "B");
-    expect(statusOf(item, progress(), now, TZ)).toEqual({ policy: "memorize", state: "new" });
+    const skillId = recallSkill("a", "m");
+    expect(statusOf(item, progress(), now, TZ)).toEqual({
+      policy: "memorize",
+      skills: [{ skillId, state: "new" }],
+    });
 
     const { card } = rateAndRecord(scheduler, {
-      skillId: recallSkill("a", "m"),
+      skillId,
       revision: "sha256:m",
       card: undefined,
       rating: RATINGS.good,
@@ -258,13 +262,12 @@ describe("SEARCH-13: an opened item's status", () => {
     const cards = new Map([[card.cardId, card]]);
     expect(statusOf(item, progress(cards), now, TZ)).toMatchObject({
       policy: "memorize",
-      state: "later",
-      next: { when: "today" },
+      skills: [{ skillId, state: "later", next: { when: "today" } }],
     });
     const later = new Date(card.dueAt.getTime() + 60_000);
     expect(statusOf(item, progress(cards), later, TZ)).toEqual({
       policy: "memorize",
-      state: "due",
+      skills: [{ skillId, state: "due" }],
     });
   });
 

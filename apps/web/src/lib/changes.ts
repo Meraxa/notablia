@@ -7,7 +7,7 @@ import {
   lessonContent,
   type ShownContent,
   shownContent,
-  skillOf,
+  skillsOf,
 } from "@/kinds";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
@@ -50,8 +50,8 @@ export interface ChangedEntry extends ChangeEntry {
   big: boolean;
   /** Whether **Start over** is offered: its content changed, and the user has a card (UPD-10). */
   canStartOver: boolean;
-  /** The skill a reset starts over, with the item's new revision (UPD-11). */
-  skillId: string;
+  /** The skills a reset starts over, all of the item's, with its new revision (UPD-11). */
+  skillIds: string[];
   revision: string;
 }
 
@@ -125,9 +125,9 @@ export function describeChanges(
     removed: comparison.removed.map((item) => entry(row(before, item.id))),
     changed: comparison.changed.map((change) => {
       const now = row(after, change.after.id);
-      // The card belongs to the skill the user learned the item with.
-      const skillId = skillOf(row(before, change.before.id));
-      const hasCard = cardIds.has(skillId);
+      // The cards belong to the skills the user learned the item with.
+      const skillIds = skillsOf(row(before, change.before.id));
+      const hasCard = skillIds.some((skillId) => cardIds.has(skillId));
       return {
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
@@ -138,7 +138,7 @@ export function describeChanges(
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),
         canStartOver: change.fields.length > 0 && hasCard,
-        skillId,
+        skillIds,
         revision: now.revision,
       };
     }),
@@ -245,7 +245,7 @@ export async function acceptUpdate(
   if (accepted) {
     const resets = changes.changed
       .filter((item) => item.canStartOver && startOver.has(item.itemId))
-      .map(({ skillId, revision }) => ({ skillId, revision }));
+      .flatMap(({ skillIds, revision }) => skillIds.map((skillId) => ({ skillId, revision })));
     if (resets.length > 0) {
       await recordResets(resets, now, db);
       // The resets go up at once, like a run of answers (SYNC-8).

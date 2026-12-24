@@ -49,7 +49,7 @@ const changes: SourceChanges = {
       policy: null,
       big: true,
       canStartOver: true,
-      skillId: "f1/r/recall",
+      skillIds: ["f1/r/recall"],
       revision: "sha256:r2",
     },
     {
@@ -66,7 +66,7 @@ const changes: SourceChanges = {
       policy: null,
       big: false,
       canStartOver: true,
-      skillId: "f1/s/recall",
+      skillIds: ["f1/s/recall"],
       revision: "sha256:s2",
     },
     {
@@ -77,7 +77,7 @@ const changes: SourceChanges = {
       policy: { before: "memorize", after: "reference" },
       big: false,
       canStartOver: false,
-      skillId: "f1/fields/recall",
+      skillIds: ["f1/fields/recall"],
       revision: "sha256:f1",
     },
   ],

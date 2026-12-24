@@ -7,7 +7,7 @@ import {
   lessonStates,
   type StudyEvent,
 } from "@notablia/scheduler";
-import { type LessonContent, learns, lessonContent, schedules, skillOf } from "@/kinds";
+import { type LessonContent, learns, lessonContent, schedules, skillsOf } from "@/kinds";
 import { type DeviceDb, deviceDb, type ItemRow, isPaused, type SourceRow, studySkill } from "./db";
 
 // Courses on the device: their lessons in order (CRS-1, CRS-2), how far the
@@ -46,8 +46,8 @@ interface FoundLesson {
 }
 
 /**
- * A source's lessons in feed order (CRS-1), each with the skills of the items
- * its practice steps name. A step naming an item this app doesn't learn, or
+ * A source's lessons in feed order (CRS-1), each with every skill of the items
+ * its practice steps name (VOC-5). A step naming an item this app doesn't learn, or
  * doesn't schedule, practises nothing (FEED-16).
  */
 function lessonsOf(feedId: string, items: readonly ItemRow[]): FoundLesson[] {
@@ -61,7 +61,7 @@ function lessonsOf(feedId: string, items: readonly ItemRow[]): FoundLesson[] {
       if (!content) return [];
       const practises = content.steps.flatMap((step) => {
         const target = step.type === "practice" ? byId.get(step.item) : undefined;
-        return target && schedules(target) ? [skillOf(target)] : [];
+        return target && schedules(target) ? skillsOf(target) : [];
       });
       const lesson = { skillId: studySkill(feedId, row.itemId), revision: row.revision, practises };
       return [{ row, content, lesson }];

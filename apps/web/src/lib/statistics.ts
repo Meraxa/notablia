@@ -9,7 +9,7 @@ import {
   type Recalls,
   recalls,
 } from "@notablia/scheduler";
-import { schedules, skillOf } from "@/kinds";
+import { schedules, skillsOf } from "@/kinds";
 import { type DeviceDb, deviceDb } from "./db";
 import { activeSources, deviceTimeZone, scheduledCards } from "./start";
 
@@ -53,12 +53,13 @@ export async function readStatistics(
   ]);
   if (reviews.length === 0 && feedback.length === 0) return null;
 
-  const memorized = new Map<string, string[]>();
+  // Each memorize item's skills, by source: an item counts once (STAT-10).
+  const memorized = new Map<string, string[][]>();
   for (const item of items) {
     if (!schedules(item) || item.policy !== "memorize") continue;
     const own = memorized.get(item.feedId);
-    if (own) own.push(skillOf(item));
-    else memorized.set(item.feedId, [skillOf(item)]);
+    if (own) own.push(skillsOf(item));
+    else memorized.set(item.feedId, [skillsOf(item)]);
   }
   const cardOf = new Map(cards.map((card) => [card.cardId, card]));
   const quotes = quoteCounts({ feedback, now, timeZone });
@@ -71,8 +72,8 @@ export async function readStatistics(
       timeZone,
     }),
     sources: sources.flatMap(({ feedId, title }) => {
-      const skills = memorized.get(feedId);
-      return skills ? [{ feedId, title, ...itemStates(skills, cardOf) }] : [];
+      const own = memorized.get(feedId);
+      return own ? [{ feedId, title, ...itemStates(own, cardOf) }] : [];
     }),
     quotes: quotes.cameBack > 0 ? quotes : null,
   };

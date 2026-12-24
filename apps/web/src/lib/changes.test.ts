@@ -108,7 +108,7 @@ describe("UPD-8 to UPD-10: describing what an update changes", () => {
     expect(a).toMatchObject({
       big: true,
       canStartOver: true,
-      skillId: "f/a/recall",
+      skillIds: ["f/a/recall"],
       revision: newest[0]?.revision,
     });
     const b = changes.changed.find((item) => item.itemId === "b");
