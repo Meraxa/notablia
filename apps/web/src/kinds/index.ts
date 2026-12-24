@@ -7,22 +7,23 @@ import { type ConceptContent, type ConceptShown, concept } from "./concept";
 import type { AppKind } from "./kind";
 import { type LessonContent, type LessonShown, type LessonStep, lesson } from "./lesson";
 import { type QuoteContent, type QuoteShown, quote } from "./quote";
+import { type VocabContent, type VocabShown, vocab } from "./vocab";
 
 // The kinds this version of the app learns, each in its own folder (KIND-5).
 // docs/architecture/item-kinds.md, "The kind definition" and "Rules". Adding
 // a kind adds its folder and one entry in KINDS.
 
-export type { ConceptContent, LessonContent, LessonStep, QuoteContent };
+export type { ConceptContent, LessonContent, LessonStep, QuoteContent, VocabContent };
 
 /** What an item shows under its headline, as on its card: in Search and the changes view. */
-export type ShownContent = ConceptShown | QuoteShown | LessonShown;
+export type ShownContent = ConceptShown | QuoteShown | LessonShown | VocabShown;
 
 /**
  * The kinds this app learns, by name. An item of another kind or policy stays
  * on the device and is left out until an app that knows it starts (KIND-5).
  */
 const KINDS: ReadonlyMap<string, AppKind<unknown, ShownContent>> = new Map(
-  [concept, quote, lesson].map((kind) => [kind.kind, kind]),
+  [concept, vocab, quote, lesson].map((kind) => [kind.kind, kind]),
 );
 
 /** Whether this app learns the item (KIND-5): it can show it, and Search finds it (SEARCH-1). */
@@ -55,13 +56,18 @@ export function skillsOf(item: Pick<ItemRow, "feedId" | "itemId" | "kind">): str
 export function firstSkillOf(
   item: Pick<ItemRow, "feedId" | "itemId" | "kind">,
 ): string | undefined {
-  if (item.kind !== "vocab") return skillsOf(item)[0];
+  if (item.kind !== vocab.kind) return skillsOf(item)[0];
   return skillId(item.feedId, item.itemId, firstDirection(item.feedId, item.itemId));
 }
 
 /** The content of a concept, or null when the item isn't one or its content is broken. */
 export function conceptContent(item: Pick<ItemRow, "kind" | "content">): ConceptContent | null {
   return item.kind === concept.kind ? concept.read(item.content) : null;
+}
+
+/** The content of a word, or null when the item isn't one or its content is broken. */
+export function vocabContent(item: Pick<ItemRow, "kind" | "content">): VocabContent | null {
+  return item.kind === vocab.kind ? vocab.read(item.content) : null;
 }
 
 /** The content of a quote, or null when the item isn't one or its content is broken. */

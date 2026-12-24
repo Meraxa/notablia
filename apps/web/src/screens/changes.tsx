@@ -10,6 +10,7 @@ import { QuoteContent } from "@/components/quote-card";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { WordContent } from "@/components/word-card";
 import type { ShownContent } from "@/kinds";
 import type { ChangedEntry, ChangeEntry, SourceChanges } from "@/lib/changes";
 import { messages } from "@/messages/en";
@@ -41,10 +42,15 @@ type ChangesProps = {
 function Content({ content }: { content: ShownContent | null }) {
   if (!content) return null;
   if (content.kind === "concept") return <Markdown>{content.body}</Markdown>;
+  if (content.kind === "vocab") return <WordContent word={content.word} />;
   // A lesson's text steps, one after another (CRS-7).
   if (content.kind === "lesson") return <Markdown>{content.texts.join("\n\n")}</Markdown>;
   return <QuoteContent text={content.text} work={content.work} note={content.note} />;
 }
+
+/** The language of a word's headline. */
+const headlineLang = ({ content }: ChangeEntry) =>
+  content?.kind === "vocab" ? content.word.language : undefined;
 
 /**
  * The changes view of a source's update (UPD-22): **New**, **Changed** and
@@ -74,6 +80,7 @@ export function Changes({
       <ChangeItem
         key={entry.itemId}
         headline={entry.headline}
+        lang={headlineLang(entry)}
         open={open === `${section}/${entry.itemId}`}
         onOpenChange={toggle(`${section}/${entry.itemId}`)}
       >
@@ -86,6 +93,7 @@ export function Changes({
       <ChangeItem
         key={entry.itemId}
         headline={entry.headline}
+        lang={headlineLang(entry)}
         badge={entry.big ? m.bigChange : undefined}
         open={open === `changed/${entry.itemId}`}
         onOpenChange={toggle(`changed/${entry.itemId}`)}

@@ -1,7 +1,8 @@
+import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
-import { clearAccountData } from "./lib/device-data";
+import { clearAccountData, recordReview } from "./lib/device-data";
 import { changeSetting } from "./lib/settings";
 import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
@@ -250,6 +251,137 @@ describe("quotes in a session", () => {
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
     const [event] = await deviceDb().resurfaceEvents.toArray();
     expect(event).toMatchObject({ skillId: "f1/q0/resurface", feedback: "more" });
+  });
+});
+
+describe("typing a word (VOC-9 to VOC-12)", () => {
+  const w = messages.word;
+  const skill = (id: string) => `f1/${id}/produce`;
+  // Words whose second practice is typed (VOC-6).
+  const [asked, fault] = Array.from({ length: 50 }, (_, i) => `w${i}`).filter(
+    (id) => wayToPractise(skill(id), 1, ["flip", "type"]) === "type",
+  ) as [string, string];
+
+  /** "mistake", due and to be typed, and "fault", new, with the same translation. */
+  async function openTyping() {
+    await addSource(0);
+    const item = (itemId: string, position: number, word: string) => ({
+      feedId: "f1",
+      itemId,
+      position,
+      revision: "sha256:w",
+      kind: "vocab",
+      policy: "memorize",
+      content: { word, translation: "Fehler", language: "en", translationLanguage: "de" },
+      url: null,
+    });
+    await deviceDb().items.bulkPut([item(asked, 0, "mistake"), item(fault, 1, "fault")]);
+    await changeSetting("new-per-day", 0);
+    const before = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+    const { card, event } = rateAndRecord(await createScheduler(), {
+      skillId: skill(asked),
+      revision: "sha256:w",
+      card: undefined,
+      rating: RATINGS.good,
+      shownAt: before,
+      ratedAt: before,
+      utcOffset: 60,
+    });
+    await recordReview(event, card);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: "Fehler" });
+    const field = screen.getByRole("textbox", { name: "Type it in English" });
+    await focused(field);
+    return field as HTMLInputElement;
+  }
+
+  const type = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field);
+  };
+  const ratings = async () =>
+    (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("asks for the word and keeps the keyboard from helping", async () => {
+    const field = await openTyping();
+    expect(screen.getByText("German to English")).toBeDefined();
+    expect(field.lang).toBe("en");
+    expect(field.getAttribute("autocomplete")).toBe("off");
+    expect(field.getAttribute("autocorrect")).toBe("off");
+    expect(field.getAttribute("autocapitalize")).toBe("off");
+    expect(field.getAttribute("spellcheck")).toBe("false");
+    const check = screen.getByRole<HTMLButtonElement>("button", { name: w.check });
+    expect(check.disabled).toBe(true);
+    // Keys that rate other cards are text here.
+    fireEvent.keyDown(field, { key: "3" });
+    fireEvent.submit(field);
+    expect(await ratings()).toEqual([RATINGS.good]);
+    fireEvent.change(field, { target: { value: "m" } });
+    expect(check.disabled).toBe(false);
+  });
+
+  it("rates a right answer Good, says when it comes back, and goes on with Continue", async () => {
+    type(await openTyping(), "Mistake");
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText(w.right)).toBeDefined();
+    expect(screen.getByText("mistake")).toBeDefined();
+    expect(screen.getByText(/^Comes back in \d+ (minute|hour|day)s?\.$/)).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+    fireEvent.click(screen.getByRole("button", { name: w.continue }));
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("rates a wrong answer Again and shows what was typed", async () => {
+    type(await openTyping(), "mistakes");
+    expect(await screen.findByText(w.notQuite)).toBeDefined();
+    expect(screen.getByText(w.youTyped("mistakes"))).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("rates I don't know Again, without a verdict", async () => {
+    await openTyping();
+    fireEvent.click(screen.getByRole("button", { name: w.dontKnow }));
+    expect(await screen.findByText("mistake")).toBeDefined();
+    expect(screen.queryByText(w.notQuite)).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("rates nothing for another word that fits, and lets the user try again", async () => {
+    const field = await openTyping();
+    type(field, "fault");
+    expect(
+      await screen.findByText(
+        "fault is right too, but another word is asked here. It starts with m.",
+      ),
+    ).toBeDefined();
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    expect(await ratings()).toEqual([RATINGS.good]);
+    type(field, "mistake");
+    expect(await screen.findByText(w.right)).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+  });
+
+  it("goes on with Enter wherever the focus is, once the answer was checked", async () => {
+    type(await openTyping(), "mistake");
+    const next = await screen.findByRole("button", { name: w.continue });
+    await focused(next);
+    // A click on the card, for example to select the word, takes the focus away.
+    next.blur();
+    fireEvent.keyDown(document.body, { key: "Enter", repeat: true });
+    expect(screen.getByRole("button", { name: w.continue })).toBe(next);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+  });
+
+  it("ignores a held Enter key, which would otherwise select Continue", async () => {
+    type(await openTyping(), "mistake");
+    const next = await screen.findByRole("button", { name: w.continue });
+    // True when nothing prevented the key's default action, a click.
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
   });
 });
 

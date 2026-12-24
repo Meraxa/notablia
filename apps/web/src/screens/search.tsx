@@ -1,6 +1,7 @@
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
 import { Screen } from "@/components/screen";
+import type { StatusLine } from "@/components/search-result";
 import { SearchResult } from "@/components/search-result";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
@@ -17,7 +18,8 @@ export type ResultView = {
   source: string;
   policy: "memorize" | "resurface" | "reference" | "study";
   content: ShownContent;
-  status: string;
+  /** One line, or one for each direction of a word (SEARCH-13). */
+  status: readonly StatusLine[];
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson: (() => void) | null;

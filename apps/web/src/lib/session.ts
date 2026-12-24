@@ -1,8 +1,10 @@
 import {
   type Card,
+  type Direction,
   type Feedback,
   type Interval,
   interval,
+  isDirection,
   nextCard,
   type Pick,
   planDay,
@@ -15,8 +17,18 @@ import {
   type Scheduler,
   type Session,
   startSession,
+  wayToPractise,
 } from "@notablia/scheduler";
-import { conceptContent, type QuoteContent, quoteContent, schedules, skillsOf } from "@/kinds";
+import {
+  conceptContent,
+  type QuoteContent,
+  quoteContent,
+  schedules,
+  skillsOf,
+  type VocabContent,
+  vocabContent,
+} from "@/kinds";
+import { canType, checkTyped, type TypedCheck } from "@/kinds/vocab/typed";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
@@ -34,9 +46,10 @@ interface ItemBase {
   url: string | null;
 }
 
-/** What a card shows: a concept to recall, or a quote to read again. */
+/** What a card shows: a concept or one direction of a word to recall, or a quote to read again. */
 export type SessionItem =
   | (ItemBase & { kind: "concept"; term: string; body: string })
+  | (ItemBase & { kind: "vocab"; feedId: string; direction: Direction; word: VocabContent })
   | (ItemBase & { kind: "quote" } & QuoteContent);
 
 /**
@@ -53,9 +66,21 @@ export interface Learning {
   cards: ReadonlyMap<string, Card>;
 }
 
-/** The card to show; a concept with when it would come back with each rating (SCH-2). */
+/** How a card is answered: turned over and rated by the user, or typed (VOC-6). */
+export type Way = "flip" | "type";
+
+/**
+ * The card to show; one to recall with when it would come back with each
+ * rating (SCH-2), and a word with how it is practised this time (VOC-6).
+ */
 export type Shown =
   | { pick: Pick; item: SessionItem & { kind: "concept" }; intervals: Record<Rating, Interval> }
+  | {
+      pick: Pick;
+      item: SessionItem & { kind: "vocab" };
+      intervals: Record<Rating, Interval>;
+      way: Way;
+    }
   | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
 
 /** One skill of the item as a session shows it, or null when this app doesn't learn it (KIND-5). */
@@ -63,6 +88,13 @@ export function sessionItem(row: ItemRow, skillId: string, source: string): Sess
   const base = { skillId, revision: row.revision, source, url: row.url };
   const concept = conceptContent(row);
   if (concept) return { ...base, kind: "concept", ...concept };
+  const word = vocabContent(row);
+  if (word) {
+    const direction = skillId.slice(skillId.lastIndexOf("/") + 1);
+    return isDirection(direction)
+      ? { ...base, kind: "vocab", feedId: row.feedId, direction, word }
+      : null;
+  }
   const quote = quoteContent(row);
   return quote ? { ...base, kind: "quote", ...quote } : null;
 }
@@ -108,7 +140,10 @@ export async function openSession(
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
   const { cards, newItems } = planDay({
-    cards: stored.filter((card) => items.get(card.cardId)?.kind === "concept"),
+    cards: stored.filter((card) => {
+      const item = items.get(card.cardId);
+      return item !== undefined && item.kind !== "quote";
+    }),
     newItems: newItemsOf(sources, rows, stored, gated),
     events,
     resets,
@@ -153,7 +188,24 @@ export function showNext(learning: Learning, now: Date): Shown | null {
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {
     intervals[rating] = interval(intervalMs);
   }
-  return { pick, item, intervals };
+  if (item.kind === "concept") return { pick, item, intervals };
+  const typed = item.direction === "produce" && canType(item.word);
+  const way = wayToPractise<Way>(pick.skillId, card.reps, typed ? ["flip", "type"] : ["flip"]);
+  return { pick, item, intervals, way };
+}
+
+/** Compares what was typed for a word with it, and with its source's other words (VOC-10, VOC-12). */
+export function checkAnswer(
+  learning: Learning,
+  item: SessionItem & { kind: "vocab" },
+  typed: string,
+): TypedCheck {
+  const words = [...learning.items.values()].flatMap((other) =>
+    other.kind === "vocab" && other.feedId === item.feedId && other.direction === item.direction
+      ? [other.word]
+      : [],
+  );
+  return checkTyped(typed, item.word, words);
 }
 
 /**

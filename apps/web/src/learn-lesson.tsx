@@ -14,12 +14,11 @@ import {
   openLesson,
   rateStep,
 } from "@/lib/lesson";
-import type { SessionItem } from "@/lib/session";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Lesson, type LessonShown } from "@/screens/lesson";
 import { LessonFinished } from "@/screens/lesson-finished";
-import type { SessionCard, SessionQuote } from "@/screens/session";
 import { SessionFailed } from "@/screens/session-failed";
+import { cardOf, quoteOf } from "./session-cards";
 
 type State =
   | { kind: "loading" }
@@ -48,14 +47,6 @@ const FAILED: State = { kind: "failed" };
 
 /** How a lesson in this state is opened (CRS-2, CRS-11, CRS-12); a locked one isn't. */
 const MODES: Record<string, LessonMode> = { next: "learn", finished: "read", updated: "update" };
-
-function card(item: SessionItem & { kind: "concept" }): SessionCard {
-  return { source: item.source, term: item.term, body: item.body, url: item.url };
-}
-
-function quote(item: SessionItem & { kind: "quote" }): SessionQuote {
-  return { source: item.source, text: item.text, work: item.work, note: item.note, url: item.url };
-}
 
 /** Records the lesson if it asks for it and says how it ended (CRS-5, CRS-9, CRS-11). */
 async function finish(run: LessonRun, course: DeviceCourse): Promise<State> {
@@ -181,22 +172,22 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
     shown = {
       kind: "read",
       content:
-        item.kind === "concept"
-          ? { kind: "card", card: card(item) }
-          : { kind: "quote", quote: quote(item) },
+        item.kind === "quote"
+          ? { kind: "quote", quote: quoteOf(item) }
+          : { kind: "card", card: cardOf(item) },
       onContinue,
     };
   } else if (step.item.kind === "quote") {
     shown = {
       kind: "quote",
-      quote: quote(step.item),
+      quote: quoteOf(step.item),
       onFeedback: (choice: Feedback) =>
         moveTo(feedbackStep(run, choice, { shownAt: showing.shownAt, givenAt: new Date() })),
     };
   } else {
     shown = {
       kind: "card",
-      card: card(step.item),
+      card: cardOf(step.item),
       intervals: intervalsOf(run, step.item, showing.shownAt),
       revealed: showing.revealed,
       onReveal: () => setState({ ...showing, revealed: true }),

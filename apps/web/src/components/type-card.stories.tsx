@@ -1,0 +1,62 @@
+import { type ComponentProps, useRef } from "react";
+import { TypeCard } from "./type-card";
+
+export default { title: "Components / Type card" };
+
+const noop = () => {};
+
+function Story(props: Partial<ComponentProps<typeof TypeCard>>) {
+  const field = useRef<HTMLInputElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="flex max-w-lg">
+      <TypeCard
+        source="English vocabulary"
+        word={{
+          word: "mistake",
+          translation: "Fehler",
+          language: "en",
+          translationLanguage: "de",
+          accept: [],
+          example: "Everybody makes a mistake now and then.",
+          exampleTranslation: "Jeder macht mal einen Fehler.",
+          note: null,
+        }}
+        url={null}
+        other={null}
+        outcome={null}
+        busy={false}
+        onCheck={() => true}
+        onGiveUp={noop}
+        onContinue={noop}
+        fieldRef={field}
+        continueRef={next}
+        {...props}
+      />
+    </div>
+  );
+}
+
+/** The translation, with an empty field: Check waits for an answer (VOC-9). */
+export const Asking = () => <Story />;
+
+/** Another word of the list fits too: nothing is rated (VOC-12). */
+export const AnotherWord = () => <Story other={{ word: "fault", startsWith: "m" }} />;
+
+/** While the rating is being stored. */
+export const Storing = () => <Story busy />;
+
+/** Right, rated Good (VOC-11). */
+export const Right = () => (
+  <Story outcome={{ right: true, typed: "mistake", comesBack: { amount: 6, unit: "d" } }} />
+);
+
+/** Wrong, rated Again, with what was typed (VOC-11). */
+export const Wrong = () => (
+  <Story outcome={{ right: false, typed: "mistakes", comesBack: { amount: 1, unit: "min" } }} />
+);
+
+/** After I don't know: the word without a verdict (VOC-11). */
+export const GivenUp = () => (
+  <Story outcome={{ right: false, typed: null, comesBack: { amount: 10, unit: "min" } }} />
+);

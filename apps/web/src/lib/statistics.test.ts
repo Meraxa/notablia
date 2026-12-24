@@ -138,7 +138,7 @@ describe("STAT-11: by source", () => {
     await addSource("a", "2026-12-01", [
       item("a", "x"),
       item("a", "ref", { policy: "reference" }),
-      item("a", "word", { kind: "vocab" }),
+      item("a", "video", { kind: "video" }),
     ]);
     await deviceDb().sources.update("b", { pausedUntil: PAUSED_INDEFINITELY });
     await rate("b", "x", yesterday, RATINGS.easy);

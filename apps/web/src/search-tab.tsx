@@ -1,6 +1,8 @@
+import { isDirection } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
-import { headline, type ShownContent, shownContent } from "@/kinds";
+import type { StatusLine } from "@/components/search-result";
+import { headline, type ShownContent, shownContent, vocabContent } from "@/kinds";
 import { deviceDb, type HistoryRow } from "@/lib/db";
 import {
   browse,
@@ -44,22 +46,31 @@ function skillText(status: SkillStatus): string {
   return m.later(status.next);
 }
 
-function statusText(status: ItemStatus): string {
+/** An item's status, one line, or one for each direction of a word (SEARCH-13). */
+function statusLines(status: ItemStatus, entry: SearchEntry): StatusLine[] {
   const m = messages.search.status;
-  if ("gatedBy" in status) return m.gated(status.gatedBy);
+  const line = (text: string) => [{ id: "item", text }];
+  if ("gatedBy" in status) return line(m.gated(status.gatedBy));
   switch (status.policy) {
     case "study":
-      return m.lesson(
-        status.lesson.number,
-        status.total,
-        messages.lessons.states[status.lesson.state],
+      return line(
+        m.lesson(status.lesson.number, status.total, messages.lessons.states[status.lesson.state]),
       );
     case "reference":
-      return m.reference;
+      return line(m.reference);
     case "resurface":
-      return status.daysAgo === null ? m.notBack : m.cameBack(status.daysAgo);
-    case "memorize":
-      return status.skills.map(skillText).join("\n");
+      return line(status.daysAgo === null ? m.notBack : m.cameBack(status.daysAgo));
+    case "memorize": {
+      const word = vocabContent(entry.item);
+      return status.skills.map((skill) => {
+        const id = skill.skillId;
+        const name = id.slice(id.lastIndexOf("/") + 1);
+        const text = skillText(skill);
+        return word && isDirection(name)
+          ? { id, text: m.direction(messages.word.direction(name, word), text) }
+          : { id, text };
+      });
+    }
   }
 }
 
@@ -144,7 +155,7 @@ export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: S
         key: entry.key,
         source: entry.source,
         policy: entry.item.policy as ResultView["policy"],
-        status: statusText(status),
+        status: statusLines(status, entry),
         url: entry.item.url,
         onOpenLesson:
           status.policy === "study" && opens(status) ? () => onOpenLesson(feedId, itemId) : null,

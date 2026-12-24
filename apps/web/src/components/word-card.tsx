@@ -1,0 +1,152 @@
+import type { Direction } from "@notablia/scheduler";
+import { Check, X } from "lucide-react";
+import { Card } from "@/components/card";
+import { ExternalLink } from "@/components/external-link";
+import { Heading } from "@/components/heading";
+import { httpsHref, Markdown } from "@/components/markdown";
+import { Text } from "@/components/text";
+import type { VocabContent } from "@/kinds";
+import { messages } from "@/messages/en";
+
+/** How a typed answer went (VOC-11): `typed` is null after **I don't know**. */
+export interface WordOutcome {
+  right: boolean;
+  typed: string | null;
+}
+
+export type WordCardProps = {
+  /** The source's title, above the direction. */
+  source: string;
+  /** What is shown and what is recalled (VOC-1). */
+  direction: Direction;
+  word: VocabContent;
+  /** The page the word comes from; shown only when it uses https (FEED-7). */
+  url: string | null;
+  /** Whether the card is turned over and shows the other side. */
+  revealed: boolean;
+  /** The ID of the part that asks, which describes **Show answer** or the field to type in. */
+  promptId?: string | undefined;
+};
+
+/** The example sentence with its translation, and the note, each if the word has it. */
+function WordDetails({ word }: { word: VocabContent }) {
+  const { example, exampleTranslation, note, language, translationLanguage } = word;
+  return (
+    <>
+      {(example || exampleTranslation) && (
+        <div className="grid gap-1">
+          {example && (
+            <div lang={language}>
+              <Markdown>{example}</Markdown>
+            </div>
+          )}
+          {exampleTranslation && (
+            <div lang={translationLanguage}>
+              <Markdown muted>{exampleTranslation}</Markdown>
+            </div>
+          )}
+        </div>
+      )}
+      {note && <Markdown>{note}</Markdown>}
+    </>
+  );
+}
+
+/** A word's content under its headline, in a search result and the changes view. */
+export function WordContent({ word }: { word: VocabContent }) {
+  return (
+    <>
+      <p
+        lang={word.translationLanguage}
+        className="font-content leading-relaxed text-foreground wrap-anywhere"
+      >
+        {word.translation}
+      </p>
+      <WordDetails word={word} />
+    </>
+  );
+}
+
+/** "Right", or "Not quite" with what was typed; nothing after **I don't know** (VOC-11). */
+function Outcome({ right, typed }: WordOutcome) {
+  const m = messages.word;
+  if (typed === null) return null;
+  const Icon = right ? Check : X;
+  return (
+    <div className="grid gap-1">
+      <p
+        className={`flex items-center gap-1.5 font-semibold ${right ? "text-success" : "text-danger"}`}
+      >
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        {right ? m.right : m.notQuite}
+      </p>
+      {!right && <Text tone="muted">{m.youTyped(typed)}</Text>}
+    </div>
+  );
+}
+
+/**
+ * What a word's card shows, on `WordCard` and `TypeCard`: the source, the
+ * direction and the side to recall from; turned over, the other side, the
+ * example, the note and **Open in source** (VOC-8). Screen readers announce
+ * the word and the answer as they appear.
+ */
+export function WordFace({
+  source,
+  direction,
+  word,
+  url,
+  revealed,
+  outcome,
+  promptId,
+}: WordCardProps & { outcome?: WordOutcome | null }) {
+  const href = url ? httpsHref(url) : null;
+  const sides = [
+    { text: word.word, lang: word.language },
+    { text: word.translation, lang: word.translationLanguage },
+  ] as const;
+  const [front, back] = direction === "understand" ? sides : [sides[1], sides[0]];
+  return (
+    <div aria-live="polite" className="grid gap-3">
+      <div id={promptId} className="grid gap-3">
+        <div>
+          <Text tone="muted" size="sm">
+            {source}
+          </Text>
+          <Text tone="muted" size="sm">
+            {messages.word.direction(direction, word)}
+          </Text>
+        </div>
+        <Heading level={1} variant="display" lang={front.lang}>
+          {front.text}
+        </Heading>
+      </div>
+      {revealed && (
+        <div className="grid gap-3 border-t border-line pt-3">
+          {outcome && <Outcome {...outcome} />}
+          <p
+            lang={back.lang}
+            className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
+          >
+            {back.text}
+          </p>
+          <WordDetails word={word} />
+          {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A word's flip card (VOC-8), built on `Card`: one side to recall the other
+ * from, and once turned over both, with the example and the note. It fills
+ * the height it is given.
+ */
+export function WordCard(props: WordCardProps) {
+  return (
+    <Card className="flex-1 content-start gap-3 px-5 py-6">
+      <WordFace {...props} />
+    </Card>
+  );
+}

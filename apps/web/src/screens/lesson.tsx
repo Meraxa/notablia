@@ -1,8 +1,7 @@
 import { X } from "lucide-react";
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { Card } from "@/components/card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
-import { FlipCard } from "@/components/flip-card";
 import { Heading } from "@/components/heading";
 import { Markdown } from "@/components/markdown";
 import { ProgressBar } from "@/components/progress-bar";
@@ -13,11 +12,12 @@ import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
-import type { SessionCard, SessionQuote, SessionShown } from "./session";
+import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } from "./session";
 
 /**
  * A lesson's step: text to read, an exercise as a session shows it, or, in a
- * lesson read again, an exercise with its answer shown at once (CRS-7, CRS-11).
+ * lesson read again, an exercise with its answer shown at once (CRS-7,
+ * CRS-11). A lesson's words are flip cards, never typed (VOC-5).
  */
 export type LessonShown =
   | { kind: "text"; body: string; onContinue: () => void }
@@ -26,7 +26,7 @@ export type LessonShown =
       content: { kind: "card"; card: SessionCard } | { kind: "quote"; quote: SessionQuote };
       onContinue: () => void;
     }
-  | SessionShown;
+  | Exclude<SessionShown, { kind: "type" }>;
 
 type LessonProps = {
   /** The lesson's title, the page's heading for screen readers on a text step. */
@@ -62,6 +62,7 @@ export function Lesson(props: LessonProps) {
   const show = useRef<HTMLButtonElement>(null);
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
+  const promptId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
   const revealed = shown.kind === "card" && shown.revealed;
@@ -120,7 +121,7 @@ export function Lesson(props: LessonProps) {
       {shown.kind === "read" && (
         <>
           {shown.content.kind === "card" ? (
-            <FlipCard {...shown.content.card} revealed />
+            <RecallCard card={shown.content.card} revealed />
           ) : (
             <QuoteCard {...shown.content.quote} />
           )}
@@ -137,7 +138,7 @@ export function Lesson(props: LessonProps) {
       )}
       {shown.kind === "card" && (
         <>
-          <FlipCard {...shown.card} revealed={shown.revealed} />
+          <RecallCard card={shown.card} revealed={shown.revealed} promptId={promptId} />
           {shown.revealed ? (
             <RatingButtons
               intervals={shown.intervals}
@@ -146,7 +147,13 @@ export function Lesson(props: LessonProps) {
               goodRef={good}
             />
           ) : (
-            <Button ref={show} variant="primary" className="w-full" onClick={shown.onReveal}>
+            <Button
+              ref={show}
+              variant="primary"
+              className="w-full"
+              aria-describedby={promptId}
+              onClick={shown.onReveal}
+            >
               {messages.session.showAnswer}
             </Button>
           )}

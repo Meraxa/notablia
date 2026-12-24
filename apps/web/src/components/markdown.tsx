@@ -188,13 +188,15 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
  * Learning content written in Markdown, such as a concept's explanation, in
  * the content serif (FEED-8 to FEED-10). Links open in a new tab and sit
  * inside sentences, so they are exempt from the 44-pixel target size (DS-13).
+ * `muted` is for text that only accompanies another, such as the translation
+ * of an example.
  */
-export function Markdown({ children }: { children: string }) {
+export function Markdown({ children, muted = false }: { children: string; muted?: boolean }) {
   const root = parseMarkdown(children);
   return (
     <div
       data-markdown=""
-      className="grid gap-3 font-content leading-relaxed text-foreground wrap-anywhere"
+      className={`grid gap-3 font-content leading-relaxed wrap-anywhere ${muted ? "text-muted" : "text-foreground"}`}
     >
       {blocks(root.children, definitions(root))}
     </div>

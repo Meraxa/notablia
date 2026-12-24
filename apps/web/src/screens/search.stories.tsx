@@ -17,7 +17,7 @@ const GIT: ResultView = {
     kind: "concept",
     body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |\n| `git commit --amend` | Change the last commit |",
   },
-  status: "For reference, never in sessions",
+  status: [{ id: "item", text: "For reference, never in sessions" }],
   url,
   onOpenLesson: null,
 };
@@ -31,7 +31,7 @@ const HTTP: ResultView = {
     kind: "concept",
     body: "| Code | Means |\n| --- | --- |\n| 401 | Unauthorized: not signed in |\n| 403 | Forbidden: signed in, not allowed |\n| 429 | Too Many Requests |",
   },
-  status: "For reference, never in sessions",
+  status: [{ id: "item", text: "For reference, never in sessions" }],
   url: null,
   onOpenLesson: null,
 };
@@ -45,7 +45,7 @@ const SPACED: ResultView = {
     kind: "concept",
     body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
   },
-  status: "Next review in 8 days",
+  status: [{ id: "item", text: "Next review in 8 days" }],
   url,
   onOpenLesson: null,
 };
@@ -62,7 +62,7 @@ const SENECA: ResultView = {
     work: { type: "book", title: "Moral Letters to Lucilius", author: "Seneca" },
     note: "Letter 2. A few sources read well beat many skimmed.",
   },
-  status: "Hasn't come back yet",
+  status: [{ id: "item", text: "Hasn't come back yet" }],
   url,
   onOpenLesson: null,
 };
@@ -73,7 +73,7 @@ const LESSON: ResultView = {
   source: "How notablia works",
   policy: "study",
   content: { kind: "lesson", unit: "Learning", texts: ["A session shows your due cards."] },
-  status: "Lesson 3 of 4 · Next",
+  status: [{ id: "item", text: "Lesson 3 of 4 · Next" }],
   url: null,
   onOpenLesson: noop,
 };
@@ -82,7 +82,7 @@ const LOCKED: ResultView = {
   ...LESSON,
   key: "c/quotes",
   headline: "Quotes come back",
-  status: "Lesson 4 of 4 · Locked",
+  status: [{ id: "item", text: "Lesson 4 of 4 · Locked" }],
   onOpenLesson: null,
 };
 
@@ -90,7 +90,7 @@ const GATED: ResultView = {
   ...SPACED,
   key: "c/rating",
   headline: "Rating",
-  status: "Comes with the lesson Sessions and ratings",
+  status: [{ id: "item", text: "Comes with the lesson Sessions and ratings" }],
 };
 
 type StoryProps = {

@@ -57,7 +57,7 @@ export interface LessonRun {
   index: number;
   reviews: ReviewEvent[];
   feedback: ResurfaceEvent[];
-  /** The practised concepts' cards, as the answers so far leave them. */
+  /** The practised items' cards, as the answers so far leave them. */
   cards: ReadonlyMap<string, Card>;
 }
 
@@ -116,7 +116,7 @@ export function currentStep(run: LessonRun): LessonRunStep | null {
   return run.queue[run.index] ?? null;
 }
 
-/** When a concept would come back with each rating, from its card so far (SCH-2). */
+/** When a card would come back with each rating, from its state so far (SCH-2). */
 export function intervalsOf(
   run: LessonRun,
   item: SessionItem,
@@ -136,7 +136,7 @@ export function continueRun(run: LessonRun): LessonRun {
 }
 
 /**
- * Rates the concept on screen, in memory: its card moves on, so a second
+ * Rates the concept or word on screen, in memory: its card moves on, so a second
  * answer builds on the first. Rated Again for the first time, it comes back
  * once more after the last step (CRS-8).
  */
@@ -146,7 +146,7 @@ export function rateStep(
   times: { shownAt: Date; ratedAt: Date },
 ): LessonRun {
   const step = currentStep(run);
-  if (step?.kind !== "practice" || step.item.kind !== "concept") return run;
+  if (step?.kind !== "practice" || step.item.kind === "quote") return run;
   const { card, event } = rateAndRecord(run.scheduler, {
     skillId: step.item.skillId,
     revision: step.item.revision,

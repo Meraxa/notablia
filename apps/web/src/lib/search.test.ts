@@ -106,7 +106,7 @@ describe("SEARCH-1: what Search covers", () => {
 
   it("leaves out items of a kind or policy the app doesn't know, and of sources not on the device", () => {
     const unknown = [
-      { ...concept("vocab", "Haus", "house"), kind: "vocab" },
+      { ...concept("video", "A film", "About it"), kind: "video" },
       concept("odd", "Odd", "A concept that resurfaces", "resurface"),
       { ...concept("gone", "Gone", "From a removed source"), feedId: "b" },
     ];
