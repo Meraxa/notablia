@@ -165,9 +165,20 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 
 `save_learning_events(events)` stores up to 500 events of the caller in one transaction and returns their count.
 It skips events whose ID the user already has and events that name a skill of a feed that no longer exists (SYNC-2, HOST-14), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4).
-It numbers the new events after the user's highest number, in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
+It numbers the new events after the highest number the user's events ever had (`learning_event_numbers`), in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
 Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-9).
 Devices read the table through the Data API, ordered by `number` (SYNC-5); the primary key serves that order.
+
+### `learning_event_numbers`
+
+One row per user with learning events: the highest number any of them ever had (SYNC-3).
+Removing a hosted source deletes its events (HOST-13), and with them, possibly, the highest number in the table; this row keeps it, so it is never given again.
+Only `save_learning_events` reads and writes it. No one has a grant on it except `service_role`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `owner_id` | `text` | The user, primary key. Deleted with the user |
+| `highest` | `bigint` | The highest number given so far |
 
 ### `source_previews`
 
@@ -251,7 +262,7 @@ Users execute one more function, which runs with its owner's rights and acts onl
 | DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user subscribes to a hosted feed only if they own it (HOST-15). A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns, and never switches on `auto_update` for a hosted feed (HOST-10). A subscription's accepted version belongs to its feed. A user never inserts a subscription without an accepted version, nor empties one; only `store_feed_version` creates a waiting one (HOST-17). |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
-| DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user, or by removing a hosted source, which deletes its events through `remove_hosted_source` (HOST-13). |
+| DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user, or by removing a hosted source, which deletes its events through `remove_hosted_source` (HOST-13). No user reads or writes `learning_event_numbers`. |
 | DATA-10 | A user reads only their own access tokens, and of them only `id`, `name`, `created_at`, `expires_at` and `last_used_at`, never `token_hash`. A user creates tokens only through `create_access_token` and deletes only their own. No one changes a token. Only `service_role` finds a token's owner (`access_token_owner`). |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |

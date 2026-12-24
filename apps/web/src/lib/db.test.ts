@@ -109,6 +109,38 @@ describe("UPD-7, SRC-20: upgrading a database from version 6", () => {
   });
 });
 
+describe("SYNC-5: upgrading a database from version 11", () => {
+  it("fetches the whole log once more, and stays loaded", async () => {
+    closeDeviceDb();
+    const v11 = new Dexie(DATABASE_NAME);
+    v11.version(11).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      studyEvents: "id, skillId, studiedAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      removedSources: "feedId",
+      waitingSources: "feedId",
+      sync: "key",
+    });
+    await v11.table("sync").put({ key: "events", fetched: 120, loaded: true });
+    await v11.table("reviews").put({ id: "r1", skillId: "f/a/recall", unsaved: 1 });
+    v11.close();
+
+    expect(await deviceDb().sync.get("events")).toEqual({
+      key: "events",
+      fetched: 0,
+      loaded: true,
+    });
+    // What the device hasn't uploaded yet stays marked (SYNC-1).
+    expect(await deviceDb().reviews.where("unsaved").equals(1).count()).toBe(1);
+  });
+});
+
 describe("HOST-6: upgrading a database from version 10", () => {
   it("marks every source without an address as one from a file", async () => {
     closeDeviceDb();

@@ -321,6 +321,19 @@ function open(): DeviceDb {
           row.origin ??= row.url === null ? "file" : null;
         });
     });
+  // Version 12: the account gave the numbers of a removed source's events
+  // again (SYNC-3), so a device may have passed over events it never saw. It
+  // fetches the whole log once more; events it has already are skipped (SYNC-6).
+  db.version(12)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sync")
+        .toCollection()
+        .modify((row: SyncRow) => {
+          row.fetched = 0;
+        });
+    });
   return db;
 }
 
