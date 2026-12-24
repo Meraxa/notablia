@@ -56,6 +56,7 @@ How far you are with the items you memorize in each source:
 
 ![Further down on the Statistics tab: Forecast with 1 card tomorrow and 8 in the next 7 days as bars; By source with How notablia works, 12 known and 1 learning, and Learning science basics, 9 known, 9 learning and 5 not started, each with a divided bar; and Quotes, of which 13 came back, 3 more often and 3 less often](./images/statistics-sources.png)
 
+A word counts as one item, and is known once it is known in both directions ([Vocabulary](../content/vocabulary.md)).
 A known item that you forget goes back to learning.
 Quotes and reference items aren't counted, because there is nothing to recall.
 How many lessons of a course you've finished is on the course's own screen (see [Work through a course](./courses.md)).

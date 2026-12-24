@@ -149,7 +149,7 @@ Deleting an account deletes the progress (M13).
 
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
-- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload with the CLI (M12).
+- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload with the CLI (M10b).
 
 ## Not chosen
 

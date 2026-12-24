@@ -13,7 +13,7 @@ What they write is a hosted source, like a source from a file ([Hosted sources](
 Nothing an agent writes reaches the user's sessions on its own. A new source waits for the user to add it, and every change waits in the changes view, like a newer file.
 [Add content with an agent](../guide/authors/add-content-with-an-agent.md) describes what users see.
 
-Only coding agents connect in M7d. Claude's apps keep handing the user a file ([Vision](../vision.md#open-questions), question 7).
+Only coding agents connect in M7d. Claude's apps keep handing the user a file ([Vision](../vision.md#open-questions), question 5).
 
 ## How an agent writes
 
@@ -126,7 +126,7 @@ The user sees the sum of the steps since they last accepted, as one update.
 - **Address:** `mcp.notablia.dev` is a CloudFront distribution in front of the source function's URL, in the CDK stack `NotabliaMcp` in us-east-1, where CloudFront takes its certificates. It forwards only `/mcp`, with every header but `Host`, caches nothing, and allows only HTTPS ([Infrastructure](./infrastructure.md)). Every other path gets 404 from CloudFront itself, so the function's other paths have no second address.
 - **DNS:** the owner adds a `CNAME` record `mcp.notablia.dev` to the distribution, and the certificate's validation record, at the DNS provider of `notablia.dev` ([Environments](../development/environments.md#the-mcp-servers-address)).
 - **The app's setting:** the build variable `VITE_MCP_URL`, set per environment by `scripts/setup-amplify.sh mcp` once the address works (MCP-9).
-- **The 401's header:** Lambda function URLs rename `WWW-Authenticate` to `x-amzn-Remapped-WWW-Authenticate`, so behind AWS an agent sees only the status and the message of MCP-10. Both say what is wrong, and an agent with a fixed token has nothing to negotiate. OAuth would need the header back ([Vision](../vision.md#open-questions), question 7).
+- **The 401's header:** Lambda function URLs rename `WWW-Authenticate` to `x-amzn-Remapped-WWW-Authenticate`, so behind AWS an agent sees only the status and the message of MCP-10. Both say what is wrong, and an agent with a fixed token has nothing to negotiate. OAuth would need the header back ([Vision](../vision.md#open-questions), question 5).
 - **Cost:** CloudFront's free tier covers 1 TB and 10 million requests a month, and the certificate is free, so the address costs nothing at notablia's size; the function already exists.
 - **Previews and local:** they use the function's URL and the local server directly (MCP-9). Only production gets the stable address, because only production's tokens sit in agents' configurations for long.
 
@@ -152,13 +152,13 @@ A function URL changes when the function is created again, and every agent would
 - **One token, one level of access.** There are no read-only tokens or tokens for one source: the user decides what to accept in the app anyway.
 - **The token sits in the agent's configuration.** Claude Code and opencode write it to their own configuration files, Codex to `config.toml`. Revoking and expiry limit the damage of a leaked file.
 - **Big sources are big answers.** `get_source` answers with a whole feed, which can fill a small agent's context; there is no tool that reads single items yet. A feed whose answer passes the function URL's 6 MB gets "This source is too big to read here. The user can export it in the app." instead.
-- **No media yet.** No kind has media fields before M10 and M11, which decide how agents send media.
+- **No media yet.** No kind has media fields before M10b and M11, which decide how agents send media.
 
 ## Not chosen
 
 | Option | Why not |
 | --- | --- |
-| OAuth sign-in instead of tokens | Whether Amplify's managed sign-in can act as an OAuth server is untested, and coding agents accept a token in a header. How Claude's apps connect, with OAuth or a token in a request header, is decided later ([Vision](../vision.md#open-questions), question 7). |
+| OAuth sign-in instead of tokens | Whether Amplify's managed sign-in can act as an OAuth server is untested, and coding agents accept a token in a header. How Claude's apps connect, with OAuth or a token in a request header, is decided later ([Vision](../vision.md#open-questions), question 5). |
 | Drafts that the agent publishes | More state, and an agent that forgets to publish leaves the user with nothing. Every write is visible at once instead (MCP-16). |
 | Only whole feeds, like a file | A typo fix would cost the agent the whole course again. `update_source` takes small changes. |
 | Reading the user's other sources or progress | Not needed to write hosted sources, and it would widen what a leaked token reveals. Progress could feed a later milestone. |

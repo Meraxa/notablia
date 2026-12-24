@@ -41,7 +41,7 @@ A new URL would be a new feed, and every subscriber would lose the old one's upd
 **Why the catalog is built into the app:** the common feeds and the app live in one repository, and the same merge to `main` deploys both.
 Reading the feeds at build time needs no request at runtime, works offline, and needs no new address in the page's `connect-src` ([App shell](./app-shell.md)).
 
-**If the common feeds move to their own repository** ([Vision](../vision.md#open-questions), question 8), this has to change.
+**If the common feeds move to their own repository** ([Vision](../vision.md#open-questions), question 6), this has to change.
 The app's build can then no longer read them.
 The feeds' repository would publish the catalog as a file instead, and the app would fetch it, with its address in `connect-src` and a state for when it can't be loaded.
 

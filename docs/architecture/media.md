@@ -8,7 +8,7 @@ tags: [architecture, media, images, audio, s3, offline]
 
 # Media
 
-Items can carry images and sounds: the pronunciation of a word (M10), a podcast clip with its quote and a picture or diagram with any item (M11).
+Items can carry images and sounds: the pronunciation of a word (M10b), a podcast clip with its quote and a picture or diagram with any item (M11).
 This page describes how a file gets from a source onto the device, for every kind at once.
 Which kind has which media fields is decided with that kind ([Item kinds](./item-kinds.md)).
 
@@ -88,7 +88,7 @@ notablia never converts, resizes or cuts media.
 The source's build prepares every file: it converts photos, cuts the clip from a podcast episode, generates the sound of a word.
 This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
 
-Hosted sources will receive their media into the same storage and under the same checks; how a file and an agent's write through the [MCP server](./mcp-server.md) carry media is decided with the kinds that have media fields (M10, M11).
+Hosted sources will receive their media into the same storage and under the same checks; how a file and an agent's write through the [MCP server](./mcp-server.md) carry media is decided with the kinds that have media fields (M10b, M11).
 
 ## Storage
 
@@ -117,5 +117,5 @@ Hosted sources will receive their media into the same storage and under the same
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
 | SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11. |
-| A public CDN in front of the bucket | Files of private sources (M12) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
+| A public CDN in front of the bucket | Files of private sources (M10b) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |

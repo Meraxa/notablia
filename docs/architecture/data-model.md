@@ -293,7 +293,7 @@ That is why DATA-3 lets a user subscribe to any public feed whose ID they know; 
 A hosted feed has no URL but an owner, and only its owner can subscribe to it (HOST-15).
 Its versions come from the owner's files and from agents writing through notablia's MCP server ([MCP server](./mcp-server.md)); each becomes a new version the owner accepts like any other update ([Hosted sources](./hosted-sources.md)).
 Because a hosted feed is stored like any other, its accepted version can be exported as a `learn.json` that follows the [feed format](./feed-format.md) (HOST-11).
-Private sources (M12) get owners in the same way, and this page gets their rules then.
+Private sources (M10b) get owners in the same way, and this page gets their rules then.
 
 ## How the rules are checked
 

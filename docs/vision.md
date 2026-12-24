@@ -124,7 +124,7 @@ Five principles hold the picture together:
 | Revision | A fingerprint (hash) of an item's learning-relevant content. It changes only when that content changes meaningfully. |
 | Policy | When and why an item is shown: study, memorize, resurface, reference or off. |
 | Exercise | An interaction generated from an item, such as flip, fill-in-the-blank, type, multiple choice, listen, order or match. |
-| Skill | The unit progress is tracked against: an item plus a direction or exercise family. Recognizing a word and producing it are two skills. |
+| Skill | The unit progress is tracked against: an item plus a direction or exercise family. Understanding a word and producing it are two skills. |
 | Review event | One answer or rating. It goes into a per-user log that only grows and is never edited. |
 | Accepted copy | The version of a source that a user's devices currently use. |
 | Pending update | The difference between a source's newest feed and the user's accepted copy, waiting for the user to accept it. |
@@ -156,7 +156,7 @@ Any item can carry images, sounds and diagrams; a diagram can hide its labels fo
 | List or table | OWASP Top 10 | Put in order; match pairs |
 | Comparison | Complex vs. complicated | Match each statement to the right side |
 | Command | git, kubectl | Type the command |
-| Vocab | Vocabulary repo | Flip in both directions; type the translation; multiple choice; listen and pick; listen and type; fill the gap in an example sentence |
+| Vocab | Vocabulary repo | Flip in both directions; type the word; listen to it and recall its meaning; say it. One of them is picked at random each time ([Vocabulary](./architecture/vocabulary.md)) |
 
 A session is a short round of cards, 20 by default, and **Keep going** starts another.
 It mixes memorize items that are due, the day's resurface items, and new items up to a daily limit.
@@ -174,7 +174,7 @@ A course teaches a topic the way a language app teaches a language: in short les
 - **A course is a source with lessons.** It is written like any other source: by an agent with a skill in a repository, by an agent through the MCP server, or as a file an agent hands the user. notablia's own [common feeds](./architecture/common-feeds.md) can be courses too; the sample feed is a short course on how notablia works.
 - **Lessons come in order.** A course is linear: its lessons follow the order of the feed, and consecutive lessons can share a unit title. The next lesson is always clear.
 - **A lesson takes a few minutes.** It is text, with practice of the course's items along the way. The exercises come from each item's kind, as everywhere else. Images in lessons come with media.
-- **Sessions are simple, lessons are flexible.** A session is predictable: each item comes back as the same card, on its schedule. A lesson is where teaching happens, and it grows more immersive over time, like a Babbel lesson: new kinds of steps, such as multiple choice with an explanation for each answer, filling a gap, matching, ordering or short scenarios, are added to lessons one at a time, without changing sessions.
+- **Sessions are simple, lessons are flexible.** A session is predictable: each item comes back as its kind's card, on its schedule. Only words vary in how they are practised. A lesson is where teaching happens, and it grows more immersive over time, like a Babbel lesson: new kinds of steps, such as multiple choice with an explanation for each answer, filling a gap, matching, ordering or short scenarios, are added to lessons one at a time, without changing sessions.
 - **Lessons open the door to spaced repetition.** An item a lesson practises isn't a new item until the lesson is finished, and the answer in the lesson is its first rating. Items no lesson practises come as new items, as they do today.
 - **Lessons are separate from sessions.** The Today screen offers the next lesson ("Continue Hokusai · Lesson 3 of 12") next to **Learn**. Sessions then review what the lessons taught.
 - **Progress is visible.** Each course shows how many lessons are done, and [Statistics](./architecture/statistics.md) shows how much of it the user knows. Rewards come later, to keep the habit going.
@@ -201,15 +201,17 @@ A course teaches a topic the way a language app teaches a language: in short les
 
 ### Vocabulary
 
-- Vocabulary lives in its own repo and appears only in the app, not on the website.
-- The first language pair is English and German, with German as the base language. The model is generic: any pair works, and the base language is a user setting.
-- Words are stored as one spreadsheet-friendly table per topic, with word, translation, example sentence and notes. IDs are filled in automatically.
+- Vocabulary lives in its own private repo and appears only in the app, not on the website.
+- The first language pair is English and German. The model is generic: each word names its two languages, so any pair works.
+- Words are stored as one spreadsheet-friendly table per topic, with word, translation, example sentence and notes. IDs are filled in automatically ([Vocabulary](./architecture/vocabulary.md#the-vocabulary-repository)).
 - Words come from three places:
-  - existing word lists, which are imported once
+  - existing word lists, which are imported once; the owner's holds about 6,000 words, phrases and sentences
   - new single words, sentences (words and phrases are pulled out of them) or topics (a word list is generated for the topic)
   - for new entries, an agent fills in the translation, an example sentence, the part of speech and the article, and the author reviews everything in a pull request
-- Pronunciation audio is generated with text-to-speech during the build and shipped with the feed. The device's built-in speech is the fallback.
-- Progress is tracked per direction: recognizing a word (English → German) and producing it (German → English) are separate skills.
+- The repository's CI uploads the list with its sounds, so nothing private is published anywhere. Until M10b, the user adds the built file in the app.
+- Each word has a sound file: the recording that came with an imported word, or one generated with text-to-speech during the build.
+- Progress is tracked per direction: understanding a word (English → German) and producing it (German → English) are separate skills, which never come up on the same day.
+- To practise speaking, the user says the word and the browser's speech recognition checks it. Many browsers send the recording to a service of their maker for that, so it needs a connection and the user's permission; without either, another way to practise is picked.
 
 ### Common feeds
 
@@ -323,7 +325,7 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
 | UI | Tailwind CSS v4 with notablia's tokens, shadcn/ui on Radix, Lucide icons, Fontsource for the content serif; Ladle as the component catalogue | Decided |
 | Tests | Vitest for unit tests; Playwright for end-to-end, screenshot and accessibility (axe) tests | Decided |
-| Text-to-speech | Amazon Polly, run in the source's build | Proposed |
+| Text-to-speech | Amazon Polly, run in the source's build, for words without a recording | Proposed |
 | Website | Astro, in the tim-gross repo | Proposed |
 
 ## How we work: documentation-driven design
@@ -342,12 +344,10 @@ They are published at `docs.notablia.dev`.
 ## Open questions
 
 1. **Business model:** free, or billing before phase 3? The code is MIT-licensed either way.
-2. **Existing vocabulary lists:** their format is adjusted when the vocabulary milestone starts.
-3. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
-4. **Text-to-speech:** Amazon Polly is the natural candidate. Its German and English voice quality still needs checking.
-5. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
-6. **Roots and leaves:** a "root", such as one vocabulary word, can be learned through several "leaf" items, possibly from different sources: a flip card, a listening exercise, an example sentence, an image. Each leaf stays an item of its own, but all of them add to the learning progress of their root. Open: how a leaf names its root across sources, how progress on the root is computed from its leaves, and whether scheduling looks at the root or each leaf. To be worked out with the vocabulary milestone (M10), before skills (see [Core concepts](#core-concepts)) are fixed for vocabulary.
-7. **Agents in Claude's apps:** Claude on the web, the desktop and the phone can connect to the MCP server as a custom connector, either with OAuth or with a fixed token in a request header, which works on every plan ([Claude's connector authentication](https://claude.com/docs/connectors/building/authentication)). A token would work today, but on Team and Enterprise plans an Owner adds the connector for the whole organization, so everyone would share one person's token. OAuth needs an authorization server, and whether Amplify's managed sign-in can act as one is untested. Which of the two to offer is decided later. Until then, an agent in Claude's apps hands the user a `learn.json` file to add in the app (M7c), and access tokens serve coding agents (M7d).
-8. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).
-9. **Commitment:** what keeps people to a learning routine, and how some healthy competition could help without turning into pressure. Which rewards help is decided with the rewards milestone (M14), after the statistics have been in use. Two findings to start from: Duolingo kept more learners when [one lesson was enough for the streak](https://blog.duolingo.com/improving-the-streak/) instead of the whole daily goal, and in a study of retrieval practice, [points raised motivation but not learning](https://doi.org/10.1016/j.chb.2025.108862). Rewards beyond the user's own progress need their own investigation; social features stay a non-goal until then.
-10. **Images in lessons:** courses on art, places or the body need pictures. Images come with media (M11); whether they move forward is decided once the first courses exist.
+2. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
+3. **Sounds of words:** which recordings of an imported list may be kept in notablia, for its owner only, depends on their license; it is settled before M10b. For generated sounds, Amazon Polly is the natural candidate, and its English voices still need a listen.
+4. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
+5. **Agents in Claude's apps:** Claude on the web, the desktop and the phone can connect to the MCP server as a custom connector, either with OAuth or with a fixed token in a request header, which works on every plan ([Claude's connector authentication](https://claude.com/docs/connectors/building/authentication)). A token would work today, but on Team and Enterprise plans an Owner adds the connector for the whole organization, so everyone would share one person's token. OAuth needs an authorization server, and whether Amplify's managed sign-in can act as one is untested. Which of the two to offer is decided later. Until then, an agent in Claude's apps hands the user a `learn.json` file to add in the app (M7c), and access tokens serve coding agents (M7d).
+6. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).
+7. **Commitment:** what keeps people to a learning routine, and how some healthy competition could help without turning into pressure. Which rewards help is decided with the rewards milestone (M14), after the statistics have been in use. Two findings to start from: Duolingo kept more learners when [one lesson was enough for the streak](https://blog.duolingo.com/improving-the-streak/) instead of the whole daily goal, and in a study of retrieval practice, [points raised motivation but not learning](https://doi.org/10.1016/j.chb.2025.108862). Rewards beyond the user's own progress need their own investigation; social features stay a non-goal until then.
+8. **Images in lessons:** courses on art, places or the body need pictures. Images come with media (M11); whether they move forward is decided once the first courses exist.

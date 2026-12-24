@@ -18,8 +18,8 @@ The backend's source function, with the MCP server for hosted sources, the app a
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns three kinds so far: the **concept**, with the policy **memorize** or **reference**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
-Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10 vocabulary, M11 lists, comparisons, commands, images and podcast clips.
+Format 1 learns four kinds so far: the **concept**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11 lists, comparisons, commands, images and podcast clips.
 
 ```json
 {
@@ -52,7 +52,7 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `source.title` | yes | The source's name, shown in the app. At most 100 characters. |
 | `source.author` | no | Who writes the source. At most 100 characters. |
 | `source.homepage` | no | An `https` address where people can read the source. |
-| `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. |
+| `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. For a source of words, the language the user learns. |
 | `source.description` | no | What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
 | `source.license` | no | The license of the source's content, such as `CC-BY-4.0` (FEED-14). |
 | `source.credits` | no | The works the source is based on, at most 20 (FEED-15). Each has a `title` (required), an `author`, an `https` `url` and a `license`, the texts plain and at most 200 characters. |
@@ -79,6 +79,44 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
 
 Policies: `memorize`, or `reference` for a cheat sheet that is only looked up ([Search](./search.md)). A reference concept's `term` names the sheet and its `body` usually holds a table or a list.
+
+### Word
+
+A word or phrase of a language the user learns, with its translation, learned in both directions ([Vocabulary](./vocabulary.md)).
+
+```json
+{
+  "id": "kitchen/board-game",
+  "kind": "vocab",
+  "policy": "memorize",
+  "word": "board game",
+  "translation": "Brettspiel",
+  "language": "en",
+  "translationLanguage": "de",
+  "accept": ["boardgame"],
+  "example": "Do you know this **board game**?",
+  "exampleTranslation": "Kennst du dieses **Brettspiel**?",
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `word` | yes | The word, phrase or sentence in the language the user learns. Plain text, at most 200 characters. |
+| `translation` | yes | Its translation. Plain text, at most 200 characters. |
+| `language` | yes | The language of `word` and `example`, as a BCP 47 tag. |
+| `translationLanguage` | yes | The language of `translation` and `exampleTranslation`, as a BCP 47 tag. |
+| `accept` | no | Other ways to write the word that count as right when it is typed (VOC-10), at most 10. Plain text, each at most 200 characters. |
+| `example` | no | A sentence that uses the word. Markdown, at most 1,000 characters. |
+| `exampleTranslation` | no | The sentence's translation. Markdown, at most 1,000 characters. |
+| `note` | no | Anything worth knowing about the word, such as its grammar. Markdown, at most 2,000 characters. |
+
+Policies: `memorize`.
+Its skills are `understand` and `produce` (VOC-1), and its tested fields `word` and `translation` (KIND-9).
+Its revision covers `kind` and the fields in the order of the table: `example`, `exampleTranslation` and `note` normalized like `body`, the others like `term`, a missing field as an empty string and a missing `accept` as an empty list.
+
+**Why the languages are on the word:** the card names the direction, and the keyboard, screen readers and, from M10b, speech need to know which language they deal with.
+On the item, one source can also hold words of several languages.
 
 ### Quote
 

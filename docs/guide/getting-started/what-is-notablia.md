@@ -64,7 +64,7 @@ notablia generates the exercises from what an item is:
 | A list | Put the entries in order, match pairs |
 | A comparison | Match each statement to its side |
 | A command | Type the command |
-| A vocabulary entry | Translate in both directions, type the word, listen and pick, fill the gap in an example sentence |
+| A word | Recall it in both directions, type it, hear it, say it |
 
 You write notes, not exercises.
 See [What you learn](../content/) for each kind of content.

@@ -61,7 +61,7 @@ A session after midnight still counts towards the evening before, so it doesn't 
 
 ## More exercises
 
-Other kinds of content get other exercises: typing a term, multiple choice, putting a list in order, matching statements and vocabulary in both directions.
+Other kinds of content get other exercises: typing a word of your [vocabulary](../content/vocabulary.md), multiple choice, putting a list in order and matching statements.
 They are described on each content page in [What you learn](../content/), and arrive in later versions of notablia.
 
 How notablia schedules your cards is described in [Scheduling](../../architecture/scheduling.md).

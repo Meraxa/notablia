@@ -20,7 +20,6 @@ They are kept on the device too, because learning never waits for the backend ([
 | Quotes per day | `quotes-per-day` | 0 to 10 | 3 | RES-1 |
 | Cards per session | `session-size` | 5 to 100 | 20 | SCH-9 |
 
-Later milestones add settings, such as the base language for vocabulary (M10).
 A new setting is a new name with its default; nothing else changes.
 
 ## Rules

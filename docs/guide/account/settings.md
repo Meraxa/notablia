@@ -14,7 +14,7 @@ Below them, **Access tokens** lists the tokens that let coding agents write sour
 
 | Setting | What it does | Values | Default |
 | --- | --- | --- | --- |
-| **New items per day** | How many new items you can start each day, over all your sources | 0 to 50 | 10 |
+| **New items per day** | How many new items you can start each day, over all your sources. A word counts once for each direction ([Vocabulary](../content/vocabulary.md)) | 0 to 50 | 10 |
 | **Quotes per day** | How many quotes come back each day (see [Resurfacing quotes](../content/resurfacing-quotes.md)) | 0 to 10 | 3 |
 | **Cards per session** | How many cards a session has before it offers **Keep going** (see [Run a session](../learning/run-a-session.md)) | 5 to 100 | 20 |
 

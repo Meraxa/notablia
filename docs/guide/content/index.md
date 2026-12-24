@@ -7,6 +7,7 @@
 * [Commands](./commands.md) - Commands are practised by typing them.
 * [Book quotes](./book-quotes.md) - Book quotes resurface now and then; guess the book, fill in the key phrase, ask for more or less.
 * [Podcast quotes](./podcast-quotes.md) - Podcast quotes resurface like book quotes, and can play the original clip.
-* [Vocabulary](./vocabulary.md) - Words are practised in both directions, by reading, listening and typing, with example sentences.
+* [Vocabulary](./vocabulary.md) - Words come back in both directions, on flip cards and by typing them, and never in both directions on the same day.
+* [Listen to words and say them](./listen-and-speak.md) - Hear a word and recall what it means, or say it and let notablia check what it heard.
 * [Images, sounds and diagrams](./images-sounds-diagrams.md) - Items with pictures, audio and diagrams, including diagrams with hidden labels.
 * [Reference items](./reference-items.md) - Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.
