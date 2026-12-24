@@ -80,7 +80,7 @@ In the owner's list, more than 100 translations belong to several words, and a u
 ## The vocabulary repository
 
 A vocabulary list is kept in a git repository of its own, as tables, and built into a feed.
-The tool that builds it, `vocabulary.mjs`, is part of the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill): the agent that sets up a repository copies it there.
+The tool that builds it, `scripts/vocabulary.mjs`, is part of the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill): the agent that sets up a repository copies it there.
 It is one file that needs only Node, so the repository has nothing to install.
 
 ```text
@@ -104,10 +104,10 @@ vocabulary/
 
 | ID | Rule |
 | --- | --- |
-| VOC-13 | Every `words/*.csv` is a table in UTF-8 whose first row names the columns, separated by commas or by semicolons, as spreadsheets in German write them. A column whose name starts with `x-` is ignored; any other unknown column stops the build. |
+| VOC-13 | Every `words/*.csv` is a table in UTF-8 whose first row names the columns, separated by commas or by semicolons, as spreadsheets in German write them. A column whose name starts with `x-` is ignored, and so are empty rows; any other unknown column stops the build, and so does a row with more cells than columns, which usually misses its quotation marks. |
 | VOC-14 | The feed holds one `vocab` item with the policy `memorize` for each row: the tables by file name, and the rows of each in order. `source.json` gives the feed's `source` fields, and with `language` and `translationLanguage` the languages of every word. |
 | VOC-15 | A row without an ID gets one from its table and its word, such as `kitchen/board-game`, with a number if it is taken. The tool writes it into the table, so the word keeps its ID and its progress when it is corrected later. It changes nothing else in a table. |
-| VOC-16 | The build stops without writing a feed when a row misses its word or its translation, two rows have the same ID, or two rows have the same word and translation, and it names the tables and rows. |
+| VOC-16 | The build stops without writing anything, neither a feed nor an ID, when a row misses its word or its translation, two rows have the same ID or the same word and translation, or something breaks a limit of the format ([Feed format](./feed-format.md#word)): the form of an ID, the length of a text, 10,000 words or 5 MB. It names every table and row that is wrong, counting rows as a spreadsheet does. |
 
 **Why tables:** a spreadsheet program edits them, git shows a changed word as one changed line, and an agent adds rows without touching the rest.
 
