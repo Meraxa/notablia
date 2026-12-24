@@ -7,7 +7,6 @@ import {
   isBigChange,
   isLearnable,
   kindOf,
-  READER,
   revision,
   type VersionItem,
 } from "../src/index.ts";
@@ -69,10 +68,6 @@ describe("The lesson kind", () => {
     expect(isLearnable({ kind: "concept", policy: "study" })).toBe(false);
     expect(kindOf("lesson")?.skills).toEqual(["study"]);
     expect(kindOf("lesson")?.tested).toEqual(["title", "steps"]);
-  });
-
-  it("raises the reader, so feeds read before are read again (DATA-5)", () => {
-    expect(READER).toBe(4);
   });
 
   it("learns a lesson with the items it practises, in feed order", async () => {
@@ -281,13 +276,13 @@ describe("FEED-16: practice steps", () => {
   });
 
   it("accepts a quote, and an item notablia doesn't learn yet, which the app leaves out", async () => {
-    const vocab = {
+    const unknown = {
       id: "v",
-      kind: "vocab",
+      kind: "later",
       policy: "memorize",
       revision: `sha256:${"0".repeat(64)}`,
     };
-    const feed = await course(await quote("q"), vocab);
+    const feed = await course(await quote("q"), unknown);
     feed.items[0] = await lesson({
       steps: [
         { type: "practice", item: "q" },

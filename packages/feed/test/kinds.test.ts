@@ -69,12 +69,15 @@ describe("KIND-1, KIND-2: kinds are defined once", () => {
     expect(isLearnable({ kind: "quote", policy: "reference" })).toBe(false);
     expect(isLearnable({ kind: "concept", policy: "resurface" })).toBe(false);
     expect(isLearnable({ kind: "quote", policy: "memorize" })).toBe(false);
-    expect(isLearnable({ kind: "vocab", policy: "memorize" })).toBe(false);
+    expect(isLearnable({ kind: "vocab", policy: "memorize" })).toBe(true);
+    expect(isLearnable({ kind: "vocab", policy: "reference" })).toBe(false);
+    expect(isLearnable({ kind: "later", policy: "memorize" })).toBe(false);
   });
 
   it("names each kind's skills", () => {
     expect(kindOf("concept")?.skills).toEqual(["recall"]);
     expect(kindOf("quote")?.skills).toEqual(["resurface"]);
+    expect(kindOf("vocab")?.skills).toEqual(["understand", "produce"]);
   });
 });
 

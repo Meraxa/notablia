@@ -5,11 +5,13 @@ import {
   kindOf,
   type LessonContent,
   type QuoteContent,
+  type VocabContent,
 } from "./kinds/index.ts";
 
 /** An item to fingerprint: its kind and the content its kind names. */
 export type RevisionInput =
   | ({ kind: "concept" } & ConceptContent)
+  | ({ kind: "vocab" } & VocabContent)
   | ({ kind: "quote" } & QuoteContent)
   | ({ kind: "lesson" } & LessonContent)
   | { kind: string };

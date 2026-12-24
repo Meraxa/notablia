@@ -48,6 +48,8 @@ export {
   READER,
   STEP_TYPES,
   type TextStep,
+  type VocabContent,
+  type VocabItem,
 } from "./kinds/index.ts";
 export { isLicense, licenseUrl } from "./licenses.ts";
 export { normalizeBody, normalizeTerm } from "./normalize.ts";

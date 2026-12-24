@@ -69,6 +69,17 @@ function agentFile(): {
         term: "Print formats",
         body: "| Format | Size |\n| --- | --- |\n| ōban | 39 × 26 cm |",
       },
+      {
+        id: "woodblock",
+        kind: "vocab",
+        policy: "memorize",
+        word: "woodblock",
+        translation: "Druckstock",
+        language: "en",
+        translationLanguage: "de",
+        accept: ["wood block"],
+        example: "The **woodblock** wears out.",
+      },
     ],
   };
 }
@@ -113,13 +124,14 @@ function stored(result: Extract<FeedCheck, { ok: true }>): StoredVersion {
 describe("HOST-3: revisions a file leaves out", () => {
   it("fills in the revision of every item notablia learns, so the file passes", async () => {
     const file = agentFile();
-    expect(await fillRevisions(file)).toBe(4);
+    expect(await fillRevisions(file)).toBe(5);
     const result = accepted(await checkFeed(file));
     expect(result.learnable.map((item) => item.id)).toEqual([
       "lessons/born-in-edo",
       "edo",
       "everywhere",
       "prints",
+      "woodblock",
     ]);
   });
 
@@ -127,7 +139,7 @@ describe("HOST-3: revisions a file leaves out", () => {
     const file = agentFile();
     const wrong = `sha256:${"0".repeat(64)}`;
     file.items[1] = { ...file.items[1], revision: wrong };
-    expect(await fillRevisions(file)).toBe(3);
+    expect(await fillRevisions(file)).toBe(4);
     expect(file.items[1]?.revision).toBe(wrong);
     expect(await invalid(file)).toBe("items[1].revision doesn't match the item's content.");
   });
@@ -136,8 +148,8 @@ describe("HOST-3: revisions a file leaves out", () => {
     const file = agentFile();
     file.items.push({ id: "fuji", kind: "image", policy: "memorize", src: "fuji.webp" });
     await fillRevisions(file);
-    expect(file.items[4]).not.toHaveProperty("revision");
-    expect(await invalid(file)).toBe("items[4].revision is missing.");
+    expect(file.items[5]).not.toHaveProperty("revision");
+    expect(await invalid(file)).toBe("items[5].revision is missing.");
   });
 
   it("leaves an item it can't hash for the check, which names the missing field", async () => {
@@ -171,7 +183,7 @@ describe("HOST-11: the exported file", () => {
     const exported = accepted(await checkFeed(exportFeed(stored(version))));
     expect(exported.contentHash).toBe(version.contentHash);
     expect(new Set(exported.learnable.map((item) => item.kind))).toEqual(
-      new Set(["concept", "quote", "lesson"]),
+      new Set(["concept", "vocab", "quote", "lesson"]),
     );
   });
 
