@@ -329,7 +329,9 @@ describe("SEARCH-13: lessons and gated items in Search", () => {
     const row = (itemId: string) => ({
       feedId: FEED,
       itemId,
-      policy: itemId.startsWith("l") ? "study" : "memorize",
+      ...(itemId.startsWith("l")
+        ? { kind: "lesson", policy: "study" }
+        : { kind: "concept", policy: "memorize" }),
     });
     expect(statusOf(row("l2"), progress, now, TZ)).toMatchObject({
       policy: "study",
@@ -340,6 +342,9 @@ describe("SEARCH-13: lessons and gated items in Search", () => {
       policy: "memorize",
       gatedBy: "Lesson l2",
     });
-    expect(statusOf(row("d"), progress, now, TZ)).toEqual({ policy: "memorize", state: "new" });
+    expect(statusOf(row("d"), progress, now, TZ)).toEqual({
+      policy: "memorize",
+      skills: [{ skillId: recallSkill(FEED, "d"), state: "new" }],
+    });
   });
 });

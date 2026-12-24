@@ -141,19 +141,27 @@ export interface ItemStates {
 }
 
 /**
- * Counts a source's memorize skills by state (STAT-10): known in review with
- * at least 21 days from the last review to the next, learning with any other
- * rated card, not started without one.
+ * Counts a source's memorize items, each given by its skills, by state
+ * (STAT-10): known when every skill's card is in review with at least 21 days
+ * from the last review to the next, learning with any other rated card, not
+ * started without one.
  */
 export function itemStates(
-  skillIds: readonly string[],
+  items: readonly (readonly string[])[],
   cards: ReadonlyMap<string, Card>,
 ): ItemStates {
   const states: ItemStates = { known: 0, learning: 0, notStarted: 0 };
-  for (const skillId of skillIds) {
-    const card = cards.get(skillId);
-    if (!card || card.scheduleStatus === "new") states.notStarted++;
-    else if (!isLearning(card) && card.scheduledDays >= KNOWN_DAYS) states.known++;
+  for (const skillIds of items) {
+    let rated = 0;
+    let known = 0;
+    for (const skillId of skillIds) {
+      const card = cards.get(skillId);
+      if (!card || card.scheduleStatus === "new") continue;
+      rated++;
+      if (!isLearning(card) && card.scheduledDays >= KNOWN_DAYS) known++;
+    }
+    if (rated === 0) states.notStarted++;
+    else if (known === skillIds.length) states.known++;
     else states.learning++;
   }
   return states;

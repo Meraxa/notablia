@@ -1,4 +1,8 @@
-import { type ItemRow, recallSkill, resurfaceSkill, studySkill } from "@/lib/db";
+// Only the kinds: the package's index also loads the feed check, whose schema
+// compiler needs eval, which the app's CSP forbids (APP-9).
+import { kindOf } from "@notablia/feed/kinds";
+import { firstDirection } from "@notablia/scheduler";
+import { type ItemRow, skillId } from "@/lib/db";
 import { type ConceptContent, type ConceptShown, concept } from "./concept";
 import type { AppKind } from "./kind";
 import { type LessonContent, type LessonShown, type LessonStep, lesson } from "./lesson";
@@ -37,13 +41,22 @@ export function schedules(item: Pick<ItemRow, "kind" | "policy">): boolean {
 }
 
 /**
- * The skill the app learns an item with: `recall` to memorize, `resurface` to
- * resurface, `study` for a lesson (KIND-7).
+ * The IDs of the skills an item is learned through, in its kind's order
+ * (KIND-7): one for most kinds, two for a word (VOC-1). Whatever its policy
+ * is now, since its cards stay when the policy changes (KIND-8); `schedules`
+ * says whether they are used. None for a kind the app doesn't know.
  */
-export function skillOf(item: Pick<ItemRow, "feedId" | "itemId" | "policy">): string {
-  if (item.policy === "resurface") return resurfaceSkill(item.feedId, item.itemId);
-  if (item.policy === "study") return studySkill(item.feedId, item.itemId);
-  return recallSkill(item.feedId, item.itemId);
+export function skillsOf(item: Pick<ItemRow, "feedId" | "itemId" | "kind">): string[] {
+  const names = kindOf(item.kind)?.skills ?? [];
+  return names.map((name) => skillId(item.feedId, item.itemId, name));
+}
+
+/** The skill a lesson practises an item with: a word's first direction (VOC-5), or its only skill. */
+export function firstSkillOf(
+  item: Pick<ItemRow, "feedId" | "itemId" | "kind">,
+): string | undefined {
+  if (item.kind !== "vocab") return skillsOf(item)[0];
+  return skillId(item.feedId, item.itemId, firstDirection(item.feedId, item.itemId));
 }
 
 /** The content of a concept, or null when the item isn't one or its content is broken. */

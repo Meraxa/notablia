@@ -11,7 +11,7 @@ import {
   recordStudy,
   type Scheduler,
 } from "@notablia/scheduler";
-import { lessonContent, schedules } from "@/kinds";
+import { firstSkillOf, lessonContent, schedules } from "@/kinds";
 import { type DeviceDb, deviceDb, studySkill, utcOffset } from "./db";
 import { type SessionItem, sessionItem } from "./session";
 import { rebuildCard } from "./sync";
@@ -86,7 +86,8 @@ export async function openLesson(
   const steps = content.steps.flatMap((step): LessonRunStep[] => {
     if (step.type === "text") return [{ kind: "text", body: step.body }];
     const target = byId.get(step.item);
-    const item = target && schedules(target) ? sessionItem(target, source.title) : null;
+    const skill = target && schedules(target) ? firstSkillOf(target) : undefined;
+    const item = target && skill ? sessionItem(target, skill, source.title) : null;
     return item ? [{ kind: "practice", item, repeat: false }] : [];
   });
   const lesson: OpenedLesson = {

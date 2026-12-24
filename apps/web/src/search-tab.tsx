@@ -11,6 +11,7 @@ import {
   recordOpened,
   SEARCH_PAGE,
   type SearchEntry,
+  type SkillStatus,
   search,
   searchIndex,
   statusOf,
@@ -36,6 +37,13 @@ export const INITIAL_SEARCH: SearchState = {
   shown: SEARCH_PAGE,
 };
 
+function skillText(status: SkillStatus): string {
+  const m = messages.search.status;
+  if (status.state === "new") return m.new;
+  if (status.state === "due") return m.due;
+  return m.later(status.next);
+}
+
 function statusText(status: ItemStatus): string {
   const m = messages.search.status;
   if ("gatedBy" in status) return m.gated(status.gatedBy);
@@ -51,9 +59,7 @@ function statusText(status: ItemStatus): string {
     case "resurface":
       return status.daysAgo === null ? m.notBack : m.cameBack(status.daysAgo);
     case "memorize":
-      if (status.state === "new") return m.new;
-      if (status.state === "due") return m.due;
-      return m.later(status.next);
+      return status.skills.map(skillText).join("\n");
   }
 }
 

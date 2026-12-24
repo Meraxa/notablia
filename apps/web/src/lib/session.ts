@@ -16,7 +16,7 @@ import {
   type Session,
   startSession,
 } from "@notablia/scheduler";
-import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "@/kinds";
+import { conceptContent, type QuoteContent, quoteContent, schedules, skillsOf } from "@/kinds";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
@@ -58,9 +58,9 @@ export type Shown =
   | { pick: Pick; item: SessionItem & { kind: "concept" }; intervals: Record<Rating, Interval> }
   | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
 
-/** The item as a session shows it, or null when this app doesn't learn it (KIND-5). */
-export function sessionItem(row: ItemRow, source: string): SessionItem | null {
-  const base = { skillId: skillOf(row), revision: row.revision, source, url: row.url };
+/** One skill of the item as a session shows it, or null when this app doesn't learn it (KIND-5). */
+export function sessionItem(row: ItemRow, skillId: string, source: string): SessionItem | null {
+  const base = { skillId, revision: row.revision, source, url: row.url };
   const concept = conceptContent(row);
   if (concept) return { ...base, kind: "concept", ...concept };
   const quote = quoteContent(row);
@@ -99,8 +99,11 @@ export async function openSession(
     const source = titles.get(row.feedId);
     // Items this app doesn't learn stay on the device, out of sessions (KIND-5),
     // and so do reference items, which keep their cards (KIND-8).
-    const item = source !== undefined && schedules(row) ? sessionItem(row, source) : null;
-    if (item) items.set(item.skillId, item);
+    if (source === undefined || !schedules(row)) continue;
+    for (const skill of skillsOf(row)) {
+      const item = sessionItem(row, skill, source);
+      if (item) items.set(skill, item);
+    }
   }
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).

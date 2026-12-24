@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./compare": "./src/compare.ts",
     "./export": "./src/export.ts",
+    "./kinds": "./src/kinds/index.ts",
     "./license-url": "./src/license-url.ts"
   },
   "scripts": {

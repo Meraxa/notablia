@@ -8,7 +8,7 @@ import {
   quotesForToday,
   today,
 } from "@notablia/scheduler";
-import { quoteContent, schedules, skillOf } from "@/kinds";
+import { quoteContent, schedules, skillsOf } from "@/kinds";
 import { coursesOf, type DeviceCourse, gatedOn, todayCourse } from "./courses";
 import {
   type DeviceDb,
@@ -18,7 +18,6 @@ import {
   isPaused,
   type LastUpdate,
   type PendingUpdate,
-  recallSkill,
   type SourceRow,
   type WaitingSourceRow,
 } from "./db";
@@ -133,10 +132,10 @@ export function deviceTimeZone(): string {
 }
 
 /**
- * The items to memorize whose skill has no card yet, with their place in the
- * order new items are introduced (SCH-6). Items of a source no longer on the
- * device, items this app doesn't learn (KIND-5), reference items (KIND-8),
- * quotes, which come through the daily draw (SCH-7), and items waiting for a
+ * The skills of the items to memorize that have no card yet, with their item's
+ * place in the order new items are introduced (SCH-6). Items of a source no
+ * longer on the device, items this app doesn't learn (KIND-5), reference items
+ * (KIND-8), quotes, which come through the daily draw (SCH-7), and items waiting for a
  * lesson (`gated`, CRS-4) are left out.
  */
 export function newItemsOf(
@@ -148,15 +147,11 @@ export function newItemsOf(
   const order = new Map(sources.map((source, index) => [source.feedId, index]));
   const rated = new Set(cards.map((card) => card.cardId));
   return items.flatMap((item) => {
-    const skillId = recallSkill(item.feedId, item.itemId);
     const sourceOrder = order.get(item.feedId);
-    return sourceOrder === undefined ||
-      rated.has(skillId) ||
-      gated.has(skillId) ||
-      !schedules(item) ||
-      item.policy !== "memorize"
-      ? []
-      : [{ skillId, sourceOrder, position: item.position }];
+    if (sourceOrder === undefined || !schedules(item) || item.policy !== "memorize") return [];
+    return skillsOf(item)
+      .filter((skillId) => !rated.has(skillId) && !gated.has(skillId))
+      .map((skillId) => ({ skillId, sourceOrder, position: item.position }));
   });
 }
 
@@ -170,12 +165,11 @@ export function quotesOf(
   gated: ReadonlySet<string> = new Set(),
 ): string[] {
   const present = new Set(sources.map((source) => source.feedId));
-  return items.flatMap((item) => {
-    const skillId = skillOf(item);
-    return present.has(item.feedId) && schedules(item) && quoteContent(item) && !gated.has(skillId)
-      ? [skillId]
-      : [];
-  });
+  return items.flatMap((item) =>
+    present.has(item.feedId) && schedules(item) && quoteContent(item)
+      ? skillsOf(item).filter((skillId) => !gated.has(skillId))
+      : [],
+  );
 }
 
 /**
@@ -192,7 +186,7 @@ export function scheduledCards(
   const memorized = new Set(
     items.flatMap((item) =>
       present.has(item.feedId) && schedules(item) && item.policy === "memorize"
-        ? [recallSkill(item.feedId, item.itemId)]
+        ? skillsOf(item)
         : [],
     ),
   );

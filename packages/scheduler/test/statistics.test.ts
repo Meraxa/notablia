@@ -202,7 +202,7 @@ describe("STAT-8: the forecast", () => {
 
 describe("STAT-10: known, learning and not started", () => {
   const statesOf = (card: ReturnType<typeof rated>) =>
-    itemStates([card.cardId], new Map([[card.cardId, card]]));
+    itemStates([[card.cardId]], new Map([[card.cardId, card]]));
   const known = { known: 1, learning: 0, notStarted: 0 };
   const learning = { known: 0, learning: 1, notStarted: 0 };
 
@@ -225,7 +225,20 @@ describe("STAT-10: known, learning and not started", () => {
       ["a", card],
       ["gone", { ...card, cardId: "gone" }],
     ]);
-    expect(itemStates(["a", "b", "c"], cards)).toEqual({ known: 1, learning: 0, notStarted: 2 });
+    const items = [["a"], ["b"], ["c"]];
+    expect(itemStates(items, cards)).toEqual({ known: 1, learning: 0, notStarted: 2 });
+  });
+
+  it("counts a word once: known both ways, learning as soon as one way was rated", () => {
+    const word = ["w/understand", "w/produce"] as const;
+    const long = (skillId: string) => rated(skillId, daysAgo(1), [easy]);
+    const short = (skillId: string) => rated(skillId, daysAgo(1), [good]);
+    const states = (...cards: ReturnType<typeof rated>[]) =>
+      itemStates([word], new Map(cards.map((card) => [card.cardId, card])));
+    expect(states()).toEqual({ known: 0, learning: 0, notStarted: 1 });
+    expect(states(long(word[0]))).toEqual(learning);
+    expect(states(long(word[0]), short(word[1]))).toEqual(learning);
+    expect(states(long(word[0]), long(word[1]))).toEqual(known);
   });
 });
 
