@@ -1,7 +1,9 @@
 // The tool that builds a vocabulary list (docs/architecture/vocabulary.md, "The
 // vocabulary repository"), run as a user runs it: copied into a repository.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -32,9 +34,11 @@ afterEach(() => {
 });
 
 type Tables = Record<string, string | Buffer>;
+/** Files in sounds/, by their path there. */
+type Sounds = Record<string, string | Buffer>;
 
 /** A vocabulary repository with these tables. */
-function repository(tables: Tables, source: unknown = SOURCE) {
+function repository(tables: Tables, source: unknown = SOURCE, sounds: Sounds = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "vocabulary-"));
   folders.push(root);
   mkdirSync(path.join(root, "words"));
@@ -46,18 +50,28 @@ function repository(tables: Tables, source: unknown = SOURCE) {
   for (const [name, text] of Object.entries(tables)) {
     writeFileSync(path.join(root, "words", name), text);
   }
+  for (const [name, sound] of Object.entries(sounds)) {
+    const at = path.join(root, "sounds", name);
+    mkdirSync(path.dirname(at), { recursive: true });
+    writeFileSync(at, sound);
+  }
   const file = path.join(root, "learn.json");
   return {
+    root,
+    sound: (name: string) => {
+      const at = path.join(root, "sounds", name);
+      return existsSync(at) ? readFileSync(at, "utf8") : null;
+    },
     table: (name: string) => readFileSync(path.join(root, "words", name), "utf8"),
     write: (name: string, text: string) => writeFileSync(path.join(root, "words", name), text),
     built: () => existsSync(file),
     feed: () => JSON.parse(readFileSync(file, "utf8")),
     /** Runs the tool from another folder, since it works on its own. */
-    run() {
+    run(args: string[] = [], env: Record<string, string> = {}) {
       const { status, stdout, stderr } = spawnSync(
         process.execPath,
-        [path.join(root, "vocabulary.mjs")],
-        { cwd: tmpdir(), encoding: "utf8" },
+        [path.join(root, "vocabulary.mjs"), ...args],
+        { cwd: tmpdir(), encoding: "utf8", env: { ...process.env, ...env } },
       );
       return { status, stdout, stderr };
     },
@@ -65,8 +79,8 @@ function repository(tables: Tables, source: unknown = SOURCE) {
 }
 
 /** The feed of these tables, once notablia's own check has taken it. */
-async function build(tables: Tables, source?: unknown) {
-  const repo = repository(tables, source);
+async function build(tables: Tables, source?: unknown, sounds?: Sounds) {
+  const repo = repository(tables, source, sounds);
   const run = repo.run();
   expect(run.stderr).toBe("");
   expect(run.status).toBe(0);
@@ -78,8 +92,8 @@ async function build(tables: Tables, source?: unknown) {
 }
 
 /** What the tool says about tables it stops at; it must not have written anything. */
-function refused(tables: Tables, source?: unknown): string {
-  const repo = repository(tables, source);
+function refused(tables: Tables, source?: unknown, sounds?: Sounds): string {
+  const repo = repository(tables, source, sounds);
   const { status, stderr } = repo.run();
   expect(status).toBe(1);
   expect(repo.built()).toBe(false);
@@ -319,5 +333,160 @@ describe("VOC-16: reasons to stop", () => {
   it("stops without any words", () => {
     expect(refused({})).toContain("words/ has no table with words.");
     expect(refused({ "a.csv": "id,word,translation\n" })).toContain("no table with words");
+  });
+});
+
+describe("VOC-27: the sounds", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const tables = {
+    "kitchen.csv": row("kitchen/pan,pan,Pfanne\n,board game,Brettspiel\nmug,mug,Becher"),
+  };
+
+  it("belong to the word whose ID names them, a new word's too", async () => {
+    const { items, stdout } = await build(tables, SOURCE, {
+      "kitchen/pan.mp3": "pan",
+      "kitchen/board-game.m4a": "game",
+    });
+    expect(items.map((item: { sound?: unknown }) => item.sound)).toEqual([
+      { src: "sounds/kitchen/pan.mp3", sha256: sha("pan") },
+      { src: "sounds/kitchen/board-game.m4a", sha256: sha("game") },
+      undefined,
+    ]);
+    expect(stdout).toContain("learn.json: 3 words from 1 table, 2 sounds.\n");
+  });
+
+  it("names files of no word and in other formats, and leaves them out", async () => {
+    const { items, stdout } = await build(tables, SOURCE, {
+      "mug.ogg": "mug",
+      "pan.mp3": "in the wrong folder",
+      "kitchen/pan.wav": "a format notablia can't play",
+      ".DS_Store": "",
+    });
+    expect(items.filter((item: { sound?: unknown }) => item.sound)).toHaveLength(1);
+    expect(stdout).toContain("can't play it:\n  sounds/kitchen/pan.wav\n  sounds/pan.mp3\n");
+    expect(stdout).not.toContain("DS_Store");
+  });
+
+  it("stop the build when a word has two, or one is empty or too big", () => {
+    expect(refused(tables, SOURCE, { "mug.mp3": "a", "mug.webm": "b" })).toMatch(
+      /"mug" has two sounds, sounds\/mug\.(mp3|webm) and sounds\/mug\.(mp3|webm)\. Keep one\./,
+    );
+    expect(refused(tables, SOURCE, { "mug.mp3": "" })).toContain("sounds/mug.mp3 is empty.");
+    const big = Buffer.alloc(4 * 1024 * 1024 + 1);
+    expect(refused(tables, SOURCE, { "mug.mp3": big })).toContain(
+      "sounds/mug.mp3 is larger than 4 MB.",
+    );
+  });
+});
+
+describe("VOC-28: sounds with a generated voice", () => {
+  const tables = { "a.csv": row("a/pan,pan,Pfanne\n,(to) go (away),weggehen\na/mug,mug,Becher") };
+
+  /**
+   * A stand-in for the AWS CLI, which writes down each call, knows three
+   * voices, and fails at the text in FAIL_AT.
+   */
+  function awsCli() {
+    const bin = mkdtempSync(path.join(tmpdir(), "aws-"));
+    folders.push(bin);
+    const log = path.join(bin, "calls");
+    const voices = [
+      { Id: "Joanna", SupportedEngines: ["standard", "neural", "generative"] },
+      { Id: "Ivy", SupportedEngines: ["standard", "neural"] },
+      { Id: "Lucia", SupportedEngines: ["generative"] },
+    ];
+    writeFileSync(
+      path.join(bin, "aws"),
+      `#!${process.execPath}
+const { appendFileSync, writeFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+if (args[1] === "describe-voices") {
+  console.log(${JSON.stringify(JSON.stringify({ Voices: voices }))});
+} else {
+  const value = (name) => args[args.indexOf(name) + 1];
+  const text = args.find((arg) => arg.startsWith("--text=")).slice(7);
+  appendFileSync(${JSON.stringify(log)}, [value("--voice-id"), value("--engine"), text].join() + "\\n");
+  writeFileSync(args.at(-1), "spoken " + text);
+  if (text === process.env.FAIL_AT) {
+    console.error("Rate exceeded");
+    process.exit(254);
+  }
+}
+`,
+    );
+    chmodSync(path.join(bin, "aws"), 0o755);
+    return {
+      env: { PATH: bin },
+      calls: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").sort() : []),
+    };
+  }
+
+  it("makes one for each word without, without the text in parentheses, and builds with them", () => {
+    const cli = awsCli();
+    const repo = repository(tables, SOURCE, { "a/pan.ogg": "recorded" });
+    const run = repo.run(["--sounds", "--yes"], cli.env);
+    expect(run).toMatchObject({ status: 0, stderr: "" });
+    expect(cli.calls()).toEqual(["Joanna,generative,go", "Joanna,generative,mug"]);
+    expect(repo.sound("a/to-go-away.mp3")).toBe("spoken go");
+    expect(run.stdout).toBe(
+      "2 sounds made in sounds/.\nlearn.json: 3 words from 1 table, 3 sounds.\nwords/a.csv: 1 new ID.\n",
+    );
+    expect(repo.feed().items[1].sound.src).toBe("sounds/a/to-go-away.mp3");
+    // The next run has nothing to make, and so nothing to ask.
+    expect(repo.run(["--sounds"], cli.env).stdout).toContain("Every word has a sound already.");
+    expect(cli.calls()).toHaveLength(2);
+  });
+
+  it("says beforehand what it would make, and makes nothing when nobody agrees", () => {
+    const cli = awsCli();
+    const repo = repository(tables);
+    const { status, stderr } = repo.run(["--sounds"], cli.env);
+    expect(status).toBe(1);
+    expect(stderr).toContain("Make 3 sounds with the voice Joanna (generative)?");
+    expect(stderr).toContain("bills 8 characters");
+    expect(stderr).toContain("Add --yes to go on.");
+    expect(cli.calls()).toEqual([]);
+    expect(repo.built()).toBe(false);
+    expect(repo.table("a.csv")).toBe(tables["a.csv"]);
+  });
+
+  it("speaks with the voice of source.json, as naturally as it can, and keeps it out of the feed", () => {
+    const cli = awsCli();
+    const repo = repository(tables, { ...SOURCE, voice: "Ivy" });
+    expect(repo.run(["--sounds", "--yes"], cli.env).status).toBe(0);
+    expect(cli.calls()[0]).toBe("Ivy,neural,go");
+    expect(repo.feed().source).not.toHaveProperty("voice");
+  });
+
+  it("needs a voice for other languages than English, and one that exists", () => {
+    const cli = awsCli();
+    const spanish = { ...SOURCE, language: "es" };
+    const run = (source: object) => repository(tables, source).run(["--sounds", "--yes"], cli.env);
+    expect(run(spanish).stderr).toContain('names no voice for "es"');
+    expect(run({ ...spanish, voice: "Nobody" }).stderr).toContain('no voice "Nobody"');
+    expect(run({ ...spanish, voice: "Lucia" }).status).toBe(0);
+    expect(refused(tables, { ...SOURCE, voice: 1 })).toContain("voice isn't the name of a voice");
+  });
+
+  it("keeps what it made when Polly fails, and makes the rest the next time", () => {
+    const cli = awsCli();
+    const repo = repository(tables);
+    const failed = repo.run(["--sounds", "--yes"], { ...cli.env, FAIL_AT: "mug" });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain('"mug": Rate exceeded');
+    expect(repo.sound("a/mug.mp3")).toBeNull();
+    expect(repo.sound("a/mug.mp3.part")).toBeNull();
+    expect(repo.sound("a/pan.mp3")).toBe("spoken pan");
+    expect(repo.built()).toBe(false);
+    expect(repo.run(["--sounds", "--yes"], cli.env).stdout).toContain("1 sound made in sounds/.");
+    expect(repo.feed().items).toHaveLength(3);
+  });
+
+  it("needs the AWS CLI only for --sounds", () => {
+    const repo = repository(tables);
+    const nowhere = { PATH: path.join(repo.root, "nowhere") };
+    expect(repo.run([], nowhere).status).toBe(0);
+    expect(repo.run(["--sounds", "--yes"], nowhere).stderr).toContain("needs the AWS CLI");
+    expect(repo.run(["--sound"], nowhere).stderr).toContain("--sound");
   });
 });

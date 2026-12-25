@@ -226,6 +226,7 @@ source.json       the list's title, description and languages
 words/            one CSV table per topic, such as kitchen.csv
 vocabulary.mjs    a copy of scripts/vocabulary.mjs
 upload.mjs        a copy of scripts/upload.mjs, to upload the list by itself
+sounds/           optional: a recording for each word, named by its ID
 .gitignore        with the line learn.json
 ```
 
@@ -256,6 +257,14 @@ kitchen/colour,colour,Farbe,color,"Wait, which colour was it?","Moment, welche F
 - `accept` separates its entries with `|`.
 - Columns that start with `x-` are for the user's own data; the tool ignores them.
 - New words are learned in the order of the tables, by file name, and of their rows.
+
+### Sounds
+
+- A word's sound is a file in `sounds/` with the word's ID as its path: `sounds/kitchen/board-game.mp3` for `kitchen/board-game`. MP3, M4A, Ogg Opus and WebM Opus work, up to 4 MB each and 200 MB together.
+- The tool finds the files by itself; the tables don't mention them. Sounds reach notablia only through [an upload](#upload-by-itself), never with a file the user adds in the app: notablia refuses it.
+- `node vocabulary.mjs --sounds` makes the missing ones with a generated voice, Amazon Polly, through the AWS CLI. **It costs money.** Run it without `--yes` first: it says how many sounds and characters it would make. Show that to the user, and add `--yes` only once they agree.
+- `voice` in `source.json` names the voice. English gets an American one without it; other languages need one. The most natural voices are only in some AWS regions, such as `AWS_REGION=eu-central-1`.
+- Use recordings only from where the user may take them.
 
 ### Write a word
 

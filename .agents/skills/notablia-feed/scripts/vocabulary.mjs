@@ -1,14 +1,32 @@
 // Builds learn.json from a vocabulary list kept as tables, for the notablia app.
 //
-//   node vocabulary.mjs
+//   node vocabulary.mjs [--sounds [--yes]]
 //
 // It reads source.json and words/*.csv next to this file, gives each new word
 // an ID, which it writes into its table, and writes learn.json. If anything is
 // wrong, it names the table and the row and writes nothing. Needs only Node.
 //
-// The rules: https://docs.notablia.dev/architecture/vocabulary/ (VOC-13 to VOC-16)
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// A word's sound is the file in sounds/ that is named by its ID, such as
+// sounds/kitchen/board-game.mp3. --sounds makes the missing ones with a
+// generated voice, through the AWS CLI and Amazon Polly, after asking; --yes
+// answers beforehand.
+//
+// The rules: https://docs.notablia.dev/architecture/vocabulary/ (VOC-13 to
+// VOC-16, VOC-27 and VOC-28)
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline/promises";
+import { parseArgs, promisify } from "node:util";
 
 const ROOT = import.meta.dirname;
 
@@ -28,6 +46,14 @@ const MAX_WORDS = 10_000;
 const MAX_BYTES = 5 * 1024 * 1024;
 const ID = /^[a-z0-9][a-z0-9._/-]*$/;
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+/** The sounds notablia takes: how their files end, and how large they may be. */
+const SOUND = /^(.+)\.(?:mp3|m4a|ogg|webm)$/;
+const MAX_SOUND_BYTES = 4 * 1024 * 1024;
+const MAX_SOUNDS_BYTES = 200 * 1024 * 1024;
+/** Polly's voices from the most natural to the plainest, and who speaks English by default. */
+const ENGINES = ["generative", "neural", "standard"];
+const ENGLISH_VOICE = "Joanna";
+const VOICES_AT_ONCE = 4;
 
 const problems = [];
 const count = (number, one) => `${number.toLocaleString("en")} ${one}${number === 1 ? "" : "s"}`;
@@ -252,7 +278,139 @@ function readSource() {
       problems.push(`source.json: ${field} isn't a language tag, such as en or de.`);
     }
   }
+  if (source.voice !== undefined && typeof source.voice !== "string") {
+    problems.push("source.json: voice isn't the name of a voice, such as Joanna.");
+  }
   return source;
+}
+
+/** The files in sounds/ by the ID of their word, and those of no word (VOC-27). */
+function findSounds(words) {
+  const ids = new Set(words.map((word) => word.id));
+  const sounds = new Map();
+  const others = [];
+  const folder = path.join(ROOT, "sounds");
+  const entries = existsSync(folder)
+    ? readdirSync(folder, { recursive: true, withFileTypes: true })
+    : [];
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.name.startsWith(".")) continue;
+    const file = path.relative(folder, path.join(entry.parentPath, entry.name));
+    const name = file.split(path.sep).join("/");
+    const id = SOUND.exec(name)?.[1];
+    if (!ids.has(id)) others.push(`sounds/${name}`);
+    else if (sounds.has(id)) {
+      problems.push(`"${id}" has two sounds, ${sounds.get(id)} and sounds/${name}. Keep one.`);
+    } else sounds.set(id, `sounds/${name}`);
+  }
+  return { sounds, others: others.sort() };
+}
+
+/** The feed's sound of each word that has one, by its ID (MEDIA-1). */
+function readSounds(sounds) {
+  const objects = new Map();
+  const sizes = new Map();
+  for (const [id, src] of sounds) {
+    const bytes = readFileSync(path.join(ROOT, src));
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (bytes.length === 0) problems.push(`${src} is empty.`);
+    if (bytes.length > MAX_SOUND_BYTES) problems.push(`${src} is larger than 4 MB.`);
+    objects.set(id, { src, sha256 });
+    sizes.set(sha256, bytes.length);
+  }
+  if ([...sizes.values()].reduce((sum, size) => sum + size, 0) > MAX_SOUNDS_BYTES) {
+    problems.push("The sounds are larger than 200 MB together, the most notablia takes.");
+  }
+  return objects;
+}
+
+/** Ends the run with a reason that isn't in the tables. */
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+async function aws(...args) {
+  try {
+    return (await promisify(execFile)("aws", args, { maxBuffer: 64 * 1024 * 1024 })).stdout;
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return fail(
+        "--sounds needs the AWS CLI, signed in to an account: https://aws.amazon.com/cli/",
+      );
+    }
+    throw new Error(String(error.stderr ?? "").trim() || error.message);
+  }
+}
+
+/** The voice of source.json, or an American one, with the most natural way it speaks (VOC-28). */
+async function findVoice(source) {
+  const name = source.voice ?? (/^en\b/i.test(source.language) ? ENGLISH_VOICE : undefined);
+  if (!name) {
+    fail(
+      `source.json names no voice for "${source.language}". Add "voice", with a name from https://docs.aws.amazon.com/polly/latest/dg/available-voices.html`,
+    );
+  }
+  const { Voices: voices } = JSON.parse(await aws("polly", "describe-voices", "--output", "json"));
+  const voice = voices.find(({ Id }) => Id === name);
+  const engine = ENGINES.find((candidate) => voice?.SupportedEngines.includes(candidate));
+  if (!engine) fail(`Amazon Polly has no voice "${name}" in the region of your AWS CLI.`);
+  return { name, engine };
+}
+
+async function confirmed(question) {
+  if (options.yes) return true;
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    fail(`${question}\nNobody can answer here. Add --yes to go on.`);
+  }
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await lines.question(`${question} (y/n) `);
+  lines.close();
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+/** Makes a sound for each of these words with a generated voice, after asking (VOC-28). */
+async function makeSounds(words, source) {
+  if (words.length === 0) return console.log("Every word has a sound already.");
+  const queue = words.map(({ id, word }) => ({
+    file: path.join(ROOT, "sounds", `${id}.mp3`),
+    text: plain(word.replace(/\([^)]*\)/g, " ")) || word,
+    id,
+  }));
+  const strange = queue.find(({ id }) => path.posix.normalize(id) !== id);
+  if (strange) fail(`The ID "${strange.id}" can't name a file. Add this word's sound by hand.`);
+  const { name, engine } = await findVoice(source);
+  const characters = queue.reduce((sum, { text }) => sum + length(text), 0);
+  const question = `Make ${count(queue.length, "sound")} with the voice ${name} (${engine})? Amazon Polly bills ${count(characters, "character")} to your AWS account.`;
+  if (!(await confirmed(question))) fail("No sound was made.");
+
+  let made = 0;
+  let failure;
+  const next = queue.values();
+  await Promise.all(
+    Array.from({ length: VOICES_AT_ONCE }, async () => {
+      for (const { file, text } of next) {
+        if (failure) return;
+        const part = `${file}.part`;
+        mkdirSync(path.dirname(file), { recursive: true });
+        try {
+          await aws(
+            ...["polly", "synthesize-speech", "--output-format", "mp3"],
+            ...["--engine", engine, "--voice-id", name, `--text=${text}`, part],
+          );
+          renameSync(part, file);
+        } catch (error) {
+          failure ??= `"${text}": ${error.message}`;
+          rmSync(part, { force: true });
+          return;
+        }
+        made++;
+        if (made % 100 === 0) console.log(`  ${made} of ${queue.length}`);
+      }
+    }),
+  );
+  console.log(`${count(made, "sound")} made in sounds/.`);
+  if (failure) fail(`${failure}\n\nRun it again to make the rest.`);
 }
 
 /** Ends the run without having written anything. */
@@ -261,6 +419,15 @@ function stop() {
   if (problems.length > shown.length) shown.push(`… and ${problems.length - shown.length} more.`);
   console.error(`${shown.join("\n")}\n\nNothing was written.`);
   process.exit(1);
+}
+
+let options;
+try {
+  options = parseArgs({
+    options: { sounds: { type: "boolean" }, yes: { type: "boolean" } },
+  }).values;
+} catch (error) {
+  fail(error.message);
 }
 
 const source = readSource();
@@ -291,7 +458,19 @@ findRepeats(
 if (problems.length > 0) stop();
 
 fillIds(tables);
-const { translationLanguage, ...feedSource } = source;
+let { sounds, others } = findSounds(words);
+if (problems.length > 0) stop();
+if (options.sounds) {
+  await makeSounds(
+    words.filter((word) => !sounds.has(word.id)),
+    source,
+  );
+  ({ sounds, others } = findSounds(words));
+}
+const spoken = readSounds(sounds);
+if (problems.length > 0) stop();
+
+const { translationLanguage, voice: _voice, ...feedSource } = source;
 const items = words.map((word) => ({
   id: word.id,
   kind: "vocab",
@@ -304,6 +483,7 @@ const items = words.map((word) => ({
   ...(word.example && { example: word.example }),
   ...(word.exampleTranslation && { exampleTranslation: word.exampleTranslation }),
   ...(word.note && { note: word.note }),
+  ...(spoken.has(word.id) && { sound: spoken.get(word.id) }),
 }));
 const feed = `{"format":1,"source":${JSON.stringify(feedSource)},"items":[\n${items
   .map((item) => JSON.stringify(item))
@@ -328,7 +508,15 @@ for (const table of tables) {
 }
 writeFileSync(path.join(ROOT, "learn.json"), feed);
 
-console.log(`learn.json: ${count(words.length, "word")} from ${count(tables.length, "table")}.`);
+const withSounds = spoken.size > 0 ? `, ${count(spoken.size, "sound")}` : "";
+console.log(
+  `learn.json: ${count(words.length, "word")} from ${count(tables.length, "table")}${withSounds}.`,
+);
 for (const { name, newIds } of tables) {
   if (newIds.length > 0) console.log(`${name}: ${count(newIds.length, "new ID")}.`);
+}
+if (others.length > 0) {
+  const shown = others.slice(0, 10).join("\n  ");
+  const more = others.length > 10 ? `\n  … and ${others.length - 10} more` : "";
+  console.log(`Left out, since no word has this ID or notablia can't play it:\n  ${shown}${more}`);
 }
