@@ -124,6 +124,9 @@ function listenStory(revealed: boolean, busy = false) {
 /** A word to hear: Play, and a way out for places where it can't be heard (VOC-18, VOC-19). */
 export const ListenToWord = listenStory(false);
 
+/** While Can't listen now is being stored. */
+export const ListenToWordStoring = listenStory(false, true);
+
 /** Turned over, it is like any other word (VOC-18). */
 export const ListenToWordAnswer = listenStory(true);
 

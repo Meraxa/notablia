@@ -518,6 +518,9 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
     await open();
     await waitFor(() => expect(played).toEqual([one]));
     fireEvent.click(screen.getByRole("button", { name: w.cantListen }));
+    // A key pressed meanwhile doesn't show the answer, which would then be hidden again.
+    key(" ");
+    expect(screen.queryByText("gründlich")).toBeNull();
     await screen.findByRole("heading", { level: 1, name: "thorough" });
     await focused(screen.getByRole("button", { name: m.showAnswer }));
     expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();

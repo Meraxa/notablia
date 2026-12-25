@@ -253,7 +253,10 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       // A card to recall always comes with its intervals (`showNext`).
       intervals: current.intervals ?? ({} as Record<Rating, never>),
       revealed: showing.revealed,
-      onReveal: () => setState({ ...showing, revealed: true }),
+      // Not while the card is about to come another way (VOC-19).
+      onReveal: () => {
+        if (!showing.busy) setState({ ...showing, revealed: true });
+      },
       onRate: (rating) => void rate(rating),
     };
   }
