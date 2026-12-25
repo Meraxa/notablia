@@ -52,6 +52,9 @@ New words come up in the order of the tables, sorted by file name, and of the ro
 If you save a table with a spreadsheet program, choose CSV in UTF-8.
 Commas and semicolons between the columns both work.
 
+A word can have a sound too, as a file in the folder `sounds/` ([Add sounds to a vocabulary list](./upload-from-a-repository.md#add-sounds-to-a-vocabulary-list)).
+Sounds reach notablia only when the repository uploads its list.
+
 ## Import a list you already have
 
 Give the file to your agent, whatever its format: an export from another app, a spreadsheet, a text file.

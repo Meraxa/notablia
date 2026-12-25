@@ -105,7 +105,17 @@ MP3, M4A, Ogg and WebM files work, up to 4 MB each and 200 MB together.
 
 For words without a recording, `node vocabulary.mjs --sounds` makes one with a generated voice.
 It uses Amazon Polly through the [AWS CLI](https://aws.amazon.com/cli/), so you need an AWS account; a thousand words cost less than a euro.
-The voice is named in `source.json`.
+It says how many sounds and characters it would make, and asks before it does.
+
+English words get an American voice.
+For another one, or another language, name one of [Polly's voices](https://docs.aws.amazon.com/polly/latest/dg/available-voices.html) in `source.json`, such as `"voice": "Amy"` for British English.
+The most natural, "generative" voices are only in some regions, such as Frankfurt:
+
+```bash
+AWS_REGION=eu-central-1 node vocabulary.mjs --sounds
+```
+
+Commit the new files, and the next upload sends them.
 
 What you can do with sounds is described in [Listen to words and say them](../content/listen-and-speak.md).
 
