@@ -13,17 +13,25 @@ function connection(): Connection | undefined {
   return (navigator as Navigator & { connection?: Connection }).connection;
 }
 
-/** Whether large downloads should wait: on a mobile connection, or when the browser asks to save data. */
-export function savesData(): boolean {
-  const current = connection();
-  return current?.saveData === true || current?.type === "cellular";
+/** Whether the device is on a mobile connection, as far as the browser says. */
+function isMobile(): boolean {
+  return connection()?.type === "cellular";
 }
 
-/** Calls `onChange` when the connection changes; returns how to stop. */
-export function onConnectionChange(onChange: () => void): () => void {
+/** Whether large downloads should wait: on a mobile connection, or when the browser asks to save data. */
+export function savesData(): boolean {
+  return isMobile() || connection()?.saveData === true;
+}
+
+function onConnectionChange(onChange: () => void): () => void {
   const current = connection();
   current?.addEventListener("change", onChange);
   return () => current?.removeEventListener("change", onChange);
+}
+
+/** Whether the device is on a mobile connection, kept current. */
+export function useMobile(): boolean {
+  return useSyncExternalStore(onConnectionChange, isMobile, () => false);
 }
 
 /** Whether large downloads wait, kept current. */

@@ -109,7 +109,7 @@ Selecting a source on the Sources screen opens its screen, with **Back** and the
 It shows, from top to bottom:
 
 - its author, its description and its homepage, if it has them, and the feed's address, or for a hosted source where it comes from and when (HOST-6, UP-9)
-- its items, counted by policy as in the preview (SRC-6)
+- its items, counted by policy as in the preview (SRC-6), and how many of its sounds are on the device, until all are (MEDIA-14)
 - its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)

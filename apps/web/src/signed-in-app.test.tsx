@@ -755,6 +755,7 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
 
   it("says how many sounds are on the device until all are (MEDIA-14)", async () => {
     await withSource();
+    await deviceDb().sources.update("f1", { url: null, origin: "repository" });
     const sounds = ["a", "b"].map((letter) => letter.repeat(64));
     await deviceDb().items.bulkPut(
       sounds.map((sha256, position) => ({
