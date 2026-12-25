@@ -1,0 +1,29 @@
+name: Upload to notablia
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+# One upload at a time, each to its end.
+concurrency: upload-to-notablia
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node vocabulary.mjs
+      - run: node upload.mjs
+        env:
+          NOTABLIA_TOKEN: ${{ secrets.NOTABLIA_TOKEN }}
+      - name: Commit the IDs of new words and notablia.json
+        run: |
+          git add words notablia.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Name new words and the notablia source"
+          git push

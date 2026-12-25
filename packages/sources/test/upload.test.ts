@@ -1,89 +1,28 @@
-import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { revision } from "@notablia/feed";
 import { describe, expect, it } from "vitest";
 import {
   addFile,
   createSource,
-  type HostedSource,
   handleRequest,
   MAX_FILE_BYTES,
   MAX_HOSTED_SOURCES,
   MAX_MEDIA_BYTES,
   MESSAGES,
-  type MediaFile,
   type Store,
   soundType,
   TOKEN_MESSAGE,
   UPLOAD_MESSAGES,
   updateSource,
-  type VersionToStore,
 } from "../src/index.ts";
-import { hostedSource, NO_AGENTS, NO_MEDIA } from "./stores.ts";
+import { hostedSource } from "./stores.ts";
+import { FEED, memoryStore, mp3, sha, TOKEN, USER } from "./upload-store.ts";
 
-const USER = "u1";
-const TOKEN = `notablia_${"ab".repeat(32)}`;
 const PRODUCTION = "https://prod.backend.example";
 const PREVIEW = "https://pr-1.backend.example";
-const FEED = "11111111-2222-4333-8444-555555555555";
 
-const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const mp3 = (text: string) => new Uint8Array(Buffer.from(`ID3${text}`));
 const HELLO = mp3("hello");
 const BYE = mp3("bye");
-
-function memoryStore({
-  hosted = [] as HostedSource[],
-  files = [] as Array<[string, number]>,
-  writes = true,
-} = {}) {
-  const has = new Map(files);
-  const uploads: VersionToStore[] = [];
-  const media: MediaFile[] = [];
-  const events: string[] = [];
-  const answers = { media: "stored" as Awaited<ReturnType<Store["storeMedia"]>> };
-  const unused = async (): Promise<never> => {
-    throw new Error("not called by uploads");
-  };
-  const store: Store = {
-    ...NO_AGENTS,
-    ...NO_MEDIA,
-    recordPreview: async () => true,
-    storeVersion: unused,
-    isSubscribed: unused,
-    recordCheck: unused,
-    feedsToCheck: unused,
-    recordFetch: unused,
-    pendingSubscriptions: unused,
-    versionItems: unused,
-    acceptVersion: unused,
-    accessTokenOwner: async (hash) => (hash === sha(Buffer.from(TOKEN)) ? USER : null),
-    recordAgentWrite: async () => writes,
-    hostedSources: async () => hosted,
-    async deleteUnusedFeedData() {
-      events.push("cleanup");
-    },
-    userMedia: async (_userId, hashes) =>
-      new Map([...has].filter(([hash]) => hashes.includes(hash))),
-    async storeMedia(_userId, file) {
-      if (answers.media === "stored") {
-        media.push(file);
-        has.set(file.sha256, file.bytes.length);
-      }
-      return answers.media;
-    },
-    async storeUpload(version) {
-      uploads.push(version);
-      events.push("store");
-      return {
-        feedId: version.feedId ?? FEED,
-        result: version.feedId ? "updated" : "added",
-        changes: { added: version.items.length, changed: 0, removed: 0 },
-      };
-    },
-  };
-  return { store, uploads, media, events, answers };
-}
 
 async function send(
   store: Store,

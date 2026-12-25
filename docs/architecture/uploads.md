@@ -47,11 +47,20 @@ An upload that breaks off changes nothing the user sees, and the next one sends 
 | --- | --- |
 | UP-1 | `scripts/upload.mjs` of the `notablia-feed` skill (HOST-16) uploads the `learn.json` next to it. It is one file that needs only Node, like `vocabulary.mjs`, and works for any feed. It reads the access token from the environment variable `NOTABLIA_TOKEN`, and never writes it anywhere. |
 | UP-2 | The file `notablia.json` in the repository names the source the repository uploads to: `{ "source": "<source ID>" }`. It is no secret and is committed. |
-| UP-3 | Without `notablia.json`, the tool looks for the user's sources from files, from agents and from repositories with the feed's title. It lists them, and asks whether to update one of them or to add a new source; `--source <ID>` and `--new` answer beforehand. After the upload, it writes `notablia.json`. Where nobody can answer, as in CI, it stops and says to run it once on a computer. |
-| UP-4 | Before it sends anything, the tool checks that each file the feed names lies in the repository with the hash the feed gives. It sends 4 files at a time, tries a failed one 3 times, and ends with what changed, such as "English vocabulary: 12 new, 1 changed, 0 removed, 12 sounds uploaded.", or with the first error and a failed exit. |
+| UP-3 | Without `notablia.json`, the tool looks for the user's sources from files, from agents and from repositories with the feed's title. In a terminal, it lists them, and asks which one to update or whether to add a new one. Where nobody can answer, as in CI, it updates the only one, and stops at several, with their IDs. Without any, it adds a new source. `--source <ID>` and `--new` answer beforehand. After the upload, it writes `notablia.json`. |
+| UP-4 | Before it sends anything, the tool checks that each file the feed names lies in the repository with the hash the feed gives. It sends 4 files at a time, tries a failed one 3 times, and ends with what changed, such as "English vocabulary: 12 new, 1 changed, 0 removed, 12 sounds uploaded.", or with the first error and a failed exit. A new source is sent only once, since its answer may just have got lost. When something else than notablia answers, such as a company network's block page, it says so. |
+| UP-12 | The skill holds the workflow `scripts/upload.yml` for GitHub Actions: with each push to `main` and by hand, it builds the list, uploads it, and commits the IDs of new words (VOC-15) and `notablia.json`. One runs at a time. The token is the repository's secret `NOTABLIA_TOKEN`. |
 
 **Why ask for the source (UP-3):** the user may have added the list from a file before.
 A second source would start every word from the beginning, and put each one into sessions twice.
+
+**Why the workflow commits (UP-12):** a word added on GitHub's website gets its ID there.
+If the ID weren't kept, correcting the word would give it another one, and its progress would be gone.
+A commit with the workflow's own token starts no further run.
+
+**Why the title is enough in CI (UP-3):** the first upload has to work without a computer that reaches notablia; some company networks block new websites.
+A repository and a source of the same user with the same title are the same list in all likelihood, and an upload deletes no progress: words that leave the source come back with theirs (UPD-16).
+The title decides only once, since the workflow commits `notablia.json`.
 
 ### The function
 
@@ -94,7 +103,7 @@ Whatever breaks off in between, no source ever counts on a file that isn't there
 
 ## How the rules are checked
 
-- Unit tests of the tool run it against a local server: the first upload, `notablia.json`, a missing file, a wrong hash, a failed request that is tried again, and an answer for each question (UP-1 to UP-4).
+- Unit tests of the tool run it against the function's own code on a local server: the first upload, `notablia.json`, a missing file, a wrong hash, a failed request that is tried again, a blocked address, and an answer for each question (UP-1 to UP-4). A test checks that the guide shows the skill's workflow (UP-12).
 - Unit tests in `packages/sources` check the token, each limit and each error with a stubbed store (UP-5 to UP-8).
 - End-to-end tests against the local stack check that a user can't claim another user's file, that an unused one is deleted, and that an upload to a source from a file switches on **Update automatically** (UP-6, UP-7, UP-9 to UP-11). Another one, in the browser, checks that a word's progress stays when a repository takes over its list, and that an upload waits once the user switches **Update automatically** off.
 

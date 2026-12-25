@@ -145,7 +145,7 @@ The preview shows the newest version when it opens, and **Add** accepts exactly 
 
 | ID | Rule |
 | --- | --- |
-| HOST-16 | The public skill `notablia-feed` is the folder `.agents/skills/notablia-feed/`, in the [Agent Skills](https://agentskills.io/) format: its text, `SKILL.md`, the tool for vocabulary lists, `scripts/vocabulary.mjs`, and the one that uploads a feed, `scripts/upload.mjs` (UP-1). The frontmatter of `SKILL.md` holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10), and the MCP server hands its text to every agent that connects, from the same file (`get_writing_guide`, MCP-11); the text says where to get the tool. |
+| HOST-16 | The public skill `notablia-feed` is the folder `.agents/skills/notablia-feed/`, in the [Agent Skills](https://agentskills.io/) format: its text, `SKILL.md`, the tool for vocabulary lists, `scripts/vocabulary.mjs`, the one that uploads a feed, `scripts/upload.mjs` (UP-1), and the workflow that runs both, `scripts/upload.yml` (UP-12). The frontmatter of `SKILL.md` holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10), and the MCP server hands its text to every agent that connects, from the same file (`get_writing_guide`, MCP-11); the text says where to get the tool. |
 
 The skill turns a topic, the user's notes or a link into a feed, a course or a collection, and tells the agent how to:
 

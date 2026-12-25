@@ -1,0 +1,249 @@
+// Uploads learn.json and the files it names to the notablia app.
+//
+//   NOTABLIA_TOKEN=notablia_… node upload.mjs [--source <ID> | --new]
+//
+// It sends the learn.json next to this file to the source that notablia.json
+// names. Without notablia.json, it finds the source by its title, or adds a new
+// one, and writes notablia.json, which belongs in git. Needs only Node.
+//
+// The rules: https://docs.notablia.dev/architecture/uploads/ (UP-1 to UP-4)
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { createInterface } from "node:readline/promises";
+import { setTimeout as wait } from "node:timers/promises";
+import { parseArgs } from "node:util";
+import { gzipSync } from "node:zlib";
+
+const ROOT = import.meta.dirname;
+/** Another address reaches the local stack or a preview. */
+const ADDRESS = process.env.NOTABLIA_URL ?? "https://mcp.notablia.dev/upload";
+const TOKEN = process.env.NOTABLIA_TOKEN?.trim() ?? "";
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const AT_ONCE = 4;
+const TRIES = 3;
+
+const number = (value) => value.toLocaleString("en");
+const count = (value, one) => `${number(value)} ${one}${value === 1 ? "" : "s"}`;
+
+/** Something the user can act on: shown as it is, without a stack trace. */
+class Problem extends Error {}
+
+function read(name) {
+  try {
+    return readFileSync(path.join(ROOT, name));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function readJson(name) {
+  const bytes = read(name);
+  if (bytes === null) return null;
+  try {
+    return JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, ""));
+  } catch (error) {
+    throw new Problem(`${name} isn't valid JSON: ${error.message}`);
+  }
+}
+
+/** The files the feed's items name, each once, by its hash (UP-4). */
+function readFiles(feed) {
+  const files = new Map();
+  const problems = [];
+  for (const item of feed.items) {
+    for (const value of Object.values(item ?? {})) {
+      if (typeof value?.src !== "string" || typeof value.sha256 !== "string") continue;
+      const { src, sha256 } = value;
+      if (files.has(sha256)) continue;
+      const bytes = read(src);
+      if (bytes === null) problems.push(`${src} is missing.`);
+      else if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
+        problems.push(`${src} isn't the file learn.json names. Build learn.json again.`);
+      } else if (bytes.length > MAX_FILE_BYTES) problems.push(`${src} is larger than 4 MB.`);
+      files.set(sha256, src);
+    }
+  }
+  if (problems.length > 0) {
+    const shown = problems.slice(0, 50);
+    if (problems.length > shown.length) shown.push(`… and ${problems.length - shown.length} more.`);
+    throw new Problem(shown.join("\n"));
+  }
+  return files;
+}
+
+/** Sends a request below the address, and returns the answer's JSON. */
+async function send(method, below = "", { body, query = {}, tries = TRIES } = {}) {
+  const url = new URL(ADDRESS);
+  url.pathname += below;
+  for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
+  for (let attempt = 1; ; attempt++) {
+    let failure;
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}` },
+        ...(body === undefined ? {} : { body }),
+      });
+      const text = await response.text();
+      if (response.status === 204) return null;
+      let answer;
+      try {
+        answer = JSON.parse(text);
+      } catch {
+        // An error page of something else than notablia.
+      }
+      if (response.ok && answer) return answer;
+      failure = new Problem(
+        answer?.error ??
+          `Something else than notablia answered for ${url.host} (${response.status}). Some company networks block new websites; an upload from GitHub isn't affected.`,
+      );
+      if (response.status < 500) throw failure;
+    } catch (error) {
+      if (error === failure) throw error;
+      const reason = error.cause?.message ?? error.message;
+      failure = new Problem(`notablia can't be reached at ${url.host}: ${reason}`);
+    }
+    if (attempt >= tries) throw failure;
+    await wait(attempt * 1000);
+  }
+}
+
+/** Asks which of these sources the list belongs to; null for a new one (UP-3). */
+async function ask(title, sources) {
+  const kinds = { file: "from a file", agent: "from an agent", repository: "from a repository" };
+  console.log(`You already have ${sources.length === 1 ? "a source" : "sources"} "${title}":`);
+  for (const [index, { id, origin, items }] of sources.entries()) {
+    console.log(`  ${index + 1}. ${kinds[origin] ?? origin}, ${count(items, "item")} (${id})`);
+  }
+  console.log("Updating one keeps its progress. From then on, only this repository changes it.");
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (;;) {
+      const answer = (
+        await lines.question(
+          `Update which one? 1 to ${sources.length}, or "new" for a new source: `,
+        )
+      ).trim();
+      if (answer.toLowerCase() === "new") return null;
+      const chosen = /^\d+$/.test(answer) ? sources[Number(answer) - 1] : undefined;
+      if (chosen) return chosen.id;
+    }
+  } finally {
+    lines.close();
+  }
+}
+
+/** The ID of the source to update, or null for a new one (UP-2, UP-3). */
+async function findSource(title, options) {
+  if (options.source && options.new) throw new Problem("Use either --source or --new, not both.");
+  if (options.source) return options.source;
+  if (options.new) return null;
+  const saved = readJson("notablia.json");
+  if (saved !== null) {
+    if (typeof saved?.source === "string") return saved.source;
+    throw new Problem('notablia.json names no source. It holds { "source": "<source ID>" }.');
+  }
+  const { sources } = await send("GET");
+  const same = sources.filter((source) => source.title === title);
+  if (same.length === 0) return null;
+  if (process.stdin.isTTY && process.stdout.isTTY) return ask(title, same);
+  if (same.length === 1) return same[0].id;
+  const ids = same.map(({ id, origin }) => `  ${id} (${origin})`).join("\n");
+  throw new Problem(
+    `You have ${same.length} sources "${title}":\n${ids}\nName the right one in notablia.json, as { "source": "<ID>" }, and commit it.`,
+  );
+}
+
+/** Sends the files notablia doesn't have yet, and returns how many (UP-4). */
+async function sendFiles(files) {
+  if (files.size === 0) return 0;
+  const { missing } = await send("POST", "/files", {
+    body: JSON.stringify({ files: [...files.keys()] }),
+  });
+  if (missing.length > 0) console.log(`Sending ${count(missing.length, "sound")} …`);
+  const queue = missing.values();
+  let sent = 0;
+  let stopped = false;
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, async () => {
+      for (const sha256 of queue) {
+        if (stopped) return;
+        const src = files.get(sha256);
+        try {
+          await send("PUT", `/files/${sha256}`, { body: read(src) });
+        } catch (error) {
+          stopped = true;
+          throw error instanceof Problem ? new Problem(`${src}: ${error.message}`) : error;
+        }
+        sent++;
+        if (sent % 500 === 0) console.log(`  ${number(sent)} of ${number(missing.length)}`);
+      }
+    }),
+  );
+  return sent;
+}
+
+async function upload() {
+  let options;
+  try {
+    options = parseArgs({
+      options: { source: { type: "string" }, new: { type: "boolean" } },
+    }).values;
+  } catch (error) {
+    throw new Problem(error.message);
+  }
+  const feed = readJson("learn.json");
+  if (feed === null) {
+    throw new Problem(
+      "learn.json is missing. Build it first, for a word list with: node vocabulary.mjs",
+    );
+  }
+  const title = feed?.source?.title;
+  if (typeof title !== "string" || !Array.isArray(feed.items)) {
+    throw new Problem("learn.json isn't a notablia feed: it has no title or no items.");
+  }
+  if (TOKEN === "") {
+    throw new Problem(
+      "NOTABLIA_TOKEN is empty. Create an access token on notablia's Account screen, and run: NOTABLIA_TOKEN=notablia_… node upload.mjs",
+    );
+  }
+  const files = readFiles(feed);
+
+  const source = await findSource(title, options);
+  const sent = await sendFiles(files);
+  const stored = await send("POST", "", {
+    body: gzipSync(JSON.stringify(feed)),
+    ...(source === null
+      ? // A new source whose answer got lost would be there twice after another try.
+        { tries: 1 }
+      : { query: { source } }),
+  });
+
+  const sounds = sent > 0 ? `, ${count(sent, "sound")} uploaded` : "";
+  const { added, changed, removed } = stored;
+  console.log(
+    stored.result === "unchanged"
+      ? `${title}: Nothing changed${sounds}.`
+      : `${title}: ${number(added)} new, ${number(changed)} changed, ${number(removed)} removed${sounds}.`,
+  );
+  if (stored.result === "waits") {
+    console.log("Update automatically is off, so the changes wait for you in notablia.");
+  }
+  if (!existsSync(path.join(ROOT, "notablia.json"))) {
+    writeFileSync(
+      path.join(ROOT, "notablia.json"),
+      `${JSON.stringify({ source: stored.source }, null, 2)}\n`,
+    );
+    console.log("notablia.json now names the source. Commit it.");
+  }
+}
+
+try {
+  await upload();
+} catch (error) {
+  console.error(error instanceof Problem ? error.message : error);
+  // Not exit(), which could cut off what is still being printed.
+  process.exitCode = 1;
+}

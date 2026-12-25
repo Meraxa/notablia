@@ -127,6 +127,7 @@ vocabulary/
   vocabulary.mjs    builds learn.json
   upload.mjs        uploads it (Uploads)
   notablia.json     the source it is uploaded to
+  .github/workflows/upload.yml   runs both with each push
   learn.json        the feed, not committed
 ```
 
