@@ -8,6 +8,7 @@ import { type PreviewError, previewSource } from "./preview.ts";
 import type { FetchFeed } from "./read-feed.ts";
 import type { Store } from "./store.ts";
 import type { Caller, TokenVerifier } from "./token.ts";
+import { serveUpload, UPLOAD_MESSAGES, UPLOAD_PATH } from "./upload.ts";
 import type { FetchPolicy } from "./url.ts";
 
 export interface HandlerDeps {
@@ -20,7 +21,10 @@ export interface HandlerDeps {
   isAllowedOrigin?: (origin: string) => boolean;
   /** The MCP server (mcp-server.md). */
   mcp: {
-    /** The backend of `/mcp` (null) or of `/mcp/<branch>`, or undefined for none (MCP-9). */
+    /**
+     * The backend of `/mcp` (null) or of `/mcp/<branch>`, or undefined for
+     * none (MCP-9). Uploads use the same ones (UP-5).
+     */
     backendFor: (branch: string | null) => string | undefined;
     /** The text of .agents/skills/notablia-feed/SKILL.md (HOST-16). */
     skill: string;
@@ -72,6 +76,7 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   if (pathname === "/health" && request.method === "GET") return json(200, { ok: true });
   const mcp = MCP_PATH.exec(pathname);
   if (mcp) return agent(request, mcp[1] ?? null, deps);
+  if (UPLOAD_PATH.test(pathname)) return upload(request, deps);
   if (pathname !== "/preview" && pathname !== "/check" && pathname !== "/file") {
     return json(404, { error: "not-found" });
   }
@@ -100,6 +105,22 @@ async function agent(request: Request, branch: string | null, deps: HandlerDeps)
       { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error." } },
       { status: 500, headers: { "cache-control": "no-store" } },
     );
+  }
+}
+
+/** An upload from a private repository, with an access token (UP-5). */
+async function upload(request: Request, deps: HandlerDeps): Promise<Response> {
+  const branch = new URL(request.url).searchParams.get("branch");
+  const backend = deps.mcp.backendFor(branch);
+  if (!backend) return json(404, { error: "not-found" });
+  try {
+    return await serveUpload(request, {
+      store: deps.storeFor(backend),
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+  } catch (error) {
+    (deps.log ?? console.error)("upload failed", error);
+    return json(500, { error: UPLOAD_MESSAGES.failed });
   }
 }
 

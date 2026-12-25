@@ -1,6 +1,6 @@
 // What tests of the source function share: the parts of a store and of the
 // handler's deps a test of something else doesn't use.
-import type { HandlerDeps, HostedSource, Store } from "../src/index.ts";
+import type { HandlerDeps, HostedSource, MediaFiles, Store } from "../src/index.ts";
 
 /** The store methods only the MCP server calls (mcp-server.md). */
 export const NO_AGENTS: Pick<
@@ -18,6 +18,27 @@ export const NO_AGENTS: Pick<
   },
   storeNewerVersion: async () => null,
   discardWaitingSource: async () => false,
+};
+
+/** The store methods only uploads call (uploads.md), for a user without files. */
+export const NO_MEDIA: Pick<Store, "userMedia" | "storeMedia" | "storeUpload"> = {
+  userMedia: async () => new Map(),
+  storeMedia: async () => {
+    throw new Error("no file is stored");
+  },
+  storeUpload: async () => {
+    throw new Error("no upload is stored");
+  },
+};
+
+/** The files of a backend that has none. */
+export const NO_FILES: MediaFiles = {
+  put: async () => {
+    throw new Error("no file is put");
+  },
+  delete: async () => {
+    throw new Error("no file is deleted");
+  },
 };
 
 /** The MCP server's deps for tests of other paths: it serves no backend. */

@@ -52,6 +52,7 @@ export {
   type VocabItem,
 } from "./kinds/index.ts";
 export { isLicense, licenseUrl } from "./licenses.ts";
+export type { MediaObject } from "./media.ts";
 export { normalizeBody, normalizeTerm } from "./normalize.ts";
 export { contentHash, type RevisionInput, revision, type VersionContent } from "./revision.ts";
 export { feedSchema, SCHEMA_URL } from "./schema.ts";

@@ -14,14 +14,14 @@ import type { Construct } from "constructs";
 export interface McpStackProps extends StackProps {
   /** The MCP server's stable host, such as mcp.notablia.dev. */
   readonly domainName: string;
-  /** The source function's URL, which serves `/mcp` (MCP-9). */
+  /** The source function's URL, which serves `/mcp` (MCP-9) and `/upload` (UP-5). */
   readonly functionUrl: lambda.IFunctionUrl;
 }
 
 /**
  * The MCP server's stable address: a CloudFront distribution that forwards
- * `/mcp`, and nothing else, to the source function
- * (docs/architecture/mcp-server.md, "Infrastructure"). It must be in
+ * `/mcp`, `/upload` and the paths below it, and nothing else, to the source
+ * function (docs/architecture/mcp-server.md, "Infrastructure"). It must be in
  * us-east-1, where CloudFront takes its certificates. The domain's DNS is not
  * managed here: the deployment waits until the owner has added the
  * certificate's validation record.
@@ -39,10 +39,10 @@ export class McpStack extends Stack {
       validation: acm.CertificateValidation.fromDns(),
     });
 
-    // Every path but /mcp ends at CloudFront, so the function's other paths
+    // Every other path ends at CloudFront, so the function's other paths
     // don't get a second address.
     const notFound = new cloudfront.Function(this, "NotFound", {
-      comment: "notablia: 404 for every path but /mcp",
+      comment: "notablia: 404 for every path but /mcp and /upload",
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(
         'function handler() { return { statusCode: 404, statusDescription: "Not Found" }; }',
@@ -73,7 +73,7 @@ export class McpStack extends Stack {
           { function: notFound, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
         ],
       },
-      additionalBehaviors: { "/mcp": forward },
+      additionalBehaviors: { "/mcp": forward, "/upload": forward, "/upload/*": forward },
     });
 
     new CfnOutput(this, "McpDistributionDomain", {

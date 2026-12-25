@@ -40,14 +40,14 @@ One row per normalized feed URL (SRC-7), shared by every user who subscribes to 
 | `url` | `text` | Normalized URL, unique; null for a hosted feed |
 | `owner_id` | `text` | The owner of a hosted feed (HOST-15), null for a feed with a URL. A feed has a URL or an owner, never both |
 | `origin` | `text` | `file` or `agent` for a hosted feed, whichever created it (HOST-6), and `repository` from its first upload on (UP-9); null for a feed with a URL |
-| `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3), or for a hosted feed the last file or agent's write (HOST-7, MCP-16); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
+| `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3), or for a hosted feed the last file, agent's write or upload (HOST-7, MCP-16, UP-8); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
 | `etag`, `last_modified` | `text` | The validators of the last successful fetch, or null (UPD-3) |
-| `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2) |
+| `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2), or when a repository last uploaded it (UP-9); null for other hosted feeds |
 | `fetch_error` | `text` | The reason the fetches fail, as the source function's error code with its detail in JSON, such as `{"error":"not-reachable","detail":"The server answered 404 Not Found."}`, or null (UPD-4) |
 | `failing_since` | `timestamptz` | When the fetches began to fail, or null (UPD-23) |
 | `created_at` | `timestamptz` | |
 
-A trigger on `subscriptions` refuses a subscription to a hosted feed by anyone but its owner, one with **Update automatically**, and a user's subscription to a 51st feed they own (DATA-3, HOST-4, HOST-10).
+A trigger on `subscriptions` refuses a subscription to a hosted feed by anyone but its owner, one with **Update automatically** unless the feed comes from a repository (UP-11), and a user's subscription to a 51st feed they own (DATA-3, HOST-4, HOST-10).
 It checks what the policies can't: they see a feed only through the user's own subscriptions (DATA-2), so not yet the feed of a new one.
 
 ### `feed_versions`
@@ -113,7 +113,7 @@ A user's sources.
 
 ### `media` and `item_revision_media`
 
-The media files notablia has copied ([Media](./media.md)), each stored once, and which item revisions use them.
+The media files notablia has copied or received ([Media](./media.md)), each stored once, and which item revisions use them.
 The files themselves are in the media bucket under `media/<sha256>`.
 
 | Column | Type | Notes |
@@ -121,12 +121,13 @@ The files themselves are in the media bucket under `media/<sha256>`.
 | `media.sha256` | `text` | Primary key, 64 lowercase hex digits |
 | `media.type` | `text` | The recognized type, such as `image/webp` or `audio/mpeg` (MEDIA-3) |
 | `media.bytes` | `integer` | The file's size |
-| `media.stored_at` | `timestamptz` | |
+| `media.stored_at` | `timestamptz` | When the file was in the bucket, or null while it is on its way |
+| `media.deleting_at` | `timestamptz` | When the function began to delete the unused file, or null |
 | `item_revision_media.revision` | `text` | References `item_revisions`; primary key together with `sha256` |
 | `item_revision_media.sha256` | `text` | The file the revision uses; not a reference, since the file arrives after the revision (MEDIA-6) |
 
 `media_uploads` holds the files users uploaded: the owner, the SHA-256 and the time, one row per user and file (UP-6, UP-7).
-A row is deleted a day after the upload; a version of the user's feeds then shows that they have the file.
+A row is deleted once a version of the user's hosted feeds uses the file, which then shows that they have it, or a day after the upload.
 
 `media_copies` holds, per version, each file still to copy or that failed: the version, the SHA-256, the absolute address to fetch it from (MEDIA-2), whether it failed and why, and the time of the last try (MEDIA-7).
 The address belongs to the version, not the revision: two feeds can share a revision and keep its file in different places.
@@ -249,15 +250,22 @@ The source function calls these database functions, so that what belongs togethe
 
 | Function | Does |
 | --- | --- |
-| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. For a file or an agent's write, it takes the owner and the origin instead of a URL and stores a new hosted feed, or the ID of the owner's hosted feed and stores a new version of it (HOST-2, HOST-7, MCP-16). With the ID, it also takes the version the write started from, and stores nothing when the feed's newest version is another one by then (MCP-17). For an agent's new source, it inserts the waiting subscription too (HOST-17). |
+| `store_feed_version(...)` | Stores a feed's URL, and, if its content hash is new for the current reader, the version, its item revisions and its items, in one transaction. Marks the version as read now, makes it the feed's newest version with the fetch's validators, and clears a failure (UPD-3, UPD-4). Returns the feed's and the version's IDs. Two previews of the same new version at once store it once. For a file or an agent's write, it takes the owner and the origin instead of a URL and stores a new hosted feed, or the ID of the owner's hosted feed and stores a new version of it (HOST-2, HOST-7, MCP-16). With the ID, it also takes the version the write started from, and stores nothing when the feed's newest version is another one by then (MCP-17). For an agent's new source, it inserts the waiting subscription too (HOST-17). It links each revision to the files it uses, and stores a hosted feed's version only when its owner has each of them (MEDIA-13). |
 | `store_feed_part(upload, part, content)` | Keeps a part of the items of a feed that is too large for one request (DATA-11). |
 | `store_feed_version_from_parts(upload, parts, version)` | Puts the parts of an upload together, deletes them, and calls `store_feed_version` with these items and the arguments in `version`, in one transaction. Stores nothing unless all parts are there (DATA-11). |
+| `store_upload(upload, parts, version)` | Stores a repository's version like `store_feed_version_from_parts`. In the same transaction, it marks the feed as one from a repository (UP-9), adds a new source (UP-10), and accepts the version with its counts while **Update automatically** is on, which the first upload switches on (UP-11). Returns the feed's ID, what happened, and how many items are new, changed and removed (UP-8). |
+| `count_changes(from, to)` | Counts the new, changed and removed items between two versions, as `compareVersions` of `@notablia/feed` does (UPD-5). `store_upload` calls it. |
+| `user_media(owner, hashes)` | Returns those of the files the user has, with their sizes: what they uploaded and what their hosted feeds use (UP-6). |
+| `begin_media_upload(owner, hash, type, bytes, limit)` | Records that the user sent a file, unless their files that no source uses yet would pass `limit`, or the file is being deleted (UP-7). Returns whether the bucket still needs it. |
+| `finish_media_upload(hash)` | Marks a file as stored, once it is in the bucket. |
+| `claim_unused_media(limit)` | Deletes the upload records older than a day, marks up to `limit` files that nobody uses or uploaded as being deleted, and returns them (MEDIA-8, UP-7). One that was never deleted is returned again after 10 minutes. It waits for versions being stored, so it never takes a file they use. |
+| `forget_media(hashes)` | Deletes the rows of files that are gone from the bucket. |
 | `record_feed_fetch(feed, outcome)` | Records a check's fetch that stored nothing: a `304`, which marks the newest version as read now, or a failure with its reason, which keeps `failing_since` if it is already set (UPD-3, UPD-4). |
 | `hosted_sources(owner)` | Returns the user's subscriptions to the feeds they own, each with its feed and origin, its accepted version and that version's content hash, and its newest version with its content hash, title, author and item counts by policy, for HOST-4, HOST-5, HOST-7 and the MCP server's tools (MCP-13 to MCP-17). A waiting source has no accepted version (HOST-17). |
 | `feeds_to_check(owner, reader, limit)` | Returns up to `limit` feeds of the user's subscriptions that UPD-2 fetches, least recently fetched first, and marks them as fetched now, so two checks at once don't fetch a feed twice. The source function calls it for each batch it fetches, so a feed it doesn't reach stays due. |
 | `record_source_preview(owner, limit)` | Deletes the user's previews older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another, so parallel previews can't pass the limit. |
 | `record_source_check(owner, seconds)` | Records a check for the user unless their last one began less than `seconds` ago. Returns whether it recorded one. Two checks at once record one: the second waits for the first's row and finds it recent (UPD-24). |
-| `delete_unused_feed_data()` | Deletes the versions, feeds, item revisions and upload parts that DATA-7 no longer keeps. The source function calls it with every preview, every check and every agent's write. |
+| `delete_unused_feed_data()` | Deletes the versions, feeds, item revisions and upload parts that DATA-7 no longer keeps. The source function calls it with every preview, every check, every agent's write and every upload, and then deletes unused files (`claim_unused_media`). |
 | `access_token_owner(hash)` | Returns the owner of the token with this hash if it hasn't expired, and sets its `last_used_at` to now when that is more than an hour ago (MCP-10). |
 | `record_agent_write(owner, limit)` | Deletes the user's writes older than an hour, and records a new one unless the user already has `limit`. Returns whether it recorded one. A user's calls run one after another (MCP-18). |
 | `discard_waiting_source(owner, feed)` | If the user owns the hosted feed and their subscription to it still waits (HOST-17), deletes both with the feed's versions and their items. Returns whether it deleted them (`discard_source`). |
@@ -312,9 +320,8 @@ Common feeds, which notablia publishes from its own repository (M7a), are such p
 That is why DATA-3 lets a user subscribe to any public feed whose ID they know; an ID is no secret.
 
 A hosted feed has no URL but an owner, and only its owner can subscribe to it (HOST-15).
-Its versions come from the owner's files and from agents writing through notablia's MCP server ([MCP server](./mcp-server.md)); each becomes a new version the owner accepts like any other update ([Hosted sources](./hosted-sources.md)).
+Its versions come from the owner's files, from agents writing through notablia's MCP server ([MCP server](./mcp-server.md)) and from the owner's repositories ([Uploads](./uploads.md)); each becomes a new version the owner accepts like any other update ([Hosted sources](./hosted-sources.md)), an upload by itself (UP-11).
 Because a hosted feed is stored like any other, its accepted version can be exported as a `learn.json` that follows the [feed format](./feed-format.md) (HOST-11).
-Private sources (M10b) get owners in the same way, and this page gets their rules then.
 
 ## How the rules are checked
 

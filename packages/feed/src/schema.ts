@@ -61,6 +61,30 @@ export function feedSchema(): JsonSchema {
         maxLength: 2000,
         pattern: "^https://\\S+$",
       },
+      media: {
+        description:
+          "An image or a sound (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
+        type: "object",
+        required: ["src", "sha256"],
+        properties: {
+          src: { $ref: "#/$defs/mediaSource" },
+          sha256: { $ref: "#/$defs/sha256" },
+        },
+        patternProperties: X_FIELDS,
+        additionalProperties: false,
+      },
+      mediaSource: {
+        description:
+          "Where the file is: an https address, or a path relative to the feed's address or its repository (MEDIA-2).",
+        type: "string",
+        maxLength: 2000,
+        pattern: "^(?:https://|(?![A-Za-z][A-Za-z0-9+.-]*:))\\S+$",
+      },
+      sha256: {
+        description: "The SHA-256 of the file's bytes, as 64 lowercase hex digits.",
+        type: "string",
+        pattern: "^[0-9a-f]{64}$",
+      },
       source: {
         description: "The source the feed belongs to.",
         type: "object",

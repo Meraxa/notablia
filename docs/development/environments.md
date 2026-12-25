@@ -110,7 +110,7 @@ A change to the function itself needs only its deployment from CI.
 
 ### The MCP server's address
 
-`NotabliaMcp` puts `mcp.notablia.dev` in front of the source function ([MCP server](../architecture/mcp-server.md#infrastructure)).
+`NotabliaMcp` puts `mcp.notablia.dev` in front of the source function, for `/mcp` and `/upload` ([MCP server](../architecture/mcp-server.md#infrastructure)).
 It lives in us-east-1, which needs its own one-time `cdk bootstrap`, and `NotabliaSources` must be deployed from `main` first, because `NotabliaMcp` reads its output.
 
 ```bash
@@ -130,7 +130,7 @@ AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaMcp --exclusively      # leave
 
    Keep the record: ACM renews the certificate with it.
 2. **After the deployment**, add the record `mcp.notablia.dev` `CNAME` to the output `McpDistributionDomain`.
-3. **Check the address:** `curl -i -d '{}' https://mcp.notablia.dev/mcp` answers 401 with "Your notablia access token is missing, expired or revoked. …".
+3. **Check the address:** `curl -i -d '{}' https://mcp.notablia.dev/mcp` and `curl -i https://mcp.notablia.dev/upload` answer 401 with "Your notablia access token is missing, expired or revoked. …".
 4. **Store the address for the app**, then deploy the app again. Previews get the function's own URL with their branch (MCP-9):
 
    ```bash

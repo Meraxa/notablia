@@ -1,9 +1,16 @@
 // Reading a feed: fetch it, check it, and turn it into the version the store
 // keeps. A preview and an update check read feeds the same way.
 // docs/architecture/sources.md and content-updates.md (UPD-3)
-import { checkFeed, fillRevisions, kindOf, READER } from "@notablia/feed";
+import {
+  checkFeed,
+  fillRevisions,
+  isLearnable,
+  kindOf,
+  type MediaObject,
+  READER,
+} from "@notablia/feed";
 import type { FetchResult, Validators } from "./fetch-feed.ts";
-import type { VersionToStore } from "./store.ts";
+import type { StoredItem, VersionToStore } from "./store.ts";
 
 /** Fetches a feed, conditionally when it gets validators. */
 export type FetchFeed = (url: URL, validators?: Validators) => Promise<FetchResult>;
@@ -24,6 +31,8 @@ export interface DescribedVersion {
   version: VersionToStore;
   /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
   policyCounts: Record<string, number>;
+  /** Each file its learnable items use, with the field that names it, such as `items[3].sound`. */
+  media: { field: string; sha256: string }[];
 }
 
 export type ReadResult =
@@ -82,6 +91,17 @@ export async function describeVersion(
   }
 
   const { feed, learnable, skipped, contentHash } = checked;
+  const media: DescribedVersion["media"] = [];
+  const filesOf = new Map<string, string[]>();
+  for (const [index, item] of feed.items.entries()) {
+    if (!isLearnable(item)) continue;
+    for (const name of kindOf(item.kind)?.media ?? []) {
+      const file = (item as unknown as Record<string, MediaObject | undefined>)[name];
+      if (!file) continue;
+      media.push({ field: `items[${index}].${name}`, sha256: file.sha256 });
+      filesOf.set(item.id, [...(filesOf.get(item.id) ?? []), file.sha256]);
+    }
+  }
   return {
     ok: true,
     version: {
@@ -97,19 +117,24 @@ export async function describeVersion(
       license: feed.source.license ?? null,
       credits: feed.source.credits ?? null,
       skippedCount: skipped,
-      items: learnable.map((item, position) => ({
-        item_id: item.id,
-        position,
-        revision: item.revision,
-        kind: item.kind,
-        // checkFeed returns only items of kinds it knows.
-        content: kindOf(item.kind)?.content(item) ?? {},
-        policy: item.policy,
-        url: item.url ?? null,
-      })),
+      items: learnable.map((item, position): StoredItem => {
+        const files = filesOf.get(item.id);
+        return {
+          item_id: item.id,
+          position,
+          revision: item.revision,
+          kind: item.kind,
+          // checkFeed returns only items of kinds it knows.
+          content: kindOf(item.kind)?.content(item) ?? {},
+          policy: item.policy,
+          url: item.url ?? null,
+          ...(files ? { media: files } : {}),
+        };
+      }),
       validators,
     },
     policyCounts: countByPolicy(learnable),
+    media,
   };
 }
 

@@ -19,6 +19,7 @@ import {
   type VersionToStore,
   WRITE_ATTEMPTS,
 } from "../src/index.ts";
+import { NO_MEDIA } from "./stores.ts";
 
 const USER = "u1";
 const TOKEN = `notablia_${"ab".repeat(32)}`;
@@ -71,6 +72,7 @@ function memoryStore() {
   }
 
   const store: Store = {
+    ...NO_MEDIA,
     recordPreview: async () => true,
     async storeVersion(version) {
       const versionId = keep(version);

@@ -12,7 +12,7 @@ import {
   type Store,
   type VersionToStore,
 } from "../src/index.ts";
-import { hostedSource, NO_AGENTS, NO_MCP } from "./stores.ts";
+import { hostedSource, NO_AGENTS, NO_MCP, NO_MEDIA } from "./stores.ts";
 
 const USER = "u1";
 
@@ -24,6 +24,7 @@ function memoryStore(hosted: HostedSource[] = [], items = new Map<string, Versio
   const events: string[] = [];
   const store: Store = {
     ...NO_AGENTS,
+    ...NO_MEDIA,
     async recordPreview(_userId, limit) {
       if (previews.count >= limit) return false;
       previews.count++;

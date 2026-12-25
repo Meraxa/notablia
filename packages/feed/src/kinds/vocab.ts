@@ -1,5 +1,6 @@
 // The word: a word or phrase with its translation, learned in both directions.
 // docs/architecture/feed-format.md, "Word", and vocabulary.md
+import { type MediaObject, storedMedia } from "../media.ts";
 import { normalizeBody, normalizeTerm } from "../normalize.ts";
 import type { Kind } from "./kind.ts";
 
@@ -12,6 +13,7 @@ export interface VocabContent {
   example?: string;
   exampleTranslation?: string;
   note?: string;
+  sound?: MediaObject;
 }
 
 export interface VocabItem extends VocabContent {
@@ -80,7 +82,13 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
       minLength: 1,
       maxLength: 2000,
     },
+    sound: {
+      description:
+        "The word spoken. Its file comes with an upload from a private repository; leave it out of a feed that is written by hand or by an agent.",
+      $ref: "#/$defs/media",
+    },
   },
+  media: ["sound"],
   required: ["word", "translation", "language", "translationLanguage"],
   skills: ["understand", "produce"],
   tested: ["word", "translation"],
@@ -94,6 +102,9 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     normalizeBody(item.example ?? ""),
     normalizeBody(item.exampleTranslation ?? ""),
     normalizeBody(item.note ?? ""),
+    // Only when there is one, so words without a sound keep the revision they
+    // had before the field existed.
+    ...(item.sound ? [item.sound.sha256] : []),
   ],
   content: ({
     word,
@@ -104,6 +115,7 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     example,
     exampleTranslation,
     note,
+    sound,
   }) => ({
     word,
     translation,
@@ -114,5 +126,6 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     ...(example === undefined ? {} : { example }),
     ...(exampleTranslation === undefined ? {} : { exampleTranslation }),
     ...(note === undefined ? {} : { note }),
+    ...(sound === undefined ? {} : { sound: storedMedia(sound) }),
   }),
 };

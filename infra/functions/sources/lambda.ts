@@ -1,11 +1,13 @@
 // The source function on AWS Lambda, behind a function URL (payload format
 // 2.0). The NotabliaSources stack sets the environment variables.
 // docs/architecture/sources.md, "The source function"
+import { S3Client } from "@aws-sdk/client-s3";
 import { handleRequest } from "@notablia/sources";
 // Bundled as text (sources-stack.ts), so the function hands out the skill as
 // the repository holds it (HOST-16).
 import skill from "../../../.agents/skills/notablia-feed/SKILL.md";
 import { list, sourcesDeps } from "./deps.ts";
+import { s3Media } from "./media-s3.ts";
 
 /** The parts of a function URL event the adapter reads. */
 interface FunctionUrlEvent {
@@ -29,6 +31,11 @@ function required(name: string): string {
   return value;
 }
 
+const s3 = new S3Client();
+const mcpBackend = required("SOURCES_MCP_BACKEND");
+const productionMedia = required("SOURCES_MEDIA_PRODUCTION");
+const previewMedia = required("SOURCES_MEDIA_PREVIEW");
+
 const deps = sourcesDeps({
   backends: list(required("SOURCES_BACKENDS")),
   origins: list(required("SOURCES_ALLOWED_ORIGINS")),
@@ -44,7 +51,13 @@ const deps = sourcesDeps({
   },
   // Never relaxed here: SRC-2 and SRC-3 hold in full.
   policy: { allowLocalFeeds: false },
-  mcpBackend: required("SOURCES_MCP_BACKEND"),
+  // The previews' databases don't know of each other's files, so each keeps
+  // its own ones, below its host.
+  mediaFor: (backend) =>
+    backend === mcpBackend
+      ? s3Media(s3, productionMedia)
+      : s3Media(s3, previewMedia, `${new URL(backend).hostname}/`),
+  mcpBackend,
   skill,
 });
 

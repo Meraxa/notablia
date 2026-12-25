@@ -14,7 +14,7 @@ import {
   type Validators,
   type VersionToStore,
 } from "../src/index.ts";
-import { NO_AGENTS, NO_MCP } from "./stores.ts";
+import { NO_AGENTS, NO_MCP, NO_MEDIA } from "./stores.ts";
 
 type Concept = { id: string; term: string; body: string; policy?: string };
 
@@ -64,6 +64,7 @@ function memoryStore() {
 
   const store: Store = {
     ...NO_AGENTS,
+    ...NO_MEDIA,
     recordPreview: async () => true,
     async recordCheck(userId, seconds) {
       const last = checks.get(userId);

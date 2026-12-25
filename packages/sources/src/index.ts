@@ -63,6 +63,14 @@ export {
   TOKEN_MESSAGE,
 } from "./mcp.ts";
 export {
+  checkMedia,
+  MAX_FILE_BYTES,
+  MAX_MEDIA_BYTES,
+  type MediaFile,
+  type MediaFiles,
+  soundType,
+} from "./media.ts";
+export {
   describePreview,
   PREVIEWS_PER_HOUR,
   type Preview,
@@ -86,6 +94,7 @@ export type {
   PendingSubscription,
   Store,
   StoredItem,
+  StoredUpload,
   UpdateCounts,
   VersionToStore,
 } from "./store.ts";
@@ -96,6 +105,7 @@ export {
   type TokenVerifier,
   tokenVerifier,
 } from "./token.ts";
+export { serveUpload, UPLOAD_MESSAGES, type UploadDeps } from "./upload.ts";
 export {
   type FetchPolicy,
   isLocalHost,

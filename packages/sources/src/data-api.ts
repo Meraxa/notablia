@@ -3,7 +3,8 @@
 // The caller passes a client; this file holds no AWS code.
 import { randomUUID } from "node:crypto";
 import type { StoredVersion, VersionItem } from "@notablia/feed";
-import type { Store, StoredItem, VersionToStore } from "./store.ts";
+import type { MediaFiles } from "./media.ts";
+import type { Store, StoredItem, StoredUpload, VersionToStore } from "./store.ts";
 
 interface DataApiError {
   message: string;
@@ -42,6 +43,9 @@ export interface DataApiClient {
 
 /** The Data API's code for a function the backend doesn't have. */
 const MISSING_FUNCTION = "PGRST202";
+
+/** The most unused files one cleanup deletes; S3 takes as many in a request. */
+const MEDIA_BATCH = 1000;
 
 /** The Data API returns at most this many rows a request. */
 export const PAGE_SIZE = 1000;
@@ -99,32 +103,40 @@ type ItemRow = {
     | Array<{ kind: string; content: Record<string, unknown> }>;
 };
 
-export function dataApiStore(client: DataApiClient): Store {
+/** The arguments of store_feed_version, but the items. */
+function versionArgs(version: VersionToStore): Record<string, unknown> {
+  return {
+    p_url: version.url,
+    p_content_hash: version.contentHash,
+    p_reader: version.reader,
+    p_format: version.format,
+    p_title: version.title,
+    p_author: version.author,
+    p_homepage: version.homepage,
+    p_language: version.language,
+    p_description: version.description,
+    p_license: version.license,
+    p_credits: version.credits,
+    p_skipped_count: version.skippedCount,
+    p_etag: version.validators.etag,
+    p_last_modified: version.validators.lastModified,
+    // Only for hosted feeds: a backend without them keeps taking feeds
+    // with an address until its next deployment (sources.md).
+    ...(version.owner === undefined ? {} : { p_owner: version.owner }),
+    ...(version.feedId === undefined ? {} : { p_feed_id: version.feedId }),
+    ...(version.origin === undefined ? {} : { p_origin: version.origin }),
+  };
+}
+
+/** The store of one backend; `files` are where its media are (media.md, "Storage"). */
+export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
   /**
    * Calls store_feed_version; returns the IDs, or null when a base version
    * was given and is no longer the feed's newest (MCP-17).
    */
   async function store(version: VersionToStore, baseVersionId?: string) {
     const args = {
-      p_url: version.url,
-      p_content_hash: version.contentHash,
-      p_reader: version.reader,
-      p_format: version.format,
-      p_title: version.title,
-      p_author: version.author,
-      p_homepage: version.homepage,
-      p_language: version.language,
-      p_description: version.description,
-      p_license: version.license,
-      p_credits: version.credits,
-      p_skipped_count: version.skippedCount,
-      p_etag: version.validators.etag,
-      p_last_modified: version.validators.lastModified,
-      // Only for hosted feeds: a backend without them keeps taking feeds
-      // with an address until its next deployment (sources.md).
-      ...(version.owner === undefined ? {} : { p_owner: version.owner }),
-      ...(version.feedId === undefined ? {} : { p_feed_id: version.feedId }),
-      ...(version.origin === undefined ? {} : { p_origin: version.origin }),
+      ...versionArgs(version),
       ...(baseVersionId === undefined ? {} : { p_base_version: baseVersionId }),
     };
     const whole = { ...args, p_items: version.items };
@@ -132,7 +144,7 @@ export function dataApiStore(client: DataApiClient): Store {
     const result =
       Buffer.byteLength(JSON.stringify(whole)) <= MAX_REQUEST_BYTES
         ? await call("store_feed_version", client.rpc("store_feed_version", whole))
-        : await storeInParts(args, version.items);
+        : await storeInParts("store_feed_version_from_parts", args, version.items);
     const [row] = rows<{ feed_id?: string; version_id?: string }>(result);
     if (!row && baseVersionId !== undefined) return null;
     if (!row?.feed_id || !row.version_id) {
@@ -141,8 +153,8 @@ export function dataApiStore(client: DataApiClient): Store {
     return { feedId: row.feed_id, versionId: row.version_id };
   }
 
-  /** Sends the items as text in parts, then stores the version from them (DATA-11). */
-  async function storeInParts(args: Record<string, unknown>, items: StoredItem[]) {
+  /** Sends the items as text in parts, then calls `fn` to store the version from them (DATA-11). */
+  async function storeInParts(fn: string, args: Record<string, unknown>, items: StoredItem[]) {
     const upload = randomUUID();
     const parts = splitText(JSON.stringify(items), PART_LENGTH);
     // One after another: the Data API turns large signed requests away while
@@ -153,14 +165,19 @@ export function dataApiStore(client: DataApiClient): Store {
         client.rpc("store_feed_part", { p_upload: upload, p_part: part, p_content: content }),
       );
     }
-    return call(
-      "store_feed_version_from_parts",
-      client.rpc("store_feed_version_from_parts", {
-        p_upload: upload,
-        p_parts: parts.length,
-        p_version: args,
-      }),
-    );
+    return call(fn, client.rpc(fn, { p_upload: upload, p_parts: parts.length, p_version: args }));
+  }
+
+  /** Deletes the files nobody uses any more (MEDIA-8, UP-7): claimed, deleted, then forgotten. */
+  async function deleteUnusedMedia() {
+    const { data, error } = await client.rpc("claim_unused_media", { p_limit: MEDIA_BATCH });
+    // As in recordCheck: a backend without media yet has none to delete.
+    if (error?.code === MISSING_FUNCTION) return;
+    if (error) throw new DataApiStoreError("claim_unused_media", error);
+    const unused = rows<string>(data);
+    if (unused.length === 0) return;
+    await files.delete(unused);
+    await call("forget_media", client.rpc("forget_media", { p_hashes: unused }));
   }
 
   /** A version's items in feed order, a page at a time. */
@@ -219,7 +236,7 @@ export function dataApiStore(client: DataApiClient): Store {
       return rows<{
         subscription_id: string;
         feed_id: string;
-        origin: "file" | "agent";
+        origin: "file" | "agent" | "repository";
         accepted_version_id: string | null;
         content_hash: string | null;
         newest_version_id: string;
@@ -245,6 +262,7 @@ export function dataApiStore(client: DataApiClient): Store {
 
     async deleteUnusedFeedData() {
       await call("delete_unused_feed_data", client.rpc("delete_unused_feed_data", {}));
+      await deleteUnusedMedia();
     },
 
     async recordCheck(userId, seconds) {
@@ -375,6 +393,50 @@ export function dataApiStore(client: DataApiClient): Store {
         client.rpc("discard_waiting_source", { p_owner: userId, p_feed: feedId }),
       );
       return discarded === true;
+    },
+
+    async userMedia(userId, hashes) {
+      const sizes = await call(
+        "user_media",
+        client.rpc("user_media", { p_owner: userId, p_hashes: hashes }),
+      );
+      return new Map(Object.entries(sizes as Record<string, number>));
+    },
+
+    async storeMedia(userId, { sha256, type, bytes }, limit) {
+      // Recorded before it is put into the bucket, so no cleanup deletes it meanwhile.
+      const next = await call(
+        "begin_media_upload",
+        client.rpc("begin_media_upload", {
+          p_owner: userId,
+          p_sha256: sha256,
+          p_type: type,
+          p_bytes: bytes.length,
+          p_limit: limit,
+        }),
+      );
+      if (next === "full" || next === "busy") return next;
+      if (next === "send") {
+        await files.put({ sha256, type, bytes });
+        await call("finish_media_upload", client.rpc("finish_media_upload", { p_sha256: sha256 }));
+      }
+      return "stored";
+    },
+
+    async storeUpload(version) {
+      const stored = (await storeInParts("store_upload", versionArgs(version), version.items)) as {
+        feed_id: string;
+        result: StoredUpload["result"];
+        added: number;
+        changed: number;
+        removed: number;
+      };
+      const { added, changed, removed } = stored;
+      return {
+        feedId: stored.feed_id,
+        result: stored.result,
+        changes: { added, changed, removed },
+      };
     },
 
     async acceptVersion(subscriptionId, from, to, counts) {
