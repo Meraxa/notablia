@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
-import { useSavesData } from "./connection";
+import { useMobile } from "./connection";
 import { deviceDb } from "./db";
 import { sourceSounds } from "./media";
 
@@ -14,7 +14,7 @@ export interface SourceSounds {
 
 /** A source's sounds, kept current while they arrive; null once all are there, or without any. */
 export function useSourceSounds(feedId: string | null): SourceSounds | null {
-  const waiting = useSavesData();
+  const waiting = useMobile();
   // Apart from each other: the items don't change while the sounds arrive.
   const sounds = useLiveQuery(() => (feedId ? sourceSounds(feedId) : []), [feedId]);
   const stored = useLiveQuery(() => deviceDb().media.toCollection().primaryKeys(), []);

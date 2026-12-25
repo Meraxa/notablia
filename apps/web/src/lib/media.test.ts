@@ -1,10 +1,17 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS, skillId } from "./db";
-import { clearAccountData, recordReview } from "./device-data";
-import { downloadMedia, FILES_PER_REQUEST, type MediaAnswer, readMediaAnswer } from "./media";
+import { claimDeviceFor, clearAccountData, recordReview } from "./device-data";
+import {
+  downloadMedia,
+  FILES_PER_REQUEST,
+  type MediaAnswer,
+  readMediaAnswer,
+  sourceSounds,
+} from "./media";
 
 const now = new Date("2026-12-06T10:00:00Z");
+const clock = () => now;
 const scheduler = await createScheduler();
 
 /** The hash of a source's sound number `n`; no real one, but formed like one. */
@@ -94,34 +101,75 @@ describe("MEDIA-14: which sounds come first", () => {
     await rate("b", 149, "produce", RATINGS.again);
 
     const { load, asked } = server();
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     const [first = [], ...rest] = asked;
     expect(first).toHaveLength(102);
     expect(first.slice(0, 2).sort()).toEqual([hash("a", 140), hash("b", 149)].sort());
     // Two sources take turns, as their new items do (SCH-6).
-    expect(first.slice(2, 5)).toEqual([hash("b", 0), hash("a", 1), hash("b", 1)]);
+    expect(first.slice(2, 5)).toEqual([hash("a", 1), hash("b", 0), hash("a", 2)]);
     expect(rest.flat()[0]).toBe(hash("a", 0));
     expect(rest.flat()).toHaveLength(198);
     expect(await stored()).toHaveLength(300);
   });
 
-  it("are all a mobile connection loads, and Wi-Fi goes on with the rest", async () => {
+  it("give each source its turn, also one that is half learned (SCH-6)", async () => {
+    await addList("a", 300, new Date("2026-12-01T00:00:00Z"));
+    await addList("b", 150, new Date("2026-12-02T00:00:00Z"));
+    const longAgo = new Date("2026-06-01T10:00:00Z");
+    const learned = Array.from({ length: 200 }, (_, n) => n);
+    for (const n of learned) {
+      await rate("a", n, "understand", RATINGS.easy, longAgo);
+      await rate("a", n, "produce", RATINGS.easy, longAgo);
+    }
+    // Learned long ago, but not due yet.
+    await deviceDb()
+      .cards.toCollection()
+      .modify((card) => {
+        card.dueAt = new Date("2027-06-01T10:00:00Z");
+      });
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked[0]?.slice(0, 4)).toEqual([
+      hash("a", 200),
+      hash("b", 0),
+      hash("a", 201),
+      hash("b", 1),
+    ]);
+  });
+
+  it("are all a mobile connection loads, in small answers, and Wi-Fi goes on with the rest", async () => {
     await addList("a", 250);
     const { load, asked } = server();
-    await downloadMedia(deviceDb(), now, load, mobile);
-    await downloadMedia(deviceDb(), now, load, mobile);
-    expect(asked.map((hashes) => hashes.length)).toEqual([100]);
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, mobile);
+    await downloadMedia(deviceDb(), clock, load, mobile);
+    expect(asked.map((hashes) => hashes.length)).toEqual([25, 25, 25, 25]);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(await stored()).toHaveLength(250);
   });
 
   it("stop with the current answer when the phone leaves the Wi-Fi", async () => {
     await addList("a", 700);
     const { load, asked } = server();
-    // The first group doesn't ask; after it, one answer over Wi-Fi.
-    const wait = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
-    await downloadMedia(deviceDb(), now, load, wait);
+    // Over Wi-Fi the first group and one more answer.
+    const saves = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(false);
+    await downloadMedia(deviceDb(), clock, load, saves.mockReturnValue(true));
     expect(asked.map((hashes) => hashes.length)).toEqual([100, 200]);
+  });
+
+  it("come first for a source added during a long download", async () => {
+    await addList("a", 700, new Date("2026-12-01T00:00:00Z"));
+    const { load, asked } = server();
+    await downloadMedia(
+      deviceDb(),
+      clock,
+      async (hashes) => {
+        if (asked.length === 1) await addList("b", 10, new Date("2026-12-02T00:00:00Z"));
+        return load(hashes);
+      },
+      free,
+    );
+    expect(asked[2]).toContain(hash("b", 0));
+    expect(asked.map((hashes) => hashes.length).reduce((a, b) => a + b)).toBe(710);
   });
 });
 
@@ -129,10 +177,10 @@ describe("MEDIA-10: the device's sounds", () => {
   it("ask again for what didn't fit, once for what is missing, and never for what is here", async () => {
     await addList("a", 5);
     const { load, asked } = server({ missing: [hash("a", 1)], fits: 2 });
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(asked.map((hashes) => hashes.length)).toEqual([5, 2]);
     expect(await stored()).toHaveLength(4);
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(asked.at(-1)).toEqual([hash("a", 1)]);
   });
 
@@ -141,22 +189,20 @@ describe("MEDIA-10: the device's sounds", () => {
     const { load } = server();
     const failing = vi.fn(load).mockImplementationOnce(load);
     failing.mockRejectedValueOnce(new Error("offline"));
-    await expect(downloadMedia(deviceDb(), now, failing, free)).rejects.toThrow("offline");
+    await expect(downloadMedia(deviceDb(), clock, failing, free)).rejects.toThrow("offline");
     expect(await stored()).toHaveLength(100);
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(await stored()).toHaveLength(250);
   });
 
-  it("aren't asked for when a feed with an address names them on its own host", async () => {
+  it("aren't asked for or counted for a feed with an address, whose files notablia doesn't have (UP-6)", async () => {
     await addList("a", 1);
-    await deviceDb()
-      .items.toCollection()
-      .modify((item) => {
-        item.content.sound = { src: "https://example.com/a.mp3", sha256: hash("a", 0) };
-      });
+    expect(await sourceSounds("a")).toEqual([hash("a", 0)]);
+    await deviceDb().sources.update("a", { url: "https://example.com/learn.json", origin: null });
     const { load, asked } = server();
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(asked).toEqual([]);
+    expect(await sourceSounds("a")).toEqual([]);
   });
 
   it("don't come back after a sign-out during a download (ACC-10)", async () => {
@@ -165,7 +211,7 @@ describe("MEDIA-10: the device's sounds", () => {
     await expect(
       downloadMedia(
         deviceDb(),
-        now,
+        clock,
         async (hashes) => {
           await clearAccountData();
           return load(hashes);
@@ -173,6 +219,25 @@ describe("MEDIA-10: the device's sounds", () => {
         free,
       ),
     ).rejects.toThrow();
+    expect(await stored()).toEqual([]);
+  });
+});
+
+describe("ACC-10: a sign-out in another tab", () => {
+  it("stops the download before the answer on its way is stored", async () => {
+    await claimDeviceFor({ id: "u1", name: "", email: "" });
+    await addList("a", 2);
+    const { load } = server();
+    // The other tab forgets the account; this one's connection still works.
+    await downloadMedia(
+      deviceDb(),
+      clock,
+      (hashes) => {
+        localStorage.clear();
+        return load(hashes);
+      },
+      free,
+    );
     expect(await stored()).toEqual([]);
   });
 });
@@ -188,11 +253,11 @@ describe("MEDIA-11: sounds no accepted version uses", () => {
       .modify((item) => {
         item.content.sound = { src: `media/${hash("a", 0)}`, sha256: hash("a", 0) };
       });
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(await stored()).toHaveLength(2);
     await deviceDb().items.where("feedId").equals("a").delete();
     await deviceDb().sources.delete("a");
-    await downloadMedia(deviceDb(), now, load, free);
+    await downloadMedia(deviceDb(), clock, load, free);
     expect(await stored()).toEqual([hash("a", 0)]);
   });
 });

@@ -14,7 +14,7 @@ import {
   type SourceChanges,
   startOverByDefault,
 } from "@/lib/changes";
-import { onConnectionChange } from "@/lib/connection";
+import { useSavesData } from "@/lib/connection";
 import type { WaitingSourceRow } from "@/lib/db";
 import { syncSources } from "@/lib/downloads";
 import { saveFile, sourceFile } from "@/lib/export";
@@ -118,7 +118,10 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     if (loaded === false) load();
   }, [loaded, load]);
   // Back on Wi-Fi, the rest of the sounds follow (MEDIA-14).
-  useEffect(() => onConnectionChange(() => void syncMedia()), []);
+  const savesData = useSavesData();
+  useEffect(() => {
+    if (!savesData) void syncMedia();
+  }, [savesData]);
   // Kept while the user moves between destinations, until the app closes (SEARCH-15).
   const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
 
