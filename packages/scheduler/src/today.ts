@@ -65,9 +65,7 @@ export function today(input: {
 
 /** When the next review comes, in the words of SCH-13: later today, tomorrow, or in some days. */
 export type NextReview =
-  | { when: "today"; in: Interval }
-  | { when: "tomorrow" }
-  | { when: "later"; days: number };
+  { when: "today"; in: Interval } | { when: "tomorrow" } | { when: "later"; days: number };
 
 /** Counts in learning days (SCH-4): a card due at 5:00 tomorrow is "tomorrow", even 22 hours away. */
 export function nextReview(at: Date, now: Date, timeZone: string): NextReview {

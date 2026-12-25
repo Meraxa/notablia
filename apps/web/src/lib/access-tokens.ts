@@ -47,8 +47,7 @@ export async function loadAccessTokens(): Promise<AccessToken[]> {
 }
 
 export type CreateTokenResult =
-  | { ok: true; token: string }
-  | { ok: false; error: "limit" | "failed" };
+  { ok: true; token: string } | { ok: false; error: "limit" | "failed" };
 
 /** Creates a token, which only this answer carries (MCP-3); refuses an 11th (MCP-4). */
 export async function createAccessToken(name: string, days: TokenDays): Promise<CreateTokenResult> {

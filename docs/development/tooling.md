@@ -29,7 +29,7 @@ pnpm --filter @notablia/web test:stories:update  # the same, writing new screens
 pnpm --filter @notablia/web test:e2e             # end-to-end tests against the local stack
 ```
 
-The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.65.2-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
+The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.66.1-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
 
 The end-to-end tests start `aws amplifygen3 local run` and the local source function, or reuse running ones, and need `.secrets/client_secrets.env` (see [Environments](./environments.md)) and Playwright's Chromium once per machine: `pnpm --filter @notablia/web exec playwright install chromium`.
 Before the tests, `e2e/global-setup.ts` creates the test users, each with a new random password: `e2e@example.com`, shared by tests that look only at their own data, and one user each for the tests whose screens show everything an account has, such as a first run.

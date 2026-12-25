@@ -67,7 +67,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,7 +83,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check that Playwright matches the image
         working-directory: apps/web
-        run: test "$(node_modules/.bin/playwright --version)" = "Version 1.65.2"
+        run: test "$(node_modules/.bin/playwright --version)" = "Version 1.66.1"
       - name: Build the story catalogue
         run: pnpm --filter @notablia/web ladle:build
       - name: Check the stories

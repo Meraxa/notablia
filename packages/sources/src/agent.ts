@@ -45,8 +45,7 @@ export const MESSAGES = {
 
 /** A tool's answer: a JSON object for the agent, or an error in words. */
 export type AgentResult =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; error: string };
+  { ok: true; data: Record<string, unknown> } | { ok: false; error: string };
 
 export interface AgentContext {
   userId: string;
