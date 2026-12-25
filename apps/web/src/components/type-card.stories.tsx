@@ -21,6 +21,7 @@ function Story(props: Partial<ComponentProps<typeof TypeCard>>) {
           example: "Everybody makes a mistake now and then.",
           exampleTranslation: "Jeder macht mal einen Fehler.",
           note: null,
+          sound: null,
         }}
         url={null}
         other={null}

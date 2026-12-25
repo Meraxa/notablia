@@ -11,6 +11,7 @@ const word = (change: Partial<VocabContent>): VocabContent => ({
   example: null,
   exampleTranslation: null,
   note: null,
+  sound: null,
   ...change,
 });
 

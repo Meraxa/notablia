@@ -753,6 +753,37 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", true));
   });
 
+  it("says how many sounds are on the device until all are (MEDIA-14)", async () => {
+    await withSource();
+    const sounds = ["a", "b"].map((letter) => letter.repeat(64));
+    await deviceDb().items.bulkPut(
+      sounds.map((sha256, position) => ({
+        feedId: "f1",
+        itemId: `word-${position}`,
+        position: 100 + position,
+        revision: "sha256:1",
+        kind: "vocab",
+        policy: "memorize",
+        content: {
+          word: "word",
+          translation: "Wort",
+          language: "en",
+          translationLanguage: "de",
+          sound: { src: `media/${sha256}`, sha256 },
+        },
+        url: null,
+      })),
+    );
+    await openSource();
+    const store = (sha256: string) =>
+      deviceDb().media.put({ sha256, type: "audio/mpeg", bytes: new ArrayBuffer(1) });
+    await screen.findByText(messages.source.sounds(0, 2, false));
+    await store(sounds[0] ?? "");
+    await screen.findByText(messages.source.sounds(1, 2, false));
+    await store(sounds[1] ?? "");
+    await waitFor(() => expect(screen.queryByText(/on this device/)).toBeNull());
+  });
+
   it("shows a source from a repository with its last upload and the switch (UP-9, UP-11)", async () => {
     await withSource();
     const uploadedAt = new Date("2026-12-25T09:00:00Z");

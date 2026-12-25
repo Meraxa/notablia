@@ -2,6 +2,7 @@ import { Navigation } from "@/components/navigation";
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
+import type { SourceSounds } from "@/lib/use-source-sounds";
 import { SourceScreen } from "./source";
 
 export default { title: "Screens / Source" };
@@ -42,6 +43,7 @@ function story(
     notice?: string;
     course?: DeviceCourse;
     exportError?: string;
+    sounds?: SourceSounds;
   } = {},
 ) {
   return () => (
@@ -65,6 +67,7 @@ function story(
         onUpdateFromFile={noop}
         onExport={noop}
         exportError={extra.exportError ?? null}
+        sounds={extra.sounds ?? null}
       />
     </Navigation>
   );
@@ -277,6 +280,16 @@ const fromRepository: Partial<StartSource> = {
 export const FromARepository = story({
   ...fromRepository,
   lastUpdate: { at: new Date("2026-12-25T09:00:00Z"), added: 12, changed: 1, removed: 0 },
+});
+
+/** Its sounds are arriving (MEDIA-14). */
+export const SoundsArriving = story(fromRepository, {
+  sounds: { onDevice: 1240, total: 6096, waiting: false },
+});
+
+/** On a mobile connection, most sounds wait (MEDIA-14). */
+export const SoundsWaiting = story(fromRepository, {
+  sounds: { onDevice: 180, total: 6096, waiting: true },
 });
 
 /** Update automatically is off, and an upload waits (UP-11, UPD-7). */

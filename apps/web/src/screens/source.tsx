@@ -16,6 +16,7 @@ import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
+import type { SourceSounds } from "@/lib/use-source-sounds";
 import { messages } from "@/messages/en";
 
 /** Failed checks show once they have failed for longer than this (UPD-23). */
@@ -31,6 +32,8 @@ type SourceScreenProps = {
   /** Why the last change failed. */
   error: string | null;
   onBack: () => void;
+  /** How many of its sounds are here, until all are (MEDIA-14). */
+  sounds?: SourceSounds | null;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
   /** Accepts the source's update (UPD-12). */
@@ -93,6 +96,7 @@ export function SourceScreen({
   busy,
   error,
   onBack,
+  sounds = null,
   onShowChanges,
   onUpdate,
   notice,
@@ -151,6 +155,11 @@ export function SourceScreen({
           {source.url ?? provenance(source)}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
+        {sounds && (
+          <Text tone="muted" size="sm">
+            {m.sounds(sounds.onDevice, sounds.total, sounds.waiting)}
+          </Text>
+        )}
         <SourceCredits license={source.license} credits={source.credits} />
       </Card>
 

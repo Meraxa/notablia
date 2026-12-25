@@ -46,7 +46,7 @@ function createToken(page: Page) {
   });
 }
 
-test("UP-3, UP-9, UP-11: a repository takes over a list from a file, with its progress, and its uploads wait once the user says so", async ({
+test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, with its progress, and its uploads wait once the user says so", async ({
   page,
 }) => {
   await page.goto("/");
@@ -131,4 +131,17 @@ test("UP-3, UP-9, UP-11: a repository takes over a list from a file, with its pr
   await page.getByRole("button", { name: messages.updates.update, exact: true }).click();
   await expect(page.getByText(messages.updates.upToDate(title))).toBeVisible();
   await expect(auto).not.toBeChecked();
+
+  // The recording follows onto the device (MEDIA-10), byte for byte.
+  await expect
+    .poll(() =>
+      page.evaluate(async (hash) => {
+        const url = "/src/lib/db.ts"; // a URL on the dev server, loaded in the page
+        const { deviceDb } = (await import(url)) as typeof import("../../src/lib/db");
+        const sound = await deviceDb().media.get(hash);
+        return sound && { type: sound.type, bytes: [...new Uint8Array(sound.bytes)] };
+      }, sha256),
+    )
+    .toEqual({ type: "audio/mpeg", bytes: [...recording] });
+  await expect(page.getByText(/on this device/)).toHaveCount(0);
 });

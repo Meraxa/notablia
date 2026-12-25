@@ -21,6 +21,7 @@ const word: ShownContent = {
     example: "He gave the draft a **thorough** read.",
     exampleTranslation: "Er hat den Entwurf **gründlich** gelesen.",
     note: null,
+    sound: null,
   },
 };
 

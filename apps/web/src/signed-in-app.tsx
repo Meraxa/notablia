@@ -14,9 +14,11 @@ import {
   type SourceChanges,
   startOverByDefault,
 } from "@/lib/changes";
+import { onConnectionChange } from "@/lib/connection";
 import type { WaitingSourceRow } from "@/lib/db";
 import { syncSources } from "@/lib/downloads";
 import { saveFile, sourceFile } from "@/lib/export";
+import { syncMedia } from "@/lib/media";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
 import { saveSetting } from "@/lib/settings";
@@ -44,6 +46,7 @@ import {
   useSyncActivity,
   useUnsavedReviewCount,
 } from "@/lib/use-device-data";
+import { useSourceSounds } from "@/lib/use-source-sounds";
 import { messages } from "@/messages/en";
 import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
@@ -114,6 +117,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   useEffect(() => {
     if (loaded === false) load();
   }, [loaded, load]);
+  // Back on Wi-Fi, the rest of the sounds follow (MEDIA-14).
+  useEffect(() => onConnectionChange(() => void syncMedia()), []);
   // Kept while the user moves between destinations, until the app closes (SEARCH-15).
   const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
 
@@ -129,6 +134,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const request = useRef(0);
   // The source screen (SRC-20 to SRC-25): which source, a change on its way, why one failed.
   const [sourceId, setSourceId] = useState<string | null>(null);
+  const sounds = useSourceSounds(screens.screen === "source" ? sourceId : null);
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
@@ -573,6 +579,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             busy={changing || exporting || updating !== null}
             error={changeError}
             onBack={screens.back}
+            sounds={sounds}
             onShowChanges={() => void openChanges(source.feedId)}
             onUpdate={() => void updateOne(source.feedId)}
             notice={updatesNotice}

@@ -1,0 +1,227 @@
+import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deviceDb, SOURCE_DEFAULTS, skillId } from "./db";
+import { clearAccountData, recordReview } from "./device-data";
+import { downloadMedia, FILES_PER_REQUEST, type MediaAnswer, readMediaAnswer } from "./media";
+
+const now = new Date("2026-12-06T10:00:00Z");
+const scheduler = await createScheduler();
+
+/** The hash of a source's sound number `n`; no real one, but formed like one. */
+const hash = (feedId: string, n: number) =>
+  `${feedId.charCodeAt(0).toString(16)}${n.toString(16)}`.padStart(64, "0");
+
+/** A list whose words all have a sound. */
+async function addList(feedId: string, words: number, addedAt = now) {
+  await deviceDb().sources.put({
+    feedId,
+    url: null,
+    origin: "repository",
+    versionId: `${feedId}-v1`,
+    title: feedId,
+    author: null,
+    homepage: null,
+    description: null,
+    license: null,
+    credits: null,
+    itemCount: words,
+    addedAt,
+    ...SOURCE_DEFAULTS,
+  });
+  await deviceDb().items.bulkPut(
+    Array.from({ length: words }, (_, n) => ({
+      feedId,
+      itemId: `w${n}`,
+      position: n,
+      revision: `sha256:${n}`,
+      kind: "vocab",
+      policy: "memorize",
+      content: {
+        word: `word ${n}`,
+        translation: `Wort ${n}`,
+        language: "en",
+        translationLanguage: "de",
+        sound: { src: `media/${hash(feedId, n)}`, sha256: hash(feedId, n) },
+      },
+      url: null,
+    })),
+  );
+}
+
+async function rate(feedId: string, n: number, skill: string, rating: number, at = now) {
+  const { event, card } = rateAndRecord(scheduler, {
+    skillId: skillId(feedId, `w${n}`, skill),
+    revision: "sha256:r",
+    card: undefined,
+    rating: rating as typeof RATINGS.good,
+    shownAt: at,
+    ratedAt: at,
+    utcOffset: 60,
+  });
+  await recordReview(event, card);
+}
+
+const file = (sha256: string) => ({ sha256, type: "audio/mpeg", bytes: new ArrayBuffer(3) });
+
+/** A source function that gives every file but `missing`, and at most `fits` at once. */
+function server({ missing = [] as string[], fits = FILES_PER_REQUEST } = {}) {
+  const asked: string[][] = [];
+  const load = async (hashes: readonly string[]): Promise<MediaAnswer> => {
+    asked.push([...hashes]);
+    const given = hashes.filter((sha256) => !missing.includes(sha256)).slice(0, fits);
+    return { files: given.map(file), missing: hashes.filter((h) => missing.includes(h)) };
+  };
+  return { load, asked };
+}
+
+const stored = () => deviceDb().media.toCollection().primaryKeys();
+const free = () => false;
+const mobile = () => true;
+
+beforeEach(() => clearAccountData());
+
+describe("MEDIA-14: which sounds come first", () => {
+  it("are those of due words, half-learned words and the next 100 new ones; the rest follow in feed order", async () => {
+    await addList("b", 150, new Date("2026-12-02T00:00:00Z"));
+    await addList("a", 150, new Date("2026-12-01T00:00:00Z"));
+    // Known both ways, and far from due: with the rest.
+    await rate("a", 0, "understand", RATINGS.easy);
+    await rate("a", 0, "produce", RATINGS.easy);
+    // One direction left to learn.
+    await rate("a", 140, "understand", RATINGS.easy);
+    // Due within minutes.
+    await rate("b", 149, "understand", RATINGS.again);
+    await rate("b", 149, "produce", RATINGS.again);
+
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), now, load, free);
+    const [first = [], ...rest] = asked;
+    expect(first).toHaveLength(102);
+    expect(first.slice(0, 2).sort()).toEqual([hash("a", 140), hash("b", 149)].sort());
+    // Two sources take turns, as their new items do (SCH-6).
+    expect(first.slice(2, 5)).toEqual([hash("b", 0), hash("a", 1), hash("b", 1)]);
+    expect(rest.flat()[0]).toBe(hash("a", 0));
+    expect(rest.flat()).toHaveLength(198);
+    expect(await stored()).toHaveLength(300);
+  });
+
+  it("are all a mobile connection loads, and Wi-Fi goes on with the rest", async () => {
+    await addList("a", 250);
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), now, load, mobile);
+    await downloadMedia(deviceDb(), now, load, mobile);
+    expect(asked.map((hashes) => hashes.length)).toEqual([100]);
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(await stored()).toHaveLength(250);
+  });
+
+  it("stop with the current answer when the phone leaves the Wi-Fi", async () => {
+    await addList("a", 700);
+    const { load, asked } = server();
+    // The first group doesn't ask; after it, one answer over Wi-Fi.
+    const wait = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    await downloadMedia(deviceDb(), now, load, wait);
+    expect(asked.map((hashes) => hashes.length)).toEqual([100, 200]);
+  });
+});
+
+describe("MEDIA-10: the device's sounds", () => {
+  it("ask again for what didn't fit, once for what is missing, and never for what is here", async () => {
+    await addList("a", 5);
+    const { load, asked } = server({ missing: [hash("a", 1)], fits: 2 });
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(asked.map((hashes) => hashes.length)).toEqual([5, 2]);
+    expect(await stored()).toHaveLength(4);
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(asked.at(-1)).toEqual([hash("a", 1)]);
+  });
+
+  it("stay when an answer fails, and the next run goes on", async () => {
+    await addList("a", 250);
+    const { load } = server();
+    const failing = vi.fn(load).mockImplementationOnce(load);
+    failing.mockRejectedValueOnce(new Error("offline"));
+    await expect(downloadMedia(deviceDb(), now, failing, free)).rejects.toThrow("offline");
+    expect(await stored()).toHaveLength(100);
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(await stored()).toHaveLength(250);
+  });
+
+  it("aren't asked for when a feed with an address names them on its own host", async () => {
+    await addList("a", 1);
+    await deviceDb()
+      .items.toCollection()
+      .modify((item) => {
+        item.content.sound = { src: "https://example.com/a.mp3", sha256: hash("a", 0) };
+      });
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(asked).toEqual([]);
+  });
+
+  it("don't come back after a sign-out during a download (ACC-10)", async () => {
+    await addList("a", 2);
+    const { load } = server();
+    await expect(
+      downloadMedia(
+        deviceDb(),
+        now,
+        async (hashes) => {
+          await clearAccountData();
+          return load(hashes);
+        },
+        free,
+      ),
+    ).rejects.toThrow();
+    expect(await stored()).toEqual([]);
+  });
+});
+
+describe("MEDIA-11: sounds no accepted version uses", () => {
+  it("are deleted, and those another source uses stay", async () => {
+    await addList("a", 2);
+    await addList("b", 1);
+    const { load } = server();
+    await deviceDb()
+      .items.where("feedId")
+      .equals("b")
+      .modify((item) => {
+        item.content.sound = { src: `media/${hash("a", 0)}`, sha256: hash("a", 0) };
+      });
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(await stored()).toHaveLength(2);
+    await deviceDb().items.where("feedId").equals("a").delete();
+    await deviceDb().sources.delete("a");
+    await downloadMedia(deviceDb(), now, load, free);
+    expect(await stored()).toEqual([hash("a", 0)]);
+  });
+});
+
+describe("MEDIA-9: an answer with files", () => {
+  /** An answer as the source function writes it (packages/sources, serve-media.ts). */
+  function answer(header: object, content: number[]) {
+    const json = new TextEncoder().encode(JSON.stringify(header));
+    const bytes = new Uint8Array(4 + json.length + content.length);
+    new DataView(bytes.buffer).setUint32(0, json.length);
+    bytes.set(json, 4);
+    bytes.set(content, 4 + json.length);
+    return bytes.buffer;
+  }
+  const files = [
+    { sha256: "a", type: "audio/mpeg", bytes: 2 },
+    { sha256: "b", type: "audio/webm", bytes: 1 },
+  ];
+
+  it("is taken apart into its files", () => {
+    const read = readMediaAnswer(answer({ files, missing: ["c"] }, [1, 2, 3]));
+    expect(read.missing).toEqual(["c"]);
+    expect(read.files.map(({ type, bytes }) => [type, ...new Uint8Array(bytes)])).toEqual([
+      ["audio/mpeg", 1, 2],
+      ["audio/webm", 3],
+    ]);
+  });
+
+  it("is refused when it was cut short", () => {
+    expect(() => readMediaAnswer(answer({ files, missing: [] }, [1, 2]))).toThrow("incomplete");
+  });
+});

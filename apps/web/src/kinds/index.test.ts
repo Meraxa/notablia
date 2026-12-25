@@ -70,7 +70,12 @@ describe("the kinds the app learns (KIND-5)", () => {
       note: null,
     });
     expect(quoteContent(concept)).toBeNull();
-    expect(vocabContent(word)).toEqual({ ...word.content, exampleTranslation: null, note: null });
+    expect(vocabContent(word)).toEqual({
+      ...word.content,
+      exampleTranslation: null,
+      sound: null,
+      note: null,
+    });
     expect(vocabContent(concept)).toBeNull();
   });
 });
