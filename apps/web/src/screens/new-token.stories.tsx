@@ -29,3 +29,6 @@ export const Opencode = story("opencode");
 
 /** Codex's lines for its configuration file (MCP-6). */
 export const Codex = story("codex");
+
+/** A repository that uploads: its secret, with a terminal or without (MCP-6, UP-12). */
+export const GitHub = story("github");

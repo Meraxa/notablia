@@ -24,7 +24,7 @@ This works for a [vocabulary list](./build-a-vocabulary-list.md), and for any ot
 1. In notablia, open **Account** and select **Create a token** under **Access tokens** ([Add content with an agent](./add-content-with-an-agent.md)).
    Choose **1 year**, and copy the token.
 2. Save the token as a secret of the repository: on GitHub, open **Settings**, **Secrets and variables**, **Actions**, select **New repository secret**, name it `NOTABLIA_TOKEN` and paste the token.
-   In a terminal, `gh secret set NOTABLIA_TOKEN` does the same.
+   With a terminal, copy the command under **GitHub** below your new token instead, and run it in the repository.
 3. Add the file `.github/workflows/upload.yml`. It is part of the skill too:
 
    ```yaml
