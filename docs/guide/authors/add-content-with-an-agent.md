@@ -32,7 +32,7 @@ notablia shows the token once.
 Copy it now, or copy the setup for your agent right below it, which has the token filled in.
 Once you select **Done** or leave the screen, notablia can't show the token again; if you lose it, create a new one.
 
-![Your new token: the token with "Copy your token now. You won't see it again." and Copy, then Connect your agent with Claude Code, opencode and Codex, the command to run in a terminal with Copy, and Done](./images/new-token.png)
+![Your new token: the token with "Copy your token now. You won't see it again." and Copy, then Use your token with Claude Code, opencode, Codex and GitHub, the command to run in a terminal with Copy, and Done](./images/new-token.png)
 
 Treat a token like a password: anyone who has it can read and change your sources from files and agents.
 It can't reach your other sources, your progress or your settings, and nothing it writes reaches your sessions until you accept it.

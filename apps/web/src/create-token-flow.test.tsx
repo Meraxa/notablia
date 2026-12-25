@@ -101,6 +101,15 @@ describe("MCP-3, MCP-6: Your new token", () => {
     );
   });
 
+  it("shows a repository's secret, and how a repository uploads (UP-12)", async () => {
+    await showToken();
+    fireEvent.click(screen.getByRole("radio", { name: n.agents.github }));
+    expect(screen.getByText(`gh secret set NOTABLIA_TOKEN --body "${TOKEN}"`)).toBeDefined();
+    expect(screen.getByText(n.hints.github)).toBeDefined();
+    expect(screen.getByRole("link", { name: new RegExp(n.uploadHelp) })).toBeDefined();
+    expect(screen.queryByRole("link", { name: new RegExp(messages.accessTokens.help) })).toBeNull();
+  });
+
   it("copies the token and says Copied for two seconds", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

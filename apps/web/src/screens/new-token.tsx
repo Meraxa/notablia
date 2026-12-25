@@ -6,7 +6,13 @@ import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { AGENTS, type Agent, agentSetup, CONNECT_AN_AGENT } from "@/lib/access-tokens";
+import {
+  AGENTS,
+  type Agent,
+  agentSetup,
+  CONNECT_AN_AGENT,
+  UPLOAD_A_REPOSITORY,
+} from "@/lib/access-tokens";
 import { messages } from "@/messages/en";
 
 type NewTokenProps = {
@@ -26,7 +32,8 @@ const AGENT_OPTIONS = AGENTS.map((agent) => ({
 
 /**
  * Your new token (MCP-3): the token, shown this once, with **Copy**, and the
- * setup of the chosen agent with the address and the token filled in (MCP-6).
+ * setup of the chosen agent, or of a repository that uploads, with the address
+ * and the token filled in (MCP-6).
  */
 export function NewToken({ token, address, agent, onAgentChange, onDone }: NewTokenProps) {
   const m = messages.newToken;
@@ -54,7 +61,11 @@ export function NewToken({ token, address, agent, onAgentChange, onDone }: NewTo
           value={agentSetup(agent, address, token)}
           copyLabel={m.copySetup(m.agents[agent])}
         />
-        <ExternalLink href={CONNECT_AN_AGENT}>{messages.accessTokens.help}</ExternalLink>
+        {agent === "github" ? (
+          <ExternalLink href={UPLOAD_A_REPOSITORY}>{m.uploadHelp}</ExternalLink>
+        ) : (
+          <ExternalLink href={CONNECT_AN_AGENT}>{messages.accessTokens.help}</ExternalLink>
+        )}
       </Card>
       <Button variant="primary" className="w-full" onClick={onDone}>
         {m.done}

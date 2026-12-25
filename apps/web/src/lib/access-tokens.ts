@@ -11,6 +11,9 @@ export const TOKEN_DAYS: readonly TokenDays[] = ["30", "90", "365"];
 /** "How to connect an agent" on the Account screen and Your new token (MCP-1, MCP-3). */
 export const CONNECT_AN_AGENT =
   "https://docs.notablia.dev/guide/authors/add-content-with-an-agent/";
+/** How a repository uploads, for its setup (MCP-3). */
+export const UPLOAD_A_REPOSITORY =
+  "https://docs.notablia.dev/guide/authors/upload-from-a-repository/";
 
 /** The most tokens that haven't expired a user can have (MCP-4). */
 export const TOKEN_LIMIT = 10;
@@ -72,10 +75,10 @@ export type TokensState =
   | { kind: "failed" }
   | { kind: "ready"; tokens: AccessToken[] };
 
-/** The agents Your new token has a setup for (MCP-6). */
-export type Agent = "claude" | "opencode" | "codex";
+/** What Your new token has a setup for: coding agents, and a repository on GitHub that uploads (MCP-6). */
+export type Agent = "claude" | "opencode" | "codex" | "github";
 
-export const AGENTS: readonly Agent[] = ["claude", "opencode", "codex"];
+export const AGENTS: readonly Agent[] = ["claude", "opencode", "codex", "github"];
 
 /**
  * The MCP server's address for the app's backend (MCP-9): `VITE_MCP_URL`,
@@ -88,7 +91,10 @@ export function mcpAddress(template: string, backendUrl: string): string {
   return template.replace("{branch}", branch);
 }
 
-/** An agent's setup with the address and the token filled in (MCP-6). */
+/**
+ * An agent's setup with the address and the token filled in, or the command
+ * that saves the token as a repository's secret (MCP-6, UP-12).
+ */
 export function agentSetup(agent: Agent, address: string, token: string): string {
   switch (agent) {
     case "claude":
@@ -101,5 +107,7 @@ export function agentSetup(agent: Agent, address: string, token: string): string
         `url = "${address}"`,
         `http_headers = { "Authorization" = "Bearer ${token}" }`,
       ].join("\n");
+    case "github":
+      return `gh secret set NOTABLIA_TOKEN --body "${token}"`;
   }
 }

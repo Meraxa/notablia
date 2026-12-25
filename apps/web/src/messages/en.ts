@@ -379,7 +379,8 @@ export const en = {
   // MCP-1 to MCP-8: the tokens that let a coding agent reach the MCP server.
   accessTokens: {
     title: "Access tokens",
-    intro: "Let a coding agent, such as Claude Code, write sources into notablia.",
+    intro:
+      "Let a coding agent, such as Claude Code, or a private repository write sources into notablia.",
     help: "How to connect an agent",
     empty: "You have no tokens.",
     loading: "Loading your tokens…",
@@ -404,7 +405,7 @@ export const en = {
     /** MCP-7 */
     revokeDialog: {
       title: (name: string) => `Revoke ${name}?`,
-      body: "Agents that use it can no longer reach notablia.",
+      body: "Agents and repositories that use it can no longer reach notablia.",
     },
     revoked: (name: string) => `${name} was revoked.`,
   },
@@ -424,14 +425,23 @@ export const en = {
     token: "Your token",
     copyNow: "Copy your token now. You won't see it again.",
     copyToken: "Copy your token",
-    connect: "Connect your agent",
-    agent: "Your agent",
-    agents: { claude: "Claude Code", opencode: "opencode", codex: "Codex" },
+    connect: "Use your token",
+    agent: "Where you use it",
+    agents: {
+      claude: "Claude Code",
+      opencode: "opencode",
+      codex: "Codex",
+      github: "GitHub",
+    },
     hints: {
       claude: "Run this in a terminal.",
       opencode: "Run this in a terminal.",
       codex: "Add these lines to ~/.codex/config.toml.",
+      github:
+        "Run this in the repository that uploads to notablia. Or save the token on GitHub, as the repository's secret NOTABLIA_TOKEN.",
     },
+    /** For a repository, in place of "How to connect an agent" (MCP-3). */
+    uploadHelp: "How a repository uploads",
     copySetup: (agent: string) => `Copy the setup for ${agent}`,
     done: "Done",
   },
