@@ -307,33 +307,40 @@ describe("UP-4: reasons to stop", () => {
     });
   });
 
-  it("tries a failed file again, and goes on where it stopped at the next upload", async () => {
-    const [a, b] = [mp3("a"), mp3("b")];
+  const [a, b] = [mp3("a"), mp3("b")];
+  const triesOf = (requests: string[], file: Uint8Array) =>
+    requests.filter((request) => request.endsWith(sha(file))).length;
+
+  it("tries a failed file again", async () => {
     const store = memoryStore({ hosted: [mine()] });
     let failures = 1;
-    const flaky = await serve(store, (request) =>
+    const { url, requests } = await serve(store, (request) =>
       request.endsWith(sha(a)) && failures-- > 0 ? { status: 503, body: "{}" } : undefined,
     );
-    expect((await repository({ a, b }, FEED).run(flaky.url)).status).toBe(0);
-    expect(flaky.requests.filter((request) => request.endsWith(sha(a)))).toHaveLength(2);
+    expect((await repository({ a, b }, FEED).run(url)).status).toBe(0);
+    expect(triesOf(requests, a)).toBe(2);
+    expect(store.uploads).toHaveLength(1);
+  });
 
-    const second = memoryStore({ hosted: [mine()] });
-    const down = await serve(second, (request) =>
+  // The tool waits 1 and then 2 seconds before it gives up, so this test and the next take longer.
+  it("stops after three tries, and goes on from there at the next upload", async () => {
+    const store = memoryStore({ hosted: [mine()] });
+    const down = await serve(store, (request) =>
       request.endsWith(sha(a))
         ? { status: 503, body: JSON.stringify({ error: UPLOAD_MESSAGES.busy }) }
         : undefined,
     );
     const repo = repository({ a, b }, FEED);
-    const failed = await repo.run(down.url);
-    expect(failed).toMatchObject({
+    expect(await repo.run(down.url)).toMatchObject({
       status: 1,
       stderr: `sounds/a.mp3: ${UPLOAD_MESSAGES.busy}\n`,
     });
-    expect(down.requests.filter((request) => request.endsWith(sha(a)))).toHaveLength(3);
-    expect(second.uploads).toEqual([]);
-    const next = await serve(second);
-    expect((await repo.run(next.url)).stdout).toContain("1 sound uploaded.");
-  });
+    expect(triesOf(down.requests, a)).toBe(3);
+    expect(store.uploads).toEqual([]);
+    const up = await serve(store);
+    expect((await repo.run(up.url)).stdout).toContain("1 sound uploaded.");
+    expect(triesOf(up.requests, b)).toBe(0);
+  }, 20_000);
 
   it("tells a blocked address from notablia, and an unreachable one", async () => {
     const blocked = await serve(memoryStore(), () => ({ status: 403, body: "<html>Blocked" }));
@@ -343,7 +350,7 @@ describe("UP-4: reasons to stop", () => {
     const nobody = await repository({}, FEED).run("http://127.0.0.1:1/upload");
     expect(nobody.status).toBe(1);
     expect(nobody.stderr).toContain("notablia can't be reached at 127.0.0.1:1");
-  });
+  }, 20_000);
 
   it("never sends a new source twice, since its answer may just have got lost", async () => {
     const { url, requests } = await serve(memoryStore(), (request) =>
