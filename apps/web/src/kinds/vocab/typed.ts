@@ -61,9 +61,7 @@ export interface OtherWord {
 
 /** What a typed answer is: right, wrong, or another word with the same translation. */
 export type TypedCheck =
-  | { verdict: "right" }
-  | { verdict: "wrong" }
-  | { verdict: "other"; other: OtherWord };
+  { verdict: "right" } | { verdict: "wrong" } | { verdict: "other"; other: OtherWord };
 
 /** Compares a typed answer with the word (VOC-10, VOC-12). `words` are those of its source. */
 export function checkTyped(
