@@ -169,3 +169,14 @@ describe("HOST-6: upgrading a database from version 10", () => {
     expect(await deviceDb().waitingSources.count()).toBe(0);
   });
 });
+
+describe("UP-9: upgrading a database from version 12", () => {
+  it("knows of no upload of any source yet", async () => {
+    closeDeviceDb();
+    const v12 = new Dexie(DATABASE_NAME);
+    v12.version(12).stores({ sources: "feedId, addedAt", sync: "key" });
+    await v12.table("sources").put({ feedId: "file", url: null, origin: "file" });
+    v12.close();
+    expect((await deviceDb().sources.get("file"))?.uploadedAt).toBeNull();
+  });
+});

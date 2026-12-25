@@ -753,6 +753,33 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", true));
   });
 
+  it("shows a source from a repository with its last upload and the switch (UP-9, UP-11)", async () => {
+    await withSource();
+    const uploadedAt = new Date("2026-12-25T09:00:00Z");
+    await deviceDb().sources.update("f1", {
+      url: null,
+      origin: "repository",
+      uploadedAt,
+      autoUpdate: true,
+    });
+    await openSource();
+    const m = messages.source;
+    expect(screen.getByText(m.uploaded(uploadedAt))).toBeDefined();
+    expect(screen.getByText(m.autoUpdateUploads.on)).toBeDefined();
+    expect(button(m.export)).toBeDefined();
+    // Only the repository changes it.
+    expect(screen.queryByRole("button", { name: m.updateFromFile })).toBeNull();
+
+    // The account keeps the switch; the device follows with its next read.
+    vi.mocked(syncSources).mockImplementation(async () => {
+      await deviceDb().sources.update("f1", { autoUpdate: false });
+      return 0;
+    });
+    fireEvent.click(screen.getByRole("switch", { name: m.autoUpdate }));
+    await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", false));
+    expect(await screen.findByText(m.autoUpdateUploads.off)).toBeDefined();
+  });
+
   it("asks before removing, and says on Sources that it was removed (SRC-23)", async () => {
     await withSource();
     vi.mocked(syncSources).mockImplementation(async () => {

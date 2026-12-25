@@ -34,10 +34,12 @@ export interface StartSource {
   itemCount: number;
   /** The feed's address, or null for a hosted source (HOST-15). */
   url: string | null;
-  /** Whether a file or an agent created a hosted source (HOST-6); null for a feed with an address. */
-  origin: "file" | "agent" | null;
+  /** Where a hosted source comes from (HOST-6, UP-9); null for a feed with an address. */
+  origin: SourceRow["origin"];
   /** When it was subscribed, or for one from an agent created; a hosted source says so (HOST-6). */
   addedAt: Date;
+  /** When its repository last uploaded it (UP-9); null for every other source. */
+  uploadedAt: Date | null;
   author: string | null;
   homepage: string | null;
   description: string | null;
@@ -87,6 +89,7 @@ export function startSources(
     url: source.url,
     origin: source.origin,
     addedAt: source.addedAt,
+    uploadedAt: source.uploadedAt,
     author: source.author,
     homepage: source.homepage,
     description: source.description,

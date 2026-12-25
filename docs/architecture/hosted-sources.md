@@ -79,7 +79,7 @@ Matching by item IDs instead could update the wrong source, since two courses ca
 
 | ID | Rule |
 | --- | --- |
-| HOST-6 | The screen of a hosted source shows "Added from a file on 18 December." for one the user added from a file, and "Added by your agent on 19 December." for one an agent created, with the day the file was added or the agent created it, where the screen of other sources shows the feed's address. It has no **Update automatically**. Its last card holds **Update from a file** and **Export**, then **Pause** or **Resume** and **Remove**, for a source from a file and from an agent alike. Everything else is as on any source's screen ([Sources](./sources.md#the-source-screen)), starting with the **Lessons** card for a course (CRS-17). Without a connection, its buttons are disabled under SRC-25. |
+| HOST-6 | The screen of a hosted source shows "Added from a file on 18 December." for one the user added from a file, and "Added by your agent on 19 December." for one an agent created, with the day the file was added or the agent created it, where the screen of other sources shows the feed's address. It has no **Update automatically**. Its last card holds **Update from a file** and **Export**, then **Pause** or **Resume** and **Remove**, for a source from a file and from an agent alike. The screen of a source from a repository differs (UP-9, UP-11). Everything else is as on any source's screen ([Sources](./sources.md#the-source-screen)), starting with the **Lessons** card for a course (CRS-17). Without a connection, its buttons are disabled under SRC-25. |
 
 ### Updating from a file
 

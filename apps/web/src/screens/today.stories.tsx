@@ -15,6 +15,7 @@ const sample: StartSource = {
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   origin: null,
   addedAt: new Date("2026-12-10T12:00:00Z"),
+  uploadedAt: null,
   author: "notablia",
   homepage: null,
   description: null,

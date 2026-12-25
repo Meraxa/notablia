@@ -63,7 +63,7 @@ You are back on **Sources**, which says "How notablia works was removed."
 Removing a source keeps your progress.
 If you add the same address again ([Add a source by URL](./add-a-source.md)), its items come back with their progress, as if you had never removed it.
 
-A source you added from a file is different: it has no address to add again, so removing it deletes it with your progress, after notablia offers to export it ([Add a source from a file](./add-from-a-file.md#remove-it-for-good)).
+A source from a file, an agent or your repository is different: it has no address to add again, so removing it deletes it with your progress, after notablia offers to export it ([Add a source from a file](./add-from-a-file.md#remove-it-for-good)).
 
 To delete your progress for good, delete your account ([Export your data and delete your account](../account/export-and-delete.md)).
 

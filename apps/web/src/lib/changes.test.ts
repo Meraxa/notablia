@@ -1,5 +1,6 @@
 import { createScheduler } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { messages } from "@/messages/en";
 import {
   type AcceptApi,
   acceptUpdate,
@@ -146,6 +147,42 @@ describe("UPD-22: loading the changes of a source", () => {
     expect(changes?.added.map((item) => item.itemId)).toEqual(["b"]);
     expect(changes).toMatchObject({ fromVersionId: "v1", toVersionId: "v2" });
     expect(await loadChanges("missing", api)).toBeNull();
+  });
+});
+
+describe("UPD-8: a word's sound", () => {
+  const word = (sound?: string): ItemRow => ({
+    feedId: "f",
+    itemId: "a",
+    position: 0,
+    revision: `sha256:${sound}`,
+    kind: "vocab",
+    policy: "memorize",
+    content: {
+      word: "board game",
+      translation: "Brettspiel",
+      language: "en",
+      translationLanguage: "de",
+      ...(sound ? { sound: { src: `media/${sound}`, sha256: sound } } : {}),
+    },
+    url: null,
+  });
+  const changed = (from: ItemRow, to: ItemRow) =>
+    describeChanges("f", "v1", "v2", [from], [to], new Set(["f/a/understand"])).changed;
+
+  it("is named without its file, and never makes a big change", () => {
+    const old = { text: messages.changes.sound.before, markdown: false, described: true };
+    const next = { text: messages.changes.sound.after, markdown: false, described: true };
+    const cases = [
+      [word(), word("1"), null, next],
+      [word("1"), word("2"), old, next],
+      [word("1"), word(), old, null],
+    ] as const;
+    for (const [from, to, before, after] of cases) {
+      expect(changed(from, to)).toMatchObject([
+        { big: false, fields: [{ field: "sound", before, after }] },
+      ]);
+    }
   });
 });
 

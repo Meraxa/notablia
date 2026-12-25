@@ -72,9 +72,9 @@ A list of 6,000 words takes a few minutes the first time, and a few seconds afte
 
 | ID | Rule |
 | --- | --- |
-| UP-9 | A source is **from a repository** from its first upload on, also one that came from a file or an agent before; its items keep their IDs, and so their progress. Its screen says "Uploaded by your repository on 25 December.", with the day of the last upload. It has no **Update from a file**, and `update_source` answers "A repository uploads this source. Change it there." |
+| UP-9 | A source is **from a repository** from its first upload on, also one that came from a file or an agent before; its items keep their IDs, and so their progress. Its screen says "Uploaded by your repository on 25 December.", with the day of the last upload. Like any hosted source's, its screen has **Export**, and **Remove** deletes it for good (HOST-11 to HOST-13). It has no **Update from a file**, and `update_source` answers "A repository uploads this source. Change it there." |
 | UP-10 | A new source from an upload is added at once, without waiting for the user as an agent's does (HOST-17). |
-| UP-11 | A source from a repository has **Update automatically** (UPD-17), switched on by its first upload. While it is on, an upload accepts its version in the same transaction, with no item started over. While it is off, the version waits as an update (UPD-7). |
+| UP-11 | A source from a repository has **Update automatically** (UPD-17), switched on by its first upload. While it is on, an upload accepts its version in the same transaction, with no item started over. While it is off, the version waits as an update (UPD-7). The switch's hint says so: "What your repository uploads counts from your next session. Your progress is kept.", or "What your repository uploads waits until you accept it." |
 
 **Why at once (UP-10, UP-11):** the user started the upload and has seen the changes in git.
 Asking again in the app would be a second review of the same change.
@@ -96,7 +96,7 @@ Whatever breaks off in between, no source ever counts on a file that isn't there
 
 - Unit tests of the tool run it against a local server: the first upload, `notablia.json`, a missing file, a wrong hash, a failed request that is tried again, and an answer for each question (UP-1 to UP-4).
 - Unit tests in `packages/sources` check the token, each limit and each error with a stubbed store (UP-5 to UP-8).
-- End-to-end tests against the local stack check that a user can't claim another user's file, that an unused one is deleted, and that an upload to a source from a file keeps its progress and switches on **Update automatically** (UP-6, UP-7, UP-9 to UP-11).
+- End-to-end tests against the local stack check that a user can't claim another user's file, that an unused one is deleted, and that an upload to a source from a file switches on **Update automatically** (UP-6, UP-7, UP-9 to UP-11). Another one, in the browser, checks that a word's progress stays when a repository takes over its list, and that an upload waits once the user switches **Update automatically** off.
 
 ## Trade-offs
 
