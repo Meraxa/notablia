@@ -17,6 +17,7 @@ import {
 } from "../feeds";
 import { saveEvents, weeksOfLearning } from "./month";
 import { offerInstall, shoot } from "./shoot";
+import { VOCABULARY, wordReviews } from "./words";
 
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
@@ -24,9 +25,10 @@ import { offerInstall, shoot } from "./shoot";
 // "Work through a course", "Resurfacing quotes", "Reference items",
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
-// remove a source", "Add content with an agent" and "Statistics". The test
-// users sign in through the backend client (ACC-14); the feeds are served
-// here, picked as files, or written through the MCP server.
+// remove a source", "Add content with an agent", "Statistics" and
+// "Vocabulary". The test users sign in through the backend client (ACC-14);
+// the feeds are served here, picked as files, or written through the MCP
+// server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
 const LOCAL_MCP_URL = "http://localhost:3002/mcp";
@@ -543,6 +545,83 @@ test("statistics after a few weeks", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: Math.ceil(rest) });
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await shoot(page, "statistics-sources", { folder: "learning", area: "screen" });
+});
+
+test("words on flip cards, typed and in Search", async ({ page }) => {
+  const w = messages.word;
+  const fromEnglish = w.direction("understand", { language: "en", translationLanguage: "de" });
+  await page.goto("/");
+  expect(await signIn(page, "E2E_WORDS")).toBeNull();
+  await page.reload();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: messages.addSource.chooseFile, exact: true }).click();
+  await (await chooser).setFiles({
+    name: "learn.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(VOCABULARY)),
+  });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  const feedId = await page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
+    const { data, error } = await backend().from("subscriptions").select("feed_id").single();
+    if (error) throw new Error(error.message);
+    return (data as { feed_id: string }).feed_id;
+  });
+  await saveEvents(page, await wordReviews(feedId));
+  await page.reload();
+  await expect(page.getByText(/^3 /).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: messages.today.learn }).click();
+
+  const front = page.getByRole("heading", { level: 1 });
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const field = page.getByRole("textbox", { name: w.typeIt("en") });
+  const next = page.getByRole("button", { name: w.continue, exact: true });
+  const left = new Set(["thorough", "Brettspiel", "Fehler"]);
+  for (let step = 0; step < 20 && left.size > 0; step++) {
+    await expect(show.or(field)).toBeFocused();
+    const asked = (await front.textContent()) ?? "";
+    if (await show.isVisible()) {
+      const shown = asked === "thorough" && (await page.getByText(fromEnglish).isVisible());
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+      if (shown && left.delete(asked)) {
+        await shoot(page, "word-flip", { folder: "content", area: "screen" });
+      }
+      await page.keyboard.press("3");
+    } else {
+      left.delete(asked);
+      if (asked === "Brettspiel") {
+        await shoot(page, "word-type", { folder: "content", area: "screen" });
+        await field.fill("game board");
+        await field.press("Enter");
+        await expect(page.getByText(w.notQuite)).toBeVisible();
+        await shoot(page, "word-wrong", { folder: "content", area: "screen" });
+      } else {
+        await field.fill("fault");
+        await field.press("Enter");
+        await expect(page.getByText(w.alsoRight({ word: "fault", startsWith: "m" }))).toBeVisible();
+        await shoot(page, "word-other", { folder: "content", area: "screen" });
+        await field.fill("mistake");
+        await field.press("Enter");
+        await expect(page.getByText(w.right, { exact: true })).toBeVisible();
+      }
+      await next.click();
+    }
+    // The next card, or the end of the session, replaces this one.
+    await expect(next).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeHidden();
+  }
+  expect([...left], "every word shown").toEqual([]);
+
+  await page.getByRole("button", { name: messages.session.endSession }).click();
+  await page.getByRole("button", { name: messages.nav.search }).click();
+  await page.getByRole("searchbox").or(page.getByRole("textbox")).fill("thorough");
+  await page.getByRole("button", { name: /^thorough/ }).click();
+  await expect(page.getByText(new RegExp(`^${fromEnglish}: Next review`))).toBeVisible();
+  await shoot(page, "word-search", { folder: "content", area: "screen" });
 });
 
 test("a new device and the status line", async ({ context, page }) => {

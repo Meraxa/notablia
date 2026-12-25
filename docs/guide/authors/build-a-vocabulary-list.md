@@ -4,7 +4,6 @@ title: Build a vocabulary list
 description: Keep your words as tables in a private repository, let an agent set it up, import lists and add words, and build the file you add in notablia.
 status: draft
 tags: [guide, authors, vocabulary, agents]
-x-notablia-planned: M10a
 ---
 
 # Build a vocabulary list
