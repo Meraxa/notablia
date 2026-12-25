@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Speech test">
+  <title>Speech test – notablia (prototype)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="../../tokens.css">
+  <link rel="stylesheet" href="../../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Speech test</h1>
+
+    <section class="card" id="start">
+      <p id="install" class="notice" hidden>This page is open in the browser. On an iPhone, select <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and start the test from there: speech can behave differently in an installed app.</p>
+      <p id="missing" class="notice" hidden>This browser offers no speech recognition. Copy the result anyway: that is an answer too.</p>
+      <p>Say ten English words, one after the other. The page shows what your device understood.</p>
+      <p class="muted">Turn the sound on: from the sixth word on, a short tone plays between the words. Your browser may send the recording to its maker, such as Apple or Google. notablia receives nothing.</p>
+      <button type="button" class="primary" id="begin">Start</button>
+    </section>
+
+    <section class="card" id="test" hidden>
+      <p class="muted" id="count"></p>
+      <p class="muted">Say this word</p>
+      <h2 class="word" id="word" lang="en">board game</h2>
+      <p id="status" role="status"></p>
+      <button type="button" class="primary" id="action"></button>
+    </section>
+
+    <section class="card" id="end" hidden>
+      <h2>Done</h2>
+      <fieldset>
+        <legend>Did you hear the tones?</legend>
+        <label><input type="radio" name="tones" value="all"> Yes, all five at a normal volume</label>
+        <label><input type="radio" name="tones" value="some"> Only some, or very quietly</label>
+        <label><input type="radio" name="tones" value="none"> No</label>
+      </fieldset>
+      <pre id="report"></pre>
+      <button type="button" class="primary" id="copy">Copy the result</button>
+      <p id="copied" role="status"></p>
+    </section>
+  </main>
+  <script src="test.js"></script>
+</body>
+</html>

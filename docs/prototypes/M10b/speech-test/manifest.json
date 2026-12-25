@@ -1,0 +1,7 @@
+{
+  "name": "Speech test",
+  "short_name": "Speech test",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone"
+}
