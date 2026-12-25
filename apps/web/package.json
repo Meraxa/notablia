@@ -27,7 +27,7 @@
     "clsx": "^2.1.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.91.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm-table": "^2.0.1",
     "mdast-util-to-string": "^4.0.0",
