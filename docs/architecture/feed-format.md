@@ -13,7 +13,7 @@ It is the contract between sources and notablia: a source can be built any way i
 The backend only accepts valid feeds and never parses Markdown (see [Vision](../vision.md)).
 
 The schema and the checks live in the package `@notablia/feed` (`packages/feed/`), plain TypeScript with no AWS code.
-The backend's source function, with the MCP server for hosted sources, the app and, later, the Astro integration and the `learn` CLI all use it.
+The backend's source function, with the MCP server for hosted sources, the app and, later, the Astro integration all use it.
 
 ## Format 1
 
@@ -110,12 +110,14 @@ A word or phrase of a language the user learns, with its translation, learned in
 | `example` | no | A sentence that uses the word. Markdown, at most 1,000 characters. |
 | `exampleTranslation` | no | The sentence's translation. Markdown, at most 1,000 characters. |
 | `note` | no | Anything worth knowing about the word, such as its grammar. Markdown, at most 2,000 characters. |
+| `sound` | no | The word spoken: a media object ([Media](./media.md#the-media-object)). |
 
 Policies: `memorize`.
 Its skills are `understand` and `produce` (VOC-1), and its tested fields `word` and `translation` (KIND-9).
 Its revision covers `kind` and the fields in the order of the table: `example`, `exampleTranslation` and `note` normalized like `body`, the others like `term`, a missing field as an empty string and a missing `accept` as an empty list.
+The `sound` follows only for a word that has one, so words without a sound keep the revision they had before the field existed.
 
-**Why the languages are on the word:** the card names the direction, and the keyboard, screen readers and, from M10b, speech need to know which language they deal with.
+**Why the languages are on the word:** the card names the direction, and the keyboard, screen readers and speech recognition need to know which language they deal with.
 On the item, one source can also hold words of several languages.
 
 ### Quote

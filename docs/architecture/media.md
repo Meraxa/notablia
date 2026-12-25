@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Media
-description: How items carry images and sounds - the media object in a feed, how notablia copies each file into its own storage, and how the app keeps them for learning offline.
+description: How items carry images and sounds - the media object in a feed, how each file gets into notablia's own storage, and how the app keeps them for learning offline.
 status: draft
 tags: [architecture, media, images, audio, s3, offline]
 ---
@@ -15,6 +15,7 @@ Which kind has which media fields is decided with that kind ([Item kinds](./item
 ```mermaid
 flowchart LR
     host["Source host"] -->|"copied once, checked by hash"| store["notablia's media storage (S3)"]
+    repo["Private repository"] -->|"uploaded once, checked by hash"| store
     store -->|"short-lived address"| app["App: files kept on the device"]
     app --> card["Card: image or sound from the device"]
 ```
@@ -34,7 +35,7 @@ A media field holds a media object:
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `src` | yes | Where notablia fetches the file: an `https` address, or a path relative to the feed's address. |
+| `src` | yes | Where notablia fetches the file: an `https` address, or a path relative to the feed's address. In a hosted feed, the path of the file in its repository, which only names it. |
 | `sha256` | yes | The SHA-256 of the file's bytes, as 64 lowercase hex digits. |
 | `alt` | for images | What the image shows, for people who can't see it. Plain text, at most 1,000 characters. |
 
@@ -55,7 +56,16 @@ The kind decides whether a field holds an image or a sound, so the object names 
 **Why `sha256`:** the hash names the file.
 A changed file at the same address can't change an item behind the user's back, a moved file isn't a change, and a file used by many items or feeds is stored once.
 
+### Files of hosted feeds
+
+| ID | Rule |
+| --- | --- |
+| MEDIA-13 | A private repository uploads its files before its feed (UP-6 to UP-8). A version of a hosted feed is stored only when notablia has each of its files from this user. A file the user adds, or an agent's write, can therefore keep the sounds of a source the user already has, but bring no new ones; it is refused with "items[3].sound: notablia doesn't have this file. Upload it from its repository." |
+
 ### Copying into notablia
+
+Files of feeds at an address are copied from M11 on.
+Until then, the items of such a feed are learned without their media.
 
 | ID | Rule |
 | --- | --- |
@@ -75,7 +85,8 @@ Authors catch broken media earlier, in their build: the source tooling checks ev
 | ID | Rule |
 | --- | --- |
 | MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for short-lived addresses of the files its accepted versions use. The function gives addresses only for files of versions the user accepts. |
-| MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. An item whose media aren't on the device yet is left out of sessions until they are. |
+| MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. Its kind decides what happens until an item's media are there: a word comes without its sound (VOC-19), and an item that makes no sense without its media is left out of sessions. |
+| MEDIA-14 | The app asks for the addresses of 100 files at a time and downloads 4 files at once: first those of cards due within a week and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. An interrupted download goes on at the next start. The source's screen says "1,240 of 6,096 sounds are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when they are being downloaded. |
 | MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
 | MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
 
@@ -88,11 +99,12 @@ notablia never converts, resizes or cuts media.
 The source's build prepares every file: it converts photos, cuts the clip from a podcast episode, generates the sound of a word.
 This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
 
-Hosted sources will receive their media into the same storage and under the same checks; how a file and an agent's write through the [MCP server](./mcp-server.md) carry media is decided with the kinds that have media fields (M10b, M11).
+Hosted sources receive their media from an upload ([Uploads](./uploads.md)), into the same storage and under the same checks.
+Whether an agent can send new files through the [MCP server](./mcp-server.md) is decided with images (M11).
 
 ## Storage
 
-- An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked.
+- An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked. The production and preview backends have a bucket each. For the local stack, the local source server keeps the files in a folder.
 - The backend records each file and the item revisions that use it ([Data model](./data-model.md#media-and-item_revision_media)).
 - Short-lived addresses (MEDIA-9) are presigned `GET` addresses, valid for 15 minutes. The app fetches them, so the bucket's address is one the page may connect to (APP-9).
 - On the device, files are kept as blobs in the local database's `media` table ([Device data](./device-data.md)).
@@ -102,12 +114,13 @@ Hosted sources will receive their media into the same storage and under the same
 - Unit tests in `packages/feed` check media objects, relative and absolute `src`, `alt` for images and the revision with media (MEDIA-1, MEDIA-2, MEDIA-5).
 - Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that addresses are given only for accepted versions (MEDIA-9).
 - End-to-end tests against the local stack check that a stored file is deleted once nothing uses it (MEDIA-8).
-- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12).
+- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), and that a hosted feed with an unknown file is refused (MEDIA-13).
 
 ## Trade-offs
 
 - **Storage costs grow with media.** Each distinct file is stored once, and MEDIA-4 bounds a feed, but a user who previews many feeds with media leaves files behind for a day (DATA-7).
 - **Items with media arrive later than the rest.** On a slow connection, a new source's media-free items are learnable first.
+- **Not every browser says that a connection is mobile.** Chrome on Android does. Elsewhere, everything is downloaded unless the browser asks to save data.
 
 ## Not chosen
 

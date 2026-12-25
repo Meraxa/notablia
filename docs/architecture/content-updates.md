@@ -109,7 +109,7 @@ An item not started yet simply shows its new text when it comes up.
 
 | ID | Rule |
 | --- | --- |
-| UPD-17 | A subscription to a feed with an address has **Update automatically**, off when it is added; a source from a file has none (HOST-10). While it is on, each check accepts the feed's newest version for it, with no item started over, and records it (UPD-13). Switching it needs a connection, and it applies to all of the user's devices. |
+| UPD-17 | A subscription to a feed with an address has **Update automatically**, off when it is added; a source from a file or an agent has none (HOST-10), and one from a repository has it switched on, with each upload in place of a check (UP-11). While it is on, each check accepts the feed's newest version for it, with no item started over, and records it (UPD-13). Switching it needs a connection, and it applies to all of the user's devices. |
 
 **Why automatic updates start nothing over:** starting over is a decision about the user's progress, and an automatic update has nobody to ask.
 The user who wants to decide keeps the switch off.

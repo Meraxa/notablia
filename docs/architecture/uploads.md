@@ -1,0 +1,110 @@
+---
+type: Explanation
+title: Uploads
+description: How a private repository uploads its feed and its sounds by itself - the upload tool, the access token, the two steps of an upload, which source it updates, and what the user sees in the app.
+status: draft
+tags: [architecture, uploads, sources, hosted, media, tokens]
+---
+
+# Uploads
+
+A private repository, such as a vocabulary list, has no public address notablia could fetch its feed from.
+It uploads the feed instead, with its sounds, each time it changes.
+The source this makes is a hosted source ([Hosted sources](./hosted-sources.md)): notablia keeps its feed, and only its owner can read it (HOST-15).
+[Upload a source from a private repository](../guide/authors/upload-from-a-repository.md) describes what users do.
+
+## How an upload runs
+
+```mermaid
+sequenceDiagram
+    participant Repo as Repository (upload.mjs)
+    participant Fn as Source function (Lambda)
+    participant S3 as Media bucket
+    participant DB as Data API (Postgres)
+    participant App
+    Repo->>Fn: POST /upload/files: the hashes the feed names, with the access token
+    Fn-->>Repo: the hashes notablia doesn't have from this user
+    loop each missing file
+        Repo->>Fn: PUT /upload/files/{sha256}
+        Fn->>Fn: check hash, type and size
+        Fn->>S3: store media/{sha256}
+    end
+    Repo->>Fn: POST /upload?source={id}: the feed, compressed
+    Fn->>Fn: check the feed and that every file is there
+    Fn->>DB: store the version, and accept it
+    Fn-->>Repo: what changed
+    App->>DB: next read of the subscriptions (DEV-5)
+```
+
+The files go first, so a version never names a file that isn't there.
+An upload that breaks off changes nothing the user sees, and the next one sends only what is still missing.
+
+## Rules
+
+### The tool
+
+| ID | Rule |
+| --- | --- |
+| UP-1 | `scripts/upload.mjs` of the `notablia-feed` skill (HOST-16) uploads the `learn.json` next to it. It is one file that needs only Node, like `vocabulary.mjs`, and works for any feed. It reads the access token from the environment variable `NOTABLIA_TOKEN`, and never writes it anywhere. |
+| UP-2 | The file `notablia.json` in the repository names the source the repository uploads to: `{ "source": "<source ID>" }`. It is no secret and is committed. |
+| UP-3 | Without `notablia.json`, the tool looks for the user's sources from files, from agents and from repositories with the feed's title. It lists them, and asks whether to update one of them or to add a new source; `--source <ID>` and `--new` answer beforehand. After the upload, it writes `notablia.json`. Where nobody can answer, as in CI, it stops and says to run it once on a computer. |
+| UP-4 | Before it sends anything, the tool checks that each file the feed names lies in the repository with the hash the feed gives. It sends 4 files at a time, tries a failed one 3 times, and ends with what changed, such as "English vocabulary: 12 new, 1 changed, 0 removed, 12 sounds uploaded.", or with the first error and a failed exit. |
+
+**Why ask for the source (UP-3):** the user may have added the list from a file before.
+A second source would start every word from the beginning, and put each one into sessions twice.
+
+### The function
+
+| ID | Rule |
+| --- | --- |
+| UP-5 | Every request needs an access token, checked as for the MCP server (MCP-10). The production address is `https://mcp.notablia.dev/upload`, next to the MCP server's. |
+| UP-6 | `POST /upload/files` takes the SHA-256 hashes a feed names and answers with those the user still has to send: every file that neither one of the user's sources uses nor the user uploaded in the last day. It doesn't say whether another user has the file. |
+| UP-7 | `PUT /upload/files/<sha256>` stores one file after checking its hash, type and size (MEDIA-3). An uploaded file is at most 4 MB, because a function URL takes 6 MB with the file encoded as text. A user's files that no source uses yet are at most 200 MB together, and are deleted after a day. |
+| UP-8 | `POST /upload` takes the feed, compressed and checked like a file (HOST-2, HOST-3), and stores it as the newest version of the source in `?source=`, or as a new one without it. If a file is missing, it stores nothing and names the first one. It counts as one write of MCP-18. A new source counts towards HOST-4. A feed equal to the newest version stores nothing and says "Nothing changed." |
+
+**Why the user sends a file that someone else already uploaded (UP-6):** otherwise, anyone who knows a file's hash could name it in a feed and download it.
+Sending it proves that they have it. The bucket still stores it once.
+
+**Why through the function and not straight to S3:** one place checks the hash, the type and the size.
+A list of 6,000 words takes a few minutes the first time, and a few seconds after that.
+
+### In the app
+
+| ID | Rule |
+| --- | --- |
+| UP-9 | A source is **from a repository** from its first upload on, also one that came from a file or an agent before; its items keep their IDs, and so their progress. Its screen says "Uploaded by your repository on 25 December.", with the day of the last upload. It has no **Update from a file**, and `update_source` answers "A repository uploads this source. Change it there." |
+| UP-10 | A new source from an upload is added at once, without waiting for the user as an agent's does (HOST-17). |
+| UP-11 | A source from a repository has **Update automatically** (UPD-17), switched on by its first upload. While it is on, an upload accepts its version in the same transaction, with no item started over. While it is off, the version waits as an update (UPD-7). |
+
+**Why at once (UP-10, UP-11):** the user started the upload and has seen the changes in git.
+Asking again in the app would be a second review of the same change.
+
+**Why nothing else may change such a source (UP-9):** an upload replaces the whole feed, so a change made in notablia would be gone with the next one.
+
+## Storage
+
+- `feeds.origin` says `repository` for a source of UP-9.
+- `media_uploads` holds which user uploaded which file and when, for UP-6 and UP-7 ([Data model](./data-model.md#media-and-item_revision_media)).
+- The files are in the media bucket ([Media](./media.md#storage)).
+
+## How the rules are checked
+
+- Unit tests of the tool run it against a local server: the first upload, `notablia.json`, a missing file, a wrong hash, a failed request that is tried again, and an answer for each question (UP-1 to UP-4).
+- Unit tests in `packages/sources` check the token, each limit and each error with a stubbed store (UP-5 to UP-8).
+- End-to-end tests against the local stack check that a user can't claim another user's file, that an unused one is deleted, and that an upload to a source from a file keeps its progress and switches on **Update automatically** (UP-6, UP-7, UP-9 to UP-11).
+
+## Trade-offs
+
+- **A token can now change what the user learns.** An agent's change waits for review, but an upload with the same token doesn't, while **Update automatically** is on. The user can switch it off, revoke the token, and see on the source's screen when it last changed.
+- **The sounds are kept twice,** in the repository and in notablia. The repository stays complete without notablia.
+- **A token expires after a year at the latest** (MCP-2). The upload then fails in CI, which GitHub reports by email.
+
+## Not chosen
+
+| Option | Why not |
+| --- | --- |
+| A `learn` command line program to install | A package to publish and keep up to date, for one command. A file in the repository needs nothing installed. |
+| Presigned addresses to upload straight to S3 | The function would have to check every file afterwards, and to clean up those that fail. It becomes useful with files over 4 MB. |
+| Uploading through the MCP server | Its tools carry text; thousands of sounds would go through an agent's context. |
+| GitHub's OpenID Connect instead of a token | No secret to renew, but it only works on GitHub, and needs a screen to connect a repository with an account. |
+| Matching the source by its title each time | A corrected title would create a second source. |

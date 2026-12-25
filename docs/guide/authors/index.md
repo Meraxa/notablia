@@ -11,5 +11,5 @@
 * [Write with your agent](./write-with-your-agent.md) - Install notablia's skill in Claude or a coding agent, ask it for a course or another source, add the file it writes, and change the source later.
 * [The feed format](./feed-format.md) - The versioned learn.json format every source publishes.
 * [Publish a feed from an Astro site](./publish-from-astro.md) - Add the notablia integration to an Astro site so its build publishes learn.json.
-* [Upload a private source with the CLI](./upload-with-cli.md) - Build a feed from a private repository and upload it with the learn CLI.
+* [Upload a source from a private repository](./upload-from-a-repository.md) - Let your private repository send its words and their sounds to notablia each time you change them.
 * [Add content with an agent](./add-content-with-an-agent.md) - Create an access token and connect a coding agent, such as Claude Code, to notablia's MCP server, so it writes a course or another source straight into notablia, and review what it writes.

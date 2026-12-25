@@ -101,7 +101,7 @@ Each error is shown below the URL field, and the field keeps what the user enter
 | SRC-19 | The source function or the backend can't be reached, or fails | "notablia can't be reached right now. Please try again." |
 
 **Why the first error only:** a feed with errors usually has one cause.
-The source's own checks (the Astro integration, the `learn` CLI) list every error to the author.
+The source's own checks (the Astro integration, `vocabulary.mjs`) list every error to the author.
 
 ## The source screen
 
@@ -149,7 +149,7 @@ Deleting an account deletes the progress (M13).
 
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
-- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload with the CLI (M10b).
+- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload theirs ([Uploads](./uploads.md)).
 
 ## Not chosen
 
@@ -159,5 +159,5 @@ Deleting an account deletes the progress (M13).
 | Adding without a preview | A wrong URL would be saved before the user sees what it is. |
 | Deleting progress when a source is removed | Removing is easy to regret, and the log only grows (DEV-3). See SRC-23. |
 | Pausing for a number of days the user types | Three choices cover a holiday, a busy month and an open break. |
-| Storing every fetched file in S3 | Nothing reads the raw files yet. The bucket comes when media or CLI uploads need it. |
+| Storing every fetched file in S3 | Nothing reads the raw files. The bucket holds only media. |
 | A `service_role` key in Secrets Manager | The backend accepts requests signed with the function's IAM role as `service_role`, so no secret needs storing or rotating. |

@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Vocabulary
-description: How words are learned in both directions - two skills per word, never both on one day, flip cards and typing in turn, how a typed answer is compared and rated, and the tables a vocabulary repository keeps.
+description: How words are learned in both directions - two skills per word, never both on one day, flip cards, typing, listening and speaking in turn, how an answer is compared and rated, and the tables a vocabulary repository keeps.
 status: draft
 tags: [architecture, vocabulary, scheduling, exercises]
 ---
@@ -13,7 +13,7 @@ Understanding a word and producing it are different abilities, so each direction
 Each time a direction is due, notablia picks one of the ways to practise it.
 [Vocabulary](../guide/content/vocabulary.md) in the user guide describes what users see, and [Build a vocabulary list](../guide/authors/build-a-vocabulary-list.md) where the words come from.
 
-Everything on this page runs on the device, offline, like the rest of learning ([Device data](./device-data.md)).
+Everything on this page runs on the device, offline, like the rest of learning ([Device data](./device-data.md)), except speaking, which needs a connection (VOC-22).
 
 ## Directions
 
@@ -44,11 +44,8 @@ A card that waits is a day late at most each time its other direction is in the 
 
 | ID | Rule |
 | --- | --- |
-| VOC-6 | A direction that has never been rated, or that was started over (UPD-11), comes as a flip card. After that, each time it comes up, its way is drawn from those that fit, each equally likely: `understand` has the flip card; `produce` has the flip card and, for words that can be typed (VOC-7), typing. The draw uses the skill's ID and the number of its ratings since it was last new, so it is the same on every device and after the app was closed. |
+| VOC-6 | A direction that has never been rated, or that was started over (UPD-11), comes as a flip card. After that, each time it comes up, its way is drawn from those that fit the word, each equally likely: `understand` has the flip card and, for words with a sound, listening (VOC-18); `produce` has the flip card, typing for words that can be typed (VOC-7), and speaking for words that can be spoken (VOC-20). If the device can't use the drawn way at that moment, the way is drawn again from the others. The draw uses the skill's ID and the number of its ratings since it was last new, so it is the same on every device and after the app was closed. |
 | VOC-7 | A word can be typed when it has at most 3 words and 40 characters, doesn't end in `.`, `!`, `?` or `…`, and contains no `/`. Text in parentheses and the leading words of VOC-10 don't count. Whole sentences are therefore never typed. |
-
-M10b adds listening to `understand` and speaking to `produce`.
-They join the draw of VOC-6 for the words and devices that can use them.
 
 **Why a flip card first:** nobody can type a word they have never seen.
 The flip card introduces it, and its translation with it.
@@ -77,6 +74,42 @@ A capital letter or an accent depends on the keyboard more than on what the user
 **Why VOC-12:** "Fehler" is "mistake" and "fault".
 In the owner's list, more than 100 translations belong to several words, and a user who knows one of them hasn't forgotten anything.
 
+## Sounds
+
+A word's sound is a file its source brings along ([Media](./media.md)).
+
+| ID | Rule |
+| --- | --- |
+| VOC-17 | A word with a sound on the device has a button **Play** next to it wherever its text is shown: on both sides of its cards, on the result of a typing or speaking card, and in Search. The sound plays only when the user selects it, except on a listening card. A new sound stops the one that plays, and so does leaving the card. |
+| VOC-18 | A listening card shows the source's title, the direction and **Play**, but not the word, and plays the word once when it appears. If the browser refuses that, the user selects **Play**. **Show answer** turns it over: the word and all of VOC-8, and the user rates it like a flip card. |
+| VOC-19 | **Can't listen now** draws another way for the card. Until an hour has passed, this device draws no listening. A word whose sound isn't on the device yet draws another way too (MEDIA-10). |
+
+**Why the user rates a listening card:** the answer is the translation, which has many right wordings, as with typing it.
+
+**Why no sound by itself on other cards (VOC-17):** the owner learns in places where a phone that starts to speak is unwelcome.
+
+## Speaking
+
+The browser turns speech into text (`SpeechRecognition`), and notablia compares the text.
+
+| ID | Rule |
+| --- | --- |
+| VOC-20 | A word can be spoken when it has at most 8 words and contains no `/` and no `…`. Text in parentheses doesn't count. |
+| VOC-21 | A speaking card shows the source's title, the direction, the translation, "Say it in English" and **Speak**, **I don't know** and **Can't speak now**. **Speak** starts the recognition in the word's language, `en-US` for plain `en`, with up to 5 alternatives, and says "Listening…" until the browser stops or **Stop** is selected. Until the user has spoken once on the device, the card says "Your browser turns your voice into text. Chrome sends it to Google for that. notablia only gets the text." |
+| VOC-22 | Speaking is drawn only on a device whose browser has speech recognition, with a connection, and unless the user refused the microphone. When the recognition can't start or fails for another reason than silence, the card says "Speech recognition isn't available right now." and changes to another way. As after **Can't speak now**, this device then draws no speaking for an hour. |
+| VOC-23 | An answer is right when one of the alternatives is, compared as in VOC-10. It is rated **Good** and shown as in VOC-11. Another right word is treated as in VOC-12. |
+| VOC-24 | When notablia hears something else, the card says "notablia heard: bored game. Try once more." and nothing is rated. The second time, it turns over with what was heard, the word and the four ratings, and the user rates. **I don't know** is rated **Again**. |
+| VOC-25 | When nothing is heard, or nothing comes from the browser for 8 seconds, the card says "notablia heard nothing. Try again." It doesn't count as a try. |
+| VOC-26 | notablia neither records nor stores nor sends what the user says or what was heard. |
+
+**Why the user rates after two tries (VOC-24):** the recognition mishears short words, names and accents.
+Rating a mistake of the machine as **Again** would bring back words the user knows well.
+
+**Why numbers and homophones aren't handled:** a browser may write "three" as "3" and "flour" as "flower".
+The alternatives catch some of it, and the user's own rating the rest.
+
+**Why whole sentences up to 8 words, unlike typing:** saying a phrase is what it is for, and it takes a second.
+
 ## The vocabulary repository
 
 A vocabulary list is kept in a git repository of its own, as tables, and built into a feed.
@@ -89,7 +122,11 @@ vocabulary/
   words/
     kitchen.csv     one table per topic
     work.csv
+  sounds/
+    kitchen/        one file per word, named by its ID
   vocabulary.mjs    builds learn.json
+  upload.mjs        uploads it (Uploads)
+  notablia.json     the source it is uploaded to
   learn.json        the feed, not committed
 ```
 
@@ -108,24 +145,29 @@ vocabulary/
 | VOC-14 | The feed holds one `vocab` item with the policy `memorize` for each row: the tables by file name, and the rows of each in order. `source.json` gives the feed's `source` fields, and with `language` and `translationLanguage` the languages of every word. |
 | VOC-15 | A row without an ID gets one from its table and its word, such as `kitchen/board-game`, with a number if it is taken. The tool writes it into the table, so the word keeps its ID and its progress when it is corrected later. It changes nothing else in a table. |
 | VOC-16 | The build stops without writing anything, neither a feed nor an ID, when a row misses its word or its translation, two rows have the same ID or the same word and translation, or something breaks a limit of the format ([Feed format](./feed-format.md#word)): the form of an ID, the length of a text, 10,000 words or 5 MB. It names every table and row that is wrong, counting rows as a spreadsheet does. |
+| VOC-27 | A word has a sound when `sounds/` holds a file with its ID as the path and `.mp3`, `.m4a`, `.ogg` or `.webm` as the ending, such as `sounds/kitchen/board-game.mp3`. The tool computes its hash for the feed (MEDIA-1). Two files for one word stop the build; a file without a word is named and ignored. |
+| VOC-28 | `node vocabulary.mjs --sounds` makes a file for each word without one: Amazon Polly speaks the word, without text in parentheses, through the AWS CLI, with the voice `voice` of `source.json`, or an American one without it. It says beforehand how many words and characters that is, and asks. Without `--sounds`, the tool never calls anything outside the repository. |
 
 **Why tables:** a spreadsheet program edits them, git shows a changed word as one changed line, and an agent adds rows without touching the rest.
 
 **Why the tool ships with the skill:** the vision gives exact work to scripts and judgment to the agent ([Vision](../vision.md#authoring-you-type-agents-wire)).
 An agent that wrote thousands of items by hand would drop some and invent IDs.
 
-The user adds the built file like any other ([Hosted sources](./hosted-sources.md)); M10b lets the repository upload it itself.
+The repository uploads the built file with its sounds by itself ([Uploads](./uploads.md)), or the user adds it like any other, without sounds ([Hosted sources](./hosted-sources.md)).
 
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check valid and invalid words and their revisions, and the tool: both separators, quoted cells, filled-in IDs that stay, and each reason to stop (VOC-13 to VOC-16).
 - Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
 - Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
+- Unit tests of the app check the draw with and without a sound, a connection, speech recognition and the hour of a pause (VOC-6, VOC-19, VOC-22), and a speaking card with a simulated recognition: right, misheard once and twice, silence, another right word and a refused microphone (VOC-21 to VOC-25). Unit tests of the tool check the files of `sounds/` and the words sent to Polly, with a stand-in for the AWS CLI (VOC-27, VOC-28).
+- The owner tries speaking on an Android phone once, because no test can speak.
 - An end-to-end test learns two words over two days in a production build, the second day offline: each comes in its first direction only, on the next day in the second one, and a word is typed wrong, comes back after the app was closed, and is typed right. Back online, every rating reaches the account (VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11). Its source has a fixed ID, so the drawn directions and ways are the same in every run.
 
 ## Trade-offs
 
 - **A slip of the finger counts as forgotten.** The card comes back within minutes, and FSRS shortens its interval. `accept` holds spellings that are right, not typical mistakes.
+- **Speaking depends on the browser's maker.** Chrome sends the recording to Google, other browsers have no recognition, and nobody promises how good it is. The other ways always work.
 - **Typing is harder than a flip card,** and both rate the same card, so FSRS sees more scatter than with one way.
 - **A long list takes long.** Each direction counts towards **New items per day** (SCH-7): 6,000 words are 12,000 new items, more than three years at 10 a day.
 
@@ -140,5 +182,8 @@ The user adds the built file like any other ([Hosted sources](./hosted-sources.m
 | Typing the translation | A German translation has many right wordings, so most checks would be unfair. |
 | Multiple choice | Picking is easier than recalling, and the owner left it out for now. |
 | A setting for the user's own language | Each word names its two languages, so there is nothing left for a setting to decide. |
+| Comparing the user's pronunciation with a recording | It needs a speech model of our own. The recognition already shows whether others would understand the word. |
+| Recognizing speech on the device only (`processLocally`) | Few devices have the language pack yet. It would remove the connection and Google, so it is worth another look later. |
+| Typing what one hears | It tests spelling and hearing at once, for a direction that asks for the meaning. |
 | Recording the way in the review event | Nothing uses it yet, and the event format and the database would have to change for it. |
 | Asking the first time by typing | A new word would always start with a wrong answer. |

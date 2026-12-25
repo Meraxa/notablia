@@ -39,7 +39,7 @@ One row per normalized feed URL (SRC-7), shared by every user who subscribes to 
 | `id` | `uuid` | Primary key |
 | `url` | `text` | Normalized URL, unique; null for a hosted feed |
 | `owner_id` | `text` | The owner of a hosted feed (HOST-15), null for a feed with a URL. A feed has a URL or an owner, never both |
-| `origin` | `text` | `file` or `agent` for a hosted feed, whichever created it (HOST-6); null for a feed with a URL |
+| `origin` | `text` | `file` or `agent` for a hosted feed, whichever created it (HOST-6), and `repository` from its first upload on (UP-9); null for a feed with a URL |
 | `newest_version_id` | `uuid` | The version the last successful fetch stored or found (UPD-3), or for a hosted feed the last file or agent's write (HOST-7, MCP-16); `(newest_version_id, id)` references `feed_versions (id, feed_id)` |
 | `etag`, `last_modified` | `text` | The validators of the last successful fetch, or null (UPD-3) |
 | `fetched_at` | `timestamptz` | When a preview or a check last fetched the feed, successfully or not (UPD-2) |
@@ -124,6 +124,9 @@ The files themselves are in the media bucket under `media/<sha256>`.
 | `media.stored_at` | `timestamptz` | |
 | `item_revision_media.revision` | `text` | References `item_revisions`; primary key together with `sha256` |
 | `item_revision_media.sha256` | `text` | The file the revision uses; not a reference, since the file arrives after the revision (MEDIA-6) |
+
+`media_uploads` holds the files users uploaded: the owner, the SHA-256 and the time, one row per user and file (UP-6, UP-7).
+A row is deleted a day after the upload; a version of the user's feeds then shows that they have the file.
 
 `media_copies` holds, per version, each file still to copy or that failed: the version, the SHA-256, the absolute address to fetch it from (MEDIA-2), whether it failed and why, and the time of the last try (MEDIA-7).
 The address belongs to the version, not the revision: two feeds can share a revision and keep its file in different places.
@@ -271,16 +274,16 @@ Users execute one more function, which runs with its owner's rights and acts onl
 
 | ID | Rule |
 | --- | --- |
-| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media` and `media_copies`, and reads or writes `source_previews`, `source_checks`, `agent_writes` and `feed_upload_parts`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
+| DATA-1 | Only `service_role`, used by the source function, writes `feeds`, `feed_versions`, `item_revisions`, `feed_version_items`, `media`, `item_revision_media`, `media_uploads` and `media_copies`, and reads or writes `source_previews`, `source_checks`, `agent_writes` and `feed_upload_parts`. Only `service_role` executes the database functions of the source function (see [Functions](#functions)). |
 | DATA-2 | A user reads a feed, its versions and their items only while subscribed to that feed. |
-| DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user subscribes to a hosted feed only if they own it (HOST-15). A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns, and never switches on `auto_update` for a hosted feed (HOST-10). A subscription's accepted version belongs to its feed. A user never inserts a subscription without an accepted version, nor empties one; only `store_feed_version` creates a waiting one (HOST-17). |
+| DATA-3 | A user reads, inserts, updates and deletes only their own subscriptions, and only with `owner_id` set to themselves. A user subscribes to a hosted feed only if they own it (HOST-15). A user updates only `accepted_version_id`, `auto_update`, `paused_until` and the last update's columns, and switches on `auto_update` for a hosted feed only if it comes from a repository (HOST-10, UP-11). A subscription's accepted version belongs to its feed. A user never inserts a subscription without an accepted version, nor empties one; only `store_feed_version` creates a waiting one (HOST-17). |
 | DATA-4 | `anon` can read and write none of these tables. |
 | DATA-8 | A user reads and writes only their own settings, and writes them only through `save_settings`. |
 | DATA-9 | A user reads only their own learning events, and writes them only through `save_learning_events`. No one changes or deletes an event, except by deleting the user, or by removing a hosted source, which deletes its events through `remove_hosted_source` (HOST-13). No user reads or writes `learning_event_numbers`. |
 | DATA-10 | A user reads only their own access tokens, and of them only `id`, `name`, `created_at`, `expires_at` and `last_used_at`, never `token_hash`. A user creates tokens only through `create_access_token` and deletes only their own. No one changes a token. Only `service_role` finds a token's owner (`access_token_owner`). |
 | DATA-5 | A version is identified by its feed, its content hash and its reader: `READER` of `@notablia/feed`, a number that goes up whenever the backend learns a new kind or policy. A feed read by a newer reader becomes a new version, even when its file hasn't changed. |
 | DATA-6 | An item revision is stored only after the backend recomputed it from the item's content (FEED-6). Items the backend can't learn yet are not stored at all. |
-| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). A subscribed hosted feed keeps only its accepted and its newest version: a version that a newer file or agent's write replaced is deleted at once (HOST-9, MCP-16). The parts of an upload that was never finished are deleted after an hour (DATA-11). |
+| DATA-7 | A version is kept while a subscription accepts it, and for a day after a preview or an update check last read it. Other versions are deleted with their items. A feed is deleted once no subscription uses it and none of its versions is kept, an item revision once no version uses it, and a media file with its object in the bucket once no item revision uses it (MEDIA-8) and nobody uploaded it in the last day (UP-7). A revision that a learning event names is kept too. A feed's newest version is kept while a subscription uses the feed, and a feed is kept while a learning event names one of its skills (KIND-7). A subscribed hosted feed keeps only its accepted and its newest version: a version that a newer file or agent's write replaced is deleted at once (HOST-9, MCP-16). The parts of an upload that was never finished are deleted after an hour (DATA-11). |
 | DATA-11 | The source function stores every feed FEED-3 allows. A request to the Data API that is signed for `service_role` holds at most 1 MiB, so when a version with its items needs more, the function sends the items' JSON as text in parts, one after another, and then stores the version from them. The version is stored whole or not at all. |
 
 **Why DATA-5:** items that can't be learned yet (FEED-5) count toward the content hash but aren't stored.
