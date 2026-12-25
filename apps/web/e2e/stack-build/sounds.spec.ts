@@ -107,7 +107,7 @@ test("VOC-17, MEDIA-10, MEDIA-12: a word's sound plays offline, only when select
   await page.getByRole("button", { name: messages.nav.search }).click();
   await page.getByRole("searchbox").fill(WORD);
   await page.getByRole("button", { name: new RegExp(`^${WORD}`) }).click();
-  const play = page.getByRole("button", { name: messages.word.play(WORD) });
+  const play = page.getByRole("button", { name: messages.word.playWord(WORD) });
   await expect(play).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
@@ -119,7 +119,11 @@ test("VOC-17, MEDIA-10, MEDIA-12: a word's sound plays offline, only when select
   // Which side the word is on follows from the source's ID (VOC-2).
   await show.click();
   await expect(play).toBeVisible();
+  const good = page.getByRole("button", { name: /^Good/ });
+  await expect(good).toBeFocused();
   expect(await played()).toEqual([]);
   await play.click();
   await expect.poll(played).toEqual([{ src: expect.stringMatching(/^blob:/), ended: true }]);
+  // The keys still belong to the card.
+  await expect(good).toBeFocused();
 });

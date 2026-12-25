@@ -1,5 +1,6 @@
 import { ExternalLink } from "@/components/external-link";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,10 @@ export function SearchResult({
       }
     >
       {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
-      {content.kind === "vocab" && <WordContent word={content.word} onPlay={onPlay} />}
+      {content.kind === "vocab" && onPlay && (
+        <PlayButton word={content.word.word} labelled onPlay={onPlay} />
+      )}
+      {content.kind === "vocab" && <WordContent word={content.word} />}
       {content.kind === "quote" && (
         <QuoteContent text={content.text} work={content.work} note={content.note} />
       )}

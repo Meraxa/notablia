@@ -549,7 +549,8 @@ export const en = {
   word: {
     direction,
     /** VOC-17 */
-    play: (word: string) => `Play “${word}”`,
+    play: "Play",
+    playWord: (word: string) => `Play “${word}”`,
     typeIt: (language: string) => `Type it in ${languageName(language)}`,
     check: "Check",
     dontKnow: "I don't know",

@@ -80,7 +80,7 @@ A word's sound is a file its source brings along ([Media](./media.md)).
 
 | ID | Rule |
 | --- | --- |
-| VOC-17 | A word with a sound on the device has a button **Play** next to it wherever its text is shown: on both sides of its cards, on the result of a typing or speaking card, and in Search. The sound plays only when the user selects it, except on a listening card. A new sound stops the one that plays, and so does leaving the card. |
+| VOC-17 | A word with a sound on the device has a button **Play** wherever its text is shown: next to it on both sides of its cards and on the result of a typing or speaking card, and below it in an opened search result. Selecting it with the mouse leaves the focus where it is, so the card's keys still work. The sound plays only when the user selects it, except on a listening card. A new sound stops the one that plays, and so does leaving the card. |
 | VOC-18 | A listening card shows the source's title, the direction and **Play**, but not the word, and plays the word once when it appears. If the browser refuses that, the user selects **Play**. **Show answer** turns it over: the word and all of VOC-8, and the user rates it like a flip card. |
 | VOC-19 | **Can't listen now** draws another way for the card. Until an hour has passed, this device draws no listening. A word whose sound isn't on the device yet draws another way too (MEDIA-10). |
 

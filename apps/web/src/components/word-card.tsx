@@ -1,6 +1,5 @@
 import type { Direction } from "@notablia/scheduler";
 import { Check, X } from "lucide-react";
-import type { ReactNode } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
@@ -56,44 +55,16 @@ function WordDetails({ word }: { word: VocabContent }) {
   );
 }
 
-/** A side of a word, with **Play** next to it when it is the word itself (VOC-17). */
-function Side({
-  word,
-  onPlay,
-  children,
-}: {
-  word: VocabContent;
-  onPlay: (() => void) | null;
-  children: ReactNode;
-}) {
-  if (!onPlay) return children;
-  return (
-    <div className="flex items-center justify-between gap-2">
-      {children}
-      <PlayButton word={word.word} onPlay={onPlay} />
-    </div>
-  );
-}
-
 /** A word's content under its headline, in a search result and the changes view. */
-export function WordContent({
-  word,
-  onPlay = null,
-}: {
-  word: VocabContent;
-  /** Plays the word above it; null while it has no sound on the device (VOC-17). */
-  onPlay?: (() => void) | null;
-}) {
+export function WordContent({ word }: { word: VocabContent }) {
   return (
     <>
-      <Side word={word} onPlay={onPlay}>
-        <p
-          lang={word.translationLanguage}
-          className="font-content leading-relaxed text-foreground wrap-anywhere"
-        >
-          {word.translation}
-        </p>
-      </Side>
+      <p
+        lang={word.translationLanguage}
+        className="font-content leading-relaxed text-foreground wrap-anywhere"
+      >
+        {word.translation}
+      </p>
       <WordDetails word={word} />
     </>
   );
@@ -140,34 +111,38 @@ export function WordFace({
     { text: word.translation, lang: word.translationLanguage },
   ] as const;
   const [front, back] = direction === "understand" ? sides : [sides[1], sides[0]];
+  const play = onPlay && <PlayButton word={word.word} onPlay={onPlay} />;
   return (
     <div aria-live="polite" className="grid gap-3">
-      <div id={promptId} className="grid gap-3">
-        <div>
-          <Text tone="muted" size="sm">
-            {source}
-          </Text>
-          <Text tone="muted" size="sm">
-            {messages.word.direction(direction, word)}
-          </Text>
-        </div>
-        <Side word={word} onPlay={direction === "understand" ? onPlay : null}>
+      <div className="flex items-end justify-between gap-2">
+        {/* Without Play, which is no part of what the card asks. */}
+        <div id={promptId} className="grid gap-3">
+          <div>
+            <Text tone="muted" size="sm">
+              {source}
+            </Text>
+            <Text tone="muted" size="sm">
+              {messages.word.direction(direction, word)}
+            </Text>
+          </div>
           <Heading level={1} variant="display" lang={front.lang}>
             {front.text}
           </Heading>
-        </Side>
+        </div>
+        {direction === "understand" && play}
       </div>
       {revealed && (
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}
-          <Side word={word} onPlay={direction === "produce" ? onPlay : null}>
+          <div className="flex items-center justify-between gap-2">
             <p
               lang={back.lang}
               className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
             >
               {back.text}
             </p>
-          </Side>
+            {direction === "produce" && play}
+          </div>
           <WordDetails word={word} />
           {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
         </div>
