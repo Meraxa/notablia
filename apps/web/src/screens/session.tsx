@@ -24,6 +24,8 @@ export type SessionCard =
       direction: Direction;
       word: VocabContent;
       url: string | null;
+      /** Plays the word; null while it has no sound on the device (VOC-17). */
+      onPlay?: (() => void) | null;
     };
 
 export interface SessionQuote {
@@ -57,6 +59,8 @@ export type SessionShown =
       onCheck: (typed: string) => boolean;
       onGiveUp: () => void;
       onContinue: () => void;
+      /** Plays the word; null while it has no sound on the device (VOC-17). */
+      onPlay?: (() => void) | null;
     }
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
 
@@ -158,6 +162,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
           onCheck={shown.onCheck}
           onGiveUp={shown.onGiveUp}
           onContinue={shown.onContinue}
+          onPlay={shown.onPlay}
           fieldRef={field}
           continueRef={next}
         />

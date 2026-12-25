@@ -1,0 +1,61 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { useCallback, useEffect, useRef } from "react";
+import type { VocabContent } from "@/kinds";
+import { type DeviceDb, deviceDb } from "./db";
+
+// Playing the words' sounds from the device (docs/architecture/vocabulary.md,
+// VOC-17), never from an address (MEDIA-12).
+
+/** The sound that plays, and how to stop it. */
+let stopCurrent: (() => void) | null = null;
+/** Counts the requests, so a sound read slowly doesn't start after a later one. */
+let latest = 0;
+
+/** Stops the sound that plays, if any, and one that is about to. */
+export function stopSound(): void {
+  latest++;
+  stopCurrent?.();
+}
+
+/** Plays a sound from the device in place of the one that plays (VOC-17). */
+export async function playSound(sha256: string, db: DeviceDb = deviceDb()): Promise<void> {
+  stopSound();
+  const request = latest;
+  const sound = await db.media.get(sha256);
+  if (!sound || request !== latest) return;
+  const url = URL.createObjectURL(new Blob([sound.bytes], { type: sound.type }));
+  const audio = new Audio(url);
+  const stop = () => {
+    audio.pause();
+    URL.revokeObjectURL(url);
+    if (stopCurrent === stop) stopCurrent = null;
+  };
+  stopCurrent = stop;
+  audio.addEventListener("ended", stop);
+  // Refused by the browser, or stopped before it began: the user selects Play again.
+  await audio.play().catch(stop);
+}
+
+/** Plays a word's sound; null while the word has none on the device. */
+export type WordPlayer = (word: VocabContent) => (() => void) | null;
+
+/**
+ * How the words shown are played (VOC-17). Leaving what `shown` stands for,
+ * such as a session's card, stops the sound; so does leaving the screen.
+ */
+export function useWordPlayer(shown: string | number | null): WordPlayer {
+  const stored = useLiveQuery(
+    async () => new Set(await deviceDb().media.toCollection().primaryKeys()),
+    [],
+  );
+  const before = useRef(shown);
+  useEffect(() => {
+    if (before.current !== shown) stopSound();
+    before.current = shown;
+  }, [shown]);
+  useEffect(() => stopSound, []);
+  return useCallback(
+    ({ sound }) => (sound && stored?.has(sound) ? () => void playSound(sound) : null),
+    [stored],
+  );
+}

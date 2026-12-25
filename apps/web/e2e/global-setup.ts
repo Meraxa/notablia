@@ -37,6 +37,7 @@ const TEST_USERS = [
     env: "E2E_UPLOADS_OTHER",
   },
   { email: "e2e-repository@example.com", name: "E2E repository", env: "E2E_REPOSITORY" },
+  { email: "e2e-sounds@example.com", name: "E2E sounds", env: "E2E_SOUNDS" },
 ];
 
 function user(args: string[], password?: string) {

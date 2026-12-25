@@ -22,6 +22,7 @@ import {
   type Shown,
   showNext,
 } from "@/lib/session";
+import { useWordPlayer } from "@/lib/sound";
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
@@ -92,6 +93,7 @@ type LearnSessionProps = {
  */
 export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const play = useWordPlayer(state.kind === "showing" ? state.step : null);
 
   useEffect(() => {
     let current = true;
@@ -213,11 +215,12 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       },
       onGiveUp: () => void rateTyped({ right: false, typed: null }),
       onContinue: () => void goOn(showing.learning).then(setState),
+      onPlay: play(item.word),
     };
   } else {
     shown = {
       kind: "card",
-      card: cardOf(current.item),
+      card: cardOf(current.item, play),
       // A card to recall always comes with its intervals (`showNext`).
       intervals: current.intervals ?? ({} as Record<Rating, never>),
       revealed: showing.revealed,

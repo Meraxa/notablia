@@ -1,9 +1,11 @@
 import type { Direction } from "@notablia/scheduler";
 import { Check, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { PlayButton } from "@/components/play-button";
 import { Text } from "@/components/text";
 import type { VocabContent } from "@/kinds";
 import { messages } from "@/messages/en";
@@ -26,6 +28,8 @@ export type WordCardProps = {
   revealed: boolean;
   /** The ID of the part that asks, which describes **Show answer** or the field to type in. */
   promptId?: string | undefined;
+  /** Plays the word's sound; null while it has none on the device (VOC-17). */
+  onPlay?: (() => void) | null;
 };
 
 /** The example sentence with its translation, and the note, each if the word has it. */
@@ -52,16 +56,44 @@ function WordDetails({ word }: { word: VocabContent }) {
   );
 }
 
+/** A side of a word, with **Play** next to it when it is the word itself (VOC-17). */
+function Side({
+  word,
+  onPlay,
+  children,
+}: {
+  word: VocabContent;
+  onPlay: (() => void) | null;
+  children: ReactNode;
+}) {
+  if (!onPlay) return children;
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {children}
+      <PlayButton word={word.word} onPlay={onPlay} />
+    </div>
+  );
+}
+
 /** A word's content under its headline, in a search result and the changes view. */
-export function WordContent({ word }: { word: VocabContent }) {
+export function WordContent({
+  word,
+  onPlay = null,
+}: {
+  word: VocabContent;
+  /** Plays the word above it; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
+}) {
   return (
     <>
-      <p
-        lang={word.translationLanguage}
-        className="font-content leading-relaxed text-foreground wrap-anywhere"
-      >
-        {word.translation}
-      </p>
+      <Side word={word} onPlay={onPlay}>
+        <p
+          lang={word.translationLanguage}
+          className="font-content leading-relaxed text-foreground wrap-anywhere"
+        >
+          {word.translation}
+        </p>
+      </Side>
       <WordDetails word={word} />
     </>
   );
@@ -88,7 +120,8 @@ function Outcome({ right, typed }: WordOutcome) {
 /**
  * What a word's card shows, on `WordCard` and `TypeCard`: the source, the
  * direction and the side to recall from; turned over, the other side, the
- * example, the note and **Open in source** (VOC-8). Screen readers announce
+ * example, the note and **Open in source** (VOC-8). The word itself, on either
+ * side, has **Play** next to it (VOC-17). Screen readers announce
  * the word and the answer as they appear.
  */
 export function WordFace({
@@ -99,6 +132,7 @@ export function WordFace({
   revealed,
   outcome,
   promptId,
+  onPlay = null,
 }: WordCardProps & { outcome?: WordOutcome | null }) {
   const href = url ? httpsHref(url) : null;
   const sides = [
@@ -117,19 +151,23 @@ export function WordFace({
             {messages.word.direction(direction, word)}
           </Text>
         </div>
-        <Heading level={1} variant="display" lang={front.lang}>
-          {front.text}
-        </Heading>
+        <Side word={word} onPlay={direction === "understand" ? onPlay : null}>
+          <Heading level={1} variant="display" lang={front.lang}>
+            {front.text}
+          </Heading>
+        </Side>
       </div>
       {revealed && (
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}
-          <p
-            lang={back.lang}
-            className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
-          >
-            {back.text}
-          </p>
+          <Side word={word} onPlay={direction === "produce" ? onPlay : null}>
+            <p
+              lang={back.lang}
+              className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
+            >
+              {back.text}
+            </p>
+          </Side>
           <WordDetails word={word} />
           {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
         </div>

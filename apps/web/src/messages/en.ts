@@ -548,6 +548,8 @@ export const en = {
   // A word's cards (VOC-8 to VOC-12).
   word: {
     direction,
+    /** VOC-17 */
+    play: (word: string) => `Play “${word}”`,
     typeIt: (language: string) => `Type it in ${languageName(language)}`,
     check: "Check",
     dontKnow: "I don't know",

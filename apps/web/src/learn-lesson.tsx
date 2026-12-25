@@ -14,6 +14,7 @@ import {
   openLesson,
   rateStep,
 } from "@/lib/lesson";
+import { useWordPlayer } from "@/lib/sound";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Lesson, type LessonShown } from "@/screens/lesson";
 import { LessonFinished } from "@/screens/lesson-finished";
@@ -83,6 +84,7 @@ type LearnLessonProps = {
 export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [leaving, setLeaving] = useState(false);
+  const play = useWordPlayer(state.kind === "showing" ? state.step : null);
 
   useEffect(() => {
     let current = true;
@@ -174,7 +176,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
       content:
         item.kind === "quote"
           ? { kind: "quote", quote: quoteOf(item) }
-          : { kind: "card", card: cardOf(item) },
+          : { kind: "card", card: cardOf(item, play) },
       onContinue,
     };
   } else if (step.item.kind === "quote") {
@@ -187,7 +189,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
   } else {
     shown = {
       kind: "card",
-      card: cardOf(step.item),
+      card: cardOf(step.item, play),
       intervals: intervalsOf(run, step.item, showing.shownAt),
       revealed: showing.revealed,
       onReveal: () => setState({ ...showing, revealed: true }),

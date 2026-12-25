@@ -110,6 +110,23 @@ export const OpenWord = () => (
   />
 );
 
+/** A word with a sound on the device, opened: Play (VOC-17). */
+export const OpenWordWithSound = () => (
+  <Story
+    start
+    headline="thorough"
+    source="English vocabulary"
+    policy="memorize"
+    content={word}
+    status={[
+      { id: "understand", text: "English to German: Next review in 8 days" },
+      { id: "produce", text: "German to English: New, not learned yet" },
+    ]}
+    url={null}
+    onPlay={() => {}}
+  />
+);
+
 /** A quote, opened, with a long headline cut short. */
 export const OpenQuote = () => (
   <Story
