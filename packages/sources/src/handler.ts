@@ -6,6 +6,7 @@ import { addFile, type FileError } from "./file.ts";
 import { serveMcp } from "./mcp.ts";
 import { type PreviewError, previewSource } from "./preview.ts";
 import type { FetchFeed } from "./read-feed.ts";
+import { requestedMedia, serveMedia } from "./serve-media.ts";
 import type { Store } from "./store.ts";
 import type { Caller, TokenVerifier } from "./token.ts";
 import { serveUpload, UPLOAD_MESSAGES, UPLOAD_PATH } from "./upload.ts";
@@ -77,7 +78,7 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   const mcp = MCP_PATH.exec(pathname);
   if (mcp) return agent(request, mcp[1] ?? null, deps);
   if (UPLOAD_PATH.test(pathname)) return upload(request, deps);
-  if (pathname !== "/preview" && pathname !== "/check" && pathname !== "/file") {
+  if (!["/preview", "/check", "/file", "/media"].includes(pathname)) {
     return json(404, { error: "not-found" });
   }
   if (request.method !== "POST") return json(405, { error: "method-not-allowed" });
@@ -86,6 +87,7 @@ async function answer(request: Request, deps: HandlerDeps): Promise<Response> {
   if (!caller) return json(401, { error: "unauthorized" });
   if (pathname === "/check") return check(caller, deps);
   if (pathname === "/file") return file(request, caller, deps);
+  if (pathname === "/media") return media(request, caller, deps);
   return preview(request, caller, deps);
 }
 
@@ -147,6 +149,21 @@ async function file(request: Request, caller: Caller, deps: HandlerDeps): Promis
     return json(STATUS[error.error], error);
   } catch (error) {
     (deps.log ?? console.error)("file failed", error);
+    return json(500, { error: "failed" });
+  }
+}
+
+/** POST /media: the files with the given hashes, for the user's device (MEDIA-9). */
+async function media(request: Request, caller: Caller, deps: HandlerDeps): Promise<Response> {
+  const hashes = requestedMedia(await request.json().catch(() => null));
+  if (!hashes) return json(400, { error: "invalid-request" });
+  try {
+    const body = await serveMedia(caller.userId, hashes, deps.storeFor(caller.backend), deps.log);
+    return new Response(body, {
+      headers: { "content-type": "application/octet-stream", "cache-control": "no-store" },
+    });
+  } catch (error) {
+    (deps.log ?? console.error)("media failed", error);
     return json(500, { error: "failed" });
   }
 }

@@ -154,6 +154,8 @@ export interface Store {
    * unused copy of it is being deleted.
    */
   storeMedia(userId: string, file: MediaFile, limit: number): Promise<"stored" | "full" | "busy">;
+  /** A stored file's bytes, without asking whose it is: check `userMedia` first. */
+  readMedia(sha256: string): Promise<Uint8Array>;
   /** Stores a repository's feed as a new source of `owner`, or as a version of `feedId` (UP-8). */
   storeUpload(version: VersionToStore & { owner: string }): Promise<StoredUpload>;
 }

@@ -36,7 +36,7 @@ describe("NotabliaSources", () => {
     });
   });
 
-  it("lets the role connect only to the app's backend branches, and write only media files", () => {
+  it("lets the role connect only to the app's backend branches, and use only media files", () => {
     const policies = template.findResources("AWS::IAM::Policy");
     const statements = Object.values(policies).flatMap(
       (policy) => policy.Properties.PolicyDocument.Statement,
@@ -63,7 +63,7 @@ describe("NotabliaSources", () => {
         })),
       },
       {
-        Action: ["s3:PutObject", "s3:DeleteObject"],
+        Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
         Effect: "Allow",
         Resource: [objects("Media"), objects("PreviewMedia")],
       },

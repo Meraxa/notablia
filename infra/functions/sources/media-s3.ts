@@ -1,5 +1,10 @@
 // The media files in a bucket (docs/architecture/media.md, "Storage").
-import { DeleteObjectsCommand, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  type S3Client,
+} from "@aws-sdk/client-s3";
 import type { MediaFiles } from "@notablia/sources";
 
 /** The files under `<prefix>media/<sha256>` of a bucket. */
@@ -17,6 +22,13 @@ export function s3Media(s3: S3Client, bucket: string, prefix = ""): MediaFiles {
           ChecksumSHA256: Buffer.from(sha256, "hex").toString("base64"),
         }),
       );
+    },
+    async get(sha256) {
+      const { Body: body } = await s3.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key(sha256) }),
+      );
+      if (!body) throw new Error(`${key(sha256)} has no content`);
+      return body.transformToByteArray();
     },
     async delete(hashes) {
       const { Errors: errors = [] } = await s3.send(

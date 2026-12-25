@@ -35,6 +35,14 @@ describe("the media bucket", () => {
     ]);
   });
 
+  it("reads a file, and fails when there is none", async () => {
+    const bytes = new Uint8Array([1, 2]);
+    const { s3, inputs } = fakeS3({ Body: { transformToByteArray: async () => bytes } });
+    expect(await s3Media(s3, "media", "x/").get(A)).toBe(bytes);
+    expect(inputs).toEqual([{ Bucket: "media", Key: `x/media/${A}` }]);
+    await expect(s3Media(fakeS3().s3, "media").get(A)).rejects.toThrow("no content");
+  });
+
   it("deletes files together, and fails when S3 kept one", async () => {
     const { s3, inputs } = fakeS3();
     await s3Media(s3, "media", "x/").delete([A, B]);

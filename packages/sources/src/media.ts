@@ -13,6 +13,8 @@ export const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
 /** Where the files are: a bucket, or a folder for the local stack. */
 export interface MediaFiles {
   put(file: MediaFile): Promise<void>;
+  /** A file's bytes; fails when it isn't there. */
+  get(sha256: string): Promise<Uint8Array>;
   /** Deletes the files with these hashes, at most 1,000; one that isn't there is no error. */
   delete(hashes: readonly string[]): Promise<void>;
 }

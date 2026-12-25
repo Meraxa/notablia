@@ -328,6 +328,20 @@ test("UP-6, UP-8: nobody uses another user's file or source", async () => {
   expect(await missing(other, file)).toEqual([sha(file)]);
   expect((await upload(other, [{ id: "x" }], source)).status).toBe(404);
 
+  // Nor does the function hand it to their device (MEDIA-9).
+  const served = async (user: User) => {
+    const { data } = await user.client.auth.token();
+    const response = await fetch(`${SOURCES}/media`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${data?.token}` },
+      body: JSON.stringify({ files: [sha(file)] }),
+    });
+    expect(response.status).toBe(200);
+    return Buffer.from(await response.arrayBuffer());
+  };
+  expect((await served(owner)).subarray(-file.length).equals(file)).toBe(true);
+  expect((await served(other)).toString()).toContain(`"files":[],"missing":["${sha(file)}"]`);
+
   // Sending the file proves that they have it.
   expect((await put(other, file)).status).toBe(204);
   expect((await upload(other, [{ id: "x", sound: file }])).body.result).toBe("added");

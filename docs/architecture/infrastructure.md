@@ -44,7 +44,7 @@ The repository uses GitHub's immutable subjects, so the prefix holds the owner a
 A renamed or transferred repository therefore keeps its access, and a new repository with the old name gets none.
 The prefix is set in `infra/bin/notablia.ts` and can be looked up with `gh api repos/Meraxa/notablia/actions/oidc/customization/sub`.
 
-Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The media bucket from the CDK stack is not connected: the app reaches it only through presigned addresses from the source function ([Media](./media.md)).
+Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The media bucket from the CDK stack is not connected: the app gets its files only from the source function ([Media](./media.md)).
 
 ## Amplify Gen 3 model
 

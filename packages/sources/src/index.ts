@@ -88,6 +88,12 @@ export {
   type ReadResult,
   readFeed,
 } from "./read-feed.ts";
+export {
+  MAX_MEDIA_ANSWER_BYTES,
+  MAX_MEDIA_REQUEST,
+  type MediaHeader,
+  serveMedia,
+} from "./serve-media.ts";
 export type {
   FeedToCheck,
   HostedSource,

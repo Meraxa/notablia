@@ -471,6 +471,7 @@ describe("files in the Data API store", () => {
     });
     const store = dataApiStore(client, {
       put: async ({ sha256 }) => void steps.push(`put ${sha256.slice(0, 3)}`),
+      get: async (sha256) => new Uint8Array(Buffer.from(sha256)),
       delete: async (hashes) => void steps.push(`delete ${hashes.join()}`),
     });
     return { store, steps, calls };
