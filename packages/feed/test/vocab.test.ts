@@ -79,7 +79,6 @@ describe("Words in a feed", () => {
     expect(await message({ accept: Array(11).fill("color") })).toBe(
       "items[0].accept has more than 10 entries.",
     );
-    expect(await message({ sound: "colour.mp3" })).toBe("items[0].sound isn't allowed.");
   });
 
   it("can be practised by a lesson (FEED-16)", async () => {
@@ -143,6 +142,62 @@ describe("FEED-6: a word's revision", () => {
     ];
     const revisions = await Promise.all(changes.map((c) => revision({ ...FULL, ...c })));
     expect(new Set([await revision(FULL), ...revisions]).size).toBe(changes.length + 1);
+  });
+});
+
+describe("a word's sound", () => {
+  const sha256 = "0123456789abcdef".repeat(4);
+  const sound = { src: "sounds/home/colour.mp3", sha256 };
+
+  it("is a media object with an https address or a relative path (MEDIA-1, MEDIA-2)", async () => {
+    for (const src of [
+      sound.src,
+      "../colour.mp3",
+      "/media/colour.mp3",
+      "https://a.example/c.mp3",
+    ]) {
+      expect((await checkFeed(await feed({ ...WORD, sound: { src, sha256 } }))).ok, src).toBe(true);
+    }
+    for (const src of ["http://a.example/c.mp3", "data:audio/mpeg;base64,AA", "file:///c.mp3"]) {
+      expect(await message({ sound: { src, sha256 } }), src).toBe(
+        "items[0].sound.src must be an address that starts with https://, or a relative path without spaces.",
+      );
+    }
+    expect(await message({ sound: "colour.mp3" })).toBe("items[0].sound should be an object.");
+    expect(await message({ sound: { src: sound.src } })).toBe("items[0].sound.sha256 is missing.");
+    expect(await message({ sound: { ...sound, sha256: sha256.toUpperCase() } })).toBe(
+      "items[0].sound.sha256 isn't a SHA-256: 64 lowercase hex digits.",
+    );
+    expect(await message({ sound: { ...sound, type: "audio/mpeg" } })).toBe(
+      "items[0].sound.type isn't allowed.",
+    );
+  });
+
+  it("changes the revision with its file, not with where the file is (MEDIA-5)", async () => {
+    const spoken = await revision({ ...FULL, sound });
+    expect(spoken).not.toBe(await revision(FULL));
+    expect(await revision({ ...FULL, sound: { ...sound, src: "elsewhere.mp3" } })).toBe(spoken);
+    expect(await revision({ ...FULL, sound: { ...sound, sha256: "f".repeat(64) } })).not.toBe(
+      spoken,
+    );
+  });
+
+  it("is stored under its name in notablia, so feeds can share the revision", () => {
+    const stored = kindOf("vocab")?.content({ ...WORD, sound } as { kind: string });
+    expect(stored?.sound).toEqual({ src: `media/${sha256}`, sha256 });
+  });
+
+  it("never makes a change a big one (UPD-9)", () => {
+    const item = (rev: string, extra: object): VersionItem => ({
+      id: "a",
+      kind: "vocab",
+      policy: "memorize",
+      revision: rev,
+      content: { word: "colour", translation: "Farbe", ...extra },
+    });
+    const [changed] = compareVersions([item("1", {})], [item("2", { sound })]).changed;
+    expect(changed?.fields.map(({ field }) => field)).toEqual(["sound"]);
+    expect(changed && isBigChange(changed, true)).toBe(false);
   });
 });
 

@@ -18,6 +18,8 @@ export interface Kind<Item extends { kind: string } = { kind: string }> {
   readonly policies: readonly string[];
   /** The kind's content fields (KIND-1), each with a description. */
   readonly fields: Readonly<Record<string, JsonSchema>>;
+  /** The content fields that hold a media object (MEDIA-1); none when left out. */
+  readonly media?: readonly string[];
   /** The content fields every item of the kind has. */
   readonly required: readonly string[];
   /** The skills an item is learned through (KIND-7). Never renamed once released. */

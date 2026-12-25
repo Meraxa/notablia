@@ -9,6 +9,7 @@ import {
   type FetchPolicy,
   fetchFeed,
   type HandlerDeps,
+  type MediaFiles,
   originMatcher,
   type Store,
   tokenVerifier,
@@ -28,6 +29,8 @@ export interface SourcesConfig {
   /** Signs the Data API requests, which makes them service_role. */
   credentials: () => Promise<AwsCredentials>;
   policy: FetchPolicy;
+  /** Where the media files of a backend are (media.md, "Storage"). */
+  mediaFor: (backend: string) => MediaFiles;
   /** The backend of the MCP server's `/mcp`; `/mcp/<branch>` fills a backend pattern in (MCP-9). */
   mcpBackend: string;
   /** The text of .agents/skills/notablia-feed/SKILL.md, which get_writing_guide hands out (HOST-16). */
@@ -47,6 +50,7 @@ export function sourcesDeps({
   origins,
   credentials,
   policy,
+  mediaFor,
   mcpBackend,
   skill,
 }: SourcesConfig): HandlerDeps {
@@ -69,7 +73,7 @@ export function sourcesDeps({
           updateWhere: (table, values, equal) =>
             client.from(table).update(values).match(equal).select(),
         };
-        store = dataApiStore(api);
+        store = dataApiStore(api, mediaFor(backend));
         stores.set(backend, store);
       }
       return store;

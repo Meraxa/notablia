@@ -51,7 +51,7 @@ The kind decides whether a field holds an image or a sound, so the object names 
 | MEDIA-2 | `src` is an `https` address or a relative path, resolved against the feed's address as a link in a web page would be. It may not lead elsewhere than `https` (SRC-2). |
 | MEDIA-3 | An image is AVIF, WebP, PNG or JPEG, at most 2 MB. A sound is MP3, AAC (M4A) or Opus (in Ogg or WebM), at most 5 MB. notablia recognizes the type from the file's content, not from its name or the server's headers. |
 | MEDIA-4 | A feed's media together are at most 200 MB, each distinct file counted once. A feed above it is refused as too big (SRC-17). |
-| MEDIA-5 | A media object's `sha256` and an image's `alt` are part of the item's revision; `src` is not. Moving a file keeps the revision, and changing it makes a new one ([Revisions](./feed-format.md#revisions)). |
+| MEDIA-5 | A media object's `sha256` and an image's `alt` are part of the item's revision; `src` is not. Moving a file keeps the revision, and changing it makes a new one ([Revisions](./feed-format.md#revisions)). Feeds can share a revision and keep its file in different places, so the backend stores `media/<sha256>` as its `src`, and an export says so too (HOST-11). |
 
 **Why `sha256`:** the hash names the file.
 A changed file at the same address can't change an item behind the user's back, a moved file isn't a change, and a file used by many items or feeds is stored once.
@@ -104,7 +104,7 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 
 ## Storage
 
-- An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked. The production and preview backends have a bucket each. For the local stack, the local source server keeps the files in a folder.
+- An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked. The production and preview backends have a bucket each. In the preview bucket, each backend branch keeps its files below its own host, `<host>/media/<sha256>`, because its database doesn't know the others' files; they are deleted after 30 days, since a branch goes without a cleanup. For the local stack, the local source server keeps the files in the folder `infra/node_modules/.cache/notablia-media`.
 - The backend records each file and the item revisions that use it ([Data model](./data-model.md#media-and-item_revision_media)).
 - Short-lived addresses (MEDIA-9) are presigned `GET` addresses, valid for 15 minutes. The app fetches them, so the bucket's address is one the page may connect to (APP-9).
 - On the device, files are kept as blobs in the local database's `media` table ([Device data](./device-data.md)).

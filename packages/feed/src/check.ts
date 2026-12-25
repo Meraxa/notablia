@@ -93,6 +93,8 @@ function fieldName(pointer: string): string {
 
 const PATTERN_MESSAGES: Record<string, string> = {
   https: "must be an address that starts with https://",
+  mediaSource: "must be an address that starts with https://, or a relative path without spaces",
+  sha256: "isn't a SHA-256: 64 lowercase hex digits",
   language: "isn't a language tag such as en or de",
   license: "isn't an SPDX license identifier, such as CC-BY-4.0",
   id: "isn't a valid item ID: 1 to 128 characters from a-z, 0-9, -, _, . and /, starting with a letter or digit",

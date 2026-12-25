@@ -2,6 +2,7 @@
 // tables and functions of docs/architecture/data-model.md, as service_role.
 import type { FeedCredit, StoredVersion, VersionItem } from "@notablia/feed";
 import type { Validators } from "./fetch-feed.ts";
+import type { MediaFile } from "./media.ts";
 
 /** A learnable item as the store keeps it (data-model.md, item_revisions and feed_version_items). */
 export interface StoredItem {
@@ -13,6 +14,8 @@ export interface StoredItem {
   content: Record<string, unknown>;
   policy: string;
   url: string | null;
+  /** The SHA-256 of each file the item uses; left out when it uses none (MEDIA-1). */
+  media?: string[];
 }
 
 export interface VersionToStore {
@@ -42,11 +45,11 @@ export interface VersionToStore {
   validators: Validators;
 }
 
-/** A user's subscription to a feed they own: a source from a file or an agent (HOST-4 to HOST-7, MCP-13). */
+/** A user's subscription to a feed they own: a source from a file, an agent or a repository (HOST-4 to HOST-7, MCP-13, UP-9). */
 export interface HostedSource {
   subscriptionId: string;
   feedId: string;
-  origin: "file" | "agent";
+  origin: "file" | "agent" | "repository";
   /** Null while an agent's new source waits to be added (HOST-17). */
   acceptedVersionId: string | null;
   /** The accepted version's content hash, null while the source waits. */
@@ -84,6 +87,14 @@ export interface UpdateCounts {
   removed: number;
 }
 
+/** What an upload did (UP-8, UP-10, UP-11), with its changes from the source's newest version until then. */
+export interface StoredUpload {
+  feedId: string;
+  /** `waits` for the user's review, while Update automatically is off. */
+  result: "added" | "updated" | "waits" | "unchanged";
+  changes: UpdateCounts;
+}
+
 /** Where the source function keeps feeds: the issuing backend, as service_role. */
 export interface Store {
   /** Records a preview for the limit; false when the user already has `limit` in the last hour. */
@@ -91,9 +102,9 @@ export interface Store {
   /** Stores a version, makes it its feed's newest, and clears a failure (UPD-3, UPD-4). */
   storeVersion(version: VersionToStore): Promise<{ feedId: string; versionId: string }>;
   isSubscribed(userId: string, feedId: string): Promise<boolean>;
-  /** The user's sources from files and agents, added or waiting. */
+  /** The user's sources from files, agents and repositories, added or waiting. */
   hostedSources(userId: string): Promise<HostedSource[]>;
-  /** Deletes what DATA-7 no longer keeps. */
+  /** Deletes what DATA-7 no longer keeps, files included. */
   deleteUnusedFeedData(): Promise<void>;
 
   /** Records a check for the limit; false when the user's last check began less than `seconds` ago (UPD-24). */
@@ -134,4 +145,15 @@ export interface Store {
   ): Promise<{ feedId: string; versionId: string } | null>;
   /** Deletes the user's waiting source with its feed; false if it isn't waiting or theirs (HOST-17). */
   discardWaitingSource(userId: string, feedId: string): Promise<boolean>;
+
+  /** Those of these files the user has, with their sizes in bytes (UP-6). */
+  userMedia(userId: string, hashes: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * Stores a file the user sent (UP-7). `full` when their files that no
+   * source uses yet would take more than `limit` bytes, `busy` while an
+   * unused copy of it is being deleted.
+   */
+  storeMedia(userId: string, file: MediaFile, limit: number): Promise<"stored" | "full" | "busy">;
+  /** Stores a repository's feed as a new source of `owner`, or as a version of `feedId` (UP-8). */
+  storeUpload(version: VersionToStore & { owner: string }): Promise<StoredUpload>;
 }

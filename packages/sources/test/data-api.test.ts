@@ -6,6 +6,7 @@ import {
   PAGE_SIZE,
   type SelectOptions,
 } from "../src/index.ts";
+import { NO_FILES } from "./stores.ts";
 
 /** A client that records each call and answers from `answer`. */
 function fakeClient(answer: (call: Call) => unknown) {
@@ -36,7 +37,7 @@ type Call = {
 describe("the Data API store", () => {
   it("UPD-3, FEED-14, FEED-15: stores a version with the fetch's validators, its license and credits", async () => {
     const { client, calls } = fakeClient(() => [{ feed_id: "f", version_id: "v" }]);
-    const ids = await dataApiStore(client).storeVersion({
+    const ids = await dataApiStore(client, NO_FILES).storeVersion({
       url: "https://example.com/learn.json",
       contentHash: "sha256:x",
       reader: 3,
@@ -80,7 +81,7 @@ describe("the Data API store", () => {
       validators: { etag: null, lastModified: null },
     };
     const { client, calls } = fakeClient(() => [{ feed_id: "f", version_id: "v" }]);
-    const store = dataApiStore(client);
+    const store = dataApiStore(client, NO_FILES);
     await store.storeVersion({ ...version, owner: "u1" });
     await store.storeVersion({ ...version, owner: "u1", feedId: "f" });
     await store.storeVersion({ ...version, url: "https://example.com/learn.json" });
@@ -96,13 +97,15 @@ describe("the Data API store", () => {
 
   it("UPD-24: records a check, and reads a refused one as false", async () => {
     const recorded = fakeClient(() => true);
-    expect(await dataApiStore(recorded.client).recordCheck("u1", 60)).toBe(true);
+    expect(await dataApiStore(recorded.client, NO_FILES).recordCheck("u1", 60)).toBe(true);
     expect(recorded.calls[0]).toMatchObject({
       name: "record_source_check",
       args: { p_owner: "u1", p_seconds: 60 },
     });
     // A function that returns no row answers null.
-    expect(await dataApiStore(fakeClient(() => null).client).recordCheck("u1", 60)).toBe(false);
+    expect(await dataApiStore(fakeClient(() => null).client, NO_FILES).recordCheck("u1", 60)).toBe(
+      false,
+    );
   });
 
   it("UPD-24: lets checks run on a backend that doesn't have the limit yet, and fails on other errors", async () => {
@@ -111,8 +114,8 @@ describe("the Data API store", () => {
       selectWhere: async () => ({ data: [], error: null }),
       updateWhere: async () => ({ data: [], error: null }),
     });
-    expect(await dataApiStore(failing("PGRST202")).recordCheck("u1", 60)).toBe(true);
-    await expect(dataApiStore(failing("42501")).recordCheck("u1", 60)).rejects.toThrow(
+    expect(await dataApiStore(failing("PGRST202"), NO_FILES).recordCheck("u1", 60)).toBe(true);
+    await expect(dataApiStore(failing("42501"), NO_FILES).recordCheck("u1", 60)).rejects.toThrow(
       "record_source_check",
     );
   });
@@ -121,7 +124,7 @@ describe("the Data API store", () => {
     const { client, calls } = fakeClient(() => [
       { feed_id: "f", url: "https://example.com/learn.json", etag: null, last_modified: "then" },
     ]);
-    const due = await dataApiStore(client).feedsToCheck("u1", 3, 4);
+    const due = await dataApiStore(client, NO_FILES).feedsToCheck("u1", 3, 4);
     expect(calls[0]).toMatchObject({
       name: "feeds_to_check",
       args: { p_owner: "u1", p_reader: 3, p_limit: 4 },
@@ -163,7 +166,7 @@ describe("the Data API store", () => {
         feeds: { newest_version_id: "v5" },
       },
     ]);
-    expect(await dataApiStore(client).pendingSubscriptions("u1")).toEqual([
+    expect(await dataApiStore(client, NO_FILES).pendingSubscriptions("u1")).toEqual([
       { subscriptionId: "s1", autoUpdate: false, acceptedVersionId: "v1", newestVersionId: "v2" },
     ]);
   });
@@ -179,7 +182,7 @@ describe("the Data API store", () => {
         item_revisions: { kind: "concept", content: { term: "T", body: "B" } },
       }));
     });
-    const items = await dataApiStore(client).versionItems("v1");
+    const items = await dataApiStore(client, NO_FILES).versionItems("v1");
     expect(items).toHaveLength(total);
     expect(items[PAGE_SIZE + 1]).toEqual({
       id: `i${PAGE_SIZE + 1}`,
@@ -219,7 +222,7 @@ describe("the Data API store", () => {
             },
           ],
     );
-    expect(await dataApiStore(client).storedVersion("v1")).toEqual({
+    expect(await dataApiStore(client, NO_FILES).storedVersion("v1")).toEqual({
       format: 1,
       source: {
         title: "Hokusai",
@@ -265,7 +268,7 @@ describe("the Data API store", () => {
       validators: { etag: null, lastModified: null },
     };
     const stored = fakeClient(() => [{ feed_id: "f", version_id: "v2" }]);
-    const store = dataApiStore(stored.client);
+    const store = dataApiStore(stored.client, NO_FILES);
     await store.storeVersion({ ...version, owner: "u1", origin: "agent" });
     expect(await store.storeNewerVersion({ ...version, owner: "u1", feedId: "f" }, "v1")).toEqual({
       feedId: "f",
@@ -276,7 +279,7 @@ describe("the Data API store", () => {
       [undefined, "v1"],
     ]);
     // store_feed_version returns no row when another write came first.
-    const beaten = dataApiStore(fakeClient(() => []).client);
+    const beaten = dataApiStore(fakeClient(() => []).client, NO_FILES);
     expect(
       await beaten.storeNewerVersion({ ...version, owner: "u1", feedId: "f" }, "v1"),
     ).toBeNull();
@@ -299,7 +302,7 @@ describe("the Data API store", () => {
         policy_counts: { memorize: 26, lesson: 12 },
       },
     ]);
-    expect(await dataApiStore(client).hostedSources("u1")).toEqual([
+    expect(await dataApiStore(client, NO_FILES).hostedSources("u1")).toEqual([
       {
         subscriptionId: "s1",
         feedId: "f1",
@@ -321,7 +324,7 @@ describe("the Data API store", () => {
     const { client, calls } = fakeClient((call) =>
       call.name === "access_token_owner" ? (call.args?.p_hash === "h" ? "u1" : null) : true,
     );
-    const store = dataApiStore(client);
+    const store = dataApiStore(client, NO_FILES);
     expect(await store.accessTokenOwner("h")).toBe("u1");
     expect(await store.accessTokenOwner("other")).toBeNull();
     expect(await store.recordAgentWrite("u1", 300)).toBe(true);
@@ -330,7 +333,7 @@ describe("the Data API store", () => {
       ["record_agent_write", { p_owner: "u1", p_limit: 300 }],
       ["discard_waiting_source", { p_owner: "u1", p_feed: "f1" }],
     ]);
-    const refused = dataApiStore(fakeClient(() => false).client);
+    const refused = dataApiStore(fakeClient(() => false).client, NO_FILES);
     expect(await refused.recordAgentWrite("u1", 300)).toBe(false);
     expect(await refused.discardWaitingSource("u1", "f1")).toBe(false);
   });
@@ -338,7 +341,7 @@ describe("the Data API store", () => {
     const { client, calls } = fakeClient((call) =>
       call.equal?.accepted_version_id === "v1" ? [{ id: "s1" }] : [],
     );
-    const store = dataApiStore(client);
+    const store = dataApiStore(client, NO_FILES);
     expect(await store.acceptVersion("s1", "v1", "v2", null)).toBe(true);
     expect(calls[0]).toMatchObject({
       kind: "update",
@@ -405,7 +408,7 @@ describe("the Data API store", () => {
     ])("goes in parts that each fit, and add up to its items: %s", async (_, text) => {
       const large = version([text.repeat(1_200_000 / text.length), "last"]);
       const { client, calls } = stored();
-      expect(await dataApiStore(client).storeNewerVersion(large, "v1")).toEqual({
+      expect(await dataApiStore(client, NO_FILES).storeNewerVersion(large, "v1")).toEqual({
         feedId: "f",
         versionId: "v",
       });
@@ -433,7 +436,7 @@ describe("the Data API store", () => {
 
     it("goes in one request as long as it fits", async () => {
       const { client, calls } = stored();
-      const store = dataApiStore(client);
+      const store = dataApiStore(client, NO_FILES);
       await store.storeVersion(version([""]));
       const room = MAX_REQUEST_BYTES - bytes(calls[0] as Call);
       await store.storeVersion(version(["x".repeat(room)]));
@@ -450,8 +453,107 @@ describe("the Data API store", () => {
       selectWhere: () => Promise.resolve({ data: null, error: null }),
       updateWhere: () => Promise.resolve({ data: null, error: null }),
     };
-    await expect(dataApiStore(client).recordFetch("f", null)).rejects.toThrow(
+    await expect(dataApiStore(client, NO_FILES).recordFetch("f", null)).rejects.toThrow(
       "record_feed_fetch: 42501 denied",
     );
+  });
+});
+
+describe("files in the Data API store", () => {
+  const FILE = { sha256: "a".repeat(64), type: "audio/mpeg", bytes: new Uint8Array([1, 2, 3]) };
+
+  /** Records the calls and what happens to the files in one list. */
+  function withFiles(answers: Record<string, unknown>) {
+    const steps: string[] = [];
+    const { client, calls } = fakeClient(({ name }) => {
+      steps.push(name);
+      return answers[name] ?? null;
+    });
+    const store = dataApiStore(client, {
+      put: async ({ sha256 }) => void steps.push(`put ${sha256.slice(0, 3)}`),
+      delete: async (hashes) => void steps.push(`delete ${hashes.join()}`),
+    });
+    return { store, steps, calls };
+  }
+
+  it("UP-7: records a file before it is put into the bucket, and that it is there after", async () => {
+    const { store, steps, calls } = withFiles({ begin_media_upload: "send" });
+    expect(await store.storeMedia("u1", FILE, 200)).toBe("stored");
+    expect(steps).toEqual(["begin_media_upload", "put aaa", "finish_media_upload"]);
+    expect(calls[0]?.args).toEqual({
+      p_owner: "u1",
+      p_sha256: FILE.sha256,
+      p_type: "audio/mpeg",
+      p_bytes: 3,
+      p_limit: 200,
+    });
+  });
+
+  it("UP-6: puts a file someone else sent only once, and none that is refused", async () => {
+    for (const [answer, result] of [
+      ["stored", "stored"],
+      ["full", "full"],
+      ["busy", "busy"],
+    ]) {
+      const { store, steps } = withFiles({ begin_media_upload: answer });
+      expect(await store.storeMedia("u1", FILE, 200)).toBe(result);
+      expect(steps).toEqual(["begin_media_upload"]);
+    }
+  });
+
+  it("MEDIA-8: deletes unused files from the bucket before it forgets them", async () => {
+    const { store, steps } = withFiles({ claim_unused_media: ["a", "b"] });
+    await store.deleteUnusedFeedData();
+    expect(steps).toEqual([
+      "delete_unused_feed_data",
+      "claim_unused_media",
+      "delete a,b",
+      "forget_media",
+    ]);
+  });
+
+  it("cleans up a backend that doesn't keep files yet", async () => {
+    const { client } = fakeClient(() => null);
+    const missing: DataApiClient = {
+      ...client,
+      rpc: async (fn) =>
+        fn === "claim_unused_media"
+          ? { data: null, error: { code: "PGRST202", message: "no such function" } }
+          : { data: null, error: null },
+    };
+    await expect(dataApiStore(missing, NO_FILES).deleteUnusedFeedData()).resolves.toBeUndefined();
+  });
+
+  it("UP-8: stores an upload from its parts", async () => {
+    const answer = { feed_id: "f", result: "updated", added: 1, changed: 2, removed: 3 };
+    const { store, steps, calls } = withFiles({ store_upload: answer });
+    const stored = await store.storeUpload({
+      url: null,
+      owner: "u1",
+      feedId: "f",
+      contentHash: "sha256:x",
+      reader: 5,
+      format: 1,
+      title: "Words",
+      author: null,
+      homepage: null,
+      language: "en",
+      description: null,
+      license: null,
+      credits: null,
+      skippedCount: 0,
+      items: [],
+      validators: { etag: null, lastModified: null },
+    });
+    expect(stored).toEqual({
+      feedId: "f",
+      result: "updated",
+      changes: { added: 1, changed: 2, removed: 3 },
+    });
+    expect(steps).toEqual(["store_feed_part", "store_upload"]);
+    expect(calls[1]?.args).toMatchObject({
+      p_parts: 1,
+      p_version: { p_owner: "u1", p_feed_id: "f", p_title: "Words" },
+    });
   });
 });

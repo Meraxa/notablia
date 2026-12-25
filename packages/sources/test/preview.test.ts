@@ -9,7 +9,7 @@ import {
   type Store,
   type VersionToStore,
 } from "../src/index.ts";
-import { NO_AGENTS, NO_MCP } from "./stores.ts";
+import { NO_AGENTS, NO_MCP, NO_MEDIA } from "./stores.ts";
 
 function memoryStore() {
   const previews = new Map<string, number>();
@@ -18,6 +18,7 @@ function memoryStore() {
   const cleanups = { count: 0 };
   const store: Store = {
     ...NO_AGENTS,
+    ...NO_MEDIA,
     recordCheck: async () => true,
     async recordPreview(userId, limit) {
       const count = previews.get(userId) ?? 0;

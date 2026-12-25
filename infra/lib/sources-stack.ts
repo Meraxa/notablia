@@ -4,6 +4,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as nodejs from "aws-cdk-lib/aws-lambda-nodejs";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
 export interface SourcesStackProps extends StackProps {
@@ -36,6 +37,22 @@ export class SourcesStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
+    // The sounds of private repositories (media.md, "Storage"). Only the
+    // function reaches them; production's stay when the stack goes.
+    const mediaBucket = (name: string, props: s3.BucketProps) =>
+      new s3.Bucket(this, name, {
+        encryption: s3.BucketEncryption.S3_MANAGED,
+        blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        enforceSSL: true,
+        ...props,
+      });
+    const media = mediaBucket("Media", { removalPolicy: RemovalPolicy.RETAIN });
+    // A preview's database goes with its branch, without a cleanup of its files.
+    const previewMedia = mediaBucket("PreviewMedia", {
+      removalPolicy: RemovalPolicy.DESTROY,
+      lifecycleRules: [{ expiration: Duration.days(30) }],
+    });
+
     const fn = new nodejs.NodejsFunction(this, "SourceFunction", {
       description: "notablia: previews feeds, checks sources for updates and serves the MCP server",
       entry: fileURLToPath(new URL("../functions/sources/lambda.ts", import.meta.url)),
@@ -50,6 +67,8 @@ export class SourcesStack extends Stack {
         SOURCES_BACKENDS: props.backends.join(","),
         SOURCES_ALLOWED_ORIGINS: props.origins.join(","),
         SOURCES_MCP_BACKEND: props.mcpBackend,
+        SOURCES_MEDIA_PRODUCTION: media.bucketName,
+        SOURCES_MEDIA_PREVIEW: previewMedia.bucketName,
       },
       bundling: {
         format: nodejs.OutputFormat.ESM,
@@ -73,6 +92,13 @@ export class SourcesStack extends Stack {
           (env) =>
             `arn:${this.partition}:amplifygen3:${this.region}:${this.account}:app/${props.amplifyApp}/environment/${env}/branch/*`,
         ),
+      }),
+    );
+
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:PutObject", "s3:DeleteObject"],
+        resources: [media.arnForObjects("*"), previewMedia.arnForObjects("*")],
       }),
     );
 

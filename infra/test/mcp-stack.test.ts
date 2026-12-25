@@ -36,17 +36,22 @@ function behaviors() {
 }
 
 describe("NotabliaMcp", () => {
-  it("MCP-9: forwards only /mcp, over HTTPS, uncached, with every header but Host", () => {
+  it("MCP-9, UP-5: forwards only /mcp and /upload, over HTTPS, uncached, with every header but Host", () => {
     const { paths } = behaviors();
-    expect(paths).toHaveLength(1);
-    expect(paths[0]).toMatchObject({
-      PathPattern: "/mcp",
-      ViewerProtocolPolicy: "https-only",
-      CachePolicyId: CACHING_DISABLED,
-      OriginRequestPolicyId: ALL_VIEWER_EXCEPT_HOST,
-    });
-    expect(paths[0].AllowedMethods).toContain("POST");
-    expect(paths[0].FunctionAssociations).toBeUndefined();
+    expect(paths.map((path: { PathPattern: string }) => path.PathPattern)).toEqual([
+      "/mcp",
+      "/upload",
+      "/upload/*",
+    ]);
+    for (const path of paths) {
+      expect(path).toMatchObject({
+        ViewerProtocolPolicy: "https-only",
+        CachePolicyId: CACHING_DISABLED,
+        OriginRequestPolicyId: ALL_VIEWER_EXCEPT_HOST,
+      });
+      expect(path.AllowedMethods).toEqual(expect.arrayContaining(["POST", "PUT"]));
+      expect(path.FunctionAssociations).toBeUndefined();
+    }
   });
 
   it("reads the function's URL from the other region's stack, without a custom resource", () => {

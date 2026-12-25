@@ -29,16 +29,24 @@ describe("NotabliaSources", () => {
           SOURCES_BACKENDS: "https://prod.backend.example,https://*.preview.example",
           SOURCES_ALLOWED_ORIGINS: "https://notablia.dev",
           SOURCES_MCP_BACKEND: "https://prod.backend.example",
+          SOURCES_MEDIA_PRODUCTION: { Ref: Match.stringLikeRegexp("^Media") },
+          SOURCES_MEDIA_PREVIEW: { Ref: Match.stringLikeRegexp("^PreviewMedia") },
         },
       },
     });
   });
 
-  it("lets the role connect only to the app's backend branches", () => {
+  it("lets the role connect only to the app's backend branches, and write only media files", () => {
     const policies = template.findResources("AWS::IAM::Policy");
     const statements = Object.values(policies).flatMap(
       (policy) => policy.Properties.PolicyDocument.Statement,
     );
+    const objects = (bucket: string) => ({
+      "Fn::Join": [
+        "",
+        [{ "Fn::GetAtt": [expect.stringMatching(`^${bucket}[0-9A-F]+$`), "Arn"] }, "/*"],
+      ],
+    });
     expect(statements).toEqual([
       {
         Action: "amplifygen3:Connect",
@@ -54,6 +62,31 @@ describe("NotabliaSources", () => {
           ],
         })),
       },
+      {
+        Action: ["s3:PutObject", "s3:DeleteObject"],
+        Effect: "Allow",
+        Resource: [objects("Media"), objects("PreviewMedia")],
+      },
+    ]);
+  });
+
+  it("keeps media in two private buckets, a preview's for 30 days", () => {
+    const buckets = Object.values(template.findResources("AWS::S3::Bucket"));
+    expect(buckets).toHaveLength(2);
+    for (const { Properties } of buckets) {
+      expect(Properties.PublicAccessBlockConfiguration).toEqual({
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      });
+    }
+    // Production's bucket never deletes a file by itself, nor goes with the stack.
+    const [production, preview] = buckets;
+    expect(production?.DeletionPolicy).toBe("Retain");
+    expect(production?.Properties.LifecycleConfiguration).toBeUndefined();
+    expect(preview?.Properties.LifecycleConfiguration.Rules).toEqual([
+      { ExpirationInDays: 30, Status: "Enabled" },
     ]);
   });
 

@@ -30,6 +30,12 @@ const TEST_USERS = [
   { email: "e2e-mcp@example.com", name: "E2E MCP server", env: "E2E_MCP" },
   { email: "e2e-statistics@example.com", name: "E2E statistics", env: "E2E_STATISTICS" },
   { email: "e2e-words@example.com", name: "E2E words", env: "E2E_WORDS" },
+  { email: "e2e-uploads@example.com", name: "E2E uploads", env: "E2E_UPLOADS" },
+  {
+    email: "e2e-uploads-other@example.com",
+    name: "E2E uploads, other user",
+    env: "E2E_UPLOADS_OTHER",
+  },
 ];
 
 function user(args: string[], password?: string) {

@@ -5,7 +5,8 @@
 import { exportFeed, type Feed, type StoredVersion } from "@notablia/feed";
 import { MAX_BYTES } from "./fetch-feed.ts";
 import { acceptIfSilent, MAX_HOSTED_SOURCES } from "./file.ts";
-import { type DescribedVersion, describeVersion } from "./read-feed.ts";
+import { checkMedia } from "./media.ts";
+import { type ContentError, type DescribedVersion, describeVersion } from "./read-feed.ts";
 import type { HostedSource, Store } from "./store.ts";
 
 /** MCP-18 */
@@ -21,13 +22,15 @@ export const MESSAGES = {
   notFound: "No source of the user has this ID. list_sources lists them.",
   tooMany: "Too many changes in a short time. Wait a few minutes.",
   limit:
-    "The user has 50 sources from files and agents, the most notablia keeps for now. They can remove one in the app.",
+    "The user has 50 sources from files, agents and repositories, the most notablia keeps for now. They can remove one in the app.",
   already: (id: string) => `The user already has this source. Its ID is ${id}.`,
   invalid: (detail: string) => `This feed has errors, so notablia can't store it. ${detail}`,
   newerFormat: "This feed uses a newer format than notablia understands yet.",
-  tooBig: "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
+  tooBig:
+    "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items, with sounds up to 200 MB.",
   order: "order must name every item once.",
   noItem: (id: string) => `remove names an item the source doesn't have: ${id}.`,
+  repository: "A repository uploads this source. Change it there.",
   nothingChanged: "Nothing changed.",
   changedMeanwhile: "The source changed while you wrote. Read it again with get_source.",
   added: "The user added this source, so only they can remove it, in the app.",
@@ -86,15 +89,11 @@ function counts({ version, policyCounts }: DescribedVersion) {
   };
 }
 
-/** Checks a feed like a file (MCP-14): its revisions filled in, then FEED-1 to FEED-17. */
-async function describe(feed: unknown): Promise<DescribedVersion | string> {
-  const text = JSON.stringify(feed);
-  if (Buffer.byteLength(text) > MAX_BYTES) return MESSAGES.tooBig;
-  const described = await describeVersion(text, null, { etag: null, lastModified: null });
-  if (described.ok) return described;
-  switch (described.error) {
+/** Why a feed can't be stored, in words. */
+export function describeContentError(error: ContentError): string {
+  switch (error.error) {
     case "invalid":
-      return MESSAGES.invalid(described.detail);
+      return MESSAGES.invalid(error.detail);
     case "not-a-feed":
       return MESSAGES.invalid("format is missing.");
     case "newer-format":
@@ -102,6 +101,22 @@ async function describe(feed: unknown): Promise<DescribedVersion | string> {
     case "too-big":
       return MESSAGES.tooBig;
   }
+}
+
+/**
+ * Checks a feed like a file (MCP-14): its revisions filled in, then FEED-1 to
+ * FEED-17, and that the user has each file it names (MEDIA-13).
+ */
+async function describe(
+  { userId, store }: AgentContext,
+  feed: unknown,
+): Promise<DescribedVersion | string> {
+  const text = JSON.stringify(feed);
+  if (Buffer.byteLength(text) > MAX_BYTES) return MESSAGES.tooBig;
+  const described = await describeVersion(text, null, { etag: null, lastModified: null });
+  if (!described.ok) return describeContentError(described);
+  const lacking = await checkMedia(userId, described, store);
+  return lacking ? describeContentError(lacking) : described;
 }
 
 /** A stored version as a feed without revisions, as get_source returns it. */
@@ -187,7 +202,7 @@ export async function createSource(context: AgentContext, feed: unknown): Promis
   if (!(await store.recordAgentWrite(userId, AGENT_WRITES_PER_HOUR))) return fail(MESSAGES.tooMany);
   const hosted = await store.hostedSources(userId);
   if (hosted.length >= MAX_HOSTED_SOURCES) return fail(MESSAGES.limit);
-  const described = await describe(feed);
+  const described = await describe(context, feed);
   if (typeof described === "string") return fail(described);
 
   // MCP-15, HOST-5: the same content as one of the user's sources, added or waiting.
@@ -220,12 +235,13 @@ export async function updateSource(
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const source = await find(context, id);
     if (!source) return fail(MESSAGES.notFound);
+    if (source.origin === "repository") return fail(MESSAGES.repository);
     const changed = applyChange(
       exportFeed(await store.storedVersion(source.newestVersionId)),
       change,
     );
     if (typeof changed === "string") return fail(changed);
-    const described = await describe(changed);
+    const described = await describe(context, changed);
     if (typeof described === "string") return fail(described);
     if (described.version.contentHash === source.newestContentHash) {
       return { ok: true, data: { ...counts(described), message: MESSAGES.nothingChanged } };

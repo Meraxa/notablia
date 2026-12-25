@@ -57,10 +57,10 @@ A second source would start every word from the beginning, and put each one into
 
 | ID | Rule |
 | --- | --- |
-| UP-5 | Every request needs an access token, checked as for the MCP server (MCP-10). The production address is `https://mcp.notablia.dev/upload`, next to the MCP server's. |
-| UP-6 | `POST /upload/files` takes the SHA-256 hashes a feed names and answers with those the user still has to send: every file that neither one of the user's sources uses nor the user uploaded in the last day. It doesn't say whether another user has the file. |
-| UP-7 | `PUT /upload/files/<sha256>` stores one file after checking its hash, type and size (MEDIA-3). An uploaded file is at most 4 MB, because a function URL takes 6 MB with the file encoded as text. A user's files that no source uses yet are at most 200 MB together, and are deleted after a day. |
-| UP-8 | `POST /upload` takes the feed, compressed and checked like a file (HOST-2, HOST-3), and stores it as the newest version of the source in `?source=`, or as a new one without it. If a file is missing, it stores nothing and names the first one. It counts as one write of MCP-18. A new source counts towards HOST-4. A feed equal to the newest version stores nothing and says "Nothing changed." |
+| UP-5 | Every request needs an access token, checked as for the MCP server (MCP-10). The production address is `https://mcp.notablia.dev/upload`, next to the MCP server's. `?branch=<branch>` at the function's own address reaches a preview's backend, as `/mcp/<branch>` does (MCP-9). An error is answered as `{ "error": "<sentence>" }`, which the tool shows as it is. `GET /upload` lists the user's hosted sources, each with its ID, title, origin and number of items and whether the user added it, for UP-3. |
+| UP-6 | `POST /upload/files` takes the SHA-256 hashes a feed names and answers with those the user still has to send: every file that neither a hosted source of the user uses nor the user uploaded in the last day. It doesn't say whether another user has the file. A source with an address doesn't count, since anyone can name a hash in a feed they publish. |
+| UP-7 | `PUT /upload/files/<sha256>` stores one file after checking its hash, type and size (MEDIA-3). An uploaded file is at most 4 MB, because a function URL takes 6 MB with the file encoded as text. A user's files that no source uses yet are at most 200 MB together, and are deleted after a day. While notablia deletes an unused copy of the same file, it answers 503, and the tool tries again (UP-4). |
+| UP-8 | `POST /upload` takes the feed, compressed and checked like a file (HOST-2, HOST-3), and stores it as the newest version of the source in `?source=`, or as a new one without it. If a file is missing, it stores nothing and names the first one. It counts as one write of MCP-18. A new source counts towards HOST-4. It answers with the source's ID and title, what happened (`added`, `updated`, `waits` for the user's review, or `unchanged` for a feed equal to the newest version), and how many items are new, changed and removed compared with the newest version until then. |
 
 **Why the user sends a file that someone else already uploaded (UP-6):** otherwise, anyone who knows a file's hash could name it in a feed and download it.
 Sending it proves that they have it. The bucket still stores it once.
@@ -84,8 +84,13 @@ Asking again in the app would be a second review of the same change.
 ## Storage
 
 - `feeds.origin` says `repository` for a source of UP-9.
+- `feeds.fetched_at` is the time of the last upload (UP-9).
 - `media_uploads` holds which user uploaded which file and when, for UP-6 and UP-7 ([Data model](./data-model.md#media-and-item_revision_media)).
 - The files are in the media bucket ([Media](./media.md#storage)).
+
+**Why the database knows each file twice, before and after the bucket has it:** a transaction can't cover S3.
+So the function records a file in the database first, then puts it into the bucket, then marks it as stored; it deletes in the reverse order, and marks the file as being deleted first.
+Whatever breaks off in between, no source ever counts on a file that isn't there.
 
 ## How the rules are checked
 

@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import { compareVersions, isSilent } from "@notablia/feed";
 import { MAX_BYTES } from "./fetch-feed.ts";
+import { checkMedia } from "./media.ts";
 import { describePreview, PREVIEWS_PER_HOUR, type Preview } from "./preview.ts";
 import { type ContentError, describeVersion } from "./read-feed.ts";
 import type { Store } from "./store.ts";
@@ -33,7 +34,7 @@ export interface FileDeps {
 }
 
 /** The file's text, or why it can't be read: decompressed up to 5 MB (FEED-3, SRC-4). */
-async function decompress(body: Uint8Array): Promise<string | ContentError> {
+export async function decompress(body: Uint8Array): Promise<string | ContentError> {
   try {
     return (await gunzipped(body, { maxOutputLength: MAX_BYTES })).toString("utf8");
   } catch (error) {
@@ -58,8 +59,10 @@ export async function addFile(
   let target: { subscriptionId: string; feedId: string; acceptedVersionId: string } | undefined;
   if (feedId !== null) {
     const found = hosted.find((source) => source.feedId === feedId);
-    // A waiting source has no accepted copy for a file to update.
-    if (!found?.acceptedVersionId) return { ok: false, error: "not-found" };
+    // A waiting source has no accepted copy for a file to update, and one
+    // from a repository changes only there (UP-9).
+    if (!found?.acceptedVersionId || found.origin === "repository")
+      return { ok: false, error: "not-found" };
     target = { ...found, acceptedVersionId: found.acceptedVersionId };
   } else if (hosted.length >= MAX_HOSTED_SOURCES) {
     return { ok: false, error: "too-many-files" };
@@ -91,6 +94,9 @@ export async function addFile(
       ),
     };
   }
+
+  const lacking = await checkMedia(userId, described, store);
+  if (lacking) return { ok: false, ...lacking };
 
   const stored = await store.storeVersion({
     ...version,
