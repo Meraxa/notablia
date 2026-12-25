@@ -85,7 +85,7 @@ Look through its changes in git before you commit them, because an agent can get
 4. After a change, open the list on **Sources** and select **Update from a file**.
    notablia shows which words are new, changed or removed before you accept them.
 
-Later, the repository uploads the list by itself (see [Upload a private source with the CLI](./upload-with-cli.md)).
+Later, the repository uploads the list by itself (see [Upload a source from a private repository](./upload-from-a-repository.md)).
 
 ## Limits
 

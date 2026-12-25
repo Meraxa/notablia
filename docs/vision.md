@@ -90,20 +90,20 @@ flowchart TD
     build --> website["Website: tim-gross.net"]
     build --> feed["Learning feed: learn.json"]
     vocab["Vocabulary repo"] --> vfeed["Vocabulary feed"]
-    private["Private notes repositories"] -->|"upload via CLI"| server
+    private["Private notes repositories"] -->|"upload"| server
     agent["Agent: Claude Code, opencode, Codex"] -->|"write hosted sources and courses via MCP"| server
     phone["Agent without MCP, such as Claude on the phone"] -->|"learn.json file, added in the app"| server
     common["notablia repo: common feeds"] -->|"add from the catalog"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
-    server <-->|"content and review events"| app["notablia app: web, Android, iOS"]
+    server <-->|"content and review events"| app["notablia app: web, Android"]
 ```
 
 Five principles hold the picture together:
 
 1. **Content flows one way.** It goes from where it is written, a git repository or a hosted source, into the app and never back. The app doesn't edit content; at most, it links to the source file so the author can fix a bad item.
 2. **The feed format is the contract.** It is a versioned JSON Schema owned by notablia. Sources and app evolve independently as long as the contract holds.
-3. **Adapters live at the edge.** Each source converts its own format into the feed format during its build, through the CLI, or in the agent that writes a hosted source. Media are prepared there too. The backend only accepts items in the feed format and never parses Markdown or converts media.
+3. **Adapters live at the edge.** Each source converts its own format into the feed format during its build, or in the agent that writes a hosted source. Media are prepared there too. The backend only accepts items in the feed format and never parses Markdown or converts media.
 4. **Content belongs to its source, progress belongs to the app.** Stable item IDs connect the two.
 5. **Generated, not scraped.** The learning feed is built from the same content as the website, not extracted from rendered pages.
 
@@ -111,7 +111,7 @@ Five principles hold the picture together:
 
 | Term | Meaning |
 | --- | --- |
-| Source | A place learning content comes from. The app subscribes to a public feed by URL, such as a common feed, a private source uploads through the CLI, an agent writes a hosted source through notablia's MCP server, or the user adds a file an agent wrote. |
+| Source | A place learning content comes from. The app subscribes to a public feed by URL, such as a common feed, a private repository uploads its own, an agent writes a hosted source through notablia's MCP server, or the user adds a file an agent wrote. |
 | Course | A source with lessons. Its lessons come one after another, in the source's order, and teach the source's items. |
 | Common feed | A public feed that notablia itself publishes for anyone, written in git in the notablia repository. Users add one from a catalog in the app. |
 | Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server or added from a file, instead of built from a repository. It is stored like every other feed and can be exported as `learn.json`. |
@@ -208,10 +208,10 @@ A course teaches a topic the way a language app teaches a language: in short les
   - existing word lists, which are imported once; the owner's holds about 6,000 words, phrases and sentences
   - new single words, sentences (words and phrases are pulled out of them) or topics (a word list is generated for the topic)
   - for new entries, an agent fills in the translation, an example sentence, the part of speech and the article, and the author reviews everything in a pull request
-- The repository's CI uploads the list with its sounds, so nothing private is published anywhere. Until M10b, the user adds the built file in the app.
+- The repository's CI uploads the list with its sounds, so nothing private is published anywhere ([Uploads](./architecture/uploads.md)).
 - Each word has a sound file: the recording that came with an imported word, or one generated with text-to-speech during the build.
 - Progress is tracked per direction: understanding a word (English → German) and producing it (German → English) are separate skills, which never come up on the same day.
-- To practise speaking, the user says the word and the browser's speech recognition checks it. Many browsers send the recording to a service of their maker for that, so it needs a connection and the user's permission; without either, another way to practise is picked.
+- To practise speaking, the user says the word and the browser's speech recognition checks it. Many browsers send the recording to a service of their maker for that, so it needs a connection and the user's permission; without either, another way to practise is picked. A word the browser mishears twice is rated by the user.
 
 ### Common feeds
 
@@ -222,7 +222,7 @@ A course teaches a topic the way a language app teaches a language: in short les
 
 ### Private and future sources
 
-- Private notes repositories build their feed with the same integration, and their CI uploads it through the CLI.
+- Private notes repositories build their feed with the same integration, and their CI uploads it with the same small script as a vocabulary list.
 - Hosted sources hold content that has no repository. A hosted source is stored like every other feed, so it can be exported as `learn.json`, for example to give it to an agent to change, or to move it into a repository later.
 - Any agent, Claude on the phone included, writes a `learn.json` file with notablia's public `notablia-feed` skill. The user adds the file in the app, and it becomes a hosted source; a newer file becomes a pending update, and removing it deletes it with its progress, since it has no address to come back by ([Hosted sources](./architecture/hosted-sources.md)).
 - Coding agents also create hosted sources and add, change and remove their items and media through notablia's [MCP server](./architecture/mcp-server.md), which offers the writing guidance, the feed schema and every kind's description. They connect with an access token from the Account screen. A new source waits for the user to add it, and each change becomes a pending update that the user accepts in the app, like a change to any other source.
@@ -260,7 +260,7 @@ flowchart TD
 ```
 
 - **Revisions:** the source's build computes a hash of each item's learning-relevant content. Whitespace and other formatting are normalized first, so reformatting doesn't create a new revision.
-- **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload through the CLI, a change through the MCP server, or a file added in the app counts as a new version right away.
+- **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload from a repository, a change through the MCP server, or a file added in the app counts as a new version right away.
 - **Where the comparison runs:** in shared code that the backend, the app and a source's build all use, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
 - **Showing updates:**
   - A line on the Today screen names the sources with updates, with **Review** and **Later**. It never interrupts a session or stands in front of **Learn**.
@@ -278,7 +278,7 @@ flowchart TD
 
 ## Platforms, hosting and growth
 
-- **Platforms:** the app is an installable web app (PWA) for browser, Android and iOS, and works offline first. A Capacitor wrapper adds app-store builds and native features later.
+- **Platforms:** the app is an installable web app (PWA) for browsers on the desktop and on Android, and works offline first. iPhones are left out for now: nothing is built or tested for them. A Capacitor wrapper adds app-store builds and native features later.
 - **Domain:** the app lives at `notablia.dev`, and the docs at `docs.notablia.dev` on GitHub Pages.
 - **Backend and hosting:** both run on AWS Amplify Gen 3 in the Ireland region, eu-west-1 (see [Technology stack](./architecture/stack.md)):
   - Amplify Hosting serves the app as a static single-page app.
@@ -286,7 +286,7 @@ flowchart TD
   - Managed PostgreSQL stores per-user data. Row-level security makes sure every user sees only their own rows.
   - The Data API is how the app reads and writes that data.
 - **Beyond Amplify:** Amplify has no functions, scheduled jobs or file storage of its own. A separate stack, defined with AWS CDK in TypeScript, adds them in the same account and region:
-  - Lambda functions check feeds on a schedule, accept CLI uploads and CI notifications, and serve the MCP server for hosted sources.
+  - Lambda functions check feeds on a schedule, accept uploads and CI notifications, and serve the MCP server for hosted sources.
   - S3 stores media; the app downloads them through short-lived addresses.
   - It also holds the IAM role GitHub Actions uses to deploy, and the cost alarm.
 - **Sync:** review events form a log that only grows and syncs through the Data API with our own protocol. Devices poll for changes. Sending an event twice is harmless, and merging two devices' logs never conflicts.
@@ -322,10 +322,11 @@ Rows marked "Decided" are described, with their reasons, in [Technology stack](.
 | Scheduling | `ts-fsrs` plus a custom resurface scheduler, in a shared package | Decided |
 | Feed format | A versioned JSON Schema plus shared TypeScript types, published as a package | Decided |
 | MCP server for hosted sources | The source function speaking MCP over Streamable HTTP, with access tokens, behind CloudFront at `mcp.notablia.dev` | Decided |
-| Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, plus the `learn` CLI for uploads and ID checks | Proposed |
+| Source tooling | An Astro integration that builds and checks `learn.json` from content collections or folders, and checks IDs | Proposed |
+| Uploads from private repositories | One script without dependencies, `upload.mjs`, and access tokens | Decided |
 | UI | Tailwind CSS v4 with notablia's tokens, shadcn/ui on Radix, Lucide icons, Fontsource for the content serif; Ladle as the component catalogue | Decided |
 | Tests | Vitest for unit tests; Playwright for end-to-end, screenshot and accessibility (axe) tests | Decided |
-| Text-to-speech | Amazon Polly, run in the source's build, for words without a recording | Proposed |
+| Text-to-speech | Amazon Polly, run by the author with the AWS CLI, for words without a recording | Decided |
 | Website | Astro, in the tim-gross repo | Proposed |
 
 ## How we work: documentation-driven design
@@ -345,7 +346,7 @@ They are published at `docs.notablia.dev`.
 
 1. **Business model:** free, or billing before phase 3? The code is MIT-licensed either way.
 2. **Markdown conventions:** the exact syntax for quotes, item IDs and policy overrides. This belongs in the feed format reference.
-3. **Sounds of words:** which recordings of an imported list may be kept in notablia, for its owner only, depends on their license; it is settled before M10b. For generated sounds, Amazon Polly is the natural candidate, and its English voices still need a listen.
+3. **Voices:** which of Amazon Polly's American voices sounds best for single words still needs a listen.
 4. **Data model:** the tables for sources, revisions and accepted copies are in [Data model](./architecture/data-model.md). Review events and their sync are in [Sync](./architecture/sync.md).
 5. **Agents in Claude's apps:** Claude on the web, the desktop and the phone can connect to the MCP server as a custom connector, either with OAuth or with a fixed token in a request header, which works on every plan ([Claude's connector authentication](https://claude.com/docs/connectors/building/authentication)). A token would work today, but on Team and Enterprise plans an Owner adds the connector for the whole organization, so everyone would share one person's token. OAuth needs an authorization server, and whether Amplify's managed sign-in can act as one is untested. Which of the two to offer is decided later. Until then, an agent in Claude's apps hands the user a `learn.json` file to add in the app (M7c), and access tokens serve coding agents (M7d).
 6. **Contributions to common feeds:** for now only the owner writes them, in the notablia repository. They may later move to an open-source repository of their own that accepts contributions. The app's catalog is then no longer built from them but fetched ([Common feeds](./architecture/common-feeds.md#the-catalog)).

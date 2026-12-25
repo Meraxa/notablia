@@ -9,9 +9,10 @@ tags: [architecture, sources, hosted, files, agents, skills]
 # Hosted sources
 
 A hosted source is a source whose feed notablia keeps itself, because it has no address to fetch it from.
-A hosted source comes from a file or from a coding agent.
+A hosted source comes from a file, from a coding agent or from a private repository.
 An agent, such as Claude on the phone, writes a `learn.json` with the public [`notablia-feed` skill](#the-notablia-feed-skill), and the user adds the file in the app.
 A coding agent, such as Claude Code, writes straight into notablia through its MCP server, with an access token from the Account screen ([MCP server](./mcp-server.md)); a new source it creates waits for the user to add it ([New sources from agents](#new-sources-from-agents)).
+A private repository uploads its feed by itself, with its sounds; [Uploads](./uploads.md) describes where it differs from the rules on this page.
 [Add a source from a file](../guide/sources/add-from-a-file.md) and [Add content with an agent](../guide/authors/add-content-with-an-agent.md) describe what users see, and [Write with your agent](../guide/authors/write-with-your-agent.md) how they get the file.
 
 Apart from where its versions come from, a hosted source is an ordinary source.
@@ -87,7 +88,7 @@ Matching by item IDs instead could update the wrong source, since two courses ca
 | HOST-7 | **Update from a file** opens the file picker. The chosen file is sent and checked as in HOST-2 and HOST-3, as a new version of the source, which becomes its feed's newest version. The app then opens the changes view of the update (UPD-22); its **Update** accepts it (UPD-12) and returns to the source's screen with "Hokusai is up to date." (UPD-21). Errors show below the source's buttons, in the words of HOST-2. |
 | HOST-8 | A file without new, changed or removed items (UPD-5), such as one that changes only the description, is accepted at once, as a check accepts a silent version (UPD-6), and the source's screen says "Hokusai is up to date." without the changes view. |
 | HOST-9 | Leaving the changes view with **Back** keeps the update waiting, like any update: the source's screen, the Today line and the Sources mark show it (UPD-18 to UPD-21). A newer file or an agent's newer write replaces it. notablia keeps the accepted copy of a hosted source and at most one waiting update (DATA-7). |
-| HOST-10 | Update checks don't fetch hosted feeds (UPD-2): their versions come only from files and from agents' writes (MCP-16). They have no **Update automatically** (UPD-17). |
+| HOST-10 | Update checks don't fetch hosted feeds (UPD-2): their versions come only from files, from agents' writes (MCP-16) and from uploads (UP-8). Only those from a repository have **Update automatically** (UP-11). |
 
 **Why no automatic updates:** a file arrives only when the user chooses it, and an agent's change is one the user asked for but hasn't seen.
 The changes view is where the user sees what the agent changed, including a rewritten item that should start over (UPD-10).
@@ -144,7 +145,7 @@ The preview shows the newest version when it opens, and **Add** accepts exactly 
 
 | ID | Rule |
 | --- | --- |
-| HOST-16 | The public skill `notablia-feed` is the folder `.agents/skills/notablia-feed/`, in the [Agent Skills](https://agentskills.io/) format: its text, `SKILL.md`, and the tool for vocabulary lists, `scripts/vocabulary.mjs`. The frontmatter of `SKILL.md` holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10), and the MCP server hands its text to every agent that connects, from the same file (`get_writing_guide`, MCP-11); the text says where to get the tool. |
+| HOST-16 | The public skill `notablia-feed` is the folder `.agents/skills/notablia-feed/`, in the [Agent Skills](https://agentskills.io/) format: its text, `SKILL.md`, the tool for vocabulary lists, `scripts/vocabulary.mjs`, and the one that uploads a feed, `scripts/upload.mjs` (UP-1). The frontmatter of `SKILL.md` holds only `name` and `description`, since Claude's apps refuse a skill with other keys. The docs site publishes it as `https://docs.notablia.dev/skills/notablia-feed.zip` (DOCS-10), and the MCP server hands its text to every agent that connects, from the same file (`get_writing_guide`, MCP-11); the text says where to get the tool. |
 
 The skill turns a topic, the user's notes or a link into a feed, a course or a collection, and tells the agent how to:
 
@@ -192,7 +193,7 @@ A link on each item lets them check a fact the moment it matters, in a lesson or
 - **One file, one source.** A file that should have updated a source but was added as a new one becomes a second source; only a file with the same content is caught (HOST-5).
 - **Files count as previews.** Adding and updating files share the 30 previews an hour (SRC-5).
 - **Removing deletes progress,** unlike removing a source with an address (SRC-23). The dialog says so and offers **Export** (HOST-12).
-- **Media come later.** No kind has media fields yet. M10b and M11, which add them, decide how a file carries media, since a file has no address to resolve a relative `src` against (MEDIA-2).
+- **A file brings no new media.** It has no address to resolve a relative `src` against (MEDIA-2), so sounds come only with an upload (MEDIA-13).
 - **Files are chosen by hand.** There is no share target on Android yet, so a file from Claude's phone app is saved first, then picked.
 
 ## Not chosen

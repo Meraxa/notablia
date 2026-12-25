@@ -9,6 +9,72 @@ x-notablia-planned: M10b
 
 # Listen to words and say them
 
-Hear a word and recall what it means, or say it and let notablia check what it heard.
+Words you only read are hard to recognize when someone says them, and harder to say yourself.
+So notablia mixes two more ways into your [vocabulary](./vocabulary.md): it plays a word and you recall what it means, or it shows the translation and you say the word.
 
-This page is planned for milestone M10b and is written when that milestone starts. See [Milestones](../../milestones.md).
+| Direction | Ways |
+| --- | --- |
+| English to German | Flip card, or listen to the word |
+| German to English | Flip card, type the word, or say it |
+
+A word still comes as a flip card the first time.
+After that, notablia picks one of the ways at random.
+
+## Hear a word
+
+A word with a sound has a **Play** button next to it, on every card that shows the word, and in **Search**.
+Select it as often as you like.
+
+## Listen to a word
+
+1. The word plays when the card appears, without its text. Select **Play** to hear it again.
+2. Recall what it means, and select **Show answer**.
+3. Rate yourself with **Again**, **Hard**, **Good** or **Easy**, as on any flip card.
+
+You can try it in the [session prototype](../../prototypes/M10b/session.html?card=listen).
+
+## Say a word
+
+1. Read the German word, select **Speak**, and say the English one.
+   The first time, your browser asks whether notablia may use the microphone.
+2. notablia shows what it heard:
+   - **It is the word:** the answer is right, and notablia rates it **Good**.
+   - **It is something else:** try once more. If notablia doesn't recognize it then either, the card shows the word, and you rate yourself. So a phone that mishears you never costs you progress.
+   - **It heard nothing:** that doesn't count. Select **Speak** again.
+3. Select **Continue**.
+
+If you can't think of the word, select **I don't know**, which counts as **Again**.
+
+You can try it in the [session prototype](../../prototypes/M10b/session.html?card=speak), with your own voice in Chrome.
+
+Long sentences are never asked this way, because one misheard word would make them wrong.
+
+### Where your voice goes
+
+Your browser turns what you say into text, not notablia.
+Chrome sends the recording to Google for that.
+notablia gets only the text, compares it on your device and doesn't keep it.
+
+If you don't want that, don't allow the microphone: notablia then uses the other ways.
+
+## When you can't listen or speak
+
+On a train or in a meeting, select **Can't listen now** or **Can't speak now**.
+The card changes to another way, and for the next hour no more cards of that sort come up on this device.
+
+notablia also uses another way by itself when:
+
+- a word has no sound, or its sound isn't on your device yet
+- you are offline, because speaking needs a connection; listening works offline
+- your browser can't recognize speech, such as Firefox
+
+## Sounds on your device
+
+notablia keeps the sounds on your device, so they play offline.
+It first loads those of the words that come up next, and the rest after that.
+A list of 6,000 words has about 150 MB of sounds, so on a mobile connection it only loads the ones you need soon, and waits with the rest for Wi-Fi.
+The source's screen shows how far it is (see the [source prototype](../../prototypes/M10b/source.html)).
+
+## Where the sounds come from
+
+From your vocabulary list: see [Add sounds to a vocabulary list](../authors/upload-from-a-repository.md#add-sounds-to-a-vocabulary-list).

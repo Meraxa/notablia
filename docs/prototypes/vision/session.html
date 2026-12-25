@@ -45,9 +45,10 @@
       { type: "resurface", ms: "M4", label: "Resurfacing quote", src: "Notes › Letters from a Stoic",
         quote: "We suffer more often in imagination than in reality.", by: "Seneca, Letters from a Stoic",
         seen: "Last came back 5 weeks ago." },
-      { type: "listen", ms: "M10b", label: "Listen and type", src: "English vocabulary",
+      { type: "listen", ms: "M10b", label: "Listen", src: "English vocabulary",
         word: "thorough", de: "gründlich", pos: "adjective",
-        ex: "He gave the draft a thorough read.", exDe: "Er hat den Entwurf gründlich gelesen." },
+        ex: "He gave the draft a thorough read.", exDe: "Er hat den Entwurf gründlich gelesen.",
+        iv: ["1 min", "3 d", "8 d", "20 d"] },
       { type: "choice", ms: "M4", label: "Which book is this from?", src: "Notes › books",
         quote: "Waste no more time arguing about what a good man should be. Be one.",
         options: ["Meditations", "Letters from a Stoic", "Deep Work", "The Pragmatic Programmer"], answer: 0,
@@ -154,18 +155,14 @@
           } catch {}
         };
         $("ex").innerHTML = `${head(e)}<button class="speak" type="button" id="play"><span class="visually-hidden">Play the word</span>${icon("volume")}</button>
-          <label for="ans">Type what you hear</label><input type="text" id="ans" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <div id="res"></div>`;
-        $("play").addEventListener("click", say);
-        checkButton("Check", () => {
-          const ok = norm($("ans").value) === e.word;
-          $("ans").classList.add(ok ? "right" : "wrong");
-          $("res").innerHTML = `${feedback(ok, "")}<div class="card stack" style="margin: 0.5rem 0 0">
+          <div class="answer stack" id="ans" hidden>
             <p><strong class="term" style="font-size: var(--text-xl)">${esc(e.word)}</strong> <span class="muted">${esc(e.de)}, ${esc(e.pos)}</span></p>
             <p class="content"><em>${esc(e.ex)}</em><br><span class="muted">${esc(e.exDe)}</span></p></div>`;
-          continueButton();
+        $("play").addEventListener("click", say);
+        showAnswerButton(() => {
+          $("ans").hidden = false;
+          ratings(e.iv);
         });
-        $("ans").addEventListener("keydown", (ev) => ev.key === "Enter" && $("chk")?.click());
       },
       choice(e) {
         $("ex").innerHTML = `${head(e)}<blockquote class="quote" style="margin: 0.5rem 0 1rem">“${esc(e.quote)}”</blockquote>
