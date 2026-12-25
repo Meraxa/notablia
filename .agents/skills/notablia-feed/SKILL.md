@@ -225,6 +225,7 @@ Without a repository to work in, such as in a chat on the phone, write a few doz
 source.json       the list's title, description and languages
 words/            one CSV table per topic, such as kitchen.csv
 vocabulary.mjs    a copy of scripts/vocabulary.mjs
+upload.mjs        a copy of scripts/upload.mjs, to upload the list by itself
 .gitignore        with the line learn.json
 ```
 
@@ -238,7 +239,7 @@ vocabulary.mjs    a copy of scripts/vocabulary.mjs
 ```
 
 - `language` is the language the user learns, `translationLanguage` the one they know. `source.json` takes the other fields of `source` from section 2 too. One repository holds one pair of languages.
-- Copy the tool as it is. If you have only this text, get it from <https://docs.notablia.dev/skills/notablia-feed.zip>. It needs Node 24 or newer and nothing else.
+- Copy the tools as they are. If you have only this text, get it from <https://docs.notablia.dev/skills/notablia-feed.zip>. They need Node 24 or newer and nothing else.
 - The repository should be private if the words come from someone else's course or book. Say so if it is public.
 
 ### The tables
@@ -284,4 +285,15 @@ kitchen/colour,colour,Farbe,color,"Wait, which colour was it?","Moment, welche F
 
 Run `node vocabulary.mjs` in the repository. It checks the tables, writes missing IDs into them and builds `learn.json`. If something is wrong, it names each table and row and writes nothing: correct the rows and run it again.
 
-Commit the tables with their new IDs, not `learn.json`. Then tell the user how many words were added, changed and removed, and how to bring them into notablia: the first time with **Sources → Add a source → Choose a file**, later with **Update from a file** on the source's screen.
+Commit the tables with their new IDs, not `learn.json`. Then tell the user how many words were added, changed and removed, and how to bring them into notablia: the first time with **Sources → Add a source → Choose a file**, later with **Update from a file** on the source's screen, or by pushing, once the repository uploads by itself.
+
+### Upload by itself
+
+A repository on GitHub can upload its list with each push, so nobody handles files. It works for any repository that builds a `learn.json`, not only for words. The user's guide: <https://docs.notablia.dev/guide/authors/upload-from-a-repository/>
+
+1. Copy `scripts/upload.mjs` next to `learn.json`, and `scripts/upload.yml` to `.github/workflows/upload.yml`. Without a vocabulary list, replace the build step, and leave `words` out of `git add`.
+2. **The token is a secret.** The user creates it in notablia under **Account → Access tokens**, and saves it on GitHub as the repository's secret `NOTABLIA_TOKEN`. Never ask for it in the chat, never write it into a file, and never commit it.
+3. The first upload continues the user's source with the same title, so its progress stays, or adds a new one. Ask whether they already have the list in notablia, and check that `title` in `source.json` is the same there.
+4. The workflow commits `notablia.json`, which names the source, and the IDs of new words. Pull before you change the tables again. Never edit `notablia.json` unless the user moves to another source.
+
+From the first upload on, only the repository changes the source: `update_source` refuses it, and a change in the app would be lost with the next upload.

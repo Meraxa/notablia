@@ -42,3 +42,28 @@ describe("HOST-16: the skill's frontmatter", () => {
     expect(frontmatter.name).toBe(path.basename(SKILL_DIR));
   });
 });
+
+describe("UP-12: the workflow that uploads a repository", () => {
+  const workflow = readFileSync(path.join(SKILL_DIR, "scripts/upload.yml"), "utf8");
+
+  it("is the one the guide shows", () => {
+    const guide = readFileSync(
+      fileURLToPath(
+        new URL("../../../docs/guide/authors/upload-from-a-repository.md", import.meta.url),
+      ),
+      "utf8",
+    );
+    const shown = /^ {3}```yaml\n([\s\S]*?)^ {3}```$/m.exec(guide)?.[1];
+    expect(shown?.replace(/^ {3}/gm, "")).toBe(workflow);
+  });
+
+  it("uploads after it built the list, and only then commits what that changed", () => {
+    const { jobs, permissions } = parse(workflow) as {
+      permissions: unknown;
+      jobs: { upload: { steps: Array<{ run?: string }> } };
+    };
+    const runs = jobs.upload.steps.flatMap(({ run }) => (run ? [run.split("\n")[0]] : []));
+    expect(runs).toEqual(["node vocabulary.mjs", "node upload.mjs", "git add words notablia.json"]);
+    expect(permissions).toEqual({ contents: "write" });
+  });
+});

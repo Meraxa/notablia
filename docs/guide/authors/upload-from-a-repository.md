@@ -18,43 +18,25 @@ This works for a [vocabulary list](./build-a-vocabulary-list.md), and for any ot
 
 - The repository builds a `learn.json`.
 - The file `upload.mjs` from the [`notablia-feed` skill](./write-with-your-agent.md#install-the-skill) lies next to it. Your agent can copy it there.
-- You have [Node](https://nodejs.org/) 24 or newer.
 
-## Upload for the first time
+## Let GitHub upload it
 
 1. In notablia, open **Account** and select **Create a token** under **Access tokens** ([Add content with an agent](./add-content-with-an-agent.md)).
    Choose **1 year**, and copy the token.
-2. In the repository, build the file and upload it:
-
-   ```bash
-   node vocabulary.mjs
-   NOTABLIA_TOKEN=notablia_… node upload.mjs
-   ```
-
-3. If you added the list from a file before, `upload.mjs` finds it and asks whether to update it.
-   Answer yes, and your progress stays.
-4. Commit the new file `notablia.json`. It says which source the repository belongs to.
-
-With thousands of sounds, the first upload takes a few minutes.
-After that, only new files are sent.
-
-## Upload with every change
-
-Let GitHub run the upload each time you push:
-
-1. Save the token as a secret of the repository, and paste it when you are asked:
-
-   ```bash
-   gh secret set NOTABLIA_TOKEN
-   ```
-
-2. Add the file `.github/workflows/upload.yml`:
+2. Save the token as a secret of the repository: on GitHub, open **Settings**, **Secrets and variables**, **Actions**, select **New repository secret**, name it `NOTABLIA_TOKEN` and paste the token.
+   In a terminal, `gh secret set NOTABLIA_TOKEN` does the same.
+3. Add the file `.github/workflows/upload.yml`. It is part of the skill too:
 
    ```yaml
    name: Upload to notablia
    on:
      push:
        branches: [main]
+     workflow_dispatch:
+   # One upload at a time, each to its end.
+   concurrency: upload-to-notablia
+   permissions:
+     contents: write
    jobs:
      upload:
        runs-on: ubuntu-latest
@@ -67,9 +49,49 @@ Let GitHub run the upload each time you push:
          - run: node upload.mjs
            env:
              NOTABLIA_TOKEN: ${{ secrets.NOTABLIA_TOKEN }}
+         - name: Commit the IDs of new words and notablia.json
+           run: |
+             git add words notablia.json
+             git diff --cached --quiet && exit 0
+             git config user.name "github-actions[bot]"
+             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+             git commit -m "Name new words and the notablia source"
+             git push
    ```
 
-Run `node vocabulary.mjs` yourself before you commit new words: it gives them their IDs, which belong in git.
+   In a repository without a vocabulary list, replace `node vocabulary.mjs` with what builds your `learn.json`, and leave `words` out of `git add`.
+4. Push it. The first upload runs at once, and so does one with each push after that.
+
+With thousands of sounds, the first upload takes a few minutes.
+After that, only new files are sent.
+
+The workflow commits two things for you: the IDs of new words, and the file `notablia.json`, which says which source the repository belongs to.
+So you can also add a word on GitHub's website, without running anything.
+Pull before you go on working on your computer.
+
+### A list you already have in notablia
+
+If you added the list from a file before, the first upload continues it, and your progress stays.
+It finds it by its title: `title` in `source.json` has to be the same as in notablia.
+
+If several of your sources have this title, the upload stops and lists them with their IDs.
+Name the right one in `notablia.json`, and commit it:
+
+```json
+{ "source": "<the source's ID>" }
+```
+
+## Upload from your computer
+
+With [Node](https://nodejs.org/) 24 or newer, the same works without GitHub:
+
+```bash
+node vocabulary.mjs
+NOTABLIA_TOKEN=notablia_… node upload.mjs
+```
+
+Here, `upload.mjs` asks before it continues a source you already have.
+Commit `notablia.json` afterwards.
 
 ## Add sounds to a vocabulary list
 
@@ -109,7 +131,9 @@ You can see it in the [source prototype](../../prototypes/M10b/source.html).
 | "Your notablia access token is missing, expired or revoked." | Create a new token and save it as the secret again. |
 | "This feed has errors, so notablia can't store it." | Correct the item it names, and push again. |
 | "sounds/kitchen/board-game.mp3 is missing." | Commit the file, or build `learn.json` again. |
-| "Run upload.mjs once on your computer." | Follow the steps under [Upload for the first time](#upload-for-the-first-time), and commit `notablia.json`. |
+| "You have 2 sources "English vocabulary"." | Name the right one in `notablia.json` ([A list you already have in notablia](#a-list-you-already-have-in-notablia)). |
+| "None of your sources has this ID." | You removed the source in notablia. Delete `notablia.json`, and the next upload adds it again. |
+| "Something else than notablia answered." | Your network blocks notablia, as some companies do with new websites. Let GitHub upload it. |
 
 Until an upload succeeds, you keep learning the version you have.
 
