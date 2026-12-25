@@ -287,7 +287,7 @@ flowchart TD
   - The Data API is how the app reads and writes that data.
 - **Beyond Amplify:** Amplify has no functions, scheduled jobs or file storage of its own. A separate stack, defined with AWS CDK in TypeScript, adds them in the same account and region:
   - Lambda functions check feeds on a schedule, accept uploads and CI notifications, and serve the MCP server for hosted sources.
-  - S3 stores media; the app downloads them through short-lived addresses.
+  - S3 stores media; the app downloads them through the source function, many small files at once.
   - It also holds the IAM role GitHub Actions uses to deploy, and the cost alarm.
 - **Sync:** review events form a log that only grows and syncs through the Data API with our own protocol. Devices poll for changes. Sending an event twice is harmless, and merging two devices' logs never conflicts.
 - **Environments:**

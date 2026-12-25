@@ -23,6 +23,7 @@ interface FunctionUrlResult {
   statusCode: number;
   headers: Record<string, string>;
   body: string;
+  isBase64Encoded: boolean;
 }
 
 function required(name: string): string {
@@ -80,9 +81,14 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
     },
   );
   const response = await handleRequest(request, deps);
+  // Lambda answers in JSON, which holds bytes only as text.
+  const binary = response.headers.get("content-type") === "application/octet-stream";
   return {
     statusCode: response.status,
     headers: Object.fromEntries(response.headers),
-    body: await response.text(),
+    body: binary
+      ? Buffer.from(await response.arrayBuffer()).toString("base64")
+      : await response.text(),
+    isBase64Encoded: binary,
   };
 }

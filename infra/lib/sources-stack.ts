@@ -97,7 +97,7 @@ export class SourcesStack extends Stack {
 
     fn.addToRolePolicy(
       new iam.PolicyStatement({
-        actions: ["s3:PutObject", "s3:DeleteObject"],
+        actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
         resources: [media.arnForObjects("*"), previewMedia.arnForObjects("*")],
       }),
     );

@@ -16,7 +16,7 @@ Which kind has which media fields is decided with that kind ([Item kinds](./item
 flowchart LR
     host["Source host"] -->|"copied once, checked by hash"| store["notablia's media storage (S3)"]
     repo["Private repository"] -->|"uploaded once, checked by hash"| store
-    store -->|"short-lived address"| app["App: files kept on the device"]
+    store -->|"many files in one answer"| app["App: files kept on the device"]
     app --> card["Card: image or sound from the device"]
 ```
 
@@ -84,11 +84,14 @@ Authors catch broken media earlier, in their build: the source tooling checks ev
 
 | ID | Rule |
 | --- | --- |
-| MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for short-lived addresses of the files its accepted versions use. The function gives addresses only for files of versions the user accepts. |
+| MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for the files its accepted versions use, with `POST /media` and up to 200 hashes. The function answers with as many of the first ones as fit into 4 MB, and names those it can't give. It gives only files the user has (UP-6), so nobody gets a file by naming its hash in a feed. |
 | MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. Its kind decides what happens until an item's media are there: a word comes without its sound (VOC-19), and an item that makes no sense without its media is left out of sessions. |
-| MEDIA-14 | The app asks for the addresses of 100 files at a time and downloads 4 files at once: first those of cards due within a week and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. An interrupted download goes on at the next start. The source's screen says "1,240 of 6,096 sounds are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when they are being downloaded. |
+| MEDIA-14 | The app asks for one answer after the other (MEDIA-9): first for the sounds of cards due within a week and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. An interrupted download goes on at the next start. The source's screen says "1,240 of 6,096 sounds are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when they are being downloaded. |
 | MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
 | MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
+
+**Why many files in one answer (MEDIA-9):** a list has thousands of small sounds.
+One request for each would take a phone far longer than their bytes do.
 
 **Why copy at all:** loading files from each source's host would need a page policy that allows any host, and the session token sits in the page (APP-9).
 Files would also break when a host goes away, wouldn't work offline, and would let every host see when someone learns.
@@ -106,13 +109,13 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 
 - An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked. The production and preview backends have a bucket each. In the preview bucket, each backend branch keeps its files below its own host, `<host>/media/<sha256>`, because its database doesn't know the others' files; they are deleted after 30 days, since a branch goes without a cleanup. For the local stack, the local source server keeps the files in the folder `infra/node_modules/.cache/notablia-media`.
 - The backend records each file and the item revisions that use it ([Data model](./data-model.md#media-and-item_revision_media)).
-- Short-lived addresses (MEDIA-9) are presigned `GET` addresses, valid for 15 minutes. The app fetches them, so the bucket's address is one the page may connect to (APP-9).
+- An answer with files (MEDIA-9) is binary: the length of its header in 4 bytes, the header as JSON with each file's hash, type and size and the hashes that are missing, then the files' bytes one after the other.
 - On the device, files are kept as blobs in the local database's `media` table ([Device data](./device-data.md)).
 
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check media objects, relative and absolute `src`, `alt` for images and the revision with media (MEDIA-1, MEDIA-2, MEDIA-5).
-- Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that addresses are given only for accepted versions (MEDIA-9).
+- Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that a user gets only their own files, as many as fit into an answer (MEDIA-9).
 - End-to-end tests against the local stack check that a stored file is deleted once nothing uses it (MEDIA-8).
 - Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), and that a hosted feed with an unknown file is refused (MEDIA-13).
 
@@ -129,6 +132,7 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 | Loading media from the source's host | The page would have to load from any host, files would break and change behind the user's back, and the host would see when someone learns. |
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
+| A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each waiting for the phone's connection. Together they are about 40. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
 | SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11. |
 | A public CDN in front of the bucket | Files of private sources (M10b) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |

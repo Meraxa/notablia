@@ -423,6 +423,8 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
       return "stored";
     },
 
+    readMedia: (sha256) => files.get(sha256),
+
     async storeUpload(version) {
       const stored = (await storeInParts("store_upload", versionArgs(version), version.items)) as {
         feed_id: string;

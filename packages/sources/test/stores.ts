@@ -21,10 +21,13 @@ export const NO_AGENTS: Pick<
 };
 
 /** The store methods only uploads call (uploads.md), for a user without files. */
-export const NO_MEDIA: Pick<Store, "userMedia" | "storeMedia" | "storeUpload"> = {
+export const NO_MEDIA: Pick<Store, "userMedia" | "storeMedia" | "readMedia" | "storeUpload"> = {
   userMedia: async () => new Map(),
   storeMedia: async () => {
     throw new Error("no file is stored");
+  },
+  readMedia: async () => {
+    throw new Error("no file is read");
   },
   storeUpload: async () => {
     throw new Error("no upload is stored");
@@ -35,6 +38,9 @@ export const NO_MEDIA: Pick<Store, "userMedia" | "storeMedia" | "storeUpload"> =
 export const NO_FILES: MediaFiles = {
   put: async () => {
     throw new Error("no file is put");
+  },
+  get: async () => {
+    throw new Error("no file is read");
   },
   delete: async () => {
     throw new Error("no file is deleted");
