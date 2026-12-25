@@ -16,6 +16,8 @@ export interface VocabContent
   example: string | null;
   exampleTranslation: string | null;
   note: string | null;
+  /** The SHA-256 of the word's sound (VOC-17), which names the file in notablia (MEDIA-5); null without one. */
+  sound: string | null;
 }
 
 /** What a word shows under its headline: its translation, example and note. */
@@ -25,6 +27,10 @@ export interface VocabShown {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : null);
+
+function soundHash(value: unknown): string | null {
+  return text((value as { sha256?: unknown } | null | undefined)?.sha256);
+}
 
 export const vocab: AppKind<VocabContent, VocabShown> = {
   kind: "vocab",
@@ -48,6 +54,7 @@ export const vocab: AppKind<VocabContent, VocabShown> = {
       example: text(rest.example),
       exampleTranslation: text(rest.exampleTranslation),
       note: text(rest.note),
+      sound: soundHash(rest.sound),
     };
   },
   headline: (content) => content.word,

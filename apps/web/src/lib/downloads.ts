@@ -11,6 +11,7 @@ import {
   type Subscription,
   type WaitingSourceRow,
 } from "./db";
+import { syncMedia } from "./media";
 import { oneAtATime } from "./one-at-a-time";
 import { pendingUpdate } from "./updates";
 
@@ -418,6 +419,11 @@ async function forgetRemovedSources(db: DeviceDb): Promise<void> {
 /**
  * Reads the subscriptions and downloads what is missing, one read at a time:
  * at start, when the app becomes visible again, back online, after an update
- * check and after the user changed a source (DEV-5).
+ * check and after the user changed a source (DEV-5). The items' sounds follow
+ * in the background, without holding anything up (MEDIA-10).
  */
-export const syncSources = oneAtATime(() => downloadSources());
+export const syncSources = oneAtATime(async () => {
+  const arrived = await downloadSources();
+  void syncMedia();
+  return arrived;
+});

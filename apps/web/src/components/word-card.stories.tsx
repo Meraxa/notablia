@@ -14,6 +14,7 @@ const word: VocabContent = {
   example: "He gave the draft a **thorough** read.",
   exampleTranslation: "Er hat den Entwurf **gründlich** gelesen.",
   note: "Say it like *THUH-ruh*. Not to be confused with “through”.",
+  sound: null,
 };
 const source = "English vocabulary";
 const url = "https://example.com/words/thorough";
@@ -62,6 +63,7 @@ export const Sentence = () => (
         example: null,
         exampleTranslation: null,
         note: null,
+        sound: null,
       }}
       url={null}
       revealed

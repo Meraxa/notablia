@@ -50,6 +50,7 @@ const word: VocabContent = {
   example: "He gave the draft a thorough read.",
   exampleTranslation: "Er hat den Entwurf gründlich gelesen.",
   note: "Say it like *THUH-ruh*. Not to be confused with “through”.",
+  sound: null,
 };
 const wordCard: SessionCard = {
   kind: "word",
@@ -75,6 +76,7 @@ function typeStory(props: Partial<SessionShown & { kind: "type" }> & { busy?: bo
             example: "Do you know this board game?",
             exampleTranslation: "Kennst du dieses Brettspiel?",
             note: null,
+            sound: null,
           },
           url: null,
           other: null,

@@ -195,6 +195,14 @@ export interface RemovedSourceRow {
   feedId: string;
 }
 
+/** A sound of an accepted version, once for all items that use it (MEDIA-10). */
+export interface MediaRow {
+  sha256: string;
+  /** Such as `audio/mpeg`. */
+  type: string;
+  bytes: ArrayBuffer;
+}
+
 /** An item opened in Search (SEARCH-12). */
 export interface HistoryRow {
   feedId: string;
@@ -217,6 +225,7 @@ export type DeviceDb = Dexie & {
   removedSources: EntityTable<RemovedSourceRow, "feedId">;
   waitingSources: EntityTable<WaitingSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
+  media: EntityTable<MediaRow, "sha256">;
 };
 
 function open(): DeviceDb {
@@ -352,6 +361,8 @@ function open(): DeviceDb {
           row.uploadedAt ??= null;
         });
     });
+  // Version 14: the sounds of the accepted versions (MEDIA-10).
+  db.version(14).stores({ media: "sha256" });
   return db;
 }
 

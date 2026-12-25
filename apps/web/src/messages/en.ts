@@ -318,6 +318,11 @@ export const en = {
     addedByAgent: (at: Date) => `Added by your agent on ${day(at)}.`,
     /** UP-9 */
     uploaded: (at: Date) => `Uploaded by your repository on ${day(at)}.`,
+    /** MEDIA-14; the word joiner keeps "Wi-Fi" on one line. */
+    sounds: (onDevice: number, total: number, waiting: boolean) =>
+      `${number(onDevice)} of ${number(total)} ${total === 1 ? "sound is" : "sounds are"} on this device.${
+        waiting ? " The rest follow over Wi-\u2060Fi." : ""
+      }`,
     /** HOST-7 */
     updateFromFile: "Update from a file",
     /** HOST-11 */
