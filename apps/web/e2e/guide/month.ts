@@ -37,7 +37,7 @@ interface FeedItem {
 }
 
 /** An event as `save_learning_events` takes it (data-model.md, "learning_events"). */
-interface Upload {
+export interface Upload {
   id: string;
   kind: "review" | "resurface" | "study";
   skill_id: string;

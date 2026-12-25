@@ -4,7 +4,6 @@ title: Vocabulary
 description: Words come back in both directions, on flip cards and by typing them, and never in both directions on the same day.
 status: draft
 tags: [guide, content, vocabulary]
-x-notablia-planned: M10a
 ---
 
 # Vocabulary
@@ -44,7 +43,9 @@ Later, you will also hear words and say them (see [Listen to words and say them]
 ### Flip cards
 
 A flip card works as for any other item: recall the other side, select **Show answer**, and rate yourself with **Again**, **Hard**, **Good** or **Easy** (see [Answer exercises and rate yourself](../learning/answer-and-rate.md)).
-Turned over, it also shows an example sentence and a note, if the list has them (see the [session prototype](../../prototypes/M10a/session.html?card=flip)).
+Turned over, it also shows an example sentence and a note, if the list has them.
+
+![A session with the card "thorough", from English to German, turned over: "gründlich", an example sentence in both languages and a note, above Again, Hard, Good and Easy](./images/word-flip.png)
 
 ### Type the word
 
@@ -54,7 +55,9 @@ Turned over, it also shows an example sentence and a note, if the list has them 
    It shows the word, and what you typed if it was wrong.
 4. Select **Continue**, or press Enter again.
 
-You can try each case in the [session prototype](../../prototypes/M10a/session.html?card=type).
+![A session with the card "Brettspiel", from German to English, a text field "Type it in English", and the buttons I don't know and Check](./images/word-type.png)
+
+![The same card after a wrong answer: "Not quite", what was typed, the word "board game" with its example sentence, when it comes back, and Continue](./images/word-wrong.png)
 
 What counts as right:
 
@@ -70,7 +73,9 @@ Like every rating, it can't be undone.
 If your finger slipped, the word simply comes back in a few minutes.
 
 **When several words fit:** "Fehler" can be "mistake" or "fault".
-If you type the one that wasn't asked for, notablia says that it is right too, tells you the first letter of the word it wants, and lets you try again (see the [prototype](../../prototypes/M10a/session.html?card=other)).
+If you type the one that wasn't asked for, notablia says that it is right too, tells you the first letter of the word it wants, and lets you try again.
+
+![The card "Fehler" after typing "fault": a message says that it is right too, but another word is asked here, which starts with m](./images/word-other.png)
 
 Whole sentences and long phrases always come as flip cards, because there are too many right ways to write them.
 
@@ -87,7 +92,9 @@ It then stays away for about two months.
 ## Look a word up
 
 [Search](./reference-items.md) finds a word by the word itself, its translation, its example sentence and its note.
-An opened word shows when each direction comes back, such as "English to German: Next review in 8 days" (see the [search prototype](../../prototypes/M10a/search.html)).
+An opened word shows when each direction comes back, such as "English to German: Next review in 8 days".
+
+![Search with the opened word "thorough": its translation, example sentence and note, and one line for each direction](./images/word-search.png)
 
 [Statistics](../learning/statistics.md) counts a word as **known** once it is known in both directions.
 
