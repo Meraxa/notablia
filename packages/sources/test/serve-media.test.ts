@@ -100,7 +100,7 @@ describe("MEDIA-9: files for the user's device", () => {
     expect(logged).toEqual([`reading media/${sha(gone)} failed`]);
   });
 
-  it("need a signed-in user and a list of up to 100 hashes", async () => {
+  it("need a signed-in user and a list of up to 200 hashes", async () => {
     const signedOut = await ask([a], [sha(a)], { verifier: { verify: async () => undefined } });
     expect(signedOut.response.status).toBe(401);
     const most = Array.from({ length: MAX_MEDIA_REQUEST }, (_, i) => sha(mp3(String(i))));

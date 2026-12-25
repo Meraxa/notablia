@@ -4,7 +4,7 @@ import { MAX_FILE_BYTES, soundType } from "./media.ts";
 import type { Store } from "./store.ts";
 
 /** The most files a device asks for at once (MEDIA-9). */
-export const MAX_MEDIA_REQUEST = 100;
+export const MAX_MEDIA_REQUEST = 200;
 
 /** The most bytes of files in one answer: as much as the largest file may have. */
 export const MAX_MEDIA_ANSWER_BYTES = MAX_FILE_BYTES;
@@ -18,7 +18,7 @@ export interface MediaHeader {
   missing: string[];
 }
 
-/** The hashes a request asks for, each once; undefined when it isn't a list of up to 100. */
+/** The hashes a request asks for, each once; undefined when it isn't a list of up to 200. */
 export function requestedMedia(body: unknown): string[] | undefined {
   const files = (body as { files?: unknown } | null)?.files;
   if (!Array.isArray(files) || files.length === 0 || files.length > MAX_MEDIA_REQUEST) return;
