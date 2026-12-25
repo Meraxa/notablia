@@ -108,13 +108,13 @@ The source's own checks (the Astro integration, `vocabulary.mjs`) list every err
 Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
 It shows, from top to bottom:
 
-- its author, its description and its homepage, if it has them, and the feed's address, or for a source from a file or an agent where it came from and when (HOST-6)
+- its author, its description and its homepage, if it has them, and the feed's address, or for a hosted source where it comes from and when (HOST-6, UP-9)
 - its items, counted by policy as in the preview (SRC-6)
 - its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)
-- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10)
-- for a source from a file or an agent, **Update from a file** and **Export** (HOST-7, HOST-11)
+- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10); for one from a repository, with a hint of its own (UP-11)
+- for a hosted source, **Export** (HOST-11), next to **Update from a file** for one from a file or an agent (HOST-7)
 - **Pause** or **Resume**, and **Remove**
 
 ## Pause and remove
@@ -125,7 +125,7 @@ It shows, from top to bottom:
 | SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. A paused course's lessons can't be started (CRS-19). |
 | SRC-22 | A pause ends when its moment passes by the device's clock, offline too, or with **Resume**. Its cards that fell due meanwhile are due, and sessions take them in the usual order (SCH-10). |
 | SRC-23 | **Remove** asks "Remove How notablia works?" with "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back." and **Remove** and **Cancel**. Removing deletes the subscription, and every device deletes the source's items and media at its next read of the subscriptions (DEV-5). Cards and events stay. The app returns to the Sources screen, where a notice says "How notablia works was removed." |
-| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. A source from a file has no address to come back by, so it is removed for good instead, with its progress (HOST-12, HOST-13). |
+| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. A hosted source has no address to come back by, so it is removed for good instead, with its progress (HOST-12, HOST-13). |
 | SRC-25 | Pausing, resuming, removing, switching **Update automatically**, updating from a file and exporting (HOST-7, HOST-11) need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
 | SRC-26 | When every source is paused, the Today screen says "Nothing to learn right now." and "All your sources are paused." |
 

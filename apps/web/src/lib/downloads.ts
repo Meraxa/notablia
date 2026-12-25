@@ -76,6 +76,8 @@ interface SubscriptionRecord {
     url: string | null;
     origin: string | null;
     newest_version_id: string | null;
+    /** For a source from a repository, its last upload (UP-9). */
+    fetched_at: string | null;
     fetch_error: string | null;
     failing_since: string | null;
     /** The newest version, which a waiting source's preview shows (HOST-20). */
@@ -123,18 +125,19 @@ export function fetchFailure(error: string | null, since: string | null): FetchF
 }
 
 function originOf(value: string | null): Subscription["origin"] {
-  return value === "file" || value === "agent" ? value : null;
+  return value === "file" || value === "agent" || value === "repository" ? value : null;
 }
 
 function subscriptionOf(record: SubscriptionRecord): Subscription[] {
   const { feeds, feed_versions, accepted_version_id } = record;
   if (!feeds || !feed_versions || accepted_version_id === null) return [];
   const { updated_at, updated_new, updated_changed, updated_removed } = record;
+  const origin = originOf(feeds.origin);
   return [
     {
       feedId: record.feed_id,
       url: feeds.url,
-      origin: originOf(feeds.origin),
+      origin,
       versionId: accepted_version_id,
       title: feed_versions.title,
       author: feed_versions.author,
@@ -160,6 +163,8 @@ function subscriptionOf(record: SubscriptionRecord): Subscription[] {
           : null,
       newestVersionId: feeds.newest_version_id,
       failure: fetchFailure(feeds.fetch_error, feeds.failing_since),
+      uploadedAt:
+        origin === "repository" && feeds.fetched_at !== null ? new Date(feeds.fetched_at) : null,
     },
   ];
 }
@@ -195,7 +200,7 @@ export const dataApi: SourcesApi = {
       await backend()
         .from("subscriptions")
         .select(
-          `feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, origin, newest_version_id, fetch_error, failing_since, newest:feed_versions!feeds_newest_version_fkey(${VERSION_COLUMNS})), feed_versions(${VERSION_COLUMNS})`,
+          `feed_id, accepted_version_id, created_at, auto_update, paused_until, updated_at, updated_new, updated_changed, updated_removed, feeds(url, origin, newest_version_id, fetched_at, fetch_error, failing_since, newest:feed_versions!feeds_newest_version_fkey(${VERSION_COLUMNS})), feed_versions(${VERSION_COLUMNS})`,
         )
         .order("created_at"),
     );

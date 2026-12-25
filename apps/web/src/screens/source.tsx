@@ -44,9 +44,9 @@ type SourceScreenProps = {
   /** The source's lessons, when it is a course (CRS-17). */
   course?: DeviceCourse | null;
   onOpenLesson?: (itemId: string) => void;
-  /** A source from a file: sends a newer file as its new version (HOST-7). */
+  /** A source from a file or an agent: sends a newer file as its new version (HOST-7). */
   onUpdateFromFile?: (file: File) => void;
-  /** A source from a file: saves its accepted copy as a file (HOST-11). */
+  /** A hosted source: saves its accepted copy as a file (HOST-11). */
   onExport?: () => void;
   /** The export's file is being made. */
   exporting?: boolean;
@@ -63,14 +63,28 @@ function failureReason(failure: FetchFailure): string {
   return failure.detail && failure.error === "invalid" ? `${text} ${failure.detail}` : (text ?? "");
 }
 
+/** Where a hosted source comes from (HOST-6, UP-9). */
+function provenance({ origin, addedAt, uploadedAt }: StartSource): string {
+  const m = messages.source;
+  switch (origin) {
+    case "repository":
+      return m.uploaded(uploadedAt ?? addedAt);
+    case "agent":
+      return m.addedByAgent(addedAt);
+    default:
+      return m.addedFromFile(addedAt);
+  }
+}
+
 /**
  * A source's screen, opened from the Sources screen: its author, homepage,
  * address and items, whether it is paused, why its updates can't be checked,
  * its last update, **Update automatically**, **Pause** or **Resume**, and
  * **Remove** (docs/architecture/sources.md, "The source screen"). A course's
- * screen starts with its lessons (CRS-17). A source from a file says when it
- * was added instead of its address, and has **Update from a file** and
- * **Export** instead of **Update automatically** (HOST-6).
+ * screen starts with its lessons (CRS-17). A hosted source says where it
+ * comes from and when instead of its address, and has **Export**: with
+ * **Update from a file** for one from a file or an agent (HOST-6), and with
+ * **Update automatically** for one its repository uploads (UP-9, UP-11).
  */
 export function SourceScreen({
   source,
@@ -103,8 +117,12 @@ export function SourceScreen({
     onClearExportError();
   };
   const host = homepageHost(source.homepage);
-  // A source from a file has no address (HOST-15).
-  const fromFile = source.url === null;
+  // A hosted source has no address (HOST-15).
+  const hosted = source.url === null;
+  const fromRepository = source.origin === "repository";
+  const autoUpdateHint = fromRepository
+    ? m.autoUpdateUploads[source.autoUpdate ? "on" : "off"]
+    : m.autoUpdateHint;
   const failing =
     source.failure !== null &&
     now.getTime() - source.failure.since.getTime() > FAILURE_SHOWS_AFTER_MS;
@@ -130,10 +148,7 @@ export function SourceScreen({
         {source.description && <Text>{source.description}</Text>}
         {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
         <Text tone="muted" size="sm">
-          {source.url ??
-            (source.origin === "agent"
-              ? m.addedByAgent(source.addedAt)
-              : m.addedFromFile(source.addedAt))}
+          {source.url ?? provenance(source)}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
         <SourceCredits license={source.license} credits={source.credits} />
@@ -199,18 +214,30 @@ export function SourceScreen({
             {m.lastUpdate(source.lastUpdate.at, source.lastUpdate)}
           </Text>
         )}
-        {fromFile ? (
+        {(!hosted || fromRepository) && (
+          <SwitchField
+            label={m.autoUpdate}
+            hint={autoUpdateHint}
+            checked={source.autoUpdate}
+            onCheckedChange={onAutoUpdateChange}
+            disabled={offline}
+            busy={busy}
+          />
+        )}
+        {hosted && (
           // Sized by their labels, so "Update from a file" stays on one line.
           <div className="flex flex-wrap gap-2">
-            <FileButton
-              className="grow"
-              accept={FEED_FILE_TYPES}
-              onFile={onUpdateFromFile}
-              disabled={offline}
-              aria-disabled={busy || undefined}
-            >
-              {m.updateFromFile}
-            </FileButton>
+            {!fromRepository && (
+              <FileButton
+                className="grow"
+                accept={FEED_FILE_TYPES}
+                onFile={onUpdateFromFile}
+                disabled={offline}
+                aria-disabled={busy || undefined}
+              >
+                {m.updateFromFile}
+              </FileButton>
+            )}
             <Button
               className="grow"
               disabled={offline}
@@ -220,15 +247,6 @@ export function SourceScreen({
               {m.export}
             </Button>
           </div>
-        ) : (
-          <SwitchField
-            label={m.autoUpdate}
-            hint={m.autoUpdateHint}
-            checked={source.autoUpdate}
-            onCheckedChange={onAutoUpdateChange}
-            disabled={offline}
-            busy={busy}
-          />
         )}
         <div className="flex flex-wrap gap-2">
           {source.paused ? (
@@ -275,7 +293,7 @@ export function SourceScreen({
         onOpenChange={toggleRemoving}
         title={source.title}
         onRemove={onRemove}
-        exportFirst={fromFile ? { onExport, exporting, error: exportError, offline } : undefined}
+        exportFirst={hosted ? { onExport, exporting, error: exportError, offline } : undefined}
       />
     </Screen>
   );

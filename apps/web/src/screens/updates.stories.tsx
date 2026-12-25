@@ -15,6 +15,7 @@ function source(feedId: string, title: string, update: StartSource["update"]): S
     url: `https://example.com/${feedId}/learn.json`,
     origin: null,
     addedAt: new Date("2026-12-10T12:00:00Z"),
+    uploadedAt: null,
     author: null,
     homepage: null,
     description: null,

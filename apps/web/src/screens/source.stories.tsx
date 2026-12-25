@@ -17,6 +17,7 @@ const sample: StartSource = {
   url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   origin: null,
   addedAt: new Date("2026-12-10T12:00:00Z"),
+  uploadedAt: null,
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
   description: null,
@@ -256,3 +257,34 @@ export const FromAnAgentUpdateWaiting = story({
   addedAt: new Date("2026-12-19T09:00:00Z"),
   update: { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 },
 });
+
+/** A list its private repository uploads (UP-9, UP-11). */
+const fromRepository: Partial<StartSource> = {
+  title: "English vocabulary",
+  url: null,
+  origin: "repository",
+  addedAt: new Date("2026-12-18T09:00:00Z"),
+  uploadedAt: new Date("2026-12-25T09:00:00Z"),
+  author: null,
+  homepage: null,
+  description: "English words and phrases with their German translations.",
+  itemCount: 6096,
+  policyCounts: { memorize: 6096 },
+  autoUpdate: true,
+};
+
+/** When it was last uploaded, and Update automatically, on, with Export (UP-9, UP-11). */
+export const FromARepository = story({
+  ...fromRepository,
+  lastUpdate: { at: new Date("2026-12-25T09:00:00Z"), added: 12, changed: 1, removed: 0 },
+});
+
+/** Update automatically is off, and an upload waits (UP-11, UPD-7). */
+export const FromARepositoryUpdateWaiting = story({
+  ...fromRepository,
+  autoUpdate: false,
+  update: { versionId: "v2", added: 12, changed: 1, removed: 0, big: 0 },
+});
+
+/** Offline: nothing can be changed or exported (SRC-25). */
+export const FromARepositoryOffline = story(fromRepository, { offline: true });

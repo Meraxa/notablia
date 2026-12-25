@@ -9,6 +9,7 @@ import {
   shownContent,
   skillsOf,
 } from "@/kinds";
+import { messages } from "@/messages/en";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
 import { recordResets } from "./device-data";
@@ -33,6 +34,8 @@ export interface FieldValue {
   text: string;
   /** The value is Markdown (FEED-8), such as an explanation. */
   markdown: boolean;
+  /** notablia's own words for a value that has none, such as a sound. */
+  described?: true;
 }
 
 /** A changed field, with its old and new value (UPD-8). */
@@ -79,10 +82,18 @@ function entry(item: ItemRow): ChangeEntry {
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
  * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
  * word's other spellings as a list, a lesson's steps as the Markdown of its
- * text steps.
+ * text steps. A sound can't be put in words, so it only says which one it is.
  */
-function fieldValue(kind: string, field: string, value: unknown): FieldValue | null {
+function fieldValue(
+  kind: string,
+  field: string,
+  value: unknown,
+  side: "before" | "after",
+): FieldValue | null {
   if (value === undefined || value === null) return null;
+  if (kind === "vocab" && field === "sound") {
+    return { text: messages.changes.sound[side], markdown: false, described: true };
+  }
   if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
   if (kind === "lesson" && field === "steps" && Array.isArray(value)) {
     const shown = lessonContent({ kind, content: { title: "", steps: value } });
@@ -134,8 +145,8 @@ export function describeChanges(
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
           field,
-          before: fieldValue(change.before.kind, field, old),
-          after: fieldValue(change.after.kind, field, next),
+          before: fieldValue(change.before.kind, field, old, "before"),
+          after: fieldValue(change.after.kind, field, next, "after"),
         })),
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),

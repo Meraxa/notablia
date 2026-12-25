@@ -97,6 +97,9 @@ Each upload then waits under **Updates** ([Keep your content up to date](../sour
 
 From the first upload on, change the content only in the repository: **Update from a file** is gone, and an agent can't change the source in notablia.
 
+**Remove** deletes the source with your progress for good, as for a source from a file ([Add a source from a file](../sources/add-from-a-file.md#remove-it-for-good)).
+**Export** saves its content as a file first.
+
 You can see it in the [source prototype](../../prototypes/M10b/source.html).
 
 ## If an upload fails

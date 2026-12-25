@@ -1,13 +1,16 @@
 import type { Interval, NextReview } from "@notablia/scheduler";
 
+/** "12", "6,096". */
+const number = new Intl.NumberFormat("en").format;
+
 /** "1 card", "12 cards". */
-const cards = (count: number) => (count === 1 ? "1 card" : `${count} cards`);
+const cards = (count: number) => (count === 1 ? "1 card" : `${number(count)} cards`);
 
 /** "1 review", "12 reviews": ratings and feedback on quotes (SYNC-11). */
-const reviews = (count: number) => (count === 1 ? "1 review" : `${count} reviews`);
+const reviews = (count: number) => (count === 1 ? "1 review" : `${number(count)} reviews`);
 
 /** "1 item", "12 items". */
-const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
+const items = (count: number) => (count === 1 ? "1 item" : `${number(count)} items`);
 
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
@@ -100,7 +103,7 @@ const changeCounts = ({
     [removed, "removed"],
   ]
     .filter(([count]) => (count as number) > 0)
-    .map(([count, words]) => `${count} ${words}`)
+    .map(([count, words]) => `${number(count as number)} ${words}`)
     .join(", ");
 
 /** What a policy does with an item, as the changes view says it (UPD-8). */
@@ -251,9 +254,9 @@ export const en = {
     title: (title: string) => `Changes in ${title}`,
     loading: "Loading the changes…",
     offline: "You're offline. Showing changes needs a connection.",
-    added: (count: number) => `New (${count})`,
-    changed: (count: number) => `Changed (${count})`,
-    removed: (count: number) => `Removed (${count})`,
+    added: (count: number) => `New (${number(count)})`,
+    changed: (count: number) => `Changed (${number(count)})`,
+    removed: (count: number) => `Removed (${number(count)})`,
     removedNote: "Your progress on these items is kept. If one comes back, so does its progress.",
     before: "Before",
     now: "Now",
@@ -261,6 +264,8 @@ export const en = {
     startOver: "Start over",
     /** The switch's name for screen readers: "Start over: Retrievability". */
     startOverFor: (headline: string) => `Start over: ${headline}`,
+    /** A changed sound, which has no words of its own (UPD-8). */
+    sound: { before: "The recording until now", after: "A new recording" },
     policy: "Policy",
     /** "To memorize → For reference" (UPD-8) */
     policyChange: (before: string, after: string) =>
@@ -281,6 +286,7 @@ export const en = {
       accept: "Also right",
       example: "Example",
       exampleTranslation: "Translation of the example",
+      sound: "Sound",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -310,12 +316,19 @@ export const en = {
     /** HOST-6: where other sources show their address. */
     addedFromFile: (at: Date) => `Added from a file on ${day(at)}.`,
     addedByAgent: (at: Date) => `Added by your agent on ${day(at)}.`,
+    /** UP-9 */
+    uploaded: (at: Date) => `Uploaded by your repository on ${day(at)}.`,
     /** HOST-7 */
     updateFromFile: "Update from a file",
     /** HOST-11 */
     export: "Export",
     autoUpdate: "Update automatically",
     autoUpdateHint: "New versions are accepted without asking. Progress is always kept.",
+    /** UP-11, while it is on and while it is off. */
+    autoUpdateUploads: {
+      on: "What your repository uploads counts from your next session. Your progress is kept.",
+      off: "What your repository uploads waits until you accept it.",
+    },
     pause: "Pause",
     resume: "Resume",
     remove: "Remove",
@@ -475,11 +488,11 @@ export const en = {
         ] as const
       )
         .filter(([policy]) => (byPolicy[policy] ?? 0) > 0)
-        .map(([policy, words]) => `${byPolicy[policy]} ${words}`);
+        .map(([policy, words]) => `${number(byPolicy[policy] ?? 0)} ${words}`);
       if (lessons > 0) parts.unshift(lessons === 1 ? "1 lesson" : `${lessons} lessons`);
       return parts.length ? `${items(count)}: ${parts.join(", ")}.` : `${items(count)}.`;
     },
-    skipped: (count: number) => `${count} of them can't be learned yet.`,
+    skipped: (count: number) => `${number(count)} of them can't be learned yet.`,
     // SRC-6, FEED-14, FEED-15: a source's license and the works it is based on.
     license: "License:",
     basedOn: "Based on",
@@ -503,7 +516,7 @@ export const en = {
   session: {
     failed: "notablia couldn't open your cards. Please try again.",
     endSession: "End session",
-    left: (count: number) => `${count} left`,
+    left: (count: number) => `${number(count)} left`,
     showAnswer: "Show answer",
     openInSource: "Open in source",
     quote: "Quote",
@@ -638,7 +651,7 @@ export const en = {
     /** "91%" */
     share: (share: number) => `${Math.round(share * 100)}%`,
     rememberedOf: (remembered: number, total: number) =>
-      `You remembered ${remembered} of ${total} cards when they came back in the last 30 days. notablia aims for about 90%.`,
+      `You remembered ${number(remembered)} of ${number(total)} cards when they came back in the last 30 days. notablia aims for about 90%.`,
     notEnough: (needed: number, soFar: number) =>
       `Not enough reviews yet. Your share shows after ${needed} cards have come back, ${soFar} so far.`,
     // STAT-7
@@ -660,9 +673,9 @@ export const en = {
     dayCount: (isoDay: string, count: number) => `${learningDay(isoDay)}: ${cards(count)}`,
     // STAT-11
     bySource: "By source",
-    known: (count: number) => `${count} known`,
-    learning: (count: number) => `${count} learning`,
-    notStarted: (count: number) => `${count} not started`,
+    known: (count: number) => `${number(count)} known`,
+    learning: (count: number) => `${number(count)} learning`,
+    notStarted: (count: number) => `${number(count)} not started`,
     // STAT-12
     quotes: "Quotes",
     cameBack: "came back",

@@ -48,8 +48,11 @@ export interface Subscription {
   feedId: string;
   /** The feed's address, or null for a hosted source (HOST-15). */
   url: string | null;
-  /** Whether a file or an agent created a hosted source (HOST-6); null for a feed with an address. */
-  origin: "file" | "agent" | null;
+  /**
+   * Whether a file or an agent created a hosted source (HOST-6), or a
+   * repository uploads it (UP-9); null for a feed with an address.
+   */
+  origin: "file" | "agent" | "repository" | null;
   versionId: string;
   title: string;
   author: string | null;
@@ -70,6 +73,8 @@ export interface Subscription {
   /** The feed's newest version (UPD-3), or null when there is none. */
   newestVersionId: string | null;
   failure: FetchFailure | null;
+  /** When its repository last uploaded it (UP-9); null for every other source. */
+  uploadedAt: Date | null;
 }
 
 /** A subscription on the device, with what only the device knows of it. */
@@ -108,20 +113,21 @@ export interface WaitingSourceRow {
   putOff: boolean;
 }
 
-/** A source's state before anything happened to it: no switch, pause, update or failure. */
+/** A source's state before anything happened to it: no switch, pause, update, failure or upload. */
 export const SOURCE_DEFAULTS = {
   autoUpdate: false,
   pausedUntil: null,
   lastUpdate: null,
   newestVersionId: null,
   failure: null,
+  uploadedAt: null,
   update: null,
   laterVersionId: null,
 } as const satisfies Omit<
   SourceRow,
   keyof Omit<
     Subscription,
-    "autoUpdate" | "pausedUntil" | "lastUpdate" | "newestVersionId" | "failure"
+    "autoUpdate" | "pausedUntil" | "lastUpdate" | "newestVersionId" | "failure" | "uploadedAt"
   >
 >;
 
@@ -332,6 +338,18 @@ function open(): DeviceDb {
         .toCollection()
         .modify((row: SyncRow) => {
           row.fetched = 0;
+        });
+    });
+  // Version 13: when a repository last uploaded a source (UP-9). The next read
+  // of the subscriptions fills it in, with where the source comes from.
+  db.version(13)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.uploadedAt ??= null;
         });
     });
   return db;
