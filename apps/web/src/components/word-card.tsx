@@ -4,6 +4,7 @@ import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { PlayButton } from "@/components/play-button";
 import { Text } from "@/components/text";
 import type { VocabContent } from "@/kinds";
 import { messages } from "@/messages/en";
@@ -26,6 +27,8 @@ export type WordCardProps = {
   revealed: boolean;
   /** The ID of the part that asks, which describes **Show answer** or the field to type in. */
   promptId?: string | undefined;
+  /** Plays the word's sound; null while it has none on the device (VOC-17). */
+  onPlay?: (() => void) | null;
 };
 
 /** The example sentence with its translation, and the note, each if the word has it. */
@@ -88,7 +91,8 @@ function Outcome({ right, typed }: WordOutcome) {
 /**
  * What a word's card shows, on `WordCard` and `TypeCard`: the source, the
  * direction and the side to recall from; turned over, the other side, the
- * example, the note and **Open in source** (VOC-8). Screen readers announce
+ * example, the note and **Open in source** (VOC-8). The word itself, on either
+ * side, has **Play** next to it (VOC-17). Screen readers announce
  * the word and the answer as they appear.
  */
 export function WordFace({
@@ -99,6 +103,7 @@ export function WordFace({
   revealed,
   outcome,
   promptId,
+  onPlay = null,
 }: WordCardProps & { outcome?: WordOutcome | null }) {
   const href = url ? httpsHref(url) : null;
   const sides = [
@@ -106,30 +111,38 @@ export function WordFace({
     { text: word.translation, lang: word.translationLanguage },
   ] as const;
   const [front, back] = direction === "understand" ? sides : [sides[1], sides[0]];
+  const play = onPlay && <PlayButton word={word.word} onPlay={onPlay} />;
   return (
     <div aria-live="polite" className="grid gap-3">
-      <div id={promptId} className="grid gap-3">
-        <div>
-          <Text tone="muted" size="sm">
-            {source}
-          </Text>
-          <Text tone="muted" size="sm">
-            {messages.word.direction(direction, word)}
-          </Text>
+      <div className="flex items-end justify-between gap-2">
+        {/* Without Play, which is no part of what the card asks. */}
+        <div id={promptId} className="grid gap-3">
+          <div>
+            <Text tone="muted" size="sm">
+              {source}
+            </Text>
+            <Text tone="muted" size="sm">
+              {messages.word.direction(direction, word)}
+            </Text>
+          </div>
+          <Heading level={1} variant="display" lang={front.lang}>
+            {front.text}
+          </Heading>
         </div>
-        <Heading level={1} variant="display" lang={front.lang}>
-          {front.text}
-        </Heading>
+        {direction === "understand" && play}
       </div>
       {revealed && (
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}
-          <p
-            lang={back.lang}
-            className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
-          >
-            {back.text}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p
+              lang={back.lang}
+              className="font-content text-2xl font-semibold leading-tight text-foreground wrap-anywhere"
+            >
+              {back.text}
+            </p>
+            {direction === "produce" && play}
+          </div>
           <WordDetails word={word} />
           {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
         </div>

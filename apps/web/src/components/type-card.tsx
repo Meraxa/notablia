@@ -26,6 +26,8 @@ type TypeCardProps = {
   onCheck: (typed: string) => boolean;
   onGiveUp: () => void;
   onContinue: () => void;
+  /** Plays the word once the answer was checked; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
   /** The text field, which takes focus for each card. */
   fieldRef: RefObject<HTMLInputElement | null>;
   /** **Continue**, which takes focus once the answer was checked. */
@@ -49,6 +51,7 @@ export function TypeCard({
   onCheck,
   onGiveUp,
   onContinue,
+  onPlay = null,
   fieldRef,
   continueRef,
 }: TypeCardProps) {
@@ -82,6 +85,7 @@ export function TypeCard({
           revealed={outcome !== null}
           outcome={outcome}
           promptId={`${id}-prompt`}
+          onPlay={onPlay}
         />
         {!outcome && (
           <TextField

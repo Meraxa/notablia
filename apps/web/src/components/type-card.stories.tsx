@@ -57,6 +57,14 @@ export const Wrong = () => (
   <Story outcome={{ right: false, typed: "mistakes", comesBack: { amount: 1, unit: "min" } }} />
 );
 
+/** With a sound on the device: Play comes with the word (VOC-17). */
+export const RightWithSound = () => (
+  <Story
+    outcome={{ right: true, typed: "mistake", comesBack: { amount: 6, unit: "d" } }}
+    onPlay={noop}
+  />
+);
+
 /** After I don't know: the word without a verdict (VOC-11). */
 export const GivenUp = () => (
   <Story outcome={{ right: false, typed: null, comesBack: { amount: 10, unit: "min" } }} />

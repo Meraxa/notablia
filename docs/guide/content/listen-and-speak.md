@@ -22,7 +22,7 @@ After that, notablia picks one of the ways at random.
 
 ## Hear a word
 
-A word with a sound has a **Play** button next to it, on every card that shows the word, and in **Search**.
+A word with a sound has a **Play** button next to it on every card that shows the word, and below it when you open it in **Search**.
 Select it as often as you like.
 
 ## Listen to a word

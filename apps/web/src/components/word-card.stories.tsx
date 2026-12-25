@@ -18,6 +18,7 @@ const word: VocabContent = {
 };
 const source = "English vocabulary";
 const url = "https://example.com/words/thorough";
+const noop = () => {};
 
 const Frame = ({ children }: { children: ReactNode }) => (
   <div className="flex max-w-lg">{children}</div>
@@ -67,6 +68,45 @@ export const Sentence = () => (
       }}
       url={null}
       revealed
+    />
+  </Frame>
+);
+
+/** With a sound on the device: Play next to the word, on the front (VOC-17). */
+export const WithSound = () => (
+  <Frame>
+    <WordCard
+      source={source}
+      direction="understand"
+      word={word}
+      url={url}
+      revealed={false}
+      onPlay={noop}
+    />
+  </Frame>
+);
+
+/** From German, Play comes with the word on the answer. */
+export const WithSoundAnswer = () => (
+  <Frame>
+    <WordCard source={source} direction="produce" word={word} url={url} revealed onPlay={noop} />
+  </Frame>
+);
+
+/** A long sentence leaves room for Play. */
+export const SentenceWithSound = () => (
+  <Frame>
+    <WordCard
+      source={source}
+      direction="understand"
+      word={{
+        ...word,
+        word: "I'd rather you didn't mention it to anyone before the announcement.",
+        translation: "Mir wäre lieber, du erwähnst es bis zur Bekanntgabe niemandem gegenüber.",
+      }}
+      url={null}
+      revealed={false}
+      onPlay={noop}
     />
   </Frame>
 );

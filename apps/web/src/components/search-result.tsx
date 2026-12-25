@@ -1,5 +1,6 @@
 import { ExternalLink } from "@/components/external-link";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ type SearchResultProps = {
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson?: (() => void) | null;
+  /** Plays a word; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -47,6 +50,7 @@ export function SearchResult({
   status,
   url,
   onOpenLesson = null,
+  onPlay = null,
   open,
   onOpenChange,
 }: SearchResultProps) {
@@ -70,6 +74,9 @@ export function SearchResult({
       }
     >
       {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
+      {content.kind === "vocab" && onPlay && (
+        <PlayButton word={content.word.word} labelled onPlay={onPlay} />
+      )}
       {content.kind === "vocab" && <WordContent word={content.word} />}
       {content.kind === "quote" && (
         <QuoteContent text={content.text} work={content.work} note={content.note} />

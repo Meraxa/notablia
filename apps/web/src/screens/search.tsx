@@ -23,6 +23,8 @@ export type ResultView = {
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson: (() => void) | null;
+  /** Plays a word; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
 };
 
 /** Which list the screen shows (SEARCH-7 to SEARCH-9). */
@@ -139,6 +141,7 @@ export function Search(props: SearchProps) {
                   status={result.status}
                   url={result.url}
                   onOpenLesson={result.onOpenLesson}
+                  onPlay={result.onPlay}
                   open={props.openKey === result.key}
                   onOpenChange={(open) => props.onOpenChange(result.key, open)}
                 />

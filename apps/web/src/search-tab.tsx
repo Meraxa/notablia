@@ -19,6 +19,7 @@ import {
   statusOf,
   wordsOf,
 } from "@/lib/search";
+import { useWordPlayer } from "@/lib/sound";
 import { deviceTimeZone } from "@/lib/start";
 import { messages } from "@/messages/en";
 import { type ResultView, Search, type SearchList } from "@/screens/search";
@@ -114,6 +115,7 @@ export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: S
     return { hasSources: sources.length > 0, index: searchIndex(sources, items) };
   }, []);
   const progress = useLiveQuery(() => readProgress(), []);
+  const play = useWordPlayer(state.openKey);
   // The Lessons filter shows only while the user has a course (SEARCH-4).
   const courses = (progress?.lessons.size ?? 0) > 0;
   const filter = courses || state.filter !== "study" ? state.filter : "all";
@@ -159,6 +161,7 @@ export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: S
         url: entry.item.url,
         onOpenLesson:
           status.policy === "study" && opens(status) ? () => onOpenLesson(feedId, itemId) : null,
+        onPlay: view.content.kind === "vocab" ? play(view.content.word) : null,
         ...view,
       },
     ];
