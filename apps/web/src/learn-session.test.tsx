@@ -1,6 +1,6 @@
 import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, recordReview } from "./lib/device-data";
 import { changeSetting } from "./lib/settings";
@@ -404,5 +404,146 @@ describe("Keep going (SCH-13, SCH-18)", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.done.keepGoing }));
     await screen.findByRole("heading", { level: 1, name: "Term 5" });
     expect(screen.getByText(m.left(3))).toBeDefined();
+  });
+});
+
+describe("listening to a word (VOC-18, VOC-19)", () => {
+  const w = messages.word;
+  const skill = (id: string) => `f1/${id}/understand`;
+  const sound = (id: string) => id.padStart(64, "0").replaceAll("w", "a");
+  // Words whose second practice is listening (VOC-6).
+  const [one, two] = Array.from({ length: 50 }, (_, i) => `w${i}`).filter(
+    (id) => wayToPractise(skill(id), 1, ["flip", "listen"]) === "listen",
+  ) as [string, string];
+  const HOUR = 60 * 60_000;
+
+  /** "thorough" and "advice", due and to be heard, with their sounds on the device. */
+  async function addWords() {
+    await addSource(0);
+    // Only an uploaded source has its sounds on notablia (UP-6).
+    await deviceDb().sources.update("f1", { url: null, origin: "repository" });
+    const words = [
+      { id: one, word: "thorough", translation: "gründlich" },
+      { id: two, word: "advice", translation: "Rat" },
+    ];
+    await changeSetting("new-per-day", 0);
+    for (const [position, { id, ...pair }] of words.entries()) {
+      await deviceDb().items.put({
+        feedId: "f1",
+        itemId: id,
+        position,
+        revision: "sha256:w",
+        kind: "vocab",
+        policy: "memorize",
+        content: {
+          ...pair,
+          language: "en",
+          translationLanguage: "de",
+          sound: { src: `media/${sound(id)}`, sha256: sound(id) },
+        },
+        url: null,
+      });
+      await deviceDb().media.put({
+        sha256: sound(id),
+        type: `audio/${id}`,
+        bytes: new ArrayBuffer(1),
+      });
+      const before = new Date(Date.now() - 3 * 24 * HOUR + position * 1000);
+      const { card, event } = rateAndRecord(await createScheduler(), {
+        skillId: skill(id),
+        revision: "sha256:w",
+        card: undefined,
+        rating: RATINGS.good,
+        shownAt: before,
+        ratedAt: before,
+        utcOffset: 60,
+      });
+      await recordReview(event, card);
+    }
+  }
+
+  async function open() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    const show = await screen.findByRole("button", { name: m.showAnswer });
+    await focused(show);
+    return show;
+  }
+  const listening = () => screen.queryByRole("heading", { level: 1, name: w.listen }) !== null;
+
+  /** The words played, in order; jsdom plays nothing itself. */
+  let played: string[] = [];
+  beforeEach(() => {
+    played = [];
+    class SilentAudio extends EventTarget {
+      src: string;
+      constructor(src: string) {
+        super();
+        this.src = src;
+      }
+      play = async () => void played.push(this.src);
+      pause() {}
+    }
+    vi.stubGlobal("Audio", SilentAudio);
+    Object.assign(URL, {
+      createObjectURL: (blob: Blob) => blob.type.replace("audio/", ""),
+      revokeObjectURL: () => {},
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("plays the word once and never shows it before the answer, not to screen readers either", async () => {
+    await addWords();
+    const show = await open();
+    expect(listening()).toBe(true);
+    expect(screen.getByText("English to German")).toBeDefined();
+    await waitFor(() => expect(played).toEqual([one]));
+    expect(document.body.innerHTML).not.toContain("thorough");
+
+    fireEvent.click(screen.getByRole("button", { name: w.play }));
+    await waitFor(() => expect(played).toEqual([one, one]));
+    fireEvent.click(show);
+    expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();
+    expect(screen.getByText("gründlich")).toBeDefined();
+    expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();
+    await focused(screen.getByRole("button", { name: /^Good/ }));
+    // Turning it over plays nothing; the next word plays by itself.
+    expect(played).toHaveLength(2);
+    key("4");
+    await waitFor(() => expect(played).toEqual([one, one, two]));
+  });
+
+  it("shows the word after Can't listen now, and no listening for an hour, also in a new session", async () => {
+    await addWords();
+    await open();
+    await waitFor(() => expect(played).toEqual([one]));
+    fireEvent.click(screen.getByRole("button", { name: w.cantListen }));
+    await screen.findByRole("heading", { level: 1, name: "thorough" });
+    await focused(screen.getByRole("button", { name: m.showAnswer }));
+    expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();
+    expect(played).toEqual([one]);
+    // Nothing was rated.
+    expect(await deviceDb().reviews.count()).toBe(2);
+
+    key(" ");
+    key("4");
+    await screen.findByRole("heading", { level: 1, name: "advice" });
+    await leave(screen.getByRole("button", { name: m.endSession }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: "advice" });
+    await leave(screen.getByRole("button", { name: m.endSession }));
+
+    await deviceDb().pausedWays.put({ way: "listen", since: new Date(Date.now() - HOUR) });
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await waitFor(() => expect(listening()).toBe(true));
+    await waitFor(() => expect(played).toEqual([one, two]));
+  });
+
+  it("shows a word whose sound isn't on the device yet (MEDIA-10)", async () => {
+    await addWords();
+    await deviceDb().media.delete(sound(one));
+    await open();
+    expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();
+    expect(played).toEqual([]);
   });
 });

@@ -94,6 +94,39 @@ function typeStory(props: Partial<SessionShown & { kind: "type" }> & { busy?: bo
   );
 }
 
+function listenStory(revealed: boolean, busy = false) {
+  return () => (
+    <div className="grid min-h-dvh">
+      <Session
+        step={0}
+        shown={{
+          kind: "card",
+          card: { ...wordCard, listening: true, onPlay: noop } as SessionCard,
+          intervals: {
+            1: { amount: 1, unit: "min" },
+            2: { amount: 3, unit: "d" },
+            3: { amount: 8, unit: "d" },
+            4: { amount: 20, unit: "d" },
+          },
+          revealed,
+          onReveal: noop,
+          onRate: noop,
+          onCantListen: noop,
+        }}
+        left={4}
+        busy={busy}
+        onEnd={noop}
+      />
+    </div>
+  );
+}
+
+/** A word to hear: Play, and a way out for places where it can't be heard (VOC-18, VOC-19). */
+export const ListenToWord = listenStory(false);
+
+/** Turned over, it is like any other word (VOC-18). */
+export const ListenToWordAnswer = listenStory(true);
+
 const quote: SessionQuote = {
   source: "How notablia works",
   text: "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",

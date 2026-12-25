@@ -203,6 +203,13 @@ export interface MediaRow {
   bytes: ArrayBuffer;
 }
 
+/** A way to practise words the user can't use right now, on this device only (VOC-19). */
+export interface PausedWayRow {
+  way: "listen";
+  /** When the user said so; the pause lasts an hour. */
+  since: Date;
+}
+
 /** An item opened in Search (SEARCH-12). */
 export interface HistoryRow {
   feedId: string;
@@ -226,6 +233,7 @@ export type DeviceDb = Dexie & {
   waitingSources: EntityTable<WaitingSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
   media: EntityTable<MediaRow, "sha256">;
+  pausedWays: EntityTable<PausedWayRow, "way">;
 };
 
 function open(): DeviceDb {
@@ -363,6 +371,8 @@ function open(): DeviceDb {
     });
   // Version 14: the sounds of the accepted versions (MEDIA-10).
   db.version(14).stores({ media: "sha256" });
+  // Version 15: the ways to practise the user can't use right now (VOC-19).
+  db.version(15).stores({ pausedWays: "way" });
   return db;
 }
 

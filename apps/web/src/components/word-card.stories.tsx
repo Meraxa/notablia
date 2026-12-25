@@ -111,6 +111,21 @@ export const SentenceWithSound = () => (
   </Frame>
 );
 
+/** A listening card: Play, and not the word (VOC-18). */
+export const Listening = () => (
+  <Frame>
+    <WordCard
+      source={source}
+      direction="understand"
+      word={word}
+      url={url}
+      revealed={false}
+      listening
+      onPlay={noop}
+    />
+  </Frame>
+);
+
 /** What Search and the changes view show under the word. */
 export const Content = () => (
   <div className="max-w-md">

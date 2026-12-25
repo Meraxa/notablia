@@ -66,8 +66,14 @@ export interface Learning {
   cards: ReadonlyMap<string, Card>;
 }
 
-/** How a card is answered: turned over and rated by the user, or typed (VOC-6). */
-export type Way = "flip" | "type";
+/**
+ * How a word is practised (VOC-6): turned over and rated by the user, with the
+ * word shown or only heard, or typed.
+ */
+export type Way = "flip" | "listen" | "type";
+
+/** How long **Can't listen now** lasts (VOC-19). */
+export const PAUSED_WAY_MS = 60 * 60_000;
 
 /**
  * The card to show; one to recall with when it would come back with each
@@ -189,9 +195,59 @@ export function showNext(learning: Learning, now: Date): Shown | null {
     intervals[rating] = interval(intervalMs);
   }
   if (item.kind === "concept") return { pick, item, intervals };
-  const typed = item.direction === "produce" && canType(item.word);
-  const way = wayToPractise<Way>(pick.skillId, card.reps, typed ? ["flip", "type"] : ["flip"]);
-  return { pick, item, intervals, way };
+  return { pick, item, intervals, way: drawWay(learning, item) };
+}
+
+/** Draws from the ways that fit the word (VOC-6), and again from the others if it is `unusable`. */
+function drawWay(
+  learning: Learning,
+  item: SessionItem & { kind: "vocab" },
+  unusable?: ReadonlySet<Way>,
+): Way {
+  const ways: [Way, ...Way[]] = ["flip"];
+  if (item.direction === "understand" && item.word.sound) ways.push("listen");
+  if (item.direction === "produce" && canType(item.word)) ways.push("type");
+  const ratings = learning.cards.get(item.skillId)?.reps ?? 0;
+  return wayToPractise(item.skillId, ratings, ways, unusable);
+}
+
+/** The same card in another way than listening. */
+function withoutListening(learning: Learning, shown: Shown): Shown {
+  if (!("way" in shown)) return shown;
+  return { ...shown, way: drawWay(learning, shown.item, new Set<Way>(["listen"])) };
+}
+
+/**
+ * The card in a way this device can use at `now`: another one than listening
+ * while the word's sound isn't here yet or the user can't listen (VOC-19).
+ */
+export async function inUsableWay(
+  learning: Learning,
+  shown: Shown,
+  now: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Shown> {
+  if (!("way" in shown) || shown.way !== "listen") return shown;
+  const { sound } = shown.item.word;
+  const [here, paused] = await Promise.all([
+    sound ? db.media.where("sha256").equals(sound).count() : 0,
+    db.pausedWays.get("listen"),
+  ]);
+  const since = paused ? now.getTime() - paused.since.getTime() : null;
+  // A pause from the future comes from a clock set back, and doesn't count.
+  const canListen = since === null || since < 0 || since >= PAUSED_WAY_MS;
+  return here > 0 && canListen ? shown : withoutListening(learning, shown);
+}
+
+/** **Can't listen now**: draws another way for the card, and no listening for an hour (VOC-19). */
+export async function cantListen(
+  learning: Learning,
+  shown: Shown,
+  now: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Shown> {
+  await db.pausedWays.put({ way: "listen", since: now });
+  return withoutListening(learning, shown);
 }
 
 /** Compares what was typed for a word with it, and with its source's other words (VOC-10, VOC-12). */
