@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { deviceDb } from "./db";
+import { deviceDb, utcOffset } from "./db";
 import { clearAccountData } from "./device-data";
 import * as statistics from "./statistics";
 import { useStatistics } from "./use-device-data";
@@ -34,7 +34,7 @@ it("DEV-18: statistics are read when they open, with new events and on a new day
       rating: 3,
       shownAt: now,
       ratedAt: now,
-      utcOffset: 60,
+      utcOffset: utcOffset(now),
     }),
   );
   await vi.waitFor(() => expect(result.current?.history.at(-1)?.count).toBe(1));

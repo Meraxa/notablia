@@ -1112,9 +1112,12 @@ describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: messages.nav.sources }),
     ).toBeDefined();
-    // The list follows the device's data a moment after the screen opens.
-    expect(await screen.findByRole("button", { name: /Hokusai/ })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull();
+    // The list follows the device's data a moment after the screen opens; until
+    // then, Hokusai is still among the new sources.
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
     expect(screen.queryByRole("button", { name: messages.nav.sourcesMarked })).toBeNull();
 
     // HOST-6: its screen says when the agent created it.
