@@ -19,7 +19,7 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | --- | --- | --- |
 | Declarative Amplify config | App name, build, single-page app fallback, sign-in settings, database schema | `amplify.jsonc` and `apps/web/migrations/*.sql`, applied by every deploy |
 | Imperative Amplify settings | Creating the app, the git connection, environment branch tracking, the migrations folder, variables and secrets, the domain, access control | `aws amplifygen3` commands, recorded in `scripts/setup-amplify.sh`, which is safe to run again |
-| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the media bucket, the MCP server's address, the AWS Budgets alarm; later more Lambda functions and EventBridge schedules | The AWS CDK app in `infra/` (CloudFormation underneath): `NotabliaSources` deployed from CI on pushes to `main`, the other stacks by the owner with `cdk deploy` ([Environments](../development/environments.md#the-cdk-stack)) |
+| Everything Amplify doesn't provide | GitHub's OIDC provider and the CI roles, the source function, the media bucket, the MCP server's address, the AWS Budgets alarm, the source function's alarms; later more Lambda functions and EventBridge schedules | The AWS CDK app in `infra/` (CloudFormation underneath): `NotabliaSources` deployed from CI on pushes to `main`, the other stacks by the owner with `cdk deploy` ([Environments](../development/environments.md#the-cdk-stack)) |
 
 **Deployments from git don't read `amplify.jsonc`.** They use the settings stored on the app and its environments: build commands, root directory and auth config. `aws amplifygen3 local run` and CLI deploys read the file. So `apps/web/amplify.jsonc` stays the single source, and `scripts/setup-amplify.sh auth` copies its `backend.auth` to each environment after every change. A stored auth config takes effect with the environment's next deployment, so it is stored before the merge that needs it (see [Environments](../development/environments.md)). Root-level keys such as `spa_fallback` have no stored setting yet, so deep links into client-side routes return 404 until a routing solution exists.
 
@@ -30,7 +30,8 @@ Amplify Gen 3 is a managed service. Its CLI talks to the Amplify API, not to Clo
 | Stack | Contains |
 | --- | --- |
 | `NotabliaGitHubAccess` | GitHub's OpenID Connect provider and two roles, which only workflows on `main` of this repository can assume. `notablia-github-preview-cleanup` can only list and delete backend branches and preview URLs of the preview environment, and read its deployments. `notablia-github-sources-deploy` deploys `NotabliaSources` ([Environments](../development/environments.md#the-cdk-stack)): it can only assume the deploy, file-publishing and lookup roles of the CDK bootstrap, as the CDK CLI does. |
-| `NotabliaBudget` | A monthly AWS Budgets limit of $10. It emails the owner when half of it is spent and when the forecast passes it. It leaves out the yearly domain registration and taxes, which would otherwise alert every December. It warns and stops nothing. The address is passed in at deploy time (`NOTABLIA_BUDGET_EMAIL`), because the repository is public. |
+| `NotabliaBudget` | A monthly AWS Budgets limit of $10. It emails the owner when half of it is spent and when the forecast passes it. It leaves out the yearly domain registration and taxes, which would otherwise alert every December. It warns and stops nothing. The address is passed in at deploy time (`NOTABLIA_ALERT_EMAIL`), because the repository is public. |
+| `NotabliaAlarms` | Two CloudWatch alarms on the source function and the SNS topic that emails the owner ([Alarms](#alarms)). It gets the address like `NotabliaBudget`. |
 | `NotabliaSources` | The source function (Node.js 24, arm64) with its function URL and its logs (kept for a month), and an IAM role with `amplifygen3:Connect` on the backend branches of the production and preview environments, so its signed requests are `service_role`. Also a media bucket for production and one for preview, which only the function reaches ([Media](./media.md#storage)); production's stays when the stack is deleted. The backends it serves and the app origins it answers are set in `infra/bin/notablia.ts` ([Sources](./sources.md)). Its URL is the output `SourcesUrl`. |
 | `NotabliaMcp` | In us-east-1, where CloudFront takes its certificates: the certificate for `mcp.notablia.dev`, validated by DNS, and a CloudFront distribution that forwards `/mcp` and `/upload` with the paths below it to the source function's URL with every header but `Host`, caches nothing, allows only HTTPS and answers other paths with 404 ([MCP server](./mcp-server.md#infrastructure)). Each deployment reads the function URL from an output of `NotabliaSources` (a weak cross-region reference), so a new function URL needs a new deployment of this stack. Its domain is the output `McpDistributionDomain`. The owner adds the `CNAME` records for the certificate's validation and for `mcp.notablia.dev` at the DNS provider of `notablia.dev`, and deploys it with `cdk deploy` ([Environments](../development/environments.md#the-mcp-servers-address)). |
 
@@ -45,6 +46,50 @@ A renamed or transferred repository therefore keeps its access, and a new reposi
 The prefix is set in `infra/bin/notablia.ts` and can be looked up with `gh api repos/Meraxa/notablia/actions/oidc/customization/sub`.
 
 Amplify connects resources it didn't create as integrations (`s3`, `dsql`, `bedrock`, `custom`). The media bucket from the CDK stack is not connected: the app gets its files only from the source function ([Media](./media.md)).
+
+## Alarms
+
+The app tells the user when something fails, but nobody looks at the app while it is closed.
+Two alarms email the owner:
+
+| Alarm | Goes off when, within an hour |
+| --- | --- |
+| Failed requests | the source function answers a request with a 5xx status (`Url5xxCount`), which also covers crashes and timeouts |
+| Refused requests | Lambda turns a request away because too many run at once (`Throttles`) |
+
+Each sends one email when it goes off and one when an hour has passed without a failure.
+An hour without requests counts as good.
+The function's logs, kept for a month, say what happened.
+
+**Why the status, not Lambda's own error count:** the function catches its errors and answers 500, which Lambda counts as a success.
+
+**Why the first failure counts:** with one user, there are few requests, and each failure is worth a look. More users need a higher threshold.
+
+**What they don't see:** a feed that can't be fetched, which the user sees on the source's screen (UPD-23), and an outage of the Amplify backend, which the app reports after a day (SYNC-14).
+
+After the first deployment, AWS emails the owner a link to confirm the address. Without it, no alarm arrives.
+
+Alarms and emails stay within AWS's free tier.
+
+## No database backup
+
+The production database has no backup.
+Amplify's Basic plan can't restore a database; point-in-time restore starts with the Pro plan.
+If production's data were lost, for example through a faulty migration, this is what brings them back:
+
+- **Progress:** each signed-in device holds every learning event (SYNC-5), and the user can save them as a file from which they can be stored again ([Progress file](./progress-file.md)).
+- **Sources:** a feed comes back from its address, an uploaded source from its repository, and any other source without an address only from an export (HOST-11).
+- **Sounds:** the media bucket is separate from the database and stays. A repository uploads what is missing.
+
+So a migration that changes or deletes rows is the moment to download the progress first.
+
+**Why it is accepted:** the owner is the only user, and his devices and files are copies already.
+Inviting others (M13) needs a new decision: their progress must not depend on a file they may never have saved.
+
+| Option | Why not now |
+| --- | --- |
+| Amplify Pro | $20 a month for a week of restores, which the owner's trial doesn't need. Its backups are deleted together with the backend. |
+| A copy every night with `pg_dump` into a bucket | A workflow with read access to all of production, for data the devices hold too. |
 
 ## Amplify Gen 3 model
 

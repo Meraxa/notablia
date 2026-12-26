@@ -30,17 +30,19 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-1 | The app uploads every event the backend hasn't confirmed yet, oldest first, at most 500 in one request. An event counts as saved to the account once the backend has confirmed it. |
+| SYNC-1 | The app uploads every event the backend hasn't confirmed yet, oldest first, at most 500 in one request. An event counts as saved to the account once the backend has confirmed it. An event the backend can't read doesn't hold back the others (SYNC-13). |
 | SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, a missing field, a skill ID that isn't `<feed ID>/<item ID>/<skill>` (KIND-7) with a feed's UUID and an item ID as FEED-2 allows, or a revision that isn't `sha256:` and 64 lowercase hex digits (FEED-6)), and stores none of it. It skips, without storing, an event whose skill names a feed that no longer exists, such as a removed source from a file (HOST-14). |
 | SYNC-3 | The backend numbers each user's events 1, 2, 3, … in the order it stores them. One user's uploads are stored one after another, so once a device has read an event, no event with a lower number appears later. Removing a hosted source deletes its events and leaves gaps in the numbers (HOST-13); no number is given twice, also not that of a deleted event. |
 | SYNC-4 | A time later than the moment the backend stores the event counts as that moment: a device whose clock is ahead can't push its events into the future. |
+
+| SYNC-13 | When the backend refuses an upload because it can't read an event in it (SYNC-2), the app sends the events again in halves until each one that can't be read is alone. It sets those aside; all others are saved. An event set aside stays on the device and counts there, but not as saved (DEV-4). The app sends it again, by itself, once at each start, so a later version of the app or the backend can save it. Any other failure, such as a lost connection, sets nothing aside. |
 
 ### Fetching
 
 | ID | Rule |
 | --- | --- |
 | SYNC-5 | A device fetches the user's events numbered above the highest number it has seen, in order and in pages of 1,000, and remembers the highest number. It never fetches by time. |
-| SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction. A skill's events are replayed in the order they happened, then by ID. |
+| SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction. A skill's events are replayed in the order they happened, then by ID. The first load of a device computes the cards only once, after its last page (DEV-19). |
 | SYNC-7 | The app doesn't fetch while a session or a lesson runs, so a session keeps its cards and its quotes, like a download (DEV-7), and a lesson its order (CRS-2). It uploads during a session, and fetches when the session or the lesson ends. |
 
 ### When
@@ -60,8 +62,9 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
-| SYNC-12 | Nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
+| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
+| SYNC-12 | Apart from SYNC-14, nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
+| SYNC-14 | When saving has failed for more than a day, the Today screen says so above the counts: "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The line shows only while the last try failed, never without a connection, and goes away by itself with the next success. Events set aside don't bring it up. |
 
 **Why events:** two devices that learned offline can't conflict.
 Merging their logs is taking both, an event sent twice is still one event (SYNC-2), and replaying a skill's events gives every device the same card (SYNC-6).
@@ -81,6 +84,14 @@ Two devices learning offline at the same time can each introduce new items befor
 **Why SYNC-7:** a session that drops or adds cards while it runs would change its count of cards left under the user's eyes.
 Both reviews of a card that was reviewed on two devices count, in the order they happened.
 
+**Why SYNC-13 halves the upload:** the backend refuses a whole request and stores none of it, so one event it can't read would hold back every later one, for good.
+Halving finds one such event among 500 in at most 18 more requests, and needs no change of the backend that older versions of the app would have to know.
+The backend's error code tells the two failures apart: PostgreSQL's class 22 stands for data it can't read.
+
+**Why SYNC-14 waits a day:** a failure of a few minutes solves itself, and the Account screen shows it.
+After a day, the user should know that this device holds the only copy.
+Being offline is no failure: the user knows it, or can see it on the Account screen.
+
 **Why SYNC-9 waits:** a first session before the history arrives would show cards as new that were learned elsewhere, and their reviews would start a second history next to the first.
 The wait happens once per device; afterwards the device starts offline (DEV-9).
 
@@ -93,9 +104,10 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 ## How the rules are checked
 
 - End-to-end tests against the local stack call `save_learning_events` as two users and signed out: an event sent twice is stored once (SYNC-2), an event of a feed that no longer exists is skipped (SYNC-2), numbers follow the order of storing without gaps, and the ones of a removed hosted source's events are never given again (SYNC-3), a time in the future is stored as now (SYNC-4), a malformed event, such as one with a skill ID or a revision of the wrong form, fails its whole request (SYNC-2), and each user reads only their own events (DATA-9).
-- Unit tests of the app with `fake-indexeddb` check what is uploaded and marked as saved (SYNC-1), paging and the highest number (SYNC-5), the merge and the rebuilt cards (SYNC-6), that no fetch runs during a session (SYNC-7), when syncs run and that only one runs at a time (SYNC-8), and each status line (SYNC-11).
+- Unit tests of the app with `fake-indexeddb` check what is uploaded and marked as saved (SYNC-1), paging and the highest number (SYNC-5), the merge and the rebuilt cards (SYNC-6), that no fetch runs during a session (SYNC-7), when syncs run and that only one runs at a time (SYNC-8), each status line (SYNC-11), that events which can't be read are found and set aside while a lost connection sets nothing aside (SYNC-13), and when Today says that saving or updating fails (SYNC-14).
 - Unit tests in `packages/scheduler` check that replaying a merged log gives the same card on every device, whatever order the events arrived in (SYNC-6).
 - An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, both come back online, and both end up with the same cards, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).
+- An end-to-end test puts an event the backend can't read between others, and finds all others in the account (SYNC-13).
 - An end-to-end test signs out with unsaved reviews online and sees no warning, then offline and sees it (ACC-11).
 
 ## Trade-offs
@@ -115,4 +127,5 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 | Pushing events to open devices at once, over a socket | A second channel and a service for little gain: syncing when the app becomes visible covers moving from one device to the other. |
 | Fetching before every session, with the session waiting | Learning would wait for the network (DEV-1), and SYNC-8 already syncs when the app becomes visible. |
 | A **Sync now** button | Syncing runs on its own often enough; a button would suggest that the user has to think about it. |
+| Letting the backend store the readable part of a request | Older versions of the app would take the whole request as saved and forget the events that weren't. |
 | Syncing Recently opened | A table and sync work for a short list that is quickly rebuilt (see [Search](./search.md)). |

@@ -44,6 +44,15 @@ The offline page is for a device that has nothing to show yet: before the first 
 **Why APP-7 and APP-8:** an update never interrupts a session.
 An urgent fix reaches the user on the next start instead.
 
+### Errors
+
+| ID | Rule |
+| --- | --- |
+| APP-10 | When the app can't open its local database or an error breaks a screen, it shows a page instead of nothing: "notablia ran into a problem. What you've learned is still on this device." with **Reload**. |
+
+**Why APP-10:** without it, an error leaves an empty page, which looks as if everything were gone.
+The device's data are not touched, so a reload usually helps.
+
 ### Security
 
 | ID | Rule |

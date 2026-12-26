@@ -53,6 +53,11 @@ When a coding agent wrote a new source for you, Today says "Your agent wrote a n
 **Review** opens its preview, where you add or discard it; **Later** hides the line until your agent writes another one.
 See [Add content with an agent](../authors/add-content-with-an-agent.md#review-a-new-source).
 
+## When your progress can't be saved
+
+If notablia couldn't reach your account for more than a day, Today says so above the counts.
+You can keep learning; see [When something can't be saved](./offline-and-devices.md#when-something-cant-be-saved).
+
 ## When nothing is left
 
 When you're through everything for today, Today says "Nothing to learn right now." and when your next review is due, such as "Next review tomorrow.".
@@ -72,7 +77,7 @@ The tab bar at the bottom of the screen has five destinations:
 - **Search:** find any item in your sources, and look up your reference items (see [Reference items](../content/reference-items.md)).
 - **Sources:** your sources, and **Add a source** (see [Add a source by URL](../sources/add-a-source.md)). Select a source to update, pause or remove it. A dot on **Sources** means a source has an update, or a new source from your agent waits.
 - **Statistics:** what you remembered, your last 30 days, the reviews coming up and how far you are in each source (see [Statistics](./statistics.md)).
-- **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, your [Settings](../account/settings.md), and your access tokens for coding agents ([Add content with an agent](../authors/add-content-with-an-agent.md)).
+- **Account:** the account you're signed in with, whether your progress is saved to it ([Learn offline and on several devices](./offline-and-devices.md#see-whether-your-progress-is-saved)), **Sign out**, your [Settings](../account/settings.md), a [copy of your progress](../account/download-your-progress.md) as a file, and your access tokens for coding agents ([Add content with an agent](../authors/add-content-with-an-agent.md)).
 
 On a wide screen, such as a desktop, the same destinations sit in a narrow bar on the left.
 Sessions fill the whole screen, without either.

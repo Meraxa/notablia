@@ -10,7 +10,7 @@ tags: [guide, account]
 
 Your settings are on the **Account** tab, below your account.
 They belong to your account, so your phone and your desk learn the same way.
-Below them, **Access tokens** lists the tokens that let coding agents write sources into notablia ([Add content with an agent](../authors/add-content-with-an-agent.md#create-an-access-token)).
+Below them, **Your progress** saves a copy of what you've learned ([Download your progress](./download-your-progress.md)), and **Access tokens** lists the tokens that let coding agents write sources into notablia ([Add content with an agent](../authors/add-content-with-an-agent.md#create-an-access-token)).
 
 | Setting | What it does | Values | Default |
 | --- | --- | --- | --- |

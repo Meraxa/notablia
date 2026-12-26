@@ -77,6 +77,7 @@ notablia keeps the sounds on your device, so they play offline.
 It first loads those of the words that come up next, and the rest after that.
 A list of 6,000 words has about 150 MB of sounds, so on a mobile connection it only loads the ones you need soon, and waits with the rest for Wi-Fi.
 The source's screen shows how far it is, such as "180 of 6,096 sounds are on this device. The rest follow over Wi-Fi."
+If your device is full, it says "There's no room for the rest.", and those words come without their sound.
 
 ## Where the sounds come from
 

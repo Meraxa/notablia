@@ -93,11 +93,13 @@ AWS_PROFILE=notablia pnpm exec cdk deploy   # apply
 
 The first deployment into an account and region needs a one-time `cdk bootstrap`.
 
-`NotabliaBudget` exists only when the alert address is set, so that it never lands in the public repository:
+`NotabliaBudget` and `NotabliaAlarms` exist only when the alert address is set, so that it never lands in the public repository:
 
 ```bash
-NOTABLIA_BUDGET_EMAIL=<address> AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaBudget
+NOTABLIA_ALERT_EMAIL=<address> AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaBudget NotabliaAlarms
 ```
+
+The first deployment of `NotabliaAlarms` sends an email with a link that confirms the address. No alarm arrives before that.
 
 The app finds the source function through `VITE_SOURCES_URL`, which Vite builds into the app.
 After the first deployment of `NotabliaSources`, and whenever its URL changes, store the URL on both environments and deploy the app again:

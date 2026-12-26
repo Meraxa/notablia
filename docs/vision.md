@@ -301,7 +301,7 @@ flowchart TD
 - **Growth phases:**
   1. Personal: registration is closed and the owner is the only user.
   2. Invite-only: a few invited users.
-  3. Open registration: once a privacy policy, an Impressum, data export and deletion, usage limits and cost alarms are in place, plus billing if the app ever charges. AWS takes care of servers, backups, HTTPS and scaling.
+  3. Open registration: once a privacy policy, an Impressum, data export and deletion, usage limits and cost alarms are in place, plus billing if the app ever charges. AWS takes care of servers, HTTPS and scaling, and of backups from Amplify's Pro plan on.
 
 ## Technology
 

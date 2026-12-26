@@ -57,10 +57,30 @@ The Account screen shows one line below your email address:
 | "Saving 12 reviews to your account…" | notablia is sending your latest answers. |
 | "You're offline. 12 reviews will be saved to your account when you're back online." | Your answers wait on this device until you're online. |
 | "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." | Sending failed; notablia tries again on its own. |
+| "2 reviews can't be saved to your account. They count only on this device." | Your account can't read these answers. Everything else is saved. notablia tries them again each time it starts. |
 
 Feedback on a quote counts as a review in these lines.
 
 ![The Account screen offline: below the email address, "You're offline. 3 reviews will be saved to your account when you're back online.", then Sign out and the Settings](./images/account-sync.png)
+
+## When something can't be saved
+
+Short failures solve themselves, so notablia tells you only when you should know.
+
+**Your account can't be reached for more than a day.**
+The Today screen then says "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device."
+You can keep learning, and notablia keeps trying while it's open.
+Don't sign out or delete the browser's data meanwhile, and [download your progress](../account/download-your-progress.md) to be safe.
+If only your sources can't be read, it says "Your sources haven't been updated since 24 December."
+
+**Your device can't store an answer,** usually because it is full.
+The card stays and says "This answer couldn't be saved on this device. Check that it has free space, and answer again."
+Nothing is lost except that one answer.
+
+**notablia shows "notablia ran into a problem."**
+Select **Reload**. What you've learned is still on the device.
+
+You can see each of these in the [prototype](../../prototypes/M10c/index.html).
 
 ## Learn on two devices at the same time
 
