@@ -429,12 +429,20 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
       this.end();
     }
   }
+  /** Time passes until the card no longer ignores taps meant for Stop. */
+  let passed = 0;
+  const settle = () => {
+    passed += 500;
+  };
   const latest = () => FakeRecognition.all.at(-1) as FakeRecognition;
   const microphone = { state: "granted" };
 
   beforeEach(() => {
     FakeRecognition.all = [];
     microphone.state = "granted";
+    passed = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + passed);
     vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
     vi.stubGlobal("navigator", {
       onLine: true,
@@ -445,6 +453,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -485,6 +494,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
   async function speak() {
     const button = await speakButton();
     await focused(button);
+    settle();
     fireEvent.click(button);
     await focused(screen.getByRole("button", { name: w.stop }));
     expect(screen.getByText(w.listening)).toBeTruthy();
@@ -510,6 +520,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await waitFor(async () => expect(await deviceDb().seenHints.count()).toBe(1));
 
     // As after a typed answer, Enter goes on wherever the focus is.
+    settle();
     (document.activeElement as HTMLElement).blur();
     key("Enter");
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
@@ -530,7 +541,12 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await focused(good);
     expect(screen.getByText("notablia heard: mystic")).toBeTruthy();
     expect(screen.getByText("mistake")).toBeTruthy();
+    // A tap meant for Stop, and an impatient key, don't rate the word (VOC-21).
+    fireEvent.click(good);
+    key("4");
+    expect(good).toHaveProperty("disabled", false);
     expect(await ratings()).toHaveLength(1);
+    settle();
     key("4");
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
     expect(await ratings()).toEqual([RATINGS.good, RATINGS.easy]);
@@ -614,8 +630,12 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await addWord();
     await open();
     (await speak()).fail("not-allowed");
-    await focused(await screen.findByRole("textbox", { name: "Type it in English" }));
-    expect(screen.getByText(w.speechUnavailable)).toBeTruthy();
+    const field = await screen.findByRole("textbox", { name: "Type it in English" });
+    await focused(field);
+    // The focus lands on another exercise, which says why.
+    const note = screen.getByText(w.speechUnavailable);
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(note.id);
+    fireEvent.click(screen.getByRole("button", { name: w.dontKnow }));
     expect(await ratings()).toHaveLength(1);
     expect((await deviceDb().pausedWays.toArray()).map(({ way }) => way)).toEqual(["speak"]);
 
@@ -645,7 +665,9 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await open();
     (await speak()).fail("network");
     const show = await screen.findByRole("button", { name: m.showAnswer });
-    expect(screen.getByText(w.speechUnavailable)).toBeTruthy();
+    const note = screen.getByText(w.speechUnavailable);
+    expect(show.getAttribute("aria-describedby")?.split(" ")).toContain(note.id);
+    settle();
     fireEvent.click(show);
     expect(screen.queryByText(w.speechUnavailable)).toBeNull();
   });

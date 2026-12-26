@@ -173,6 +173,9 @@ export function WordFace({
   );
 }
 
+/** The ID of the note on a card whose question has `promptId`. */
+export const noteId = (promptId: string) => `${promptId}-note`;
+
 /**
  * A word's flip card (VOC-8), built on `Card`: one side to recall the other
  * from, and once turned over both, with the example and the note. It fills
@@ -182,7 +185,11 @@ export function WordCard({ speechFailed = false, ...face }: WordCardProps) {
   return (
     <Card className="flex-1 content-start gap-3 px-5 py-6">
       <WordFace {...face} />
-      {speechFailed && !face.revealed && <Notice>{messages.word.speechUnavailable}</Notice>}
+      {speechFailed && !face.revealed && (
+        <Notice id={face.promptId && noteId(face.promptId)}>
+          {messages.word.speechUnavailable}
+        </Notice>
+      )}
     </Card>
   );
 }

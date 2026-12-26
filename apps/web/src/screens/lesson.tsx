@@ -17,7 +17,7 @@ import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } fr
 /**
  * A lesson's step: text to read, an exercise as a session shows it, or, in a
  * lesson read again, an exercise with its answer shown at once (CRS-7,
- * CRS-11). A lesson's words are flip cards, never typed (VOC-5).
+ * CRS-11). A lesson's words are flip cards, never typed or said (VOC-5).
  */
 export type LessonShown =
   | { kind: "text"; body: string; onContinue: () => void }
@@ -26,7 +26,7 @@ export type LessonShown =
       content: { kind: "card"; card: SessionCard } | { kind: "quote"; quote: SessionQuote };
       onContinue: () => void;
     }
-  | Exclude<SessionShown, { kind: "type" }>;
+  | Exclude<SessionShown, { kind: "type" | "speak" }>;
 
 type LessonProps = {
   /** The lesson's title, the page's heading for screen readers on a text step. */

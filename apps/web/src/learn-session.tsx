@@ -55,6 +55,12 @@ interface Progress {
   busy: boolean;
 }
 
+/**
+ * How long a card ignores taps and keys once the browser stopped listening:
+ * what was meant for **Stop** must not rate the word (VOC-21).
+ */
+const SETTLE_MS = 500;
+
 const UNTOUCHED: Progress = {
   revealed: false,
   other: null,
@@ -135,6 +141,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
 
   // Leaving the session ends what the browser listens for.
   const hearing = useRef<Listening | null>(null);
+  const heardAt = useRef(Number.NEGATIVE_INFINITY);
   const spokenBefore = useLiveQuery(
     async () => (await deviceDb().seenHints.get("speech")) !== undefined,
     [],
@@ -179,6 +186,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
   }
 
   const showing = state;
+  const settling = () => performance.now() - heardAt.current < SETTLE_MS;
   const goOn = (learning: Learning) =>
     advance(learning, showing.step + 1, account).catch(() => FAILED);
   /**
@@ -191,7 +199,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     after: (learning: Learning) => State | Promise<State> = goOn,
     during: Showing = showing,
   ) {
-    if (showing.busy) return;
+    if (showing.busy || settling()) return;
     setState({ ...during, busy: true });
     let learning: Learning;
     try {
@@ -240,7 +248,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
    * focus, and none of this sort for an hour (VOC-19, VOC-22).
    */
   async function changeWay(speechFailed = false) {
-    if (showing.busy) return;
+    if (showing.busy || settling()) return;
     setState({ ...showing, busy: true });
     try {
       const shown = await pauseWay(showing.learning, showing.shown, new Date());
@@ -252,6 +260,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
 
   /** Listens to the user once, and compares what was heard (VOC-21 to VOC-25). */
   function speak(item: SessionItem & { kind: "vocab" }) {
+    if (settling()) return;
     const listening: Showing = { ...showing, spoken: { kind: "listening" } };
     const compare = (heard: Heard) => {
       if (heard.kind === "unavailable") return void changeWay(true);
@@ -275,7 +284,10 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       );
     };
     setState(listening);
-    hearing.current = listenFor(item.word.language, compare);
+    hearing.current = listenFor(item.word.language, (heard) => {
+      compare(heard);
+      heardAt.current = performance.now();
+    });
   }
 
   const current = showing.shown;
@@ -327,7 +339,9 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       onGiveUp: () => void rateAnswer({ right: false, typed: null }),
       onCantSpeak: () => void changeWay(),
       onRate: (rating) => void rate(rating),
-      onContinue: () => void goOn(showing.learning).then(setState),
+      onContinue: () => {
+        if (!settling()) void goOn(showing.learning).then(setState);
+      },
       onPlay: play(item.word),
     };
   } else {
@@ -349,7 +363,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       revealed: showing.revealed,
       // Not while the card is about to come another way (VOC-19).
       onReveal: () => {
-        if (!showing.busy) setState({ ...showing, revealed: true });
+        if (!showing.busy && !settling()) setState({ ...showing, revealed: true });
       },
       onRate: (rating) => void rate(rating),
     };

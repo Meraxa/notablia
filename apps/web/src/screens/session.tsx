@@ -10,7 +10,7 @@ import { SpeakCard, type SpeakCardProps } from "@/components/speak-card";
 import { Text } from "@/components/text";
 import { TypeCard } from "@/components/type-card";
 import { Button } from "@/components/ui/button";
-import { WordCard, type WordOutcome } from "@/components/word-card";
+import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import { messages } from "@/messages/en";
@@ -213,7 +213,11 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
                 ref={show}
                 variant="primary"
                 className="w-full"
-                aria-describedby={promptId}
+                aria-describedby={
+                  shown.card.kind === "word" && shown.card.speechFailed
+                    ? `${promptId} ${noteId(promptId)}`
+                    : promptId
+                }
                 onClick={shown.onReveal}
               >
                 {m.showAnswer}

@@ -125,7 +125,7 @@ export function TypeCard({
           <TextField
             ref={fieldRef}
             label={m.typeIt(word.language)}
-            describedBy={`${id}-prompt`}
+            describedBy={speechFailed ? `${id}-prompt ${id}-note` : `${id}-prompt`}
             lang={word.language}
             autoComplete="off"
             autoCapitalize="off"
@@ -138,7 +138,9 @@ export function TypeCard({
         )}
         {/* A new notice for each try, so that the same word again is announced again. */}
         {!outcome && other && <Notice key={tries}>{m.alsoRight(other)}</Notice>}
-        {!outcome && !other && speechFailed && <Notice>{m.speechUnavailable}</Notice>}
+        {!outcome && !other && speechFailed && (
+          <Notice id={`${id}-note`}>{m.speechUnavailable}</Notice>
+        )}
       </Card>
       {outcome ? (
         <Answered comesBack={outcome.comesBack} onContinue={onContinue} continueRef={continueRef} />
