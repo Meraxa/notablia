@@ -95,11 +95,14 @@ async function send(method, below = "", { body, query = {}, tries = TRIES } = {}
         // An error page of something else than notablia.
       }
       if (response.ok && answer) return answer;
+      // Turned away before notablia ran, because too many requests came at once.
+      const crowded = response.status === 429 && !answer?.error;
       failure = new Problem(
         answer?.error ??
-          `Something else than notablia answered for ${url.host} (${response.status}). Some company networks block new websites; an upload from GitHub isn't affected.`,
+          ((crowded && "notablia has too much to do right now. Please try again in a minute.") ||
+            `Something else than notablia answered for ${url.host} (${response.status}). Some company networks block new websites; an upload from GitHub isn't affected.`),
       );
-      if (response.status < 500) throw failure;
+      if (response.status < 500 && !crowded) throw failure;
     } catch (error) {
       if (error === failure) throw error;
       const reason = error.cause?.message ?? error.message;

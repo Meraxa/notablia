@@ -18,6 +18,12 @@ export interface SourcesStackProps extends StackProps {
   readonly origins: readonly string[];
   /** The backend of the MCP server's `/mcp`, production's (MCP-9). */
   readonly mcpBackend: string;
+  /**
+   * How many instances of the function may run at once (reserved
+   * concurrency). Its URL is public, so this bounds its bill however many
+   * requests reach it; requests beyond it get 429 from Lambda.
+   */
+  readonly maxInstances: number;
 }
 
 /**
@@ -62,6 +68,7 @@ export class SourcesStack extends Stack {
       memorySize: 512,
       // A fetch takes at most 10 seconds (SRC-4); the rest is the token check and the writes.
       timeout: Duration.seconds(30),
+      reservedConcurrentExecutions: props.maxInstances,
       logGroup,
       environment: {
         SOURCES_BACKENDS: props.backends.join(","),

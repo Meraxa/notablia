@@ -311,11 +311,18 @@ describe("UP-4: reasons to stop", () => {
   const triesOf = (requests: string[], file: Uint8Array) =>
     requests.filter((request) => request.endsWith(sha(file))).length;
 
-  it("tries a failed file again", async () => {
+  it.each([
+    ["failed", { status: 503, body: "{}" }],
+    // What Lambda answers itself when too many requests run at once.
+    [
+      "refused",
+      { status: 429, body: '{"Reason":"ReservedFunctionConcurrentInvocationLimitExceeded"}' },
+    ],
+  ])("tries a %s file again (UP-4)", async (_, answer) => {
     const store = memoryStore({ hosted: [mine()] });
     let failures = 1;
     const { url, requests } = await serve(store, (request) =>
-      request.endsWith(sha(a)) && failures-- > 0 ? { status: 503, body: "{}" } : undefined,
+      request.endsWith(sha(a)) && failures-- > 0 ? answer : undefined,
     );
     expect((await repository({ a, b }, FEED).run(url)).status).toBe(0);
     expect(triesOf(requests, a)).toBe(2);
