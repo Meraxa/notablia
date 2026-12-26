@@ -10,21 +10,26 @@ import {
   type Rating,
   reachedSize,
 } from "@notablia/scheduler";
-import { useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useRef, useState } from "react";
+import type { SpeakStatus } from "@/components/speak-card";
 import type { WordOutcome } from "@/components/word-card";
-import type { OtherWord } from "@/kinds/vocab/typed";
+import type { OtherWord } from "@/kinds/vocab/answers";
+import { deviceDb } from "@/lib/db";
 import {
-  cantListen,
   checkAnswer,
   giveFeedback,
   inUsableWay,
   type Learning,
   openSession,
+  pauseWay,
   rateShown,
+  type SessionItem,
   type Shown,
   showNext,
 } from "@/lib/session";
 import { playSound, usePlayOnce, useWordPlayer } from "@/lib/sound";
+import { type Heard, type Listening, listenFor } from "@/lib/speech";
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
@@ -32,22 +37,47 @@ import { Session, type SessionShown } from "@/screens/session";
 import { SessionFailed } from "@/screens/session-failed";
 import { cardOf, quoteOf } from "./session-cards";
 
+/** What has happened on a card so far. */
+interface Progress {
+  revealed: boolean;
+  /** Another right word typed for the one asked for (VOC-12). */
+  other: OtherWord | null;
+  /** A typed or spoken answer, rated and stored, until **Continue** (VOC-11). */
+  outcome: (WordOutcome & { comesBack: Interval }) | null;
+  /** Speaking: what is going on, or what came of the last try. */
+  spoken: SpeakStatus | null;
+  /** Speaking: something else was heard once already (VOC-24). */
+  misheard: boolean;
+  /** Speaking: what was heard the second time; the user rates (VOC-24). */
+  heard: string | null;
+  /** The word was to be said, but speech couldn't be recognized (VOC-22). */
+  speechFailed: boolean;
+  busy: boolean;
+}
+
+const UNTOUCHED: Progress = {
+  revealed: false,
+  other: null,
+  outcome: null,
+  spoken: null,
+  misheard: false,
+  heard: null,
+  speechFailed: false,
+  busy: false,
+};
+
+type Showing = Progress & {
+  kind: "showing";
+  learning: Learning;
+  shown: Shown;
+  step: number;
+  left: number;
+  shownAt: Date;
+};
+
 type State =
   | { kind: "loading" }
-  | {
-      kind: "showing";
-      learning: Learning;
-      shown: Shown;
-      step: number;
-      left: number;
-      shownAt: Date;
-      revealed: boolean;
-      /** Another right word typed for the one asked for (VOC-12). */
-      other: OtherWord | null;
-      /** A typed answer, rated and stored, until **Continue** (VOC-11). */
-      outcome: (WordOutcome & { comesBack: Interval }) | null;
-      busy: boolean;
-    }
+  | Showing
   | { kind: "done"; shown: number; waiting: number | null; next: NextReview | null }
   | { kind: "failed" };
 
@@ -73,10 +103,7 @@ async function advance(learning: Learning, step: number, account: string): Promi
     step,
     left: cardsLeft(learning.session, now),
     shownAt: now,
-    revealed: false,
-    other: null,
-    outcome: null,
-    busy: false,
+    ...UNTOUCHED,
   };
 }
 
@@ -105,6 +132,14 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     state.kind === "showing" ? heardOn(state.shown) : null,
     state.kind === "showing" ? state.step : null,
   );
+
+  // Leaving the session ends what the browser listens for.
+  const hearing = useRef<Listening | null>(null);
+  const spokenBefore = useLiveQuery(
+    async () => (await deviceDb().seenHints.get("speech")) !== undefined,
+    [],
+  );
+  useEffect(() => () => hearing.current?.cancel(), []);
 
   useEffect(() => {
     let current = true;
@@ -149,13 +184,15 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
   /**
    * Stores the answer, then shows what `after` makes of it, the next card by
    * default. On success the card must not come back, on failure it stays.
+   * Meanwhile it looks like `during`.
    */
   async function answer(
     store: () => Promise<Learning>,
     after: (learning: Learning) => State | Promise<State> = goOn,
+    during: Showing = showing,
   ) {
     if (showing.busy) return;
-    setState({ ...showing, busy: true });
+    setState({ ...during, busy: true });
     let learning: Learning;
     try {
       learning = await store();
@@ -182,8 +219,8 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       }),
     );
 
-  /** Rates a typed answer, and turns the card over instead of moving on (VOC-11). */
-  function rateTyped(outcome: WordOutcome) {
+  /** Rates a typed or spoken answer, and turns the card over instead of moving on (VOC-11, VOC-23). */
+  function rateAnswer(outcome: WordOutcome, during?: Showing) {
     const ratedAt = new Date();
     const rating = outcome.right ? RATINGS.good : RATINGS.again;
     const { shown, shownAt } = showing;
@@ -194,19 +231,51 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
         const comesBack = interval(dueAt.getTime() - ratedAt.getTime());
         return { ...showing, learning, outcome: { ...outcome, comesBack } };
       },
+      during,
     );
   }
 
-  /** The same card another way, as a new step, so that its main action gets the focus (VOC-19). */
-  async function listenLater() {
+  /**
+   * The same card another way, as a new step, so that its main action gets the
+   * focus, and none of this sort for an hour (VOC-19, VOC-22).
+   */
+  async function changeWay(speechFailed = false) {
     if (showing.busy) return;
     setState({ ...showing, busy: true });
     try {
-      const shown = await cantListen(showing.learning, showing.shown, new Date());
-      setState({ ...showing, shown, step: showing.step + 1 });
+      const shown = await pauseWay(showing.learning, showing.shown, new Date());
+      setState({ ...showing, ...UNTOUCHED, shown, speechFailed, step: showing.step + 1 });
     } catch {
       setState({ ...showing, busy: false });
     }
+  }
+
+  /** Listens to the user once, and compares what was heard (VOC-21 to VOC-25). */
+  function speak(item: SessionItem & { kind: "vocab" }) {
+    const listening: Showing = { ...showing, spoken: { kind: "listening" } };
+    const compare = (heard: Heard) => {
+      if (heard.kind === "unavailable") return void changeWay(true);
+      if (heard.kind === "nothing") return setState({ ...showing, spoken: { kind: "nothing" } });
+      // Only a hint: without it the card works all the same.
+      void deviceDb()
+        .seenHints.put({ hint: "speech" })
+        .catch(() => {});
+      const check = checkAnswer(showing.learning, item, heard.alternatives);
+      if (check.verdict === "right") {
+        return void rateAnswer({ right: true, typed: null }, listening);
+      }
+      if (check.verdict === "other") {
+        return setState({ ...showing, spoken: { kind: "other", other: check.other } });
+      }
+      const [first] = heard.alternatives;
+      setState(
+        showing.misheard
+          ? { ...showing, heard: first }
+          : { ...showing, misheard: true, spoken: { kind: "misheard", heard: first } },
+      );
+    };
+    setState(listening);
+    hearing.current = listenFor(item.word.language, compare);
   }
 
   const current = showing.shown;
@@ -225,18 +294,39 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       word: item.word,
       url: item.url,
       other: showing.other,
+      speechFailed: showing.speechFailed,
       outcome: showing.outcome,
       onCheck: (typed) => {
-        const check = checkAnswer(showing.learning, item, typed);
+        const check = checkAnswer(showing.learning, item, [typed]);
         // Another word that fits is neither right nor wrong: nothing is rated (VOC-12).
         if (check.verdict === "other") {
           setState({ ...showing, other: check.other });
           return false;
         }
-        void rateTyped({ right: check.verdict === "right", typed });
+        void rateAnswer({ right: check.verdict === "right", typed });
         return true;
       },
-      onGiveUp: () => void rateTyped({ right: false, typed: null }),
+      onGiveUp: () => void rateAnswer({ right: false, typed: null }),
+      onContinue: () => void goOn(showing.learning).then(setState),
+      onPlay: play(item.word),
+    };
+  } else if ("way" in current && current.way === "speak") {
+    const { item } = current;
+    shown = {
+      kind: "speak",
+      source: item.source,
+      word: item.word,
+      url: item.url,
+      status: showing.spoken,
+      firstTime: spokenBefore === false,
+      heard: showing.heard,
+      outcome: showing.outcome,
+      intervals: current.intervals,
+      onSpeak: () => speak(item),
+      onStop: () => hearing.current?.stop(),
+      onGiveUp: () => void rateAnswer({ right: false, typed: null }),
+      onCantSpeak: () => void changeWay(),
+      onRate: (rating) => void rate(rating),
       onContinue: () => void goOn(showing.learning).then(setState),
       onPlay: play(item.word),
     };
@@ -246,10 +336,14 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     shown = {
       kind: "card",
       card:
-        heard && card.kind === "word"
-          ? { ...card, listening: true, onPlay: () => void playSound(heard) }
+        card.kind === "word"
+          ? {
+              ...card,
+              speechFailed: showing.speechFailed,
+              ...(heard && { listening: true, onPlay: () => void playSound(heard) }),
+            }
           : card,
-      onCantListen: heard ? () => void listenLater() : null,
+      onCantListen: heard ? () => void changeWay() : null,
       // A card to recall always comes with its intervals (`showNext`).
       intervals: current.intervals ?? ({} as Record<Rating, never>),
       revealed: showing.revealed,

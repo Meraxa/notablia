@@ -4,14 +4,16 @@ import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { Notice } from "@/components/notice";
 import { PlayButton } from "@/components/play-button";
 import { Text } from "@/components/text";
 import type { VocabContent } from "@/kinds";
 import { messages } from "@/messages/en";
 
-/** How a typed answer went (VOC-11): `typed` is null after **I don't know**. */
+/** How a typed or spoken answer went (VOC-11, VOC-23). */
 export interface WordOutcome {
   right: boolean;
+  /** Null after **I don't know**, and for a spoken answer. */
   typed: string | null;
 }
 
@@ -31,6 +33,8 @@ export type WordCardProps = {
   onPlay?: (() => void) | null;
   /** A listening card: until it is turned over, only **Play** stands for the word (VOC-18). */
   listening?: boolean;
+  /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
+  speechFailed?: boolean;
 };
 
 /** The example sentence with its translation, and the note, each if the word has it. */
@@ -75,7 +79,7 @@ export function WordContent({ word }: { word: VocabContent }) {
 /** "Right", or "Not quite" with what was typed; nothing after **I don't know** (VOC-11). */
 function Outcome({ right, typed }: WordOutcome) {
   const m = messages.word;
-  if (typed === null) return null;
+  if (!right && typed === null) return null;
   const Icon = right ? Check : X;
   return (
     <div className="grid gap-1">
@@ -85,13 +89,13 @@ function Outcome({ right, typed }: WordOutcome) {
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         {right ? m.right : m.notQuite}
       </p>
-      {!right && <Text tone="muted">{m.youTyped(typed)}</Text>}
+      {!right && typed !== null && <Text tone="muted">{m.youTyped(typed)}</Text>}
     </div>
   );
 }
 
 /**
- * What a word's card shows, on `WordCard` and `TypeCard`: the source, the
+ * What a word's card shows, on `WordCard`, `TypeCard` and `SpeakCard`: the source, the
  * direction and the side to recall from; turned over, the other side, the
  * example, the note and **Open in source** (VOC-8). The word itself, on either
  * side, has **Play** next to it (VOC-17); a listening card shows only **Play**
@@ -105,10 +109,15 @@ export function WordFace({
   url,
   revealed,
   outcome,
+  heard = null,
   promptId,
   onPlay = null,
   listening = false,
-}: WordCardProps & { outcome?: WordOutcome | null }) {
+}: Omit<WordCardProps, "speechFailed"> & {
+  outcome?: WordOutcome | null;
+  /** What was heard instead of the word, which the user then rates (VOC-24). */
+  heard?: string | null;
+}) {
   const href = url ? httpsHref(url) : null;
   const sides = [
     { text: word.word, lang: word.language },
@@ -146,6 +155,7 @@ export function WordFace({
       {revealed && (
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}
+          {heard !== null && <Text tone="muted">{messages.word.heard(heard)}</Text>}
           <div className="flex items-center justify-between gap-2">
             <p
               lang={back.lang}
@@ -168,10 +178,11 @@ export function WordFace({
  * from, and once turned over both, with the example and the note. It fills
  * the height it is given.
  */
-export function WordCard(props: WordCardProps) {
+export function WordCard({ speechFailed = false, ...face }: WordCardProps) {
   return (
     <Card className="flex-1 content-start gap-3 px-5 py-6">
-      <WordFace {...props} />
+      <WordFace {...face} />
+      {speechFailed && !face.revealed && <Notice>{messages.word.speechUnavailable}</Notice>}
     </Card>
   );
 }

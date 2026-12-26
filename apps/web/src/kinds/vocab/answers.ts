@@ -1,6 +1,5 @@
-// Which words can be typed, and how a typed answer is compared (VOC-7,
-// VOC-10, VOC-12). docs/architecture/vocabulary.md, "Ways to practise" and
-// "The cards"
+// Which words can be typed or said, and how an answer is compared (VOC-7,
+// VOC-10, VOC-12, VOC-20, VOC-23). docs/architecture/vocabulary.md
 import type { VocabContent } from "./index";
 
 const isEnglish = (language: string) => /^en(-|$)/i.test(language);
@@ -28,12 +27,6 @@ function forms(text: string, language: string): string[] {
     .filter((form) => form !== "");
 }
 
-/** Whether what was typed is one of `answers` (VOC-10). */
-function isOneOf(typed: string, answers: readonly string[], language: string): boolean {
-  const prepared = prepare(openParentheses(typed), language);
-  return answers.some((answer) => forms(answer, language).includes(prepared));
-}
-
 /** The word without what doesn't count: parentheses and, in English, a leading "to" or article. */
 function core({ word, language }: VocabContent): string {
   const plain = withoutParentheses(word).replace(/\s+/g, " ").trim();
@@ -52,6 +45,14 @@ export function canType(content: VocabContent): boolean {
   );
 }
 
+/** Whether a word can be said: a word or a short phrase, and no choice or gap (VOC-20). */
+export function canSay({ word }: VocabContent): boolean {
+  const words = withoutParentheses(word)
+    .split(/\s+/)
+    .filter((part) => /[\p{L}\p{N}]/u.test(part));
+  return words.length > 0 && words.length <= 8 && !/\/|…|\.\.\./.test(withoutParentheses(word));
+}
+
 /** Another word that is right too, and how the one asked for starts (VOC-12). */
 export interface OtherWord {
   word: string;
@@ -59,24 +60,30 @@ export interface OtherWord {
   startsWith: string;
 }
 
-/** What a typed answer is: right, wrong, or another word with the same translation. */
-export type TypedCheck =
+/** What an answer is: right, wrong, or another word with the same translation. */
+export type AnswerCheck =
   { verdict: "right" } | { verdict: "wrong" } | { verdict: "other"; other: OtherWord };
 
-/** Compares a typed answer with the word (VOC-10, VOC-12). `words` are those of its source. */
-export function checkTyped(
-  typed: string,
+/**
+ * Compares an answer with the word (VOC-10, VOC-12): what was typed, or each
+ * alternative the browser heard, of which one must fit (VOC-23). `words` are
+ * those of its source.
+ */
+export function checkAnswers(
+  answers: readonly string[],
   asked: VocabContent,
   words: Iterable<VocabContent>,
-): TypedCheck {
+): AnswerCheck {
   const { language, translationLanguage } = asked;
-  if (isOneOf(typed, [asked.word, ...asked.accept], language)) return { verdict: "right" };
+  const given = new Set(answers.map((answer) => prepare(openParentheses(answer), language)));
+  const isGiven = (word: string) => forms(word, language).some((form) => given.has(form));
+  if ([asked.word, ...asked.accept].some(isGiven)) return { verdict: "right" };
   const translations = forms(asked.translation, translationLanguage);
   for (const other of words) {
     if (
       other.language === language &&
       other.translationLanguage === translationLanguage &&
-      isOneOf(typed, [other.word], language) &&
+      isGiven(other.word) &&
       forms(other.translation, translationLanguage).some((form) => translations.includes(form))
     ) {
       const [startsWith = ""] = core(asked).match(/[\p{L}\p{N}]\p{M}*/u) ?? [];

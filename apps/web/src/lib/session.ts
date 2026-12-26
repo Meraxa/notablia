@@ -28,11 +28,12 @@ import {
   type VocabContent,
   vocabContent,
 } from "@/kinds";
-import { canType, checkTyped, type TypedCheck } from "@/kinds/vocab/typed";
+import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { readSettings } from "./settings";
+import { canRecognizeSpeech } from "./speech";
 import { activeSources, newItemsOf } from "./start";
 
 // A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
@@ -68,11 +69,11 @@ export interface Learning {
 
 /**
  * How a word is practised (VOC-6): turned over and rated by the user, with the
- * word shown or only heard, or typed.
+ * word shown or only heard, or typed, or said.
  */
-export type Way = "flip" | "listen" | "type";
+export type Way = "flip" | "listen" | "type" | "speak";
 
-/** How long **Can't listen now** lasts (VOC-19). */
+/** How long **Can't listen now** and **Can't speak now** last (VOC-19, VOC-22). */
 export const PAUSED_WAY_MS = 60 * 60_000;
 
 /**
@@ -207,19 +208,36 @@ function drawWay(
   const ways: [Way, ...Way[]] = ["flip"];
   if (item.direction === "understand" && item.word.sound) ways.push("listen");
   if (item.direction === "produce" && canType(item.word)) ways.push("type");
+  if (item.direction === "produce" && canSay(item.word)) ways.push("speak");
   const ratings = learning.cards.get(item.skillId)?.reps ?? 0;
   return wayToPractise(item.skillId, ratings, ways, unusable);
 }
 
-/** The same card in another way than listening. */
-function withoutListening(learning: Learning, shown: Shown): Shown {
+/** The same card in another way than the one it has. */
+function inAnotherWay(learning: Learning, shown: Shown): Shown {
   if (!("way" in shown)) return shown;
-  return { ...shown, way: drawWay(learning, shown.item, new Set<Way>(["listen"])) };
+  return { ...shown, way: drawWay(learning, shown.item, new Set([shown.way])) };
+}
+
+/** Whether the user can't listen or speak at `now` (VOC-19, VOC-22). */
+async function isPaused(way: "listen" | "speak", now: Date, db: DeviceDb): Promise<boolean> {
+  const paused = await db.pausedWays.get(way);
+  if (!paused) return false;
+  const since = now.getTime() - paused.since.getTime();
+  // A pause from the future comes from a clock set back, and doesn't count.
+  return since >= 0 && since < PAUSED_WAY_MS;
+}
+
+/** Whether the word's sound is on the device (MEDIA-10). */
+async function isHere(sound: string | null, db: DeviceDb): Promise<boolean> {
+  return sound !== null && (await db.media.where("sha256").equals(sound).count()) > 0;
 }
 
 /**
  * The card in a way this device can use at `now`: another one than listening
- * while the word's sound isn't here yet or the user can't listen (VOC-19).
+ * while the word's sound isn't here yet, another one than speaking while the
+ * browser can't recognize speech, and another one than either while the user
+ * can't use it (VOC-19, VOC-22).
  */
 export async function inUsableWay(
   learning: Learning,
@@ -227,41 +245,47 @@ export async function inUsableWay(
   now: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<Shown> {
-  if (!("way" in shown) || shown.way !== "listen") return shown;
-  const { sound } = shown.item.word;
-  const [here, paused] = await Promise.all([
-    sound ? db.media.where("sha256").equals(sound).count() : 0,
-    db.pausedWays.get("listen"),
+  if (!("way" in shown)) return shown;
+  const { way, item } = shown;
+  if (way !== "listen" && way !== "speak") return shown;
+  const [able, paused] = await Promise.all([
+    way === "listen" ? isHere(item.word.sound, db) : canRecognizeSpeech(),
+    isPaused(way, now, db),
   ]);
-  const since = paused ? now.getTime() - paused.since.getTime() : null;
-  // A pause from the future comes from a clock set back, and doesn't count.
-  const canListen = since === null || since < 0 || since >= PAUSED_WAY_MS;
-  return here > 0 && canListen ? shown : withoutListening(learning, shown);
+  return able && !paused ? shown : inAnotherWay(learning, shown);
 }
 
-/** **Can't listen now**: draws another way for the card, and no listening for an hour (VOC-19). */
-export async function cantListen(
+/**
+ * **Can't listen now**, **Can't speak now** or a failed recognition: draws
+ * another way for the card, and none of that sort for an hour (VOC-19, VOC-22).
+ */
+export async function pauseWay(
   learning: Learning,
   shown: Shown,
   now: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<Shown> {
-  await db.pausedWays.put({ way: "listen", since: now });
-  return withoutListening(learning, shown);
+  if ("way" in shown && (shown.way === "listen" || shown.way === "speak")) {
+    await db.pausedWays.put({ way: shown.way, since: now });
+  }
+  return inAnotherWay(learning, shown);
 }
 
-/** Compares what was typed for a word with it, and with its source's other words (VOC-10, VOC-12). */
+/**
+ * Compares the answers for a word, what was typed or each alternative that was
+ * heard, with it and with its source's other words (VOC-10, VOC-12, VOC-23).
+ */
 export function checkAnswer(
   learning: Learning,
   item: SessionItem & { kind: "vocab" },
-  typed: string,
-): TypedCheck {
+  answers: readonly string[],
+): AnswerCheck {
   const words = [...learning.items.values()].flatMap((other) =>
     other.kind === "vocab" && other.feedId === item.feedId && other.direction === item.direction
       ? [other.word]
       : [],
   );
-  return checkTyped(typed, item.word, words);
+  return checkAnswers(answers, item.word, words);
 }
 
 /**

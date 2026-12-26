@@ -130,6 +130,59 @@ export const ListenToWordStoring = listenStory(false, true);
 /** Turned over, it is like any other word (VOC-18). */
 export const ListenToWordAnswer = listenStory(true);
 
+function speakStory(props: Partial<SessionShown & { kind: "speak" }>) {
+  return () => (
+    <div className="grid min-h-dvh">
+      <Session
+        step={0}
+        shown={{
+          kind: "speak",
+          source: "English vocabulary",
+          word: {
+            ...word,
+            word: "Nice to meet you.",
+            translation: "Schön, dich kennenzulernen.",
+            example: null,
+            exampleTranslation: null,
+            note: null,
+          },
+          url: null,
+          status: null,
+          firstTime: false,
+          heard: null,
+          outcome: null,
+          intervals,
+          onSpeak: noop,
+          onStop: noop,
+          onGiveUp: noop,
+          onCantSpeak: noop,
+          onRate: noop,
+          onContinue: noop,
+          ...props,
+        }}
+        left={3}
+        busy={false}
+        onEnd={noop}
+      />
+    </div>
+  );
+}
+
+/** A phrase to say, with who turns the voice into text, and a way out (VOC-21, VOC-22). */
+export const SayPhrase = speakStory({ firstTime: true });
+
+/** While the browser listens (VOC-21). */
+export const SayPhraseListening = speakStory({ status: { kind: "listening" } });
+
+/** Misheard twice: the user rates (VOC-24). */
+export const SayPhraseMisheard = speakStory({ heard: "nice to meat you" });
+
+/** The browser couldn't recognize speech: the word comes another way (VOC-22). */
+export const InsteadOfSpeaking = story({
+  card: { ...wordCard, direction: "produce", speechFailed: true } as SessionCard,
+  revealed: false,
+});
+
 const quote: SessionQuote = {
   source: "How notablia works",
   text: "As the art of reading (after a certain stage in one's education) is the art of skipping, so the art of being wise is the art of knowing what to overlook.",

@@ -44,6 +44,9 @@ export const Asking = () => <Story />;
 /** Another word of the list fits too: nothing is rated (VOC-12). */
 export const AnotherWord = () => <Story other={{ word: "fault", startsWith: "m" }} />;
 
+/** The word was to be said, but speech can't be recognized (VOC-22). */
+export const InsteadOfSpeaking = () => <Story speechFailed />;
+
 /** While the rating is being stored. */
 export const Storing = () => <Story busy />;
 
