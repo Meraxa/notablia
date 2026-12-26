@@ -89,6 +89,7 @@ describe("SYNC-11: the status line", () => {
     [{ kind: "saving", count: 12 } as const, messages.sync.saving(12)],
     [{ kind: "offline", count: 12 } as const, messages.sync.offline(12)],
     [{ kind: "failed", count: 1 } as const, messages.sync.failed(1)],
+    [{ kind: "setAside", count: 2 } as const, messages.sync.setAside(2)],
   ])("says where the progress stands: %o", (sync, text) => {
     renderAccount({ sync });
     expect(screen.getByText(text).closest('[role="status"]')).not.toBeNull();
@@ -101,6 +102,12 @@ describe("SYNC-11: the status line", () => {
     );
     expect(messages.sync.offline(12)).toBe(
       "You're offline. 12 reviews will be saved to your account when you're back online.",
+    );
+    expect(messages.sync.setAside(1)).toBe(
+      "1 review can't be saved to your account. It counts only on this device.",
+    );
+    expect(messages.sync.setAside(2)).toBe(
+      "2 reviews can't be saved to your account. They count only on this device.",
     );
   });
 });

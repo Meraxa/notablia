@@ -68,3 +68,6 @@ export const Saving = story({ sync: { kind: "saving", count: 12 } });
 
 /** One review couldn't be saved; the app tries again (SYNC-11). */
 export const SaveFailed = story({ sync: { kind: "failed", count: 1 } });
+
+/** The account can't read two reviews; everything else is saved (SYNC-11, SYNC-13). */
+export const SetAside = story({ sync: { kind: "setAside", count: 2 } });

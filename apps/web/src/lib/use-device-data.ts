@@ -1,14 +1,16 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { unsavedReviewCount } from "./device-data";
+import { type UnsavedReviews, unsavedReviews } from "./device-data";
 import { readSettings, type Settings } from "./settings";
 import { readStart, type StartData } from "./start";
 import { readStatistics, type StatisticsData } from "./statistics";
 import { isLoaded, onSyncActivity, type SyncActivity, syncActivity } from "./sync";
 
-/** Reviews and feedback not yet saved to the account, kept current as they are added (ACC-11, DEV-4). */
-export function useUnsavedReviewCount(): number {
-  return useLiveQuery(unsavedReviewCount, [], 0);
+const NONE: UnsavedReviews = { waiting: 0, setAside: 0 };
+
+/** Reviews and feedback not saved to the account, kept current as they are added (ACC-11, DEV-4). */
+export function useUnsavedReviews(): UnsavedReviews {
+  return useLiveQuery(() => unsavedReviews(), [], NONE);
 }
 
 /** The current time, updated every minute, so counts follow cards as they come due. */

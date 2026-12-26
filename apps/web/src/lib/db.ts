@@ -169,17 +169,24 @@ export interface SettingRow {
   unsent: boolean;
 }
 
+/** The mark of an event that waits for its upload (SYNC-1). */
+export const WAITING = 1;
+/** The mark of an event the backend can't read, set aside so it doesn't hold back the others (SYNC-13). */
+export const SET_ASIDE = 2;
+/** Why an event isn't saved to the account; a saved one has no mark. */
+export type Unsaved = typeof WAITING | typeof SET_ASIDE;
+
 /** A rating as the device keeps it: `unsaved` while the backend hasn't confirmed it (SYNC-1). */
-export type ReviewRow = ReviewEvent & { unsaved?: 1 };
+export type ReviewRow = ReviewEvent & { unsaved?: Unsaved };
 
 /** A feedback on a quote as the device keeps it, marked like a rating (SYNC-1). */
-export type FeedbackRow = ResurfaceEvent & { unsaved?: 1 };
+export type FeedbackRow = ResurfaceEvent & { unsaved?: Unsaved };
 
 /** A skill started over as the device keeps it, marked like a rating (UPD-11, SYNC-1). */
-export type ResetRow = ResetEvent & { unsaved?: 1 };
+export type ResetRow = ResetEvent & { unsaved?: Unsaved };
 
 /** A finished lesson as the device keeps it, marked like a rating (CRS-9, SYNC-1). */
-export type StudyRow = StudyEvent & { unsaved?: 1 };
+export type StudyRow = StudyEvent & { unsaved?: Unsaved };
 
 /** Where sync stands on this device (SYNC-5, SYNC-9). */
 export interface SyncRow {

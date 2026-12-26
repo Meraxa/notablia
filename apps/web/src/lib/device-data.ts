@@ -1,5 +1,13 @@
 import { type Card, type ResetEvent, type ReviewEvent, recordReset } from "@notablia/scheduler";
-import { closeDeviceDb, type DeviceDb, deviceDb, utcOffset } from "./db";
+import {
+  closeDeviceDb,
+  type DeviceDb,
+  deviceDb,
+  SET_ASIDE,
+  type Unsaved,
+  utcOffset,
+  WAITING,
+} from "./db";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
 
 // The account's data on this device (ACC-8, ACC-10, ACC-11, DEV-2 to DEV-4, DEV-9).
@@ -123,17 +131,31 @@ export async function recordResets(
   return events;
 }
 
-/**
- * Reviews, feedback on quotes, resets and finished lessons on this device that the backend
- * hasn't confirmed yet (DEV-4), for the sign-out warning (ACC-11) and the
- * Account screen (SYNC-11), which count them all as reviews.
- */
+/** What isn't saved to the account (DEV-4): feedback, resets and finished lessons count as reviews too. */
+export interface UnsavedReviews {
+  /** They go up with the next sync (SYNC-1). */
+  waiting: number;
+  /** The backend can't read them (SYNC-13). */
+  setAside: number;
+}
+
+/** Reviews on this device that the backend hasn't confirmed yet, for the Account screen (SYNC-11). */
+export async function unsavedReviews(db: DeviceDb = deviceDb()): Promise<UnsavedReviews> {
+  const count = async (mark: Unsaved) => {
+    const counts = await Promise.all([
+      db.reviews.where("unsaved").equals(mark).count(),
+      db.resurfaceEvents.where("unsaved").equals(mark).count(),
+      db.resetEvents.where("unsaved").equals(mark).count(),
+      db.studyEvents.where("unsaved").equals(mark).count(),
+    ]);
+    return counts.reduce((sum, count) => sum + count, 0);
+  };
+  const [waiting, setAside] = await Promise.all([count(WAITING), count(SET_ASIDE)]);
+  return { waiting, setAside };
+}
+
+/** All reviews that signing out would lose, those set aside included (DEV-4, ACC-11). */
 export async function unsavedReviewCount(db: DeviceDb = deviceDb()): Promise<number> {
-  const counts = await Promise.all([
-    db.reviews.where("unsaved").equals(1).count(),
-    db.resurfaceEvents.where("unsaved").equals(1).count(),
-    db.resetEvents.where("unsaved").equals(1).count(),
-    db.studyEvents.where("unsaved").equals(1).count(),
-  ]);
-  return counts.reduce((sum, count) => sum + count, 0);
+  const { waiting, setAside } = await unsavedReviews(db);
+  return waiting + setAside;
 }
