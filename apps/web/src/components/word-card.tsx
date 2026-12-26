@@ -35,6 +35,8 @@ export type WordCardProps = {
   listening?: boolean;
   /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
   speechFailed?: boolean;
+  /** A note at the end of the card, such as that the answer couldn't be stored (DEV-15). */
+  notice?: string | null;
 };
 
 /** The example sentence with its translation, and the note, each if the word has it. */
@@ -113,7 +115,7 @@ export function WordFace({
   promptId,
   onPlay = null,
   listening = false,
-}: Omit<WordCardProps, "speechFailed"> & {
+}: Omit<WordCardProps, "speechFailed" | "notice"> & {
   outcome?: WordOutcome | null;
   /** What was heard instead of the word, which the user then rates (VOC-24). */
   heard?: string | null;
@@ -181,7 +183,7 @@ export const noteId = (promptId: string) => `${promptId}-note`;
  * from, and once turned over both, with the example and the note. It fills
  * the height it is given.
  */
-export function WordCard({ speechFailed = false, ...face }: WordCardProps) {
+export function WordCard({ speechFailed = false, notice = null, ...face }: WordCardProps) {
   return (
     <Card className="flex-1 content-start gap-3 px-5 py-6">
       <WordFace {...face} />
@@ -190,6 +192,7 @@ export function WordCard({ speechFailed = false, ...face }: WordCardProps) {
           {messages.word.speechUnavailable}
         </Notice>
       )}
+      {notice && <Notice>{notice}</Notice>}
     </Card>
   );
 }

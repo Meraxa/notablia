@@ -2,6 +2,7 @@ import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { Notice } from "@/components/notice";
 import { Text } from "@/components/text";
 import { messages } from "@/messages/en";
 
@@ -17,6 +18,8 @@ type FlipCardProps = {
   revealed: boolean;
   /** The ID of the part that asks, which describes **Show answer**. */
   promptId?: string | undefined;
+  /** A note at the end of the card, such as that the answer couldn't be stored (DEV-15). */
+  notice?: string | null;
 };
 
 /**
@@ -24,7 +27,15 @@ type FlipCardProps = {
  * **Open in source**. It fills the height it is given. Screen readers
  * announce a new term and the explanation as they appear.
  */
-export function FlipCard({ source, term, body, url, revealed, promptId }: FlipCardProps) {
+export function FlipCard({
+  source,
+  term,
+  body,
+  url,
+  revealed,
+  promptId,
+  notice = null,
+}: FlipCardProps) {
   const href = url ? httpsHref(url) : null;
   return (
     <Card className="flex-1 content-start gap-3 px-5 py-6">
@@ -44,6 +55,7 @@ export function FlipCard({ source, term, body, url, revealed, promptId }: FlipCa
           </div>
         )}
       </div>
+      {notice && <Notice>{notice}</Notice>}
     </Card>
   );
 }

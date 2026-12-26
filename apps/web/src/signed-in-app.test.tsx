@@ -403,6 +403,53 @@ describe("the destinations", () => {
   });
 });
 
+describe("SYNC-14: Today, when the account couldn't be reached for more than a day", () => {
+  const since = new Date(Date.now() - 25 * 60 * 60_000);
+  const review = (id: string) => ({
+    id,
+    skillId: "f1/a/recall",
+    revision: "sha256:a",
+    rating: 3 as const,
+    shownAt: since,
+    ratedAt: since,
+    utcOffset: 0,
+    unsaved: 1 as const,
+  });
+
+  it("says since when progress isn't saved, until it is", async () => {
+    await deviceDb().reviews.bulkAdd([review("r1"), review("r2")]);
+    await deviceDb().failures.bulkPut([
+      { what: "saving", since },
+      { what: "sources", since },
+    ]);
+    renderApp();
+    const note = await screen.findByText(messages.today.savingFails(since, 2));
+    expect(note.getAttribute("role")).toBe("status");
+    expect(screen.queryByText(messages.today.sourcesFail(since))).toBeNull();
+    await deviceDb().failures.clear();
+    await waitFor(() =>
+      expect(screen.queryByText(messages.today.savingFails(since, 2))).toBeNull(),
+    );
+  });
+
+  it("says since when the sources aren't updated, but nothing offline", async () => {
+    await deviceDb().failures.put({ what: "sources", since });
+    renderApp();
+    await screen.findByText(messages.today.sourcesFail(since));
+    online.mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event("offline")));
+    expect(screen.queryByText(messages.today.sourcesFail(since))).toBeNull();
+  });
+
+  it("counts a review in words", () => {
+    const day = new Date("2026-12-24T12:00:00Z");
+    expect(messages.today.savingFails(day, 1)).toBe(
+      "Your progress hasn't been saved to your account since 24 December. 1 review is only on this device. notablia keeps trying while it's open.",
+    );
+    expect(messages.today.savingFails(day, 42)).toContain("42 reviews are only on this device.");
+  });
+});
+
 describe("the Search tab", () => {
   async function withNotes() {
     await deviceDb().sources.put({
@@ -806,11 +853,10 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
       })),
     );
     await openSource();
-    const store = (sha256: string) =>
-      deviceDb().media.put({ sha256, type: "audio/mpeg", bytes: new ArrayBuffer(1) });
-    await screen.findByText(messages.source.sounds(0, 2, false));
+    const store = (sha256: string) => deviceDb().media.put({ sha256 });
+    await screen.findByText(messages.source.sounds(0, 2, "arriving"));
     await store(sounds[0] ?? "");
-    await screen.findByText(messages.source.sounds(1, 2, false));
+    await screen.findByText(messages.source.sounds(1, 2, "arriving"));
     await store(sounds[1] ?? "");
     await waitFor(() => expect(screen.queryByText(/on this device/)).toBeNull());
   });
@@ -1114,10 +1160,10 @@ describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
     ).toBeDefined();
     // The list follows the device's data a moment after the screen opens; until
     // then, Hokusai is still among the new sources.
-    await waitFor(() =>
-      expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull(),
-    );
-    expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull();
+      expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
+    });
     expect(screen.queryByRole("button", { name: messages.nav.sourcesMarked })).toBeNull();
 
     // HOST-6: its screen says when the agent created it.
@@ -1266,6 +1312,34 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     expect(await deviceDb().studyEvents.count()).toBe(1);
     fireEvent.click(button(messages.lesson.done));
     await screen.findByText(messages.lessons.progress(1, 2));
+  });
+
+  it("stays open when the device can't store it, and is finished with the next try (DEV-15)", async () => {
+    await withCourse();
+    await openCourse();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.continue }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    vi.spyOn(deviceDb().studyEvents, "add").mockRejectedValueOnce(
+      new DOMException("", "QuotaExceededError"),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Hard/ }));
+    await screen.findByText(messages.lesson.unsaved);
+    expect(screen.getByRole("heading", { name: "Spacing effect" })).toBeDefined();
+    // Nothing of the lesson is kept, not even half of it (CRS-5).
+    expect(await deviceDb().reviews.count()).toBe(0);
+    expect(await deviceDb().cards.count()).toBe(0);
+    await focused(await screen.findByRole("button", { name: /^Good/ }));
+
+    // Missed this time: it comes once more (CRS-8), and nothing has failed since.
+    fireEvent.click(screen.getByRole("button", { name: /^Again/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    expect(screen.queryByText(messages.lesson.unsaved)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    await screen.findByText(messages.lesson.finished);
+    const reviews = await deviceDb().reviews.orderBy("ratedAt").toArray();
+    expect(reviews.map((event) => event.rating).sort()).toEqual([1, 3]);
+    expect(await deviceDb().studyEvents.count()).toBe(1);
   });
 
   it("opens the next lesson in place with Next lesson (CRS-9)", async () => {

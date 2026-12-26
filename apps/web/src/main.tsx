@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/global";
 import App from "./App";
+import { ErrorBoundary } from "./error-boundary";
 import { signInFailure, withoutSignInFailure } from "./lib/auth";
 import { watchInstallOffer } from "./lib/install";
 
@@ -26,6 +27,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 createRoot(root).render(
   <StrictMode>
-    <App initialFailure={failure} />
+    <ErrorBoundary>
+      <App initialFailure={failure} />
+    </ErrorBoundary>
   </StrictMode>,
 );

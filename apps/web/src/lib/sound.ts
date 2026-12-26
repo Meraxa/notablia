@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useRef } from "react";
 import type { VocabContent } from "@/kinds";
 import { type DeviceDb, deviceDb } from "./db";
+import { readFile } from "./media-files";
 
 // Playing the words' sounds from the device (docs/architecture/vocabulary.md,
 // VOC-17), never from an address (MEDIA-12).
@@ -21,9 +22,14 @@ export function stopSound(): void {
 export async function playSound(sha256: string, db: DeviceDb = deviceDb()): Promise<void> {
   stopSound();
   const request = latest;
-  const sound = await db.media.get(sha256);
-  if (!sound || request !== latest) return;
-  const url = URL.createObjectURL(new Blob([sound.bytes], { type: sound.type }));
+  const sound = await readFile(sha256);
+  if (!sound) {
+    // The browser lost the file: Play goes away until the next download brings it back.
+    await db.media.delete(sha256);
+    return;
+  }
+  if (request !== latest) return;
+  const url = URL.createObjectURL(sound);
   const audio = new Audio(url);
   const stop = () => {
     audio.pause();

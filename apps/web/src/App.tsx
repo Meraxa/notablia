@@ -12,7 +12,7 @@ import { claimDeviceFor, hasStoredSession, storedAccount } from "@/lib/device-da
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
 import { syncSettingsNow } from "@/lib/settings";
-import { EVERY_MS, isLoaded, refreshSources, syncEventsNow } from "@/lib/sync";
+import { EVERY_MS, isLoaded, refreshSources, retrySources, syncEventsNow } from "@/lib/sync";
 import { Checking } from "@/screens/checking";
 import { Offline } from "@/screens/offline";
 import { SignIn } from "@/screens/sign-in";
@@ -54,7 +54,15 @@ export default function App({ initialFailure = null }: AppProps) {
   // Asks the backend about a session the app already started from (DEV-10):
   // only a session it no longer accepts changes the screen.
   const verify = useCallback(async () => {
-    if (await checkBackend()) return;
+    const reason = await checkBackend();
+    if (reason) {
+      // Tried all the same, so that Today can say since when it fails (SYNC-14).
+      if (reason === "unreachable") {
+        void refreshSources();
+        void syncEventsNow();
+      }
+      return;
+    }
     const session = await checkSession();
     if (session.kind === "signedOut") setState(signedOut);
     else if (session.kind === "signedIn") await confirmed(session.user);
@@ -62,7 +70,7 @@ export default function App({ initialFailure = null }: AppProps) {
 
   // Starts from the device's data when it can (DEV-9); otherwise checks the
   // backend, then the session, and shows the screen that fits (DEV-11).
-  const start = useCallback(async () => {
+  const open = useCallback(async () => {
     const account = storedAccount();
     if (account && hasStoredSession() && (await isLoaded())) {
       setState({ kind: "signedIn", user: account });
@@ -74,13 +82,19 @@ export default function App({ initialFailure = null }: AppProps) {
     if (reason) return setState({ kind: "offline", reason }); // APP-5
     const session = await checkSession();
     if (session.kind !== "signedIn") return setState(signedOut);
+    // Rejects when the local database can't be opened (APP-10).
+    await isLoaded();
     setState({ kind: "signedIn", user: session.user });
     await confirmed(session.user);
   }, [confirmed, signedOut, verify]);
 
-  useEffect(() => {
-    void start();
-  }, [start]);
+  // The local database can't be opened (APP-10): the error boundary shows it.
+  const [broken, setBroken] = useState<{ error: unknown } | null>(null);
+  if (broken) throw broken.error;
+  const start = useCallback(() => {
+    open().catch((error: unknown) => setBroken({ error }));
+  }, [open]);
+  useEffect(start, [start]);
 
   // Back online with a session, the app checks it and downloads (DEV-5).
   const signedIn = state.kind === "signedIn";
@@ -102,7 +116,10 @@ export default function App({ initialFailure = null }: AppProps) {
       void refreshSources();
     };
     document.addEventListener("visibilitychange", visible);
-    const every = setInterval(() => void syncEventsNow(), EVERY_MS);
+    const every = setInterval(() => {
+      void syncEventsNow();
+      void retrySources();
+    }, EVERY_MS);
     return () => {
       document.removeEventListener("visibilitychange", visible);
       clearInterval(every);
@@ -113,9 +130,8 @@ export default function App({ initialFailure = null }: AppProps) {
   const offline = state.kind === "offline";
   useEffect(() => {
     if (!offline) return;
-    const retry = () => void start();
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
+    window.addEventListener("online", start);
+    return () => window.removeEventListener("online", start);
   }, [offline, start]);
 
   // A sign-out that couldn't reach the backend goes out again at start and once back online (ACC-12).
@@ -144,9 +160,7 @@ export default function App({ initialFailure = null }: AppProps) {
       )}
     >
       {state.kind === "checking" && <Checking />}
-      {state.kind === "offline" && (
-        <Offline reason={state.reason} onTryAgain={() => void start()} />
-      )}
+      {state.kind === "offline" && <Offline reason={state.reason} onTryAgain={start} />}
       {state.kind === "signedOut" && (
         <SignIn
           failure={state.failure}

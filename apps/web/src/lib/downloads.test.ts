@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, type ItemRow, PAUSED_INDEFINITELY, SOURCE_DEFAULTS, type SourceRow } from "./db";
 import { clearAccountData } from "./device-data";
 import {
+  dataApi,
   downloadSources,
   fetchFailure,
   keepStorage,
   PAGE_SIZE,
   pauseEnd,
   type SourcesApi,
+  syncSources,
   type WaitingSubscription,
 } from "./downloads";
 import { oneAtATime } from "./one-at-a-time";
@@ -501,5 +503,17 @@ describe("reading subscriptions as the account sends them", () => {
     });
     expect(fetchFailure("not json", since)).toBeNull();
     expect(fetchFailure(null, null)).toBeNull();
+  });
+});
+
+describe("SYNC-14: when the sources can't be read", () => {
+  it("remembers since when, and forgets it with the next read", async () => {
+    const read = vi.spyOn(dataApi, "subscriptions").mockRejectedValueOnce(new Error("unreachable"));
+    await expect(syncSources()).rejects.toThrow("unreachable");
+    expect((await deviceDb().failures.toArray()).map(({ what }) => what)).toEqual(["sources"]);
+    read.mockResolvedValueOnce({ accepted: [], waiting: [] });
+    await syncSources();
+    expect(await deviceDb().failures.count()).toBe(0);
+    read.mockRestore();
   });
 });

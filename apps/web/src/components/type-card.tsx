@@ -20,6 +20,8 @@ type TypeCardProps = {
   other: OtherWord | null;
   /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
   speechFailed?: boolean;
+  /** A note instead of those two, such as that the answer couldn't be stored (DEV-15). */
+  notice?: string | null;
   /** How the answer went and when the card comes back; null while it is asked. */
   outcome: (WordOutcome & { comesBack: Interval }) | null;
   /** The rating is being stored. */
@@ -80,6 +82,7 @@ export function TypeCard({
   url,
   other,
   speechFailed = false,
+  notice = null,
   outcome,
   busy,
   onCheck,
@@ -137,10 +140,11 @@ export function TypeCard({
           />
         )}
         {/* A new notice for each try, so that the same word again is announced again. */}
-        {!outcome && other && <Notice key={tries}>{m.alsoRight(other)}</Notice>}
-        {!outcome && !other && speechFailed && (
+        {!outcome && !notice && other && <Notice key={tries}>{m.alsoRight(other)}</Notice>}
+        {!outcome && !notice && !other && speechFailed && (
           <Notice id={`${id}-note`}>{m.speechUnavailable}</Notice>
         )}
+        {notice && <Notice>{notice}</Notice>}
       </Card>
       {outcome ? (
         <Answered comesBack={outcome.comesBack} onContinue={onContinue} continueRef={continueRef} />

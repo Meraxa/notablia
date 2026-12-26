@@ -41,6 +41,7 @@ import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
 import { useAccessTokens } from "@/lib/use-access-tokens";
 import {
   useLoaded,
+  useProblem,
   useSettings,
   useStartData,
   useSyncActivity,
@@ -113,6 +114,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const unsaved = useUnsavedReviews();
   const online = useOnline();
   const activity = useSyncActivity();
+  const problem = useProblem(unsaved.waiting, online);
   const [firstLoad, setFirstLoad] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(() => {
@@ -732,6 +734,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     return (
       <Today
         data={data}
+        problem={problem}
         onAddSource={openAdd}
         onLearn={() => {
           setRound(round + 1);

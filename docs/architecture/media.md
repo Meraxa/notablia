@@ -91,6 +91,11 @@ Authors catch broken media earlier, in their build: the source tooling checks ev
 | MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
 | MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
 
+**Why the files aren't in the local database:** they are by far the largest data on the device, and a full disk is bad for a database.
+When files stored in IndexedDB fill a disk to the last byte, Chromium drops the whole database with the next write, answers that aren't saved to the account yet included.
+In Cache Storage, it refuses the next file while a little space is left, so answers can still be stored.
+Both were tried several times on small disks, with the same result each time.
+
 **Why many files in one answer (MEDIA-9):** a list has thousands of small sounds.
 One request for each would take a phone far longer than their bytes do.
 
@@ -111,14 +116,14 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 - An S3 bucket in the `NotabliaSources` stack, next to the source function that fills it, holds every file under `media/<sha256>`, encrypted by S3, with all public access blocked. The production and preview backends have a bucket each. In the preview bucket, each backend branch keeps its files below its own host, `<host>/media/<sha256>`, because its database doesn't know the others' files; they are deleted after 30 days, since a branch goes without a cleanup. For the local stack, the local source server keeps the files in the folder `infra/node_modules/.cache/notablia-media`.
 - The backend records each file and the item revisions that use it ([Data model](./data-model.md#media-and-item_revision_media)).
 - An answer with files (MEDIA-9) is binary: the length of its header in 4 bytes, the header as JSON with each file's hash, type and size and the hashes that are missing, then the files' bytes one after the other.
-- On the device, files are kept as bytes with their type in the local database's `media` table ([Device data](./device-data.md)).
+- On the device, the files are in Cache Storage, in the cache `notablia-media`, each under `/media/<sha256>` with its type. The local database's `media` table names those that are there, so that screens follow them ([Device data](./device-data.md)). Each download first compares the two: a file the browser lost is loaded again, and one the table doesn't know is kept.
 
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check media objects, relative and absolute `src`, `alt` for images and the revision with media (MEDIA-1, MEDIA-2, MEDIA-5).
 - Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that a user gets only their own files, as many as fit into an answer (MEDIA-9).
 - End-to-end tests against the local stack check that a stored file is deleted once nothing uses it (MEDIA-8).
-- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), and that a hosted feed with an unknown file is refused (MEDIA-13).
+- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), that a device without room keeps what fits and asks for no more (MEDIA-15), and that a hosted feed with an unknown file is refused (MEDIA-13).
 
 ## Trade-offs
 
@@ -131,6 +136,8 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 | Option | Why not |
 | --- | --- |
 | Loading media from the source's host | The page would have to load from any host, files would break and change behind the user's back, and the host would see when someone learns. |
+| Files in the local database | Sounds that fill the disk would cost the database, and the answers in it (see [On the device](#on-the-device)). |
+| Files in the browser's private file system (OPFS) | Filling the disk with them cost the database in Chromium too. |
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
 | A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each waiting for the phone's connection. Together they are about 40. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
