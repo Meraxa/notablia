@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header"><p class="wordmark">notablia</p></header>
+      <main>
+        <section class="card stack">
+          <p class="note small" id="notice" role="status"></p>
+          <h1 class="source-title">To learn today</h1>
+          <div class="counts">
+            <span class="count"><strong>42</strong><span class="muted">to review</span></span>
+            <span class="count"><strong>10</strong><span class="muted">new</span></span>
+            <span class="count"><strong>3</strong><span class="muted">quotes</span></span>
+          </div>
+          <a class="button primary wide" href="session.html">Learn</a>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="today"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script src="today.js"></script>
+</body>
+</html>

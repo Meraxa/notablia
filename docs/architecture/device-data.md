@@ -46,6 +46,8 @@ Dexie's schema versions upgrade it when the app changes.
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
+| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A lesson that can't be stored stays open and says the same of the lesson. |
+
 ### Getting items onto the device
 
 | ID | Rule |
@@ -65,6 +67,31 @@ Dexie's schema versions upgrade it when the app changes.
 
 **Why DEV-9:** learning on a train or a plane is the reason to work offline first.
 Waiting for the backend at every start would also make every start as slow as the network.
+
+### Speed
+
+| ID | Rule |
+| --- | --- |
+| DEV-16 | The app stays fast with 6,250 words, which make 12,500 cards, and 50,000 learning events. On a mid-range phone it keeps to the times below. |
+| DEV-17 | The Today screen and the start of a session read only the events of the current learning day, and those of the skills rated in it, never the whole log. |
+| DEV-18 | Statistics read the whole log, but only when the screen opens and when events arrive while it is open, not every minute. |
+| DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
+
+| What | At most |
+| --- | --- |
+| The Today screen, from the local database | 1 second |
+| **Learn**, until the first card shows | 1 second |
+| An answer, until the next card shows | 100 ms |
+| A letter typed in Search, until its results show | 100 ms |
+| Statistics | 2 seconds |
+| The first load of a device, without the time on the network | 20 seconds |
+| The progress file (PROG-1) | 5 seconds |
+
+**Why these numbers:** 12,500 cards are a list of 6,250 words in both directions, and 50,000 events are about two years of 70 answers a day.
+Up to 100 ms feels immediate, and up to a second doesn't interrupt a thought.
+
+**Why DEV-17:** reading 50,000 events out of IndexedDB takes longer than everything else Today does.
+What Today needs from them is only which skills were started or answered today.
 
 ## Events
 
@@ -86,10 +113,13 @@ Everything that records learning is stored so that it can sync.
 - Unit tests with `fake-indexeddb` check the rating transaction (DEV-2), the review log (DEV-3), the unsaved count (DEV-4), the download (DEV-5 to DEV-7) and the start without a backend (DEV-9 to DEV-11).
 - An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build that reaches the local stack sign in, add a common feed without lessons, go offline, restart the app and run a session (DEV-1, DEV-9). Another one adds a second source from outside the app during a session, and checks that the download arrives and the session goes on with its own cards (DEV-7).
+- Unit tests check that an answer the device can't store keeps the card (DEV-15), which events Today and a session read (DEV-17), and that an interrupted first load ends with the same cards as one in one go (DEV-19).
+- `pnpm --filter @notablia/web measure:speed` fills a production build with the amounts of DEV-16, slows Chromium's processor down 4 times to stand in for a phone, and prints each time next to its limit. It runs when called, not in CI, where times vary too much to decide about a pull request.
 - An end-to-end test of a first run checks that the browser was asked to keep the storage (DEV-8).
 
 ## Trade-offs
 
+- **The measured times are an approximation.** Slowing the processor doesn't slow the storage, so a phone can take longer than the measurement. The owner's daily use on his phone is the real test.
 - **Unsaved reviews live only on the device.** Reviews made offline reach the account at the next sync. Losing the device or clearing the browser's data before then loses them.
 - **A first start needs a connection.** A device that has never been signed in has nothing to show offline.
 

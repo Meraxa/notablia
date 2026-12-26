@@ -23,4 +23,5 @@
 * [Settings](./settings.md) - The settings a user can change, their limits, and how they are kept on the account and on every device, also offline.
 * [Search](./search.md) - How the app searches the items on the device - what matches, in which order results come, what an opened result shows, and the history of recently opened items.
 * [Device data](./device-data.md) - What the app keeps on the device so learning works offline, how it gets there, and how the app starts from it.
+* [Progress file](./progress-file.md) - What the file with a copy of the user's progress holds, how the app makes it on the device, and how its answers can be stored in an account again.
 * [Sync](./sync.md) - How reviews, feedback on quotes and resets reach the account and every other device, how a new device loads them, and what the user sees of it.

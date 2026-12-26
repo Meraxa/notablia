@@ -11,7 +11,7 @@ tags: [architecture, aws, amplify, cdk, postgres]
 ## Requirements that shape the stack
 
 - **Multi-user from day one:** every record belongs to a user. Open registration comes in a later phase.
-- **Little operations work:** one person runs the service, so AWS takes care of servers, patching, HTTPS, scaling and backups.
+- **Little operations work:** one person runs the service, so AWS takes care of servers, patching, HTTPS and scaling.
 - **Quality and learning over minimal cost:** a small monthly bill is fine for a managed platform that teaches something.
 - **Offline first:** scheduling runs in the app. The backend stores and distributes; it doesn't schedule.
 - **EU hosting** keeps GDPR simple.
@@ -72,7 +72,7 @@ A CDK stack in the same account and region adds them:
 - Lambda functions (Node.js 24) fetch and check feeds, accept uploads and, later, CI notifications. They are thin adapters around the domain packages and call the Data API as `service_role` with requests signed by their IAM role (SigV4), so no key is stored. The first is the source function, which fetches and checks a feed when a user adds a source ([Sources](./sources.md)), checks a user's sources for updates when the app asks, not on a schedule ([Content updates](./content-updates.md)), and serves the MCP server for coding agents over Streamable HTTP, with access tokens, behind CloudFront at `mcp.notablia.dev` ([MCP server](./mcp-server.md)).
 - An S3 bucket stores the media files of items, each once under its SHA-256 ([Media](./media.md)). The app gets them only from the source function.
 - An IAM role lets GitHub Actions deploy through OIDC, so CI holds no long-lived keys.
-- An AWS Budgets alarm watches the cost.
+- An AWS Budgets alarm watches the cost, and CloudWatch alarms watch the source function ([Infrastructure](./infrastructure.md#alarms)).
 
 **Why CDK:** one language and toolchain across app, packages and infrastructure. It has real constructs for IAM, schedules and budgets, and `cdk diff` shows infrastructure changes in pull requests.
 

@@ -49,11 +49,10 @@ Its words come first, because they need nothing new on the backend; uploads from
 After M10c, the owner starts a trial: learning with notablia every day, on the phone and at the desk.
 M10c collects what that needs beyond features:
 
-- a rehearsed restore of the database from its backups
+- no backup of the database, which Amplify's free plan can't restore, but a copy of the user's progress that can be stored in an account again ([Infrastructure](./architecture/infrastructure.md#no-database-backup))
 - one learning event the server can't read no longer holds back all later ones
-- failures to save, sync or download that the user sees
-- an alarm when the source function fails
-- a check of the app's speed on a phone with 12,500 cards and 50,000 learning events
-- the user's own copy of their progress
+- failures to save, sync or download that the user sees, and no empty page after an error
+- an email to the owner when the source function fails, and a limit on how many of its instances run at once
+- an app that stays fast on a phone with 12,500 cards and 50,000 learning events ([Device data](./architecture/device-data.md#speed))
 
 After M14 comes open registration, once a privacy policy, an Impressum, usage limits and cost alarms are in place. Reminders and notifications are not planned.
