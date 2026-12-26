@@ -73,15 +73,19 @@ You can keep learning, and notablia keeps trying while it's open.
 Don't sign out or delete the browser's data meanwhile, and [download your progress](../account/download-your-progress.md) to be safe.
 If only your sources can't be read, it says "Your sources haven't been updated since 24 December."
 
+![The Today screen: a line says since when your progress hasn't been saved to your account and how many reviews are only on this device, above what there is to learn today](./images/today-not-saved.png)
+
 **Your device can't store an answer,** usually because it is full.
 The card stays and says "This answer couldn't be saved on this device. Check that it has free space, and answer again."
 Nothing is lost except that one answer, but free some space soon: on a completely full device, the browser can delete notablia's data.
 What was saved to your account then comes back by itself.
 
+![A card after an answer that couldn't be stored: the answer with a note that says so, and the ratings to answer again](./images/answer-not-saved.png)
+
 **notablia shows "notablia ran into a problem."**
 Select **Reload**. What you've learned is still on the device.
 
-You can see each of these in the [prototype](../../prototypes/M10c/index.html).
+![The page after an error: "notablia ran into a problem", "What you've learned is still on this device." and the button Reload](./images/problem.png)
 
 ## Learn on two devices at the same time
 
