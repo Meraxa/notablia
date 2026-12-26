@@ -27,6 +27,7 @@ pnpm tokens:sync                   # copy the design tokens to docs/prototypes/
 pnpm --filter @notablia/web test:stories         # screenshot, axe and keyboard checks of every story
 pnpm --filter @notablia/web test:stories:update  # the same, writing new screenshot baselines
 pnpm --filter @notablia/web test:e2e             # end-to-end tests against the local stack
+pnpm --filter @notablia/web measure:speed        # how long the user waits with thousands of words
 ```
 
 The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.66.1-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
@@ -56,6 +57,8 @@ The tests serve their feeds themselves, the common feeds too: the app's previews
 | PR title check | Pull request titles follow the commit message rules | CI |
 
 Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm install`.
+
+`measure:speed` prints how long the app takes with the amounts of DEV-16, next to the limits ([Device data](../architecture/device-data.md#speed)). It needs neither the local stack nor Docker, takes about two minutes, and isn't part of CI. Compare results only from the same machine.
 
 ## CI
 

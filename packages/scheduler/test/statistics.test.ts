@@ -4,6 +4,7 @@ import {
   forecast,
   history,
   itemStates,
+  learningDay,
   quoteCounts,
   RATINGS,
   type Rating,
@@ -159,6 +160,18 @@ describe("STAT-7: the history", () => {
 });
 
 describe("STAT-8: the forecast", () => {
+  it("puts cards on their learning day around a clock change", () => {
+    const before = at("2026-10-20T10:00:00Z");
+    const card = rated("f/a/recall", at("2026-01-01T09:00:00Z"), [4]);
+    const cards = Array.from({ length: 24 * 18 }, (_, hour) => ({
+      ...card,
+      dueAt: later(before, hour * 60 * MIN),
+    }));
+    for (const { day, count } of forecast({ cards, now: before, timeZone: TZ })) {
+      expect(count).toBe(cards.filter(({ dueAt }) => learningDay(dueAt, TZ) === day).length);
+    }
+  });
+
   const due = (dueAt: Date, scheduleStatus: "review" | "learning" | "new" = "review") => ({
     ...rated("f/a/recall", daysAgo(60), [easy]),
     dueAt,

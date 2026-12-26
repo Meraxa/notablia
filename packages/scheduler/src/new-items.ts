@@ -79,6 +79,31 @@ export function introducedToday(
   return ratedOn(introductions(events, bySkill(resets)), now, timeZone).length;
 }
 
+/**
+ * The skills whose whole history the plan of a day needs (DEV-17), and
+ * nothing else of the review log: those rated that day, which an earlier
+ * rating may have introduced, the other direction of their words, and for
+ * each new second direction the first one, whose introduction sets its turn
+ * (VOC-4). `ratedToday` are the events since the day started.
+ */
+export function skillsToPlanWith(
+  ratedToday: readonly ReviewEvent[],
+  newItems: readonly NewItem[],
+): Set<string> {
+  const skills = new Set<string>();
+  for (const { skillId } of ratedToday) {
+    skills.add(skillId);
+    const other = otherDirection(skillId);
+    if (other) skills.add(other);
+  }
+  const isNew = new Set(newItems.map((item) => item.skillId));
+  for (const { skillId } of newItems) {
+    const other = otherDirection(skillId);
+    if (other && !isNew.has(other)) skills.add(other);
+  }
+  return skills;
+}
+
 export interface DayPlan {
   /** The cards that may come up today: all but the directions that wait for a later day (VOC-3). */
   cards: Card[];
@@ -90,7 +115,7 @@ export interface DayPlan {
  * What the learning day of `now` offers: Today counts it, and a session draws
  * from it. `cards` are the rated cards of the user's items, `newItems` the
  * skills without one, both directions of a word included, and `events` the
- * whole review log.
+ * review log, or at least all events of `skillsToPlanWith`.
  */
 export function planDay(input: {
   cards: readonly Card[];

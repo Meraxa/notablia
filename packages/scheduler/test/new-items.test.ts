@@ -3,10 +3,15 @@ import {
   introducedToday,
   NEW_ITEMS_PER_DAY,
   type NewItem,
+  otherDirection,
   planDay,
+  type Rating,
+  type ResetEvent,
   type ReviewEvent,
+  replay,
+  skillsToPlanWith,
 } from "../src/index.ts";
-import { at, TZ } from "./helpers.ts";
+import { at, DAY, later, scheduler, TZ } from "./helpers.ts";
 
 const now = at("2026-12-06T20:00:00Z");
 /** What a day introduces of these items, after `events`. */
@@ -94,5 +99,72 @@ describe("SCH-7: at most 10 new items a day", () => {
       event("d", "2026-12-06T19:00:00Z"),
     ];
     expect(introducedToday(events, now, TZ)).toBe(2);
+  });
+});
+
+describe("DEV-17: a day is planned without the whole log", () => {
+  /** Numbers from 0 to 1, the same in every run (mulberry32). */
+  function numbers(seed: number) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it("gives the same plan from the skills it asks for, whatever happened before", () => {
+    let shorter = 0;
+    let secondDirections = 0;
+    for (let seed = 0; seed < 300; seed++) {
+      const random = numbers(seed);
+      const below = (n: number) => Math.floor(random() * n);
+      // Two sources: words in both directions, and concepts.
+      const skills = ["a", "b"].flatMap((feed, sourceOrder) =>
+        Array.from({ length: 12 }, (_, position) =>
+          (position % 4 === 3 ? ["recall"] : ["understand", "produce"]).map((name) => ({
+            skillId: `${feed}/w${position}/${name}`,
+            sourceOrder,
+            position,
+          })),
+        ).flat(),
+      );
+      // Half of the time near today, where the plan looks closest.
+      const moment = () => later(now, -(random() < 0.5 ? below(2 * DAY) : below(40 * DAY)));
+      const any = () => skills[below(skills.length)]?.skillId ?? "";
+      const events: ReviewEvent[] = Array.from({ length: 10 + below(50) }, (_, i) => {
+        const ratedAt = moment();
+        const rating = (1 + below(4)) as Rating;
+        return { ...event(any(), ratedAt.toISOString()), id: `e${i}`, rating };
+      });
+      const resets: ResetEvent[] = Array.from({ length: below(6) }, (_, i) => ({
+        id: `r${i}`,
+        skillId: any(),
+        revision: "sha256:y",
+        resetAt: moment(),
+        utcOffset: 60,
+      }));
+      const cards = skills.flatMap(
+        ({ skillId }) => replay(scheduler, skillId, events, resets) ?? [],
+      );
+      const known = new Set(cards.map((card) => card.cardId));
+      const newItems = skills.filter(({ skillId }) => !known.has(skillId));
+
+      const needed = skillsToPlanWith(
+        events.filter(({ ratedAt }) => ratedAt >= at("2026-12-06T03:00:00Z")),
+        newItems,
+      );
+      const some = events.filter(({ skillId }) => needed.has(skillId));
+      const input = { cards, newItems, resets, now, timeZone: TZ, newPerDay: 1 + below(20) };
+      const planned = planDay({ ...input, events: some });
+      expect(planned, `seed ${seed}`).toEqual(planDay({ ...input, events }));
+      expect(introducedToday(some, now, TZ, resets)).toBe(introducedToday(events, now, TZ, resets));
+      if (some.length < events.length) shorter++;
+      if (planned.newItems.some((id) => known.has(otherDirection(id) ?? ""))) secondDirections++;
+    }
+    // The logs cover what matters: most reads are shorter, and second directions come up.
+    expect(shorter).toBeGreaterThan(200);
+    expect(secondDirections).toBeGreaterThan(50);
   });
 });

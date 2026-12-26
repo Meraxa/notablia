@@ -16,6 +16,8 @@ const STACK_BUILD_TESTS = /e2e\/stack-build\/.*\.spec\.ts/;
 // e2e/guide/ writes the user guide's screenshots: `pnpm guide:screenshots`
 // (playwright.guide.config.ts), not part of the test run.
 const GUIDE = /e2e\/guide\//;
+// e2e/speed/ measures the app: `pnpm measure:speed` (playwright.speed.config.ts).
+const SPEED = /e2e\/speed\//;
 
 export default defineConfig({
   testDir: "e2e",
@@ -26,7 +28,7 @@ export default defineConfig({
   projects: [
     {
       name: "stack",
-      testIgnore: [BUILD_TESTS, STACK_BUILD_TESTS, GUIDE],
+      testIgnore: [BUILD_TESTS, STACK_BUILD_TESTS, GUIDE, SPEED],
       use: { baseURL: "http://localhost:5173", ...devices["Desktop Chrome"] },
     },
     {

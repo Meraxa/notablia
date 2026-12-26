@@ -75,8 +75,21 @@ export function availableAt(card: Card, timeZone: string): Date {
   return dayStart(learningDay(card.dueAt, timeZone), timeZone);
 }
 
-/** Whether a rated card is due (SCH-5). A card that was never rated is a new item, not due. */
+/**
+ * Tells whether a rated card is due at `now` (SCH-5). A card that was never
+ * rated is a new item, not due. A review card is due from the start of its due
+ * day, so when its due time comes before today ends: worked out once, it
+ * serves thousands of cards (DEV-16).
+ */
+export function dueCheck(now: Date, timeZone: string): (card: Card) => boolean {
+  const tomorrow = dayStart(addDays(learningDay(now, timeZone), 1), timeZone);
+  return (card) => {
+    if (card.scheduleStatus === "new") return false;
+    return isLearning(card) ? card.dueAt <= now : card.dueAt < tomorrow;
+  };
+}
+
+/** Whether one rated card is due (SCH-5). */
 export function isDue(card: Card, now: Date, timeZone: string): boolean {
-  if (card.scheduleStatus === "new") return false;
-  return availableAt(card, timeZone).getTime() <= now.getTime();
+  return dueCheck(now, timeZone)(card);
 }

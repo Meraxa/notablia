@@ -12,7 +12,7 @@ export {
   type StudyEvent,
   type UserCourse,
 } from "./courses.ts";
-export { availableAt, DAY_START_HOUR, dayStart, isDue, learningDay } from "./days.ts";
+export { availableAt, DAY_START_HOUR, dayStart, dueCheck, isDue, learningDay } from "./days.ts";
 export {
   isAfter,
   type ResetEvent,
@@ -29,6 +29,7 @@ export {
   NEW_ITEMS_PER_DAY,
   type NewItem,
   planDay,
+  skillsToPlanWith,
 } from "./new-items.ts";
 export {
   type Candidate,

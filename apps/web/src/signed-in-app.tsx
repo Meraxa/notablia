@@ -101,27 +101,36 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [round, setRound] = useState(0);
   // The lesson on screen (CRS-7); Next lesson replaces it in place (CRS-9).
   const [lesson, setLesson] = useState<{ feedId: string; itemId: string } | null>(null);
-  // Sessions and lessons read their own data; Today is read again once they end.
-  const data = useStartData(user.id, screens.screen === "session" || screens.screen === "lesson");
+  // A device that hasn't loaded the account's data loads it first (SYNC-9).
+  const loaded = useLoaded();
+  // Sessions and lessons read their own data; Today is read again once they
+  // end, and first once the account's data is there (DEV-19).
+  const data = useStartData(
+    user.id,
+    !loaded || screens.screen === "session" || screens.screen === "lesson",
+  );
   const settings = useSettings();
   const unsaved = useUnsavedReviews();
   const online = useOnline();
   const activity = useSyncActivity();
-  // A device that hasn't loaded the account's data loads it first (SYNC-9).
-  const loaded = useLoaded();
+  const [firstLoad, setFirstLoad] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(() => {
     setLoadFailed(false);
     loadAccount().catch(() => setLoadFailed(true));
   }, []);
   useEffect(() => {
-    if (loaded === false) load();
+    if (loaded !== false) return;
+    setFirstLoad(true);
+    load();
   }, [loaded, load]);
-  // Back on Wi-Fi, the rest of the sounds follow (MEDIA-14).
+  // Sounds follow once Today is there, so they don't hold it up (MEDIA-10),
+  // and the rest of them back on Wi-Fi (MEDIA-14).
   const savesData = useSavesData();
+  const started = data !== undefined;
   useEffect(() => {
-    if (!savesData) void syncMedia();
-  }, [savesData]);
+    if (started && !savesData) void syncMedia();
+  }, [started, savesData]);
   // Kept while the user moves between destinations, until the app closes (SEARCH-15).
   const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
 
@@ -515,7 +524,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
 
   if (loaded === undefined) return null;
   // The first load has no tab bar (SYNC-9, SYNC-10).
-  if (!loaded) return <FirstLoad failed={loadFailed} onTryAgain={load} />;
+  if (!loaded || (firstLoad && !data)) {
+    return <FirstLoad failed={loadFailed} onTryAgain={load} />;
+  }
 
   // Sessions and lessons run full-screen, without the tab bar or the rail (CRS-7).
   return (

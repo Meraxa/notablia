@@ -273,6 +273,11 @@ async function policyCounts(api: SourcesApi, versionId: string): Promise<Record<
   }
 }
 
+/** Whether two rows, or lists of them, hold the same; both are built in the same order. */
+function isSame(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * Keeps the new sources from agents that wait (HOST-17) apart from the
  * user's sources, without their items (DEV-5): what their preview shows, the
@@ -295,6 +300,9 @@ async function keepWaiting(
           : await policyCounts(api, source.versionId),
       putOff: local?.putOff ?? false,
     });
+  }
+  if (isSame(rows, await db.waitingSources.bulkGet(rows.map((row) => row.feedId)))) {
+    if ((await db.waitingSources.count()) === rows.length) return;
   }
   await db.transaction("rw", db.waitingSources, async () => {
     await db.waitingSources.clear();
@@ -320,7 +328,7 @@ export async function keepStorage(
 async function updateOf(
   subscription: Subscription,
   local: SourceRow | undefined,
-  accepted: readonly ItemRow[],
+  accepted: () => Promise<readonly ItemRow[]>,
   api: SourcesApi,
   db: DeviceDb,
 ): Promise<PendingUpdate | null> {
@@ -331,7 +339,7 @@ async function updateOf(
   }
   const items = await allItems(api, subscription.feedId, newest);
   const cardIds = new Set(await db.cards.toCollection().primaryKeys());
-  return pendingUpdate(newest, accepted, items, cardIds);
+  return pendingUpdate(newest, await accepted(), items, cardIds);
 }
 
 /**
@@ -356,22 +364,27 @@ export async function downloadSources(
   for (const subscription of subscriptions) {
     const local = await db.sources.get(subscription.feedId);
     const download = local?.versionId !== subscription.versionId;
-    const accepted = download
+    const items = download
       ? await allItems(api, subscription.feedId, subscription.versionId)
-      : await db.items.where("feedId").equals(subscription.feedId).toArray();
+      : null;
+    // Read only for an update to compare: thousands of items take a while (DEV-16).
+    const accepted = async () =>
+      items ?? (await db.items.where("feedId").equals(subscription.feedId).toArray());
     const row: SourceRow = {
       ...subscription,
       update: await updateOf(subscription, local, accepted, api, db),
       laterVersionId: local?.laterVersionId ?? null,
     };
+    // Writing a source, even unchanged, makes the screens read everything again.
+    if (!items && isSame(row, local)) continue;
     await db.transaction("rw", db.sources, db.items, async () => {
-      if (download) {
+      if (items) {
         await db.items.where("feedId").equals(subscription.feedId).delete();
-        await db.items.bulkAdd(accepted);
+        await db.items.bulkAdd(items);
       }
       await db.sources.put(row);
     });
-    if (download) arrived++;
+    if (items) arrived++;
   }
 
   // Sources removed on this device or another one leave with their items.

@@ -323,7 +323,17 @@ describe("SYNC-13: events the backend can't read", () => {
   });
 });
 
-describe("SYNC-5, SYNC-6: fetching and merging", () => {
+/** A device merges page by page, but computes the cards of its first load at the end (DEV-19). */
+const LOADED = [
+  ["on the first load", false],
+  ["on a loaded device", true],
+] as const;
+
+describe.each(LOADED)("SYNC-5, SYNC-6: fetching and merging %s", (_, loaded) => {
+  beforeEach(async () => {
+    if (loaded) await markLoaded();
+  });
+
   it(`fetches after the highest number seen, in pages of ${FETCH_PAGE}`, async () => {
     const account = new Account();
     for (let i = 0; i < 2 * FETCH_PAGE + 5; i++) {
@@ -394,10 +404,101 @@ describe("SYNC-5, SYNC-6: fetching and merging", () => {
     const card = await deviceDb().cards.get(SKILL);
 
     await clearAccountData();
+    if (loaded) await markLoaded();
     const inOrder = new Account();
     for (const event of events) inOrder.add(event);
     await fetchEvents(inOrder);
     expect(await deviceDb().cards.get(SKILL)).toEqual(card);
+  });
+});
+
+describe("DEV-19: the first load of a device", () => {
+  /** Three pages of ratings of 40 skills, some started over in between. */
+  function longAccount(): Account {
+    const account = new Account();
+    for (let i = 0; i < 2 * FETCH_PAGE + 300; i++) {
+      const event = ratedElsewhere(new Date(at(0).getTime() + i * 1000), (i % 4) + 1);
+      event.skill_id = `f/${i % 40}/recall`;
+      account.add(i % 97 === 0 ? { ...event, kind: "reset", rating: null } : event);
+    }
+    // The last event of a skill can be its reset: the skill is new again.
+    account.add({ ...ratedElsewhere(at(59)), kind: "reset", rating: null, skill_id: "f/7/recall" });
+    return account;
+  }
+
+  /** Every card, rebuilt one by one from the whole log. */
+  async function expectedCards() {
+    const db = deviceDb();
+    const [reviews, resets] = [await db.reviews.toArray(), await db.resetEvents.toArray()];
+    const skills = [...new Set(reviews.map((event) => event.skillId))].sort();
+    return skills.flatMap((skillId) => replay(scheduler, skillId, reviews, resets) ?? []);
+  }
+
+  it("computes the cards once, after the last page, from the whole log", async () => {
+    const account = longAccount();
+    const cardsAt: number[] = [];
+    const fetch = account.fetch.bind(account);
+    account.fetch = async (after, limit) => {
+      cardsAt.push(await deviceDb().cards.count());
+      return fetch(after, limit);
+    };
+    await fetchEvents(account);
+    expect(cardsAt).toEqual([0, 0, 0]);
+    const cards = await deviceDb().cards.orderBy(":id").toArray();
+    expect(cards).toHaveLength(39);
+    expect(cards).toEqual(await expectedCards());
+    // They aren't computed again without new events.
+    const clear = vi.spyOn(deviceDb().cards, "clear");
+    await fetchEvents(account);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2, 3])(
+    "goes on after an interruption at page %i, with the same cards",
+    async (stop) => {
+      const account = longAccount();
+      const fetch = account.fetch.bind(account);
+      let page = 0;
+      account.fetch = async (after, limit) => {
+        if (++page === stop) throw new Error("connection lost");
+        return fetch(after, limit);
+      };
+      await expect(fetchEvents(account)).rejects.toThrow("connection lost");
+      expect(await deviceDb().cards.count()).toBe(0);
+      closeDeviceDb();
+      await fetchEvents(account);
+      expect(account.fetches).toEqual([0, FETCH_PAGE, 2 * FETCH_PAGE]);
+      expect(await deviceDb().cards.orderBy(":id").toArray()).toEqual(await expectedCards());
+    },
+  );
+
+  it("computes them at the next start when the app closed after the last page", async () => {
+    const account = new Account();
+    for (let i = 0; i < FETCH_PAGE; i++) {
+      account.add(ratedElsewhere(new Date(at(0).getTime() + i * 1000), 3, `f/${i % 40}/recall`));
+    }
+    const fetch = account.fetch.bind(account);
+    account.fetch = async (after, limit) => {
+      if (after > 0) throw new Error("app closed");
+      return fetch(after, limit);
+    };
+    await expect(fetchEvents(account)).rejects.toThrow("app closed");
+    account.fetch = fetch;
+    closeDeviceDb();
+    await fetchEvents(account);
+    expect(await deviceDb().cards.orderBy(":id").toArray()).toEqual(await expectedCards());
+  });
+
+  it("rebuilds only the cards of new events once the device is loaded", async () => {
+    const account = longAccount();
+    await fetchEvents(account);
+    await markLoaded();
+    const clear = vi.spyOn(deviceDb().cards, "clear");
+    account.add(ratedElsewhere(new Date(at(59).getTime() + 1000), 4, "f/7/recall"));
+    await fetchEvents(account);
+    expect(clear).not.toHaveBeenCalled();
+    expect(await deviceDb().cards.count()).toBe(40);
+    expect(await deviceDb().cards.orderBy(":id").toArray()).toEqual(await expectedCards());
   });
 });
 
@@ -587,7 +688,11 @@ describe("SYNC-11: which status line", () => {
   });
 });
 
-describe("UPD-11: resets of skills", () => {
+describe.each(LOADED)("UPD-11: resets of skills %s", (_, loaded) => {
+  beforeEach(async () => {
+    if (loaded) await markLoaded();
+  });
+
   it("uploads a reset like the other events, in the order the events were made", async () => {
     const account = new Account();
     const rating = await rateHere(at(1));
