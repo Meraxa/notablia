@@ -56,23 +56,29 @@ test.beforeAll(async () => {
       };
     }),
   );
-  must(await admin.from("feeds").insert({ id: FEED, owner_id: userId, origin: "file" }));
-  const stored = must(
-    await admin.rpc("store_feed_version", {
-      p_url: null,
-      p_owner: userId,
-      p_feed_id: FEED,
-      p_content_hash: "sha256:words",
-      p_reader: READER,
-      p_format: 1,
-      p_title: "English vocabulary",
-      p_author: null,
-      p_homepage: null,
-      p_language: "en",
-      p_skipped_count: 0,
-      p_items: items,
-    }),
-  ) as Array<{ version_id: string }>;
+  // The app stores a source and its items at once; only this test, which needs
+  // a fixed ID, stores them one after the other. In between, the cleanup of
+  // unused data that other tests set off can delete the source (DATA-7).
+  let stored: Array<{ version_id: string }> = [];
+  await expect(async () => {
+    must(await admin.from("feeds").upsert({ id: FEED, owner_id: userId, origin: "file" }));
+    stored = must(
+      await admin.rpc("store_feed_version", {
+        p_url: null,
+        p_owner: userId,
+        p_feed_id: FEED,
+        p_content_hash: "sha256:words",
+        p_reader: READER,
+        p_format: 1,
+        p_title: "English vocabulary",
+        p_author: null,
+        p_homepage: null,
+        p_language: "en",
+        p_skipped_count: 0,
+        p_items: items,
+      }),
+    ) as Array<{ version_id: string }>;
+  }).toPass({ timeout: 10_000 });
   must(
     await admin.from("subscriptions").insert({
       owner_id: userId,
