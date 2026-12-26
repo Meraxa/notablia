@@ -34,7 +34,7 @@ import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { readSettings } from "./settings";
 import { canRecognizeSpeech } from "./speech";
-import { activeSources, newItemsOf } from "./start";
+import { activeSources, newItemsOf, readDayEvents } from "./start";
 
 // A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
 // docs/architecture/scheduling.md, "Sessions" and "Resurfacing".
@@ -118,11 +118,10 @@ export async function openSession(
   account: string,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const [all, rows, stored, events, feedback, resets, studies, settings] = await Promise.all([
+  const [all, rows, stored, feedback, resets, studies, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
-    db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
     db.studyEvents.toArray(),
@@ -144,6 +143,7 @@ export async function openSession(
       if (item) items.set(skill, item);
     }
   }
+  const fresh = newItemsOf(sources, rows, stored, gated);
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
   const { cards, newItems } = planDay({
@@ -151,8 +151,8 @@ export async function openSession(
       const item = items.get(card.cardId);
       return item !== undefined && item.kind !== "quote";
     }),
-    newItems: newItemsOf(sources, rows, stored, gated),
-    events,
+    newItems: fresh,
+    events: await readDayEvents(fresh, now, timeZone, db),
     resets,
     now,
     timeZone,

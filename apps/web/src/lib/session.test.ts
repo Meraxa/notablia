@@ -408,3 +408,13 @@ describe("SRC-21: a paused source in sessions", () => {
     expect(resumed.session.quotes.length).toBeGreaterThan(0);
   });
 });
+
+describe("DEV-17: a session starts without the whole log", () => {
+  it("never reads all ratings", async () => {
+    await addSource("a", "Concept", 3, new Date("2026-12-01T00:00:00Z"));
+    const wholeLog = vi.spyOn(deviceDb().reviews, "toArray");
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.newItems).toHaveLength(3);
+    expect(wholeLog).not.toHaveBeenCalled();
+  });
+});

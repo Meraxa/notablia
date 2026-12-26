@@ -1,6 +1,6 @@
 // The Statistics screen's numbers (STAT-3 to STAT-12), counted from the events
 // and cards on the device. docs/architecture/statistics.md
-import { addDays, DAY_START_HOUR, learningDay } from "./days.ts";
+import { addDays, DAY_START_HOUR, dayStart, learningDay } from "./days.ts";
 import { compareMoments, type ResetEvent, type ReviewEvent } from "./events.ts";
 import type { ResurfaceEvent } from "./resurface.ts";
 import { type Card, isLearning, RATINGS } from "./scheduler.ts";
@@ -124,10 +124,14 @@ export function forecast(input: {
     day: addDays(tomorrow, index),
     count: 0,
   }));
-  const byDay = new Map(days.map((entry) => [entry.day, entry]));
+  // When each day starts, and the last one ends: comparing times is much
+  // faster than asking for thousands of cards' learning days (DEV-16).
+  const starts = Array.from({ length: FORECAST_DAYS + 1 }, (_, index) =>
+    dayStart(addDays(tomorrow, index), timeZone).getTime(),
+  );
   for (const card of cards) {
     if (card.scheduleStatus === "new") continue;
-    const entry = byDay.get(learningDay(card.dueAt, timeZone));
+    const entry = days[starts.findLastIndex((start) => card.dueAt.getTime() >= start)];
     if (entry) entry.count++;
   }
   return days;

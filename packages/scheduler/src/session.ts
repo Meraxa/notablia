@@ -1,6 +1,6 @@
 // What a session shows next (SCH-9 to SCH-12, SCH-17). Immutable: every step
 // returns a new session, so the app can keep it in state.
-import { availableAt, isDue } from "./days.ts";
+import { availableAt, dueCheck } from "./days.ts";
 import { type Card, isLearning } from "./scheduler.ts";
 
 /** A learning card due within this long is shown when nothing else is left (SCH-11). */
@@ -50,8 +50,9 @@ export function startSession(input: {
   timeZone: string;
 }): Session {
   const { cards, newItems, quotes = [], size, now, timeZone } = input;
+  const isDue = dueCheck(now, timeZone);
   const reviews = cards
-    .filter((card) => !isLearning(card) && isDue(card, now, timeZone))
+    .filter((card) => !isLearning(card) && isDue(card))
     .sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
     .map((card) => card.cardId);
   const learning = new Map(cards.filter(isLearning).map((card) => [card.cardId, card] as const));
@@ -167,16 +168,21 @@ export function leftToday(session: Session): number {
 
 /** When the next card is due, over all rated cards; undefined without any (SCH-8, SCH-13). */
 export function nextDueAt(cards: readonly Card[], timeZone: string): Date | undefined {
-  let next: Date | undefined;
+  // Of the learning cards and of the review cards, the one due first is also
+  // the first one available.
+  let learning: Card | undefined;
+  let review: Card | undefined;
   for (const card of cards) {
     if (card.scheduleStatus === "new") continue;
-    const at = availableAt(card, timeZone);
-    if (!next || at < next) next = at;
+    if (isLearning(card)) {
+      if (!learning || card.dueAt < learning.dueAt) learning = card;
+    } else if (!review || card.dueAt < review.dueAt) review = card;
   }
-  return next;
+  const times = [learning, review].flatMap((card) => (card ? [availableAt(card, timeZone)] : []));
+  return times.sort((a, b) => a.getTime() - b.getTime())[0];
 }
 
 /** How many rated cards are due now, for the start screen (SCH-8). */
 export function dueCount(cards: readonly Card[], now: Date, timeZone: string): number {
-  return cards.filter((card) => isDue(card, now, timeZone)).length;
+  return cards.filter(dueCheck(now, timeZone)).length;
 }

@@ -1,11 +1,15 @@
 import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
+  dayStart,
   introducedToday,
+  learningDay,
   type NewItem,
   type NextReview,
   nextReview,
   quotesForToday,
+  type ReviewEvent,
+  skillsToPlanWith,
   today,
 } from "@notablia/scheduler";
 import { quoteContent, schedules, skillsOf } from "@/kinds";
@@ -202,6 +206,27 @@ export function activeSources(sources: readonly SourceRow[], now: Date): SourceR
 }
 
 /**
+ * The review events the plan of a day needs, never the whole log (DEV-17):
+ * all of the skills rated since the day started, and of those that say when
+ * the new items' turn comes.
+ */
+export async function readDayEvents(
+  newItems: readonly NewItem[],
+  now: Date,
+  timeZone: string,
+  db: DeviceDb = deviceDb(),
+): Promise<ReviewEvent[]> {
+  const start = dayStart(learningDay(now, timeZone), timeZone);
+  return db.transaction("r", db.reviews, async () => {
+    const ratedToday = await db.reviews.where("ratedAt").aboveOrEqual(start).toArray();
+    const skills = [...skillsToPlanWith(ratedToday, newItems)];
+    // One request each, all at once: `anyOf` would step through the events one by one.
+    const histories = skills.map((id) => db.reviews.where("skillId").equals(id).toArray());
+    return (await Promise.all(histories)).flat();
+  });
+}
+
+/**
  * Today's counts (SCH-8) with the user's settings (SET-3) and today's quotes
  * (RES-1 to RES-8), whose draw the account's ID seeds (RES-5). Paused
  * sources count for nothing (SRC-21).
@@ -212,20 +237,20 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events, feedback, resets, studies, settings, waiting] =
-    await Promise.all([
-      db.sources.orderBy("addedAt").toArray(),
-      db.items.toArray(),
-      db.cards.toArray(),
-      db.reviews.toArray(),
-      db.resurfaceEvents.toArray(),
-      db.resetEvents.toArray(),
-      db.studyEvents.toArray(),
-      readSettings(db),
-      db.waitingSources.toArray(),
-    ]);
+  const [sources, items, cards, feedback, resets, studies, settings, waiting] = await Promise.all([
+    db.sources.orderBy("addedAt").toArray(),
+    db.items.toArray(),
+    db.cards.toArray(),
+    db.resurfaceEvents.toArray(),
+    db.resetEvents.toArray(),
+    db.studyEvents.toArray(),
+    readSettings(db),
+    db.waitingSources.toArray(),
+  ]);
   const active = activeSources(sources, now);
   const gated = gatedOn(sources, items, studies);
+  const newItems = newItemsOf(active, items, cards, gated);
+  const events = await readDayEvents(newItems, now, timeZone, db);
   const quotes = quotesOf(active, items, gated);
   const left = quotesForToday({
     quotes,
@@ -237,7 +262,7 @@ export async function readStart(
   }).left.length;
   const counts = today({
     cards: scheduledCards(active, items, cards),
-    newItems: newItemsOf(active, items, cards, gated),
+    newItems,
     events,
     resets,
     now,

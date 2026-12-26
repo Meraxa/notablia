@@ -31,7 +31,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
 | `removedSources` | The hosted sources removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
-| `sync` | One row: the highest event number fetched (SYNC-5), and whether the device has loaded the account's data (SYNC-9) | – |
+| `sync` | One row: the highest event number fetched (SYNC-5), whether the device has loaded the account's data (SYNC-9), and whether the first load still has to compute the cards (DEV-19) | – |
 
 `localStorage` keeps only what the app needs before the database opens: the session (`notablia-auth:session`), the account with its name and email address (`notablia.account`) and a pending sign-out ([Accounts](./accounts.md)).
 
@@ -73,13 +73,13 @@ Waiting for the backend at every start would also make every start as slow as th
 | ID | Rule |
 | --- | --- |
 | DEV-16 | The app stays fast with 6,250 words, which make 12,500 cards, and 50,000 learning events. On a mid-range phone it keeps to the times below. |
-| DEV-17 | The Today screen and the start of a session read only the events of the current learning day, and those of the skills rated in it, never the whole log. |
-| DEV-18 | Statistics read the whole log, but only when the screen opens and when events arrive while it is open, not every minute. |
+| DEV-17 | The Today screen and the start of a session never read the whole log of ratings. They read all ratings of the skills rated in the current learning day and of their words' other directions, and those of the first direction of each word whose second one is still to come (VOC-4). Feedback on quotes, resets and finished lessons are few, and are read whole. |
+| DEV-18 | Statistics read the whole log, but only when the screen opens, and while it is open when events arrive or a new learning day starts, not every minute. |
 | DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
 
 | What | At most |
 | --- | --- |
-| The Today screen, from the local database | 1 second |
+| The Today screen, from opening the app | 1 second |
 | **Learn**, until the first card shows | 1 second |
 | An answer, until the next card shows | 100 ms |
 | A letter typed in Search, until its results show | 100 ms |
@@ -91,7 +91,9 @@ Waiting for the backend at every start would also make every start as slow as th
 Up to 100 ms feels immediate, and up to a second doesn't interrupt a thought.
 
 **Why DEV-17:** reading 50,000 events out of IndexedDB takes longer than everything else Today does.
-What Today needs from them is only which skills were started or answered today.
+What Today needs from them is only which skills were started or answered today, and which first direction was started first.
+
+For the same reason, a read of the subscriptions that brings nothing new writes nothing: a write would make every open screen read its data again.
 
 ## Events
 

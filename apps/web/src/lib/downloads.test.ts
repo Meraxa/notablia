@@ -96,6 +96,30 @@ describe("DEV-5: downloading what the device doesn't have", () => {
     expect(await downloadSources(backend, deviceDb(), keep)).toBe(0);
     expect(backend.reads).toEqual([]);
   });
+
+  it("writes nothing when nothing changed, so no screen reads everything again (DEV-16)", async () => {
+    const waiting = [{ ...source("f2", "w1", 3), skippedCount: 0, createdAt: new Date(0) }].map(
+      ({ feedId, versionId, title, author, homepage, description, license, credits, ...rest }) => ({
+        ...{ feedId, versionId, title, author, homepage, description, license, credits },
+        ...{ itemCount: rest.itemCount, skippedCount: 0, createdAt: rest.createdAt },
+      }),
+    );
+    const first = source("f1", "v1", 2);
+    await downloadSources(api([first], undefined, waiting), deviceDb(), keep);
+    const writes = vi.fn();
+    const db = deviceDb();
+    for (const table of [db.sources, db.items, db.waitingSources]) {
+      table.hook("creating", writes);
+      table.hook("updating", writes);
+      table.hook("deleting", writes);
+    }
+    await downloadSources(api([first], undefined, waiting), db, keep);
+    expect(writes).not.toHaveBeenCalled();
+    // A change still arrives, and so does a waiting source that left.
+    await downloadSources(api([{ ...first, autoUpdate: true }]), db, keep);
+    expect((await db.sources.get("f1"))?.autoUpdate).toBe(true);
+    expect(await db.waitingSources.count()).toBe(0);
+  });
 });
 
 describe("KIND-4, KIND-5: every kind reaches the device", () => {

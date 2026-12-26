@@ -278,11 +278,37 @@ export async function rebuildCard(
   else await db.cards.delete(skillId);
 }
 
+function bySkill<T extends { skillId: string }>(events: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const event of events) {
+    const own = grouped.get(event.skillId);
+    if (own) own.push(event);
+    else grouped.set(event.skillId, [event]);
+  }
+  return grouped;
+}
+
+/** Computes every card from the whole log at once, after the first load's last page (DEV-19). */
+async function rebuildAllCards(scheduler: Scheduler, db: DeviceDb) {
+  await db.transaction("rw", [db.reviews, db.resetEvents, db.cards, db.sync], async () => {
+    const [reviews, resets] = await Promise.all([db.reviews.toArray(), db.resetEvents.toArray()]);
+    const resetsOf = bySkill(resets);
+    const cards = [...bySkill(reviews)].flatMap(
+      ([skillId, own]) => replay(scheduler, skillId, own, resetsOf.get(skillId)) ?? [],
+    );
+    await db.cards.clear();
+    await db.cards.bulkPut(cards);
+    const { cardsOutdated: _, ...state } = await readState(db);
+    await db.sync.put(state);
+  });
+}
+
 /**
  * Adds one page of the account's events to the device's logs, rebuilds the
  * cards of the skills they rated or started over from the merged log (SCH-16,
  * UPD-11; a finished lesson has no card, CRS-9), and remembers the highest number, in one transaction (SYNC-5,
- * SYNC-6). Events the device already has, such as its own, change nothing.
+ * SYNC-6). Events the device already has, such as its own, change nothing. On
+ * the first load, the cards wait for the last page (DEV-19).
  */
 async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
   const last = page.at(-1);
@@ -318,14 +344,23 @@ async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db
     await db.resetEvents.bulkAdd(newResets);
     const knownStudies = await db.studyEvents.bulkGet(studies.map((event) => event.id));
     await db.studyEvents.bulkAdd(studies.filter((_, i) => knownStudies[i] === undefined));
+    const state = await readState(db);
+    const fetched = Math.max(state.fetched, last.number);
+    if (!state.loaded) {
+      await db.sync.put({ ...state, fetched, cardsOutdated: true });
+      return;
+    }
     const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
     for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
-    const state = await readState(db);
-    await db.sync.put({ ...state, fetched: Math.max(state.fetched, last.number) });
+    await db.sync.put({ ...state, fetched });
   });
 }
 
-/** Fetches the account's events after the highest number seen, page by page, and merges them (SYNC-5, SYNC-6). */
+/**
+ * Fetches the account's events after the highest number seen, page by page,
+ * and merges them (SYNC-5, SYNC-6). An interrupted first load goes on where
+ * it stopped, and computes the cards at its end (DEV-19).
+ */
 export async function fetchEvents(
   api: EventsApi = eventsApi,
   db: DeviceDb = deviceDb(),
@@ -334,10 +369,14 @@ export async function fetchEvents(
   for (;;) {
     const { fetched } = await readState(db);
     const page = await api.fetch(fetched, FETCH_PAGE);
-    if (page.length === 0) return;
-    scheduler ??= await createScheduler();
-    await mergePage(page, scheduler, db);
-    if (page.length < FETCH_PAGE) return;
+    if (page.length > 0) {
+      scheduler ??= await createScheduler();
+      await mergePage(page, scheduler, db);
+    }
+    if (page.length < FETCH_PAGE) break;
+  }
+  if ((await readState(db)).cardsOutdated) {
+    await rebuildAllCards(scheduler ?? (await createScheduler()), db);
   }
 }
 

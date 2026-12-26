@@ -10,6 +10,7 @@ import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
 import { deviceDb, type ItemRow, SOURCE_DEFAULTS, type WaitingSourceRow } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
+import * as media from "./lib/media";
 import {
   addWaitingSource,
   previewSource,
@@ -20,6 +21,7 @@ import {
   setPause,
   subscribe,
 } from "./lib/sources";
+import * as start from "./lib/start";
 import { eventsApi, isLoaded, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
@@ -667,6 +669,34 @@ describe("SYNC-9, SYNC-10: the first load on a device", () => {
     expect(await screen.findByText(messages.today.empty)).toBeDefined();
     expect(screen.getByRole("navigation")).toBeDefined();
     expect(await isLoaded()).toBe(true);
+  });
+
+  it("reads Today only once the data is there, and the sounds after it (DEV-19, MEDIA-10)", async () => {
+    const order: string[] = [];
+    const { readStart } = start;
+    vi.spyOn(start, "readStart").mockImplementation(async (...input) => {
+      const data = await readStart(...input);
+      order.push((await isLoaded()) ? "Today" : "Today, too early");
+      return data;
+    });
+    vi.spyOn(media, "syncMedia").mockImplementation(async () => {
+      order.push("sounds");
+    });
+    let fetched: () => void = () => {};
+    vi.mocked(eventsApi.fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          fetched = () => resolve([]);
+        }),
+    );
+    renderApp();
+    await waitFor(() => expect(eventsApi.fetch).toHaveBeenCalled());
+    expect(order).toEqual([]);
+    await act(async () => fetched());
+    expect(await screen.findByText(messages.today.empty)).toBeDefined();
+    await waitFor(() => expect(order).toContain("sounds"));
+    expect(order[0]).toBe("Today");
+    expect(order).not.toContain("Today, too early");
   });
 
   it("says so when loading fails, and Try again loads again", async () => {

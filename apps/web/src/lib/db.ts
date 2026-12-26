@@ -195,6 +195,8 @@ export interface SyncRow {
   fetched: number;
   /** Whether the device has loaded the account's data. */
   loaded: boolean;
+  /** The first load stored events whose cards aren't computed yet (DEV-19). */
+  cardsOutdated?: true;
 }
 
 /** A source from a file this device saw removed, whose progress it deletes (HOST-14). */
