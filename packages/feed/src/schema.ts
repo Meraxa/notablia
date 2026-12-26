@@ -1,5 +1,6 @@
 // The JSON Schema of format 1, built from the kind modules (KIND-2, FEED-12).
 // docs/architecture/feed-format.md, "The published schema"
+import { ifThen } from "./json-schema.ts";
 import { type JsonSchema, KINDS } from "./kinds/index.ts";
 
 /** Where the schema is published, and its `$id` (FEED-12). */
@@ -60,6 +61,30 @@ export function feedSchema(): JsonSchema {
         maxLength: 2000,
         pattern: "^https://\\S+$",
       },
+      media: {
+        description:
+          "An image or a sound (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
+        type: "object",
+        required: ["src", "sha256"],
+        properties: {
+          src: { $ref: "#/$defs/mediaSource" },
+          sha256: { $ref: "#/$defs/sha256" },
+        },
+        patternProperties: X_FIELDS,
+        additionalProperties: false,
+      },
+      mediaSource: {
+        description:
+          "Where the file is: an https address, or a path relative to the feed's address or its repository (MEDIA-2).",
+        type: "string",
+        maxLength: 2000,
+        pattern: "^(?:https://|(?![A-Za-z][A-Za-z0-9+.-]*:))\\S+$",
+      },
+      sha256: {
+        description: "The SHA-256 of the file's bytes, as 64 lowercase hex digits.",
+        type: "string",
+        pattern: "^[0-9a-f]{64}$",
+      },
       source: {
         description: "The source the feed belongs to.",
         type: "object",
@@ -82,6 +107,52 @@ export function feedSchema(): JsonSchema {
             $ref: "#/$defs/https",
           },
           language: { $ref: "#/$defs/language" },
+          description: {
+            description:
+              "What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of common feeds. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          license: {
+            description: "The license of the source's content.",
+            $ref: "#/$defs/license",
+          },
+          credits: {
+            description: "The works the source is based on (FEED-15).",
+            type: "array",
+            maxItems: 20,
+            items: { $ref: "#/$defs/credit" },
+          },
+        },
+        patternProperties: X_FIELDS,
+        additionalProperties: false,
+      },
+      license: {
+        description:
+          "An identifier from the SPDX License List, written as the list writes it, such as CC-BY-4.0 or CC-BY-SA-4.0 (FEED-14). See https://spdx.org/licenses/.",
+        type: "string",
+        pattern: "^[A-Za-z0-9.+-]{1,64}$",
+      },
+      credit: {
+        description: "A work the source is based on (FEED-15).",
+        type: "object",
+        required: ["title"],
+        properties: {
+          title: {
+            description: "The work's title. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          author: {
+            description: "Who made the work. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+          },
+          url: { description: "Where the work is published.", $ref: "#/$defs/https" },
+          license: { description: "The work's license.", $ref: "#/$defs/license" },
         },
         patternProperties: X_FIELDS,
         additionalProperties: false,
@@ -99,7 +170,7 @@ export function feedSchema(): JsonSchema {
       },
       revision: {
         description:
-          "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6).",
+          "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6). A file the user adds in the notablia app may leave it out of the items notablia learns: notablia fills it in (HOST-3).",
         type: "string",
         pattern: "^sha256:[0-9a-f]{64}$",
       },
@@ -122,17 +193,16 @@ export function feedSchema(): JsonSchema {
           },
           revision: { $ref: "#/$defs/revision" },
         },
-        allOf: KINDS.map((kind) => ({
-          if: {
-            type: "object",
-            required: ["kind", "policy"],
-            properties: { kind: { const: kind.kind }, policy: { enum: [...kind.policies] } },
-          },
-          // Owner-permitted exception (2026-12-10): `then` is JSON Schema's if/then
-          // keyword, which picks the kind's schema; this object is never awaited.
-          // biome-ignore lint/suspicious/noThenProperty: JSON Schema's if/then keyword, not a thenable
-          then: { $ref: `#/$defs/${kind.kind}` },
-        })),
+        allOf: KINDS.map((kind) =>
+          ifThen(
+            {
+              type: "object",
+              required: ["kind", "policy"],
+              properties: { kind: { const: kind.kind }, policy: { enum: [...kind.policies] } },
+            },
+            { $ref: `#/$defs/${kind.kind}` },
+          ),
+        ),
       },
       ...Object.fromEntries(KINDS.map((kind) => [kind.kind, kindSchema(kind)])),
     },

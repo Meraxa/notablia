@@ -1,9 +1,12 @@
 // The source function as a small Node server for the local stack, on port
 // 3002 (docs/architecture/sources.md). Run it with `pnpm sources:local` in
 // infra/ while `aws amplifygen3 local run` serves the backend on port 3001.
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
+import { fileURLToPath } from "node:url";
 import { handleRequest } from "@notablia/sources";
 import { list, sourcesDeps } from "./deps.ts";
+import { folderMedia } from "./media-folder.ts";
 
 const PORT = Number(process.env.PORT ?? 3002);
 const backends = list(process.env.SOURCES_BACKENDS ?? "http://localhost:3001");
@@ -16,6 +19,16 @@ const deps = sourcesDeps({
   // The local stack accepts any SigV4 signature as service_role.
   credentials: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
   policy: { allowLocalFeeds: process.env.SOURCES_ALLOW_LOCAL_FEEDS === "1" },
+  mediaFor: () =>
+    folderMedia(
+      fileURLToPath(new URL("../../node_modules/.cache/notablia-media", import.meta.url)),
+    ),
+  // The MCP server's /mcp serves the local backend (MCP-9).
+  mcpBackend: process.env.SOURCES_MCP_BACKEND ?? backends[0] ?? "http://localhost:3001",
+  skill: readFileSync(
+    new URL("../../../.agents/skills/notablia-feed/SKILL.md", import.meta.url),
+    "utf8",
+  ),
 });
 
 async function toRequest(req: IncomingMessage): Promise<Request> {

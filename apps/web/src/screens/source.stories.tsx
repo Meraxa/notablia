@@ -1,6 +1,8 @@
 import { Navigation } from "@/components/navigation";
+import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
+import type { SourceSounds } from "@/lib/use-source-sounds";
 import { SourceScreen } from "./source";
 
 export default { title: "Screens / Source" };
@@ -10,11 +12,18 @@ const now = new Date("2026-12-12T10:00:00Z");
 
 const sample: StartSource = {
   feedId: "f1",
+  versionId: "v1",
   title: "How notablia works",
   itemCount: 19,
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  origin: null,
+  addedAt: new Date("2026-12-10T12:00:00Z"),
+  uploadedAt: null,
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
+  description: null,
+  license: null,
+  credits: null,
   policyCounts: { memorize: 13, resurface: 3, reference: 3 },
   autoUpdate: false,
   pausedUntil: null,
@@ -22,11 +31,20 @@ const sample: StartSource = {
   lastUpdate: null,
   failure: null,
   update: null,
+  lessons: null,
 };
 
 function story(
   source: Partial<StartSource>,
-  extra: { offline?: boolean; busy?: boolean; error?: string; notice?: string } = {},
+  extra: {
+    offline?: boolean;
+    busy?: boolean;
+    error?: string;
+    notice?: string;
+    course?: DeviceCourse;
+    exportError?: string;
+    sounds?: SourceSounds;
+  } = {},
 ) {
   return () => (
     <Navigation current="sources" onSelect={noop}>
@@ -44,6 +62,12 @@ function story(
         onPause={noop}
         onResume={noop}
         onRemove={noop}
+        course={extra.course ?? null}
+        onOpenLesson={noop}
+        onUpdateFromFile={noop}
+        onExport={noop}
+        exportError={extra.exportError ?? null}
+        sounds={extra.sounds ?? null}
       />
     </Navigation>
   );
@@ -95,3 +119,185 @@ export const UpdateWaiting = story({
 
 /** Right after the update was accepted (UPD-21). */
 export const UpToDate = story({}, { notice: "How notablia works is up to date." });
+
+/** A source that describes itself, states its license and names the work it is based on (SRC-6, FEED-14, FEED-15). */
+export const WithCredits = story({
+  title: "Web security basics",
+  url: "https://docs.notablia.dev/feeds/web-security-basics/learn.json",
+  description: "The ten most critical risks to web applications, and how to prevent each one.",
+  license: "CC-BY-SA-4.0",
+  credits: [
+    {
+      title: "OWASP Top 10:2021",
+      author: "OWASP Foundation",
+      url: "https://owasp.org/Top10/",
+      license: "CC-BY-SA-4.0",
+    },
+  ],
+  itemCount: 20,
+  policyCounts: { memorize: 10, reference: 10 },
+});
+
+const lessonTitles: [string, string][] = [
+  ["What notablia is for", "Getting started"],
+  ["Sources and feeds", "Getting started"],
+  ["Sessions and ratings", "Learning"],
+  ["Quotes come back", "Learning"],
+];
+
+/** A course halfway through, its next lesson the third. */
+function course(paused: boolean): DeviceCourse {
+  const lessons = lessonTitles.map(([title, unit], index) => ({
+    feedId: "f1",
+    itemId: `lesson-${index + 1}`,
+    number: index + 1,
+    title,
+    unit,
+    state:
+      index < 2 ? ("finished" as const) : index === 2 ? ("next" as const) : ("locked" as const),
+  }));
+  return {
+    feedId: "f1",
+    title: "How notablia works",
+    addedAt: now,
+    paused,
+    lessons,
+    finished: 2,
+    next: lessons[2] ?? null,
+  };
+}
+
+const courseCounts = { study: 4, memorize: 13, resurface: 3, reference: 3 };
+
+/** A course: its screen starts with its lessons (CRS-17). */
+export const Course = story(
+  { itemCount: 23, policyCounts: courseCounts },
+  { course: course(false) },
+);
+
+/** A paused course: its next lesson can't be started (CRS-19). */
+export const PausedCourse = story(
+  {
+    itemCount: 23,
+    policyCounts: courseCounts,
+    paused: true,
+    pausedUntil: new Date("2026-12-19T10:00:00Z"),
+  },
+  { course: course(true) },
+);
+
+/** A course an agent wrote, added from a file (HOST-6). */
+const fromFile: Partial<StartSource> = {
+  title: "Hokusai",
+  url: null,
+  origin: "file",
+  addedAt: new Date("2026-12-18T09:00:00Z"),
+  author: "Claude",
+  homepage: null,
+  description:
+    "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in twelve short lessons.",
+  license: null,
+  credits: [
+    {
+      title: "Hokusai",
+      author: "Wikipedia contributors",
+      url: "https://en.wikipedia.org/wiki/Hokusai",
+      license: "CC-BY-SA-4.0",
+    },
+  ],
+  itemCount: 41,
+  policyCounts: { study: 12, memorize: 26, resurface: 2, reference: 1 },
+};
+
+/** A source from a file: when it was added, Update from a file and Export (HOST-6). */
+export const FromAFile = story(fromFile);
+
+/** A source from a file after a newer file was accepted (HOST-8, UPD-13). */
+export const FromAFileUpToDate = story(
+  {
+    ...fromFile,
+    lastUpdate: { at: new Date("2026-12-19T08:00:00Z"), added: 2, changed: 1, removed: 0 },
+  },
+  { notice: "Hokusai is up to date." },
+);
+
+/** A newer file waits after Back in the changes view (HOST-9). */
+export const FromAFileUpdateWaiting = story({
+  ...fromFile,
+  update: { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 },
+});
+
+/** The chosen file isn't a feed: the error shows below the buttons (HOST-7). */
+export const FromAFileInvalid = story(fromFile, { error: "This file isn't a notablia feed." });
+
+/** Checking a newer file, or exporting: the buttons keep the focus but do nothing. */
+export const FromAFileBusy = story(fromFile, { busy: true });
+
+/** Export failed (HOST-11). */
+export const FromAFileExportFailed = story(fromFile, {
+  exportError: "notablia can't be reached right now. Please try again.",
+});
+
+/** Offline: nothing can be changed or exported (SRC-25, HOST-6). */
+export const FromAFileOffline = story(fromFile, { offline: true });
+
+/** A course from a file starts with its lessons, like any course (HOST-6, CRS-17). */
+export const FromAFileCourse = story(fromFile, {
+  course: { ...course(false), title: "Hokusai", addedAt: new Date("2026-12-18T09:00:00Z") },
+});
+
+/** A source an agent created: when it did, and the same buttons as from a file (HOST-6). */
+export const FromAnAgent = story({
+  ...fromFile,
+  origin: "agent",
+  addedAt: new Date("2026-12-19T09:00:00Z"),
+});
+
+/** The agent changed it: the change waits like any update (HOST-9, MCP-16). */
+export const FromAnAgentUpdateWaiting = story({
+  ...fromFile,
+  origin: "agent",
+  addedAt: new Date("2026-12-19T09:00:00Z"),
+  update: { versionId: "v2", added: 2, changed: 1, removed: 0, big: 0 },
+});
+
+/** A list its private repository uploads (UP-9, UP-11). */
+const fromRepository: Partial<StartSource> = {
+  title: "English vocabulary",
+  url: null,
+  origin: "repository",
+  addedAt: new Date("2026-12-18T09:00:00Z"),
+  uploadedAt: new Date("2026-12-25T09:00:00Z"),
+  author: null,
+  homepage: null,
+  description: "English words and phrases with their German translations.",
+  itemCount: 6096,
+  policyCounts: { memorize: 6096 },
+  autoUpdate: true,
+};
+
+/** When it was last uploaded, and Update automatically, on, with Export (UP-9, UP-11). */
+export const FromARepository = story({
+  ...fromRepository,
+  lastUpdate: { at: new Date("2026-12-25T09:00:00Z"), added: 12, changed: 1, removed: 0 },
+});
+
+/** Its sounds are arriving (MEDIA-14). */
+export const SoundsArriving = story(fromRepository, {
+  sounds: { onDevice: 1240, total: 6096, waiting: false },
+});
+
+/** On a mobile connection, most sounds wait (MEDIA-14). */
+export const SoundsWaiting = story(fromRepository, {
+  sounds: { onDevice: 180, total: 6096, waiting: true },
+});
+
+/** Update automatically is off, and an upload waits (UP-11, UPD-7). */
+export const FromARepositoryUpdateWaiting = story({
+  ...fromRepository,
+  autoUpdate: false,
+  update: { versionId: "v2", added: 12, changed: 1, removed: 0, big: 0 },
+});
+
+/** Offline: nothing can be changed or exported (SRC-25). */
+export const FromARepositoryOffline = story(fromRepository, { offline: true });

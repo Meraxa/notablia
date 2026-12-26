@@ -169,7 +169,7 @@ describe("UPD-8: the changes of a changed item", () => {
   it("compares the fields of a kind it doesn't know in the order they come", () => {
     const before: VersionItem = {
       id: "v",
-      kind: "vocab",
+      kind: "later",
       policy: "memorize",
       revision: "1",
       content: { de: "Haus", en: "house" },

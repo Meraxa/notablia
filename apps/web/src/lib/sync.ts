@@ -7,15 +7,16 @@ import {
   type ReviewEvent,
   replay,
   type Scheduler,
+  type StudyEvent,
 } from "@notablia/scheduler";
 import { backend } from "./backend";
-import { type DeviceDb, deviceDb, type SyncRow } from "./db";
-import { unsavedReviewCount } from "./device-data";
+import { type DeviceDb, deviceDb, SET_ASIDE, type SyncRow, type Unsaved, WAITING } from "./db";
+import { type UnsavedReviews, unsavedReviewCount } from "./device-data";
 import { syncSources } from "./downloads";
 import { oneAtATime } from "./one-at-a-time";
 import { checkForUpdates } from "./updates";
 
-// Learning events between the device and the account (SYNC-1 to SYNC-8).
+// Learning events between the device and the account (SYNC-1 to SYNC-13).
 // docs/architecture/sync.md.
 
 /** At most this many events go up in one request (SYNC-1). */
@@ -44,9 +45,15 @@ export interface AccountEvent {
 /** An event as it goes up to the account. */
 type Upload = Omit<AccountEvent, "number">;
 
+/** The backend refused an upload because it can't read an event in it (SYNC-2, SYNC-13). */
+export class UnreadableEvents extends Error {}
+
 /** What syncing events needs from the backend, as the signed-in user. */
 export interface EventsApi {
-  /** Stores events; resolves once the backend has them (SYNC-1, SYNC-2). */
+  /**
+   * Stores events; resolves once the backend has them (SYNC-1, SYNC-2).
+   * Rejects with `UnreadableEvents`, having stored none, when it can't read one.
+   */
   save(events: readonly Upload[]): Promise<void>;
   /** The user's events numbered above `after`, in order, at most `limit` (SYNC-5). */
   fetch(after: number, limit: number): Promise<AccountEvent[]>;
@@ -56,6 +63,8 @@ export interface EventsApi {
 export const eventsApi: EventsApi = {
   async save(events) {
     const { error } = await backend().rpc("save_learning_events", { p_events: events });
+    // PostgreSQL's class 22: data it can't read (SYNC-13).
+    if (error?.code?.startsWith("22")) throw new UnreadableEvents(error.message);
     if (error) throw new Error(error.message);
   },
   async fetch(after, limit) {
@@ -107,6 +116,21 @@ function resetUpload(event: ResetEvent): Upload {
   };
 }
 
+function studyUpload(event: StudyEvent): Upload {
+  const at = event.studiedAt.toISOString();
+  return {
+    id: event.id,
+    kind: "study",
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: null,
+    feedback: null,
+    shown_at: at,
+    answered_at: at,
+    utc_offset: event.utcOffset,
+  };
+}
+
 function feedbackUpload(event: ResurfaceEvent): Upload {
   return {
     id: event.id,
@@ -121,47 +145,82 @@ function feedbackUpload(event: ResurfaceEvent): Upload {
   };
 }
 
+/** The device's events with this mark, oldest first, as they go up. */
+async function uploadsMarked(mark: Unsaved, db: DeviceDb): Promise<Upload[]> {
+  const [reviews, feedback, resets, studies] = await Promise.all([
+    db.reviews.where("unsaved").equals(mark).toArray(),
+    db.resurfaceEvents.where("unsaved").equals(mark).toArray(),
+    db.resetEvents.where("unsaved").equals(mark).toArray(),
+    db.studyEvents.where("unsaved").equals(mark).toArray(),
+  ]);
+  // UUIDv7 IDs sort by when the events were made.
+  return [
+    ...reviews.map(reviewUpload),
+    ...feedback.map(feedbackUpload),
+    ...resets.map(resetUpload),
+    ...studies.map(studyUpload),
+  ].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Marks events as set aside, or as saved without a mark. */
+async function markEvents(events: readonly Upload[], mark: Unsaved | undefined, db: DeviceDb) {
+  const ids = events.map((event) => event.id);
+  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+  await db.transaction("rw", tables, async () => {
+    const change = (event: { unsaved?: Unsaved }) => {
+      if (mark === undefined) delete event.unsaved;
+      else event.unsaved = mark;
+    };
+    await db.reviews.where("id").anyOf(ids).modify(change);
+    await db.resurfaceEvents.where("id").anyOf(ids).modify(change);
+    await db.resetEvents.where("id").anyOf(ids).modify(change);
+    await db.studyEvents.where("id").anyOf(ids).modify(change);
+  });
+}
+
+/**
+ * Saves events to the account and marks them as saved. When the backend can't
+ * read one of them, it stores none, so they go up again in halves until each
+ * unreadable one is alone, and that one is set aside (SYNC-13). Any other
+ * failure rejects, and what isn't saved yet keeps its mark.
+ */
+async function saveEvents(events: readonly Upload[], api: EventsApi, db: DeviceDb): Promise<void> {
+  try {
+    await api.save(events);
+  } catch (error) {
+    if (!(error instanceof UnreadableEvents)) throw error;
+    if (events.length === 1) return markEvents(events, SET_ASIDE, db);
+    const half = Math.ceil(events.length / 2);
+    await saveEvents(events.slice(0, half), api, db);
+    return saveEvents(events.slice(half), api, db);
+  }
+  await markEvents(events, undefined, db);
+}
+
+/** The databases whose events set aside went up again; the app opens one at each start (SYNC-13). */
+const triedAgain = new WeakSet<DeviceDb>();
+
 /**
  * Uploads the events the backend hasn't confirmed, oldest first, at most
  * `UPLOAD_BATCH` at a time, and marks each batch as saved once the backend
- * has it (SYNC-1). An event made while a batch is on its way goes with the next.
+ * has it (SYNC-1). An event made while a batch is on its way goes with the
+ * next. The first upload after a start then tries the events set aside (SYNC-13).
  */
 export async function uploadEvents(
   api: EventsApi = eventsApi,
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
+  // Read before the upload, so an event set aside by it waits for the next start.
+  const again = triedAgain.has(db) ? [] : await uploadsMarked(SET_ASIDE, db);
   for (;;) {
-    const [reviews, feedback, resets] = await Promise.all([
-      db.reviews.where("unsaved").equals(1).toArray(),
-      db.resurfaceEvents.where("unsaved").equals(1).toArray(),
-      db.resetEvents.where("unsaved").equals(1).toArray(),
-    ]);
-    // UUIDv7 IDs sort by when the events were made.
-    const batch = [
-      ...reviews.map(reviewUpload),
-      ...feedback.map(feedbackUpload),
-      ...resets.map(resetUpload),
-    ]
-      .sort((a, b) => a.id.localeCompare(b.id))
-      .slice(0, UPLOAD_BATCH);
-    if (batch.length === 0) return;
-    await api.save(batch);
-    const ids = batch.map((event) => event.id);
-    await db.transaction("rw", db.reviews, db.resurfaceEvents, db.resetEvents, async () => {
-      await db.reviews
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
-      await db.resurfaceEvents
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
-      await db.resetEvents
-        .where("id")
-        .anyOf(ids)
-        .modify((event) => void delete event.unsaved);
-    });
+    const batch = (await uploadsMarked(WAITING, db)).slice(0, UPLOAD_BATCH);
+    if (batch.length === 0) break;
+    await saveEvents(batch, api, db);
   }
+  for (let i = 0; i < again.length; i += UPLOAD_BATCH) {
+    await saveEvents(again.slice(i, i + UPLOAD_BATCH), api, db);
+  }
+  triedAgain.add(db);
 }
 
 const RATINGS = new Set<number>([1, 2, 3, 4]);
@@ -170,7 +229,12 @@ const FEEDBACK = new Set<string>(["less", "fine", "more"]);
 /** An account event as the device keeps it; null for a kind this app doesn't know. */
 function toDevice(
   event: AccountEvent,
-): { review: ReviewEvent } | { feedback: ResurfaceEvent } | { reset: ResetEvent } | null {
+):
+  | { review: ReviewEvent }
+  | { feedback: ResurfaceEvent }
+  | { reset: ResetEvent }
+  | { study: StudyEvent }
+  | null {
   const common = {
     id: event.id,
     skillId: event.skill_id,
@@ -188,6 +252,10 @@ function toDevice(
   if (event.kind === "reset") {
     const { shownAt: _shownAt, ...reset } = common;
     return { reset: { ...reset, resetAt: at } };
+  }
+  if (event.kind === "study") {
+    const { shownAt: _shownAt, ...study } = common;
+    return { study: { ...study, studiedAt: at } };
   }
   return null;
 }
@@ -210,26 +278,61 @@ export async function rebuildCard(
   else await db.cards.delete(skillId);
 }
 
+function bySkill<T extends { skillId: string }>(events: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const event of events) {
+    const own = grouped.get(event.skillId);
+    if (own) own.push(event);
+    else grouped.set(event.skillId, [event]);
+  }
+  return grouped;
+}
+
+/** Computes every card from the whole log at once, after the first load's last page (DEV-19). */
+async function rebuildAllCards(scheduler: Scheduler, db: DeviceDb) {
+  await db.transaction("rw", [db.reviews, db.resetEvents, db.cards, db.sync], async () => {
+    const [reviews, resets] = await Promise.all([db.reviews.toArray(), db.resetEvents.toArray()]);
+    const resetsOf = bySkill(resets);
+    const cards = [...bySkill(reviews)].flatMap(
+      ([skillId, own]) => replay(scheduler, skillId, own, resetsOf.get(skillId)) ?? [],
+    );
+    await db.cards.clear();
+    await db.cards.bulkPut(cards);
+    const { cardsOutdated: _, ...state } = await readState(db);
+    await db.sync.put(state);
+  });
+}
+
 /**
  * Adds one page of the account's events to the device's logs, rebuilds the
  * cards of the skills they rated or started over from the merged log (SCH-16,
- * UPD-11), and remembers the highest number, in one transaction (SYNC-5,
- * SYNC-6). Events the device already has, such as its own, change nothing.
+ * UPD-11; a finished lesson has no card, CRS-9), and remembers the highest number, in one transaction (SYNC-5,
+ * SYNC-6). Events the device already has, such as its own, change nothing. On
+ * the first load, the cards wait for the last page (DEV-19).
  */
 async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
   const last = page.at(-1);
   if (!last) return;
-  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.cards, db.sync];
+  const tables = [
+    db.reviews,
+    db.resurfaceEvents,
+    db.resetEvents,
+    db.studyEvents,
+    db.cards,
+    db.sync,
+  ];
   await db.transaction("rw", tables, async () => {
     const reviews: ReviewEvent[] = [];
     const feedback: ResurfaceEvent[] = [];
     const resets: ResetEvent[] = [];
+    const studies: StudyEvent[] = [];
     for (const event of page) {
       const device = toDevice(event);
       if (!device) continue;
       if ("review" in device) reviews.push(device.review);
       else if ("feedback" in device) feedback.push(device.feedback);
-      else resets.push(device.reset);
+      else if ("reset" in device) resets.push(device.reset);
+      else studies.push(device.study);
     }
     const knownReviews = await db.reviews.bulkGet(reviews.map((event) => event.id));
     const newReviews = reviews.filter((_, i) => knownReviews[i] === undefined);
@@ -239,14 +342,25 @@ async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db
     await db.reviews.bulkAdd(newReviews);
     await db.resurfaceEvents.bulkAdd(feedback.filter((_, i) => knownFeedback[i] === undefined));
     await db.resetEvents.bulkAdd(newResets);
+    const knownStudies = await db.studyEvents.bulkGet(studies.map((event) => event.id));
+    await db.studyEvents.bulkAdd(studies.filter((_, i) => knownStudies[i] === undefined));
+    const state = await readState(db);
+    const fetched = Math.max(state.fetched, last.number);
+    if (!state.loaded) {
+      await db.sync.put({ ...state, fetched, cardsOutdated: true });
+      return;
+    }
     const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
     for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
-    const state = await readState(db);
-    await db.sync.put({ ...state, fetched: Math.max(state.fetched, last.number) });
+    await db.sync.put({ ...state, fetched });
   });
 }
 
-/** Fetches the account's events after the highest number seen, page by page, and merges them (SYNC-5, SYNC-6). */
+/**
+ * Fetches the account's events after the highest number seen, page by page,
+ * and merges them (SYNC-5, SYNC-6). An interrupted first load goes on where
+ * it stopped, and computes the cards at its end (DEV-19).
+ */
 export async function fetchEvents(
   api: EventsApi = eventsApi,
   db: DeviceDb = deviceDb(),
@@ -255,10 +369,14 @@ export async function fetchEvents(
   for (;;) {
     const { fetched } = await readState(db);
     const page = await api.fetch(fetched, FETCH_PAGE);
-    if (page.length === 0) return;
-    scheduler ??= await createScheduler();
-    await mergePage(page, scheduler, db);
-    if (page.length < FETCH_PAGE) return;
+    if (page.length > 0) {
+      scheduler ??= await createScheduler();
+      await mergePage(page, scheduler, db);
+    }
+    if (page.length < FETCH_PAGE) break;
+  }
+  if ((await readState(db)).cardsOutdated) {
+    await rebuildAllCards(scheduler ?? (await createScheduler()), db);
   }
 }
 
@@ -410,15 +528,22 @@ export async function saveBeforeSignOut(
 }
 
 /** The Account screen's line on where this device's progress stands (SYNC-11). */
-export type SyncLine = { kind: "saved" } | { kind: "saving" | "offline" | "failed"; count: number };
+export type SyncLine =
+  { kind: "saved" } | { kind: "saving" | "offline" | "failed" | "setAside"; count: number };
 
 /**
- * Which line fits: saved once nothing is unsaved; otherwise offline, failed
- * after a failed sync, or saving, also while a sync is about to start.
+ * Which line fits: while reviews wait, offline, failed after a failed sync,
+ * or saving, also while a sync is about to start. When none waits, those set
+ * aside (SYNC-13), or saved.
  */
-export function syncLine(unsaved: number, online: boolean, activity: SyncActivity): SyncLine {
-  if (unsaved === 0) return { kind: "saved" };
-  if (!online) return { kind: "offline", count: unsaved };
-  if (activity.failed && !activity.running) return { kind: "failed", count: unsaved };
-  return { kind: "saving", count: unsaved };
+export function syncLine(
+  { waiting, setAside }: UnsavedReviews,
+  online: boolean,
+  activity: SyncActivity,
+): SyncLine {
+  if (waiting === 0)
+    return setAside > 0 ? { kind: "setAside", count: setAside } : { kind: "saved" };
+  if (!online) return { kind: "offline", count: waiting };
+  if (activity.failed && !activity.running) return { kind: "failed", count: waiting };
+  return { kind: "saving", count: waiting };
 }

@@ -18,6 +18,8 @@ Each time you open notablia with a connection, it checks your sources for new ve
 It looks at each source at most once an hour, so a version an author published a moment ago can take up to an hour to arrive.
 Checking happens in the background: Today shows up at once and you can start learning.
 
+A newer file you choose, and a change your coding agent writes, arrive at once, without a check ([Add a source from a file](./add-from-a-file.md), [Add content with an agent](../authors/add-content-with-an-agent.md)).
+
 ## See what's waiting
 
 When a source has a new version, notablia tells you in two places:

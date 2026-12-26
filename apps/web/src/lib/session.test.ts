@@ -12,9 +12,11 @@ import {
 } from "./session";
 import { changeSetting } from "./settings";
 
-/** What a shown card says first: a concept's term or a quote's text. */
-const titleOf = (shown: Shown | null | undefined) =>
-  shown?.item.kind === "quote" ? shown.item.text : shown?.item.term;
+/** What a shown card says first: a concept's term, a word or a quote's text. */
+const titleOf = (shown: Shown | null | undefined) => {
+  if (shown?.item.kind === "quote") return shown.item.text;
+  return shown?.item.kind === "vocab" ? shown.item.word.word : shown?.item.term;
+};
 
 const TZ = "Europe/Berlin";
 const ACCOUNT = "account-1";
@@ -30,7 +32,11 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     title,
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     itemCount: items,
+    origin: null,
     addedAt,
     ...SOURCE_DEFAULTS,
   });
@@ -91,16 +97,16 @@ async function rateAll(learning: Learning, rating: Rating, from: Date) {
 beforeEach(() => clearAccountData());
 
 describe("SCH-9: a session's cards", () => {
-  it("starts with today's new items: sources in the order added, each in feed order, at most 10", async () => {
+  it("starts with today's new items: the sources in turn, each in feed order, at most 10 (SCH-6)", async () => {
     await addSource("b", "Second", 8, new Date("2026-12-02T00:00:00Z"));
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
     const learning = await openSession(scheduler, start, TZ, ACCOUNT);
     expect(learning.session.newItems).toHaveLength(NEW_ITEMS_PER_DAY);
     expect(learning.session.newItems.slice(0, 4)).toEqual([
       recallSkill("a", "i0"),
-      recallSkill("a", "i1"),
-      recallSkill("a", "i2"),
       recallSkill("b", "i0"),
+      recallSkill("a", "i1"),
+      recallSkill("b", "i1"),
     ]);
     expect(showNext(learning, start)?.item).toEqual({
       kind: "concept",
@@ -233,12 +239,12 @@ describe("KIND-5: items this app doesn't learn", () => {
     await deviceDb().items.bulkPut([
       {
         feedId: "a",
-        itemId: "vocab",
+        itemId: "video",
         position: 1,
         revision: "sha256:v",
-        kind: "vocab",
+        kind: "video",
         policy: "memorize",
-        content: { word: "Haus" },
+        content: { title: "A film" },
         url: null,
       },
       {
@@ -400,5 +406,15 @@ describe("SRC-21: a paused source in sessions", () => {
     const resumed = await openSession(scheduler, until, TZ, ACCOUNT);
     expect(resumed.session.newItems).toContain(recallSkill("a", "i0"));
     expect(resumed.session.quotes.length).toBeGreaterThan(0);
+  });
+});
+
+describe("DEV-17: a session starts without the whole log", () => {
+  it("never reads all ratings", async () => {
+    await addSource("a", "Concept", 3, new Date("2026-12-01T00:00:00Z"));
+    const wholeLog = vi.spyOn(deviceDb().reviews, "toArray");
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    expect(learning.session.newItems).toHaveLength(3);
+    expect(wholeLog).not.toHaveBeenCalled();
   });
 });

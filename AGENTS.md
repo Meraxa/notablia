@@ -6,7 +6,7 @@ Harness-specific files only point here.
 
 ## Project
 
-notablia is a learning app that brings Markdown notes back at the right time and in the right form.
+notablia is a learning app for people who learn with an agent: it teaches the courses an agent writes in short lessons, and brings them and Markdown notes from git back at the right time and in the right form.
 It is an offline-first PWA with a backend on AWS Amplify Gen 3 (managed Postgres, Better Auth, the Data API) in eu-west-1 (Ireland).
 
 ## How we work
@@ -71,6 +71,8 @@ Project skills live in `.agents/skills/<name>/SKILL.md`, the cross-harness locat
 
 - `ui`: building or changing the UI
 - `ui-review`: reviewing UI changes against the design system
+- `notablia-feed`: writing a `learn.json` for the app; public, published at `docs.notablia.dev/skills/notablia-feed.zip`, and the writing guidance `write-feed` builds on
+- `write-feed`: turning an idea into items of a common feed in `docs/feeds/`
 For Amplify work, install the official AWS skill once per machine:
 
 ```bash

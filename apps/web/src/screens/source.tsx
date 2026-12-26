@@ -2,16 +2,21 @@ import { useState } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LessonsCard } from "@/components/lessons-card";
 import { Notice } from "@/components/notice";
 import { PauseDialog } from "@/components/pause-dialog";
 import { RemoveDialog } from "@/components/remove-dialog";
 import { Screen } from "@/components/screen";
+import { SourceCredits } from "@/components/source-credits";
 import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { FileButton } from "@/components/ui/file-button";
+import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
-import { homepageHost, type PauseLength } from "@/lib/sources";
+import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
+import type { SourceSounds } from "@/lib/use-source-sounds";
 import { messages } from "@/messages/en";
 
 /** Failed checks show once they have failed for longer than this (UPD-23). */
@@ -27,6 +32,8 @@ type SourceScreenProps = {
   /** Why the last change failed. */
   error: string | null;
   onBack: () => void;
+  /** How many of its sounds are here, until all are (MEDIA-14). */
+  sounds?: SourceSounds | null;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
   /** Accepts the source's update (UPD-12). */
@@ -37,6 +44,19 @@ type SourceScreenProps = {
   onPause: (length: PauseLength) => void;
   onResume: () => void;
   onRemove: () => void;
+  /** The source's lessons, when it is a course (CRS-17). */
+  course?: DeviceCourse | null;
+  onOpenLesson?: (itemId: string) => void;
+  /** A source from a file or an agent: sends a newer file as its new version (HOST-7). */
+  onUpdateFromFile?: (file: File) => void;
+  /** A hosted source: saves its accepted copy as a file (HOST-11). */
+  onExport?: () => void;
+  /** The export's file is being made. */
+  exporting?: boolean;
+  /** Why the last export failed. */
+  exportError?: string | null;
+  /** Forgets a failed export, as the Remove dialog opens or closes. */
+  onClearExportError?: () => void;
 };
 
 /** Why the checks fail, in the words of SRC-13 to SRC-17 (UPD-23). */
@@ -46,11 +66,28 @@ function failureReason(failure: FetchFailure): string {
   return failure.detail && failure.error === "invalid" ? `${text} ${failure.detail}` : (text ?? "");
 }
 
+/** Where a hosted source comes from (HOST-6, UP-9). */
+function provenance({ origin, addedAt, uploadedAt }: StartSource): string {
+  const m = messages.source;
+  switch (origin) {
+    case "repository":
+      return m.uploaded(uploadedAt ?? addedAt);
+    case "agent":
+      return m.addedByAgent(addedAt);
+    default:
+      return m.addedFromFile(addedAt);
+  }
+}
+
 /**
  * A source's screen, opened from the Sources screen: its author, homepage,
  * address and items, whether it is paused, why its updates can't be checked,
  * its last update, **Update automatically**, **Pause** or **Resume**, and
- * **Remove** (docs/architecture/sources.md, "The source screen").
+ * **Remove** (docs/architecture/sources.md, "The source screen"). A course's
+ * screen starts with its lessons (CRS-17). A hosted source says where it
+ * comes from and when instead of its address, and has **Export**: with
+ * **Update from a file** for one from a file or an agent (HOST-6), and with
+ * **Update automatically** for one its repository uploads (UP-9, UP-11).
  */
 export function SourceScreen({
   source,
@@ -59,6 +96,7 @@ export function SourceScreen({
   busy,
   error,
   onBack,
+  sounds = null,
   onShowChanges,
   onUpdate,
   notice,
@@ -66,11 +104,29 @@ export function SourceScreen({
   onPause,
   onResume,
   onRemove,
+  course = null,
+  onOpenLesson = () => {},
+  onUpdateFromFile = () => {},
+  onExport = () => {},
+  exporting = false,
+  exportError = null,
+  onClearExportError = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // An export's error belongs where it was asked for: the screen or the dialog.
+  const toggleRemoving = (open: boolean) => {
+    setRemoving(open);
+    onClearExportError();
+  };
   const host = homepageHost(source.homepage);
+  // A hosted source has no address (HOST-15).
+  const hosted = source.url === null;
+  const fromRepository = source.origin === "repository";
+  const autoUpdateHint = fromRepository
+    ? m.autoUpdateUploads[source.autoUpdate ? "on" : "off"]
+    : m.autoUpdateHint;
   const failing =
     source.failure !== null &&
     now.getTime() - source.failure.since.getTime() > FAILURE_SHOWS_AFTER_MS;
@@ -82,14 +138,29 @@ export function SourceScreen({
   return (
     <Screen title={source.title} onBack={onBack}>
       {notice && <Notice>{notice}</Notice>}
+      {course && (
+        <LessonsCard
+          lessons={course.lessons}
+          finished={course.finished}
+          paused={course.paused}
+          onOpen={onOpenLesson}
+        />
+      )}
       <Card>
         <Heading hidden>{m.about}</Heading>
         {source.author && <Text>{m.by(source.author)}</Text>}
+        {source.description && <Text>{source.description}</Text>}
         {host && source.homepage && <ExternalLink href={source.homepage}>{host}</ExternalLink>}
         <Text tone="muted" size="sm">
-          {source.url}
+          {source.url ?? provenance(source)}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
+        {sounds && (
+          <Text tone="muted" size="sm">
+            {m.sounds(sounds.onDevice, sounds.total, sounds.waiting)}
+          </Text>
+        )}
+        <SourceCredits license={source.license} credits={source.credits} />
       </Card>
 
       {source.update && (
@@ -152,14 +223,40 @@ export function SourceScreen({
             {m.lastUpdate(source.lastUpdate.at, source.lastUpdate)}
           </Text>
         )}
-        <SwitchField
-          label={m.autoUpdate}
-          hint={m.autoUpdateHint}
-          checked={source.autoUpdate}
-          onCheckedChange={onAutoUpdateChange}
-          disabled={offline}
-          busy={busy}
-        />
+        {(!hosted || fromRepository) && (
+          <SwitchField
+            label={m.autoUpdate}
+            hint={autoUpdateHint}
+            checked={source.autoUpdate}
+            onCheckedChange={onAutoUpdateChange}
+            disabled={offline}
+            busy={busy}
+          />
+        )}
+        {hosted && (
+          // Sized by their labels, so "Update from a file" stays on one line.
+          <div className="flex flex-wrap gap-2">
+            {!fromRepository && (
+              <FileButton
+                className="grow"
+                accept={FEED_FILE_TYPES}
+                onFile={onUpdateFromFile}
+                disabled={offline}
+                aria-disabled={busy || undefined}
+              >
+                {m.updateFromFile}
+              </FileButton>
+            )}
+            <Button
+              className="grow"
+              disabled={offline}
+              aria-disabled={busy || undefined}
+              onClick={whenFree(onExport)}
+            >
+              {m.export}
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {source.paused ? (
             <Button
@@ -184,13 +281,14 @@ export function SourceScreen({
             className="flex-1"
             disabled={offline}
             aria-disabled={busy || undefined}
-            onClick={whenFree(() => setRemoving(true))}
+            onClick={whenFree(() => toggleRemoving(true))}
           >
             {m.remove}
           </Button>
         </div>
-        {offline && <Notice>{m.offline}</Notice>}
         {error && <Notice>{error}</Notice>}
+        {exportError && <Notice>{exportError}</Notice>}
+        {offline && <Notice>{m.offline}</Notice>}
       </Card>
 
       <PauseDialog
@@ -201,9 +299,10 @@ export function SourceScreen({
       />
       <RemoveDialog
         open={removing}
-        onOpenChange={setRemoving}
+        onOpenChange={toggleRemoving}
         title={source.title}
         onRemove={onRemove}
+        exportFirst={hosted ? { onExport, exporting, error: exportError, offline } : undefined}
       />
     </Screen>
   );

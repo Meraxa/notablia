@@ -2,9 +2,18 @@ import { describe, expect, it } from "vitest";
 import { messages } from "./en";
 
 describe("SRC-6: the preview's count", () => {
-  it("splits the items by policy, in the order memorize, resurface, reference", () => {
+  it("splits the items by policy, in the order study, memorize, resurface, reference", () => {
     expect(messages.preview.items(19, { reference: 3, memorize: 13, resurface: 3 })).toBe(
       "19 items: 13 to memorize, 3 to resurface, 3 for reference.",
+    );
+  });
+
+  it("counts lessons first", () => {
+    expect(messages.preview.items(23, { memorize: 13, study: 4, resurface: 3, reference: 3 })).toBe(
+      "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.",
+    );
+    expect(messages.preview.items(2, { study: 1, memorize: 1 })).toBe(
+      "2 items: 1 lesson, 1 to memorize.",
     );
   });
 
@@ -16,5 +25,12 @@ describe("SRC-6: the preview's count", () => {
 
   it("counts items that can't be learned yet in the total only", () => {
     expect(messages.preview.items(2, {})).toBe("2 items.");
+  });
+});
+
+describe("CRS-18: a course's row on the Sources screen", () => {
+  it("says how many lessons are finished, or that the course is", () => {
+    expect(messages.sources.lessons(3, 12)).toBe("3 of 12 lessons");
+    expect(messages.sources.lessons(12, 12)).toBe("Course finished");
   });
 });

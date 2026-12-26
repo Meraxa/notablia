@@ -1,0 +1,189 @@
+import type { Page } from "@playwright/test";
+import { SESSION_STORAGE_KEY } from "../../src/lib/device-data";
+
+/** The made-up backend address of the measured build. */
+export const BACKEND = "https://backend.test";
+
+/** The amounts of DEV-16. */
+export const WORDS = 6250;
+export const EVENTS = 50_000;
+
+declare global {
+  interface Window {
+    /** When the made-up account was ready, by `performance.now()`. */
+    accountReady: number;
+  }
+}
+
+/**
+ * Signs the page in to a made-up account: a list of words, both directions
+ * reviewed over two years, a few words new or known in one direction only.
+ * The page answers the app's requests itself, so no time goes to a network.
+ */
+export async function serveAccount(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ backend, sessionKey, words, events }) => {
+      const DAY = 24 * 60 * 60_000;
+      const FEED = "11111111-1111-4111-8111-111111111111";
+      const VERSION = "22222222-2222-4222-8222-222222222222";
+      const REVISION = `sha256:${"a".repeat(64)}`;
+      const user = { id: "speed", name: "Speed", email: "speed@example.com" };
+      const PAGE = 1000;
+      /** Pages of the account's items and events, as JSON made in advance. */
+      const pages = { items: [] as string[], events: [] as string[] };
+
+      function makeItems() {
+        const items = Array.from({ length: words }, (_, i) => ({
+          item_id: `word-${i}`,
+          position: i,
+          revision: REVISION,
+          url: null,
+          policy: "memorize",
+          item_revisions: {
+            kind: "vocab",
+            content: {
+              word: `board game ${i}`,
+              translation: `Brettspiel ${i}`,
+              language: "en",
+              translationLanguage: "de",
+              example: `Do you know the example number ${i} of this board game?`,
+              exampleTranslation: `Kennst du das Beispiel Nummer ${i} zu diesem Brettspiel?`,
+            },
+          },
+        }));
+        for (let i = 0; i < items.length; i += PAGE) {
+          pages.items.push(JSON.stringify(items.slice(i, i + PAGE)));
+        }
+      }
+
+      function makeEvents() {
+        // 50 words are new, and 50 are known in one direction only.
+        const skills = Array.from({ length: words - 50 }, (_, i) =>
+          i < words - 100
+            ? [`word-${i}/understand`, `word-${i}/produce`]
+            : [`word-${i}/understand`],
+        ).flat();
+        const now = Date.now();
+        // Each skill comes back after 10 minutes, 3 days and 20 days, some
+        // once more, and 200 events are this day's: a busy one.
+        const after = [0, 10 * 60_000, 3 * DAY, 20 * DAY];
+        const all = skills.flatMap((skill, i) => {
+          const first = now - 730 * DAY + (i / skills.length) * 700 * DAY;
+          return after.map((ms) => ({ skill, at: first + ms }));
+        });
+        for (let i = 0; all.length < events; i++) {
+          const at = i < 200 ? now - i * 1000 : now - 2 * DAY - i * 1000;
+          all.push({ skill: skills[i * 7] ?? "", at });
+        }
+        all.sort((a, b) => a.at - b.at);
+        const records = all.map(({ skill, at }, i) => {
+          const time = new Date(at).toISOString();
+          return {
+            number: i + 1,
+            id: `01900000-0000-7000-8000-${i.toString(16).padStart(12, "0")}`,
+            kind: "review",
+            skill_id: `${FEED}/${skill}`,
+            revision: REVISION,
+            rating: i % 9 === 0 ? 1 : 3,
+            feedback: null,
+            shown_at: time,
+            answered_at: time,
+            utc_offset: 60,
+          };
+        });
+        for (let i = 0; i < records.length; i += PAGE) {
+          pages.events.push(JSON.stringify(records.slice(i, i + PAGE)));
+        }
+      }
+
+      const version = {
+        title: "English vocabulary",
+        author: null,
+        homepage: null,
+        description: null,
+        license: null,
+        credits: null,
+        item_count: words,
+        skipped_count: 0,
+      };
+      const subscription = {
+        feed_id: FEED,
+        accepted_version_id: VERSION,
+        created_at: "2024-12-01T08:00:00Z",
+        auto_update: true,
+        paused_until: null,
+        updated_at: null,
+        updated_new: null,
+        updated_changed: null,
+        updated_removed: null,
+        feeds: {
+          url: null,
+          origin: "repository",
+          newest_version_id: VERSION,
+          fetched_at: "2024-12-01T08:00:00Z",
+          fetch_error: null,
+          failing_since: null,
+          newest: version,
+        },
+        feed_versions: version,
+      };
+
+      function answer(url: URL): string {
+        if (url.pathname === "/auth/get-session") {
+          const expiresAt = new Date(Date.now() + 365 * DAY).toISOString();
+          return JSON.stringify({
+            session: { id: "s", token: "t", userId: "speed", expiresAt },
+            user,
+          });
+        }
+        if (url.pathname === "/auth/token") {
+          const claims = btoa(JSON.stringify({ sub: "speed", exp: Date.now() / 1000 + 9000 }));
+          return JSON.stringify({ token: `e30.${claims}.signature` });
+        }
+        if (url.pathname === "/rest/subscriptions") return JSON.stringify([subscription]);
+        if (url.pathname === "/rest/feed_version_items") {
+          return pages.items[Number(url.searchParams.get("offset") ?? 0) / PAGE] ?? "[]";
+        }
+        if (url.pathname === "/rest/learning_events") {
+          const after = Number(url.searchParams.get("number")?.replace("gt.", ""));
+          return pages.events[after / PAGE] ?? "[]";
+        }
+        // The health check, settings and saved events.
+        return "[]";
+      }
+
+      const real = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        if (url.origin !== backend) {
+          return url.pathname === "/check"
+            ? new Response(null, { status: 204 })
+            : real(input, init);
+        }
+        return new Response(answer(url), { headers: { "content-type": "application/json" } });
+      };
+
+      localStorage.setItem(
+        sessionKey,
+        JSON.stringify({
+          "amplifygen3.session_token": {
+            value: `${"s".repeat(32)}.${"s".repeat(43)}%3D`,
+            expires: Date.now() + 365 * DAY,
+          },
+        }),
+      );
+      // Only a device that hasn't loaded the account needs its data.
+      if (localStorage.getItem("notablia.account") === null) {
+        makeItems();
+        makeEvents();
+      }
+      window.accountReady = performance.now();
+    },
+    {
+      backend: BACKEND,
+      sessionKey: `${SESSION_STORAGE_KEY}:session`,
+      words: WORDS,
+      events: EVENTS,
+    },
+  );
+}

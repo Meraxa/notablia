@@ -33,3 +33,14 @@ export const Term = () => (
     />
   </div>
 );
+
+/** A sound has no words of its own, so notablia describes it, in the UI's font. */
+export const Sound = () => (
+  <div className="max-w-md px-4">
+    <FieldChange
+      label="Sound"
+      before={{ text: "The recording until now", markdown: false, described: true }}
+      after={{ text: "A new recording", markdown: false, described: true }}
+    />
+  </div>
+);

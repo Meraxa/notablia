@@ -33,7 +33,11 @@ function source(feedId: string, title: string): SourceRow {
     title,
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     itemCount: 0,
+    origin: null,
     addedAt: now,
     ...SOURCE_DEFAULTS,
   };
@@ -102,7 +106,7 @@ describe("SEARCH-1: what Search covers", () => {
 
   it("leaves out items of a kind or policy the app doesn't know, and of sources not on the device", () => {
     const unknown = [
-      { ...concept("vocab", "Haus", "house"), kind: "vocab" },
+      { ...concept("video", "A film", "About it"), kind: "video" },
       concept("odd", "Odd", "A concept that resurfaces", "resurface"),
       { ...concept("gone", "Gone", "From a removed source"), feedId: "b" },
     ];
@@ -225,7 +229,12 @@ describe("SEARCH-8, SEARCH-9: before a query", () => {
 });
 
 describe("SEARCH-13: an opened item's status", () => {
-  const progress = (cards = new Map(), shown = new Map()) => ({ cards, lastShown: shown });
+  const progress = (cards = new Map(), shown = new Map(), gates = new Map<string, string>()) => ({
+    cards,
+    lastShown: shown,
+    lessons: new Map(),
+    gates,
+  });
 
   it("says a reference item never comes up in sessions", () => {
     expect(statusOf(concept("r", "R", "B", "reference"), progress(), now, TZ)).toEqual({
@@ -235,10 +244,14 @@ describe("SEARCH-13: an opened item's status", () => {
 
   it("says when a memorized item is new, due, or next due", () => {
     const item = concept("m", "M", "B");
-    expect(statusOf(item, progress(), now, TZ)).toEqual({ policy: "memorize", state: "new" });
+    const skillId = recallSkill("a", "m");
+    expect(statusOf(item, progress(), now, TZ)).toEqual({
+      policy: "memorize",
+      skills: [{ skillId, state: "new" }],
+    });
 
     const { card } = rateAndRecord(scheduler, {
-      skillId: recallSkill("a", "m"),
+      skillId,
       revision: "sha256:m",
       card: undefined,
       rating: RATINGS.good,
@@ -249,13 +262,12 @@ describe("SEARCH-13: an opened item's status", () => {
     const cards = new Map([[card.cardId, card]]);
     expect(statusOf(item, progress(cards), now, TZ)).toMatchObject({
       policy: "memorize",
-      state: "later",
-      next: { when: "today" },
+      skills: [{ skillId, state: "later", next: { when: "today" } }],
     });
     const later = new Date(card.dueAt.getTime() + 60_000);
     expect(statusOf(item, progress(cards), later, TZ)).toEqual({
       policy: "memorize",
-      state: "due",
+      skills: [{ skillId, state: "due" }],
     });
   });
 
@@ -285,6 +297,22 @@ describe("SEARCH-13: an opened item's status", () => {
     ).toEqual({
       policy: "resurface",
       daysAgo: 1,
+    });
+  });
+});
+
+describe("SEARCH-13: an item waiting for its lesson", () => {
+  it("says which lesson it comes with (CRS-4)", () => {
+    const item = concept("m", "M", "B");
+    const progress = {
+      cards: new Map(),
+      lastShown: new Map(),
+      lessons: new Map(),
+      gates: new Map([["a/m/recall", "How a card comes back"]]),
+    };
+    expect(statusOf(item, progress, now, TZ)).toEqual({
+      policy: "memorize",
+      gatedBy: "How a card comes back",
     });
   });
 });

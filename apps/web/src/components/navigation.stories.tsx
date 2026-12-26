@@ -25,6 +25,9 @@ export const OnToday = () => <Story start="today" />;
 /** Search is current. */
 export const OnSearch = () => <Story start="search" />;
 
+/** Statistics is current (STAT-1). */
+export const OnStatistics = () => <Story start="statistics" />;
+
 /** Account is current. */
 export const OnAccount = () => <Story start="account" />;
 

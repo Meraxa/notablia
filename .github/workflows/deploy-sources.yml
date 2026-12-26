@@ -4,8 +4,8 @@ name: Deploy the source function
 # it lands on main (docs/development/environments.md, "The CDK stack").
 # Production and previews share the function, and Amplify deploys the app
 # from the same push at the same time, so a function change must keep working
-# with the app that is already live. NotabliaGitHubAccess and NotabliaBudget
-# are deployed by the owner only.
+# with the app that is already live. The other stacks are deployed by the
+# owner only.
 on:
   push:
     branches: [main]
@@ -44,7 +44,7 @@ jobs:
       - name: Test
         run: pnpm --filter @notablia/feed --filter @notablia/sources --filter @notablia/infra test
 
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           # Created by infra/ (NotabliaGitHubAccess); trusted only for main of this repository.
           role-to-assume: ${{ vars.AWS_SOURCES_DEPLOY_ROLE_ARN }}

@@ -1,9 +1,12 @@
+import { gunzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { PAUSED_INDEFINITELY } from "./db";
 import {
   homepageHost,
+  MAX_FILE_BYTES,
   pauseUntil,
+  previewFile,
   previewSource,
   removeSubscription,
   setAutoUpdate,
@@ -85,6 +88,58 @@ describe("previewSource", () => {
       error: "failed",
     });
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("previewFile", () => {
+  const text = JSON.stringify({ format: 1, source: { title: "Hokusai" }, items: [] });
+
+  it("HOST-2: sends the file compressed with gzip, with the user's token", async () => {
+    const send = answer(200, { title: "Hokusai", url: null });
+    const result = await previewFile(
+      new Blob([text], { type: "application/json" }),
+      undefined,
+      send,
+    );
+    expect(result).toEqual({ ok: true, preview: { title: "Hokusai", url: null } });
+    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(sourcesEndpoint("/file"));
+    const headers = new Headers(init.headers);
+    expect(headers.get("authorization")).toBe("Bearer jwt");
+    expect(headers.get("content-type")).toBe("application/gzip");
+    expect(gunzipSync(new Uint8Array(init.body as ArrayBuffer)).toString("utf8")).toBe(text);
+  });
+
+  it("HOST-7: names the source a newer file is for", async () => {
+    const send = answer(200, { title: "Hokusai", accepted: false });
+    await previewFile(new Blob([text]), "0f8fad5b-d9cb-469f-a165-70867728950e", send);
+    const [url] = send.mock.calls[0] as unknown as [string];
+    expect(url).toBe(sourcesEndpoint("/file?feed=0f8fad5b-d9cb-469f-a165-70867728950e"));
+  });
+
+  it("SRC-17: refuses a file over 5 MB without sending it, and counts a 413 the same", async () => {
+    const send = answer(200, {});
+    const big = new Blob([new Uint8Array(MAX_FILE_BYTES + 1)]);
+    expect(await previewFile(big, undefined, send)).toEqual({ ok: false, error: "too-big" });
+    expect(send).not.toHaveBeenCalled();
+    const refused = vi.fn(async () => new Response("Request Entity Too Large", { status: 413 }));
+    expect(await previewFile(new Blob([text]), undefined, refused)).toEqual({
+      ok: false,
+      error: "too-big",
+    });
+  });
+
+  it("HOST-2, HOST-4: passes on the function's errors", async () => {
+    for (const [status, body] of [
+      [409, { error: "too-many-files" }],
+      [422, { error: "not-a-feed" }],
+      [422, { error: "invalid", detail: "items[3].term is missing." }],
+    ] as const) {
+      expect(await previewFile(new Blob([text]), undefined, answer(status, body))).toEqual({
+        ok: false,
+        ...body,
+      });
+    }
   });
 });
 

@@ -36,7 +36,11 @@ const source = {
   title: "Notes",
   author: null,
   homepage: null,
+  description: null,
+  license: null,
+  credits: null,
   itemCount: 1,
+  origin: null,
   addedAt: new Date("2026-12-06T10:00:00Z"),
   ...SOURCE_DEFAULTS,
 };

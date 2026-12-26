@@ -8,7 +8,7 @@ tags: [architecture, sources, lambda, feed]
 
 # Sources
 
-A source is a feed a user subscribes to by its URL.
+A source is a feed a user subscribes to by its URL, or a feed notablia keeps for the user because it has no address, such as one added from a file ([Hosted sources](./hosted-sources.md)).
 [Add a source by URL](../guide/sources/add-a-source.md) and [Pause or remove a source](../guide/sources/pause-or-remove.md) describe what users see.
 How a source's new versions reach the user is in [Content updates](./content-updates.md).
 The feed itself is described in [Feed format](./feed-format.md), the tables in [Data model](./data-model.md).
@@ -32,7 +32,7 @@ sequenceDiagram
     App->>DB: download the version's items
 ```
 
-1. The user enters a URL, or selects **Add the sample feed**, and the app asks the source function for a preview.
+1. The user enters a URL, or selects a feed from notablia's catalog ([Common feeds](./common-feeds.md)), and the app asks the source function for a preview.
 2. The function checks the user's JWT and the URL, fetches the feed, and checks it with `@notablia/feed`.
 3. The function stores the feed, the version and every item revision it doesn't have yet, deletes what the backend no longer keeps ([Data model](./data-model.md), DATA-7), and returns the preview.
 4. The user selects **Add**. The app inserts the subscription through the Data API, as the user, pointing at the previewed version: this version becomes the user's accepted copy.
@@ -53,8 +53,10 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 - **Concurrency:** at most five instances of the function run at once. A request beyond that gets 429 from Lambda itself, without CORS headers, so the app shows it as SRC-19. The stack sets the number.
 - **CORS:** the function answers browser requests from `https://notablia.dev`, `https://notablia.amplify.app` and the preview hosts `https://<name>--notablia.amplify.app` itself (the local server: from `http://localhost:5173` and `:4173`), so the local server and the Lambda share one tested CORS check, and the preview hosts can be named by a pattern. The stack configures the origins.
 - **Address for the app:** the build variable `VITE_SOURCES_URL`, set per environment by `scripts/setup-amplify.sh`. Locally it points at the Node server on port 3002.
+- **Files:** `POST /file` checks and stores a file the user chose, as a new source or a new version of one, and answers with a preview ([Hosted sources](./hosted-sources.md#the-source-function)).
+- **Agents:** `/mcp` serves notablia's MCP server, for coding agents with an access token instead of a JWT ([MCP server](./mcp-server.md)). SRC-1 holds for every other path.
 - **Updates:** `POST /check` checks the user's sources for new versions and answers 204 ([Content updates](./content-updates.md), UPD-1 to UPD-6, UPD-17), 429 `rate-limited` within a minute of the user's last check (UPD-24), or 401 under SRC-1.
-- **Media:** `POST /media` with a list of SHA-256 hashes answers with a short-lived address for each file the user may load, and the hashes that aren't copied yet or failed (MEDIA-9). The copying itself runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
+- **Media:** `POST /media` with a list of SHA-256 hashes answers with the files the user has, as many as fit into one answer, and the hashes of those that are missing (MEDIA-9). From M11 on, copying files runs as a separate invocation of the function, started after a version is stored (MEDIA-6).
 - **Interface:** `POST /preview` with `{ "url": "…" }` answers 200 with the preview, or with an error code the app turns into the messages below: 401 `unauthorized`, 400 `invalid-url`, 429 `rate-limited`, 422 `not-reachable`, `not-a-feed`, `invalid`, `newer-format` or `too-big`, the first two with a `detail` sentence. Anything else counts as SRC-19.
 - **Local server only:** `SOURCES_ALLOW_LOCAL_FEEDS=1` lets the local server fetch `http` addresses on the device itself, on any port, so end-to-end tests can serve their own feeds. The Lambda never reads it, and SRC-2 and SRC-3 hold everywhere else.
 
@@ -73,6 +75,7 @@ It is a thin adapter around `packages/sources`, which holds the fetching and sto
 **Why the function runs at most five instances:** its URL is public, because the function checks the token itself (SRC-1), so anyone can send it requests, and Lambda bills every one, refused or not.
 Reserved concurrency puts a ceiling on how many run at once, and with it on the bill and on the account's concurrency they take, however many arrive.
 A check takes up to 30 seconds and a preview up to 10, so five serve the invite-only phase; open registration needs the number reviewed.
+An upload sends 4 files at a time and tries a refused one again (UP-4), so the app still gets answers meanwhile.
 
 **Why SRC-3:** the function runs inside AWS, so an unchecked URL could make it read internal addresses, such as the instance metadata service.
 Any other port would let anyone use the function to find out which services a public host runs, from AWS's addresses.
@@ -81,12 +84,12 @@ Any other port would let anyone use the function to find out which services a pu
 
 | ID | Rule |
 | --- | --- |
-| SRC-6 | A preview shows the feed's title, its author if it has one, its homepage if it has one, and the number of items, split by policy in the order memorize, resurface, reference and leaving out policies without items: "19 items: 13 to memorize, 3 to resurface, 3 for reference." Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." |
+| SRC-6 | A preview shows the feed's title, its author and its description if it has them, its homepage if it has one, its license and the works it is based on if it names them (FEED-14, FEED-15), and the number of items, split by policy in the order study, memorize, resurface, reference and leaving out policies without items: "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference." Items that can't be learned yet (FEED-5) are counted separately: "2 of them can't be learned yet." The license reads "License: CC-BY-SA-4.0"; the license links to its SPDX page. Below it, "Based on" lists each work: its title, linked to its `url`, and below the title "by" its author and its license, such as "by OWASP Foundation, CC-BY-SA-4.0". |
 | SRC-7 | A URL is compared in normalized form: lowercase scheme and host, no default port, no fragment. A user can subscribe to a normalized URL once. |
 | SRC-8 | A preview of a URL the user already has says "You already have this source." and offers **Back** instead of **Add**. |
 | SRC-9 | Selecting **Add** subscribes the user to the version the preview showed, and the app returns to the screen **Add a source** was opened from: the Sources screen, where the source is listed, or the Today screen for a first source. |
-| SRC-10 | **Add the sample feed** opens the preview of `https://docs.notablia.dev/sample/learn.json` at once, without the URL field. |
-| SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check**. |
+| SRC-10 | A feed selected in the catalog of common feeds opens its preview at once, without the URL field (CF-5). |
+| SRC-11 | Adding a source needs a connection. Without one, the Add a source screen says "You're offline. Adding a source needs a connection." and disables **Check** and **Choose a file** (HOST-1). |
 
 ### Errors
 
@@ -104,18 +107,20 @@ Each error is shown below the URL field, and the field keeps what the user enter
 | SRC-19 | The source function or the backend can't be reached, or fails | "notablia can't be reached right now. Please try again." |
 
 **Why the first error only:** a feed with errors usually has one cause.
-The source's own checks (the Astro integration, the `learn` CLI) list every error to the author.
+The source's own checks (the Astro integration, `vocabulary.mjs`) list every error to the author.
 
 ## The source screen
 
 Selecting a source on the Sources screen opens its screen, with **Back** and the source's title as its name.
 It shows, from top to bottom:
 
-- its author and its homepage, if it has them, and the feed's address
-- its items, counted by policy as in the preview (SRC-6)
+- its author, its description and its homepage, if it has them, and the feed's address, or for a hosted source where it comes from and when (HOST-6, UP-9)
+- its items, counted by policy as in the preview (SRC-6), and how many of its sounds are on the device, until all are (MEDIA-14)
+- its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
 - the last update, if there was one (UPD-13)
-- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17)
+- **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10); for one from a repository, with a hint of its own (UP-11)
+- for a hosted source, **Export** (HOST-11), next to **Update from a file** for one from a file or an agent (HOST-7)
 - **Pause** or **Resume**, and **Remove**
 
 ## Pause and remove
@@ -123,11 +128,11 @@ It shows, from top to bottom:
 | ID | Rule |
 | --- | --- |
 | SRC-20 | **Pause** asks "Pause How notablia works?" with "Its items leave your sessions until the pause ends. Your progress waits." and **For a week**, **For a month**, **Until I resume** and **Cancel**. The pause is stored on the subscription as the moment it ends: seven or 30 days from now, or never. |
-| SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. |
+| SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. A paused course's lessons can't be started (CRS-19). |
 | SRC-22 | A pause ends when its moment passes by the device's clock, offline too, or with **Resume**. Its cards that fell due meanwhile are due, and sessions take them in the usual order (SCH-10). |
 | SRC-23 | **Remove** asks "Remove How notablia works?" with "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back." and **Remove** and **Cancel**. Removing deletes the subscription, and every device deletes the source's items and media at its next read of the subscriptions (DEV-5). Cards and events stay. The app returns to the Sources screen, where a notice says "How notablia works was removed." |
-| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. |
-| SRC-25 | Pausing, resuming, removing and switching **Update automatically** need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
+| SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. A hosted source has no address to come back by, so it is removed for good instead, with its progress (HOST-12, HOST-13). |
+| SRC-25 | Pausing, resuming, removing, switching **Update automatically**, updating from a file and exporting (HOST-7, HOST-11) need a connection. Without one, they are disabled, and the source screen says "You're offline. Changing a source needs a connection." They reach the user's other devices at their next read of the subscriptions (DEV-5); a session that runs keeps its cards (DEV-7). |
 | SRC-26 | When every source is paused, the Today screen says "Nothing to learn right now." and "All your sources are paused." |
 
 **Why pausing keeps due dates:** a pause is a break from a source, not a promise to remember it.
@@ -135,14 +140,14 @@ Overdue cards come back with ordinary sessions, and FSRS schedules them from the
 Shifting every due date by the pause would need a pause event in the replay (SCH-16) for little gain.
 
 **Why removing keeps progress:** removing is easy to regret, and the event log only grows anyway (DEV-3).
-Deleting an account deletes the progress (M12).
+Deleting an account deletes the progress (M13).
 
 ## How the rules are checked
 
 - Unit tests in `packages/sources` check the URL rules and the address and port checks with a stubbed resolver (SRC-2, SRC-3, SRC-7), the limits with a stubbed server, including a body that stops arriving, compressed or not (SRC-4), and every error (SRC-12 to SRC-17).
 - Unit tests in `packages/sources` check the JWT rules with keys made in the test (SRC-1) and the preview's answers with a stubbed store, including the rate limit (SRC-5).
 - End-to-end tests run the local server against the local stack, fetch a feed the test serves, and check what is stored and the limit.
-- End-to-end tests against the local stack, with the source server running locally, add the sample feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
+- End-to-end tests against the local stack, with the source server running locally, add a common feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
 - Unit tests of the app check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22), the pause's end moments, the offline state and the Today line when every source is paused (SRC-20, SRC-25, SRC-26). The app leaves them out where it gathers what the scheduler gets, since only it knows each item's source.
 - An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
 
@@ -151,7 +156,7 @@ Deleting an account deletes the progress (M12).
 - **A preview stores before the user decides.** A preview that is never added leaves a version in the database for a day (DATA-7). Until then, one account's previews can hold up to a day of 30 feeds of 5 MB an hour; open registration needs a storage budget per user on top.
 - **One function for production and previews.** Previews don't get their own function, so a change to the function reaches production and previews together. The function is small, and its logic is tested in `packages/sources`.
 - **A flood of requests blocks real ones.** Whoever fills the five instances with requests makes previews and checks fail with SRC-19 until they stop. That is the price of the cost ceiling; the requests themselves end after the token check.
-- **Feeds must be public.** Private repositories upload with the CLI instead (M11).
+- **Feeds at an address must be public.** Agents without a repository hand the user a file instead ([Hosted sources](./hosted-sources.md)), and private repositories upload theirs ([Uploads](./uploads.md)).
 
 ## Not chosen
 
@@ -161,5 +166,5 @@ Deleting an account deletes the progress (M12).
 | Adding without a preview | A wrong URL would be saved before the user sees what it is. |
 | Deleting progress when a source is removed | Removing is easy to regret, and the log only grows (DEV-3). See SRC-23. |
 | Pausing for a number of days the user types | Three choices cover a holiday, a busy month and an open break. |
-| Storing every fetched file in S3 | Nothing reads the raw files yet. The bucket comes when media or CLI uploads need it. |
+| Storing every fetched file in S3 | Nothing reads the raw files. The bucket holds only media. |
 | A `service_role` key in Secrets Manager | The backend accepts requests signed with the function's IAM role as `service_role`, so no secret needs storing or rotating. |

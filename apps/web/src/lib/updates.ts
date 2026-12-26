@@ -1,7 +1,7 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
-import { skillOf } from "@/kinds";
+import { skillsOf } from "@/kinds";
 import { backend } from "./backend";
 import type { ItemRow, PendingUpdate } from "./db";
 import { sourcesEndpoint } from "./sources";
@@ -28,8 +28,8 @@ export function versionItem(row: ItemRow): VersionItem {
 
 /**
  * What the newest version brings compared with the accepted copy (UPD-5,
- * UPD-7), with its big changes (UPD-9): changed items whose skill has a card
- * among `cardIds`.
+ * UPD-7), with its big changes (UPD-9): changed items with a card for at
+ * least one of their skills among `cardIds`.
  */
 export function pendingUpdate(
   versionId: string,
@@ -39,12 +39,13 @@ export function pendingUpdate(
 ): PendingUpdate {
   const comparison = compareVersions(accepted.map(versionItem), newest.map(versionItem));
   const feedId = newest[0]?.feedId ?? accepted[0]?.feedId ?? "";
-  const big = comparison.changed.filter((change) =>
-    isBigChange(
+  const big = comparison.changed.filter((change) => {
+    const { id: itemId, kind } = change.before;
+    return isBigChange(
       change,
-      cardIds.has(skillOf({ feedId, itemId: change.before.id, policy: change.before.policy })),
-    ),
-  ).length;
+      skillsOf({ feedId, itemId, kind }).some((skillId) => cardIds.has(skillId)),
+    );
+  }).length;
   return {
     versionId,
     added: comparison.added.length,

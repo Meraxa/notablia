@@ -9,6 +9,8 @@ export interface Learned {
   quotes: number;
   /** Sessions: one, and one more for each Keep going. */
   sessions: number;
+  /** The terms of the cards rated, in order, a card that came back each time. */
+  terms: string[];
 }
 
 /**
@@ -22,7 +24,7 @@ export async function learnAll(page: Page, key: "1" | "2" | "3" | "4" = "3"): Pr
   const fine = page.getByRole("button", { name: m.feedback.fine });
   const done = page.getByRole("heading", { level: 1, name: messages.done.title });
   const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
-  const learned: Learned = { cards: 0, quotes: 0, sessions: 1 };
+  const learned: Learned = { cards: 0, quotes: 0, sessions: 1, terms: [] };
   for (let step = 0; step <= 200; step++) {
     await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
     if (await done.isVisible()) return learned;
@@ -41,6 +43,7 @@ export async function learnAll(page: Page, key: "1" | "2" | "3" | "4" = "3"): Pr
       continue;
     }
     await expect(show, "each card starts at Show answer").toBeFocused();
+    learned.terms.push((await page.getByRole("heading", { level: 1 }).textContent()) ?? "");
     await page.keyboard.press("Space");
     await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
     await page.keyboard.press(key);

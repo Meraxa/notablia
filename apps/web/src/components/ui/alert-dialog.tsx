@@ -31,7 +31,7 @@ export function AlertDialogTitle({
 }: ComponentProps<typeof AlertDialogPrimitive.Title>) {
   return (
     <AlertDialogPrimitive.Title
-      className={cn("text-xl font-semibold leading-tight", className)}
+      className={cn("text-xl font-semibold leading-tight wrap-anywhere", className)}
       {...props}
     />
   );

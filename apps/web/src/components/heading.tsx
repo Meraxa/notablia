@@ -22,6 +22,8 @@ type HeadingProps = VariantProps<typeof headingVariants> & {
   level?: 1 | 2 | 3;
   /** Only for screen readers, for a section whose content names it visually, such as the counts on the start screen. */
   hidden?: boolean;
+  /** The language of the text, when it isn't the app's, such as a word to learn. */
+  lang?: string;
   children: ReactNode;
 };
 
@@ -30,10 +32,11 @@ type HeadingProps = VariantProps<typeof headingVariants> & {
  * for a source's title, `display` for a card's term or the done screen. A level-1 heading takes focus when its screen opens
  * (`Screen`), so it can be focused, though not with Tab.
  */
-export function Heading({ level = 2, variant, hidden = false, children }: HeadingProps) {
+export function Heading({ level = 2, variant, hidden = false, lang, children }: HeadingProps) {
   const Tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
   return (
     <Tag
+      lang={lang}
       tabIndex={level === 1 ? -1 : undefined}
       className={hidden ? "sr-only" : headingVariants({ variant })}
     >

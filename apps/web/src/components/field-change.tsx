@@ -1,4 +1,5 @@
 import { Markdown } from "@/components/markdown";
+import { Text } from "@/components/text";
 import type { FieldValue } from "@/lib/changes";
 import { messages } from "@/messages/en";
 
@@ -10,6 +11,8 @@ type FieldChangeProps = {
 };
 
 function Value({ value }: { value: FieldValue }) {
+  // Not the feed's words, so not in the content serif.
+  if (value.described) return <Text>{value.text}</Text>;
   return value.markdown ? (
     <Markdown>{value.text}</Markdown>
   ) : (

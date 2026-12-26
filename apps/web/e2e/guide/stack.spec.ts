@@ -2,34 +2,53 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { call, connect } from "../agent";
 import { signIn } from "../client";
 import {
   deleteFeeds,
+  openCommonFeed,
   previewAs,
-  previewSampleFrom,
   SAMPLE,
-  SAMPLE_FEED,
+  SCIENCE,
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { saveEvents, weeksOfLearning } from "./month";
 import { offerInstall, shoot } from "./shoot";
+import {
+  HEARD_AND_SAID,
+  READ_AND_TYPED,
+  replaceSpeechRecognition,
+  say,
+  uploadWithSounds,
+  VOCABULARY,
+  wordReviews,
+} from "./words";
 
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
 // "Answer exercises and rate yourself", "The Today screen", "Run a session",
-// "Resurfacing quotes", "Reference items", "Settings", "Add a source by URL",
-// "Learn offline and on several devices", "Keep your content up to date" and
-// "Pause or remove a source". The test
-// users sign in through the backend client (ACC-14); the feeds are served here.
+// "Work through a course", "Resurfacing quotes", "Reference items",
+// "Settings", "Add a source by URL", "Add a source from a file", "Learn
+// offline and on several devices", "Keep your content up to date", "Pause or
+// remove a source", "Add content with an agent", "Statistics", "Vocabulary",
+// "Listen to words and say them" and "Upload a source from a private
+// repository". The test users sign in through the backend client (ACC-14); the
+// feeds are served here, picked as files, uploaded, or written through the MCP
+// server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
+const LOCAL_MCP_URL = "http://localhost:3002/mcp";
+const EXAMPLE_TOKEN = `notablia_${"0123456789abcdef".repeat(4)}`;
 let sample: ServedFeed;
+let science: ServedFeed;
 let example: ServedFeed;
 
 test.beforeAll(async () => {
-  sample = await serveFeed(SAMPLE_FEED);
+  sample = await serveFeed(SAMPLE.body);
+  science = await serveFeed(SCIENCE.body);
   const items = [];
   for (const [position, term] of [
     "Threat model",
@@ -60,9 +79,57 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await Promise.all([sample.close(), example.close()]);
-  await deleteFeeds([sample.url, example.url]);
+  await Promise.all([sample.close(), science.close(), example.close()]);
+  await deleteFeeds([sample.url, science.url, example.url]);
 });
+
+/** Shots `learnDay` takes the first time each moment comes. */
+type Shots = Partial<Record<"quote" | "card" | "answer" | "sessionDone", () => Promise<void>>>;
+
+/**
+ * Learns until the day is done, as e2e/learn.ts does: each card rated Good,
+ * each quote answered with Fine, and Keep going after a full session. On the
+ * way it takes each shot once: the first quote, the first card before and
+ * after it is turned over, and the end of the first full session.
+ */
+async function learnDay(page: Page, shots: Shots) {
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const fine = page.getByRole("button", { name: messages.session.feedback.fine });
+  const done = page.getByRole("heading", { level: 1, name: messages.done.title });
+  const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
+  const left = new Map(Object.entries(shots));
+  const take = async (moment: keyof Shots) => {
+    const shot = left.get(moment);
+    left.delete(moment);
+    await shot?.();
+  };
+  for (let step = 0; step < 200; step++) {
+    await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
+    if (await done.isVisible()) break;
+    if (await sessionDone.isVisible()) {
+      await take("sessionDone");
+      await page.getByRole("button", { name: messages.done.keepGoing }).click();
+      continue;
+    }
+    if (await fine.isVisible()) {
+      // Before the shot, which takes the focus ring away.
+      await expect(fine).toBeFocused();
+      await take("quote");
+      const quote = (await page.locator("blockquote").textContent()) ?? "";
+      await page.keyboard.press("2");
+      await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
+      continue;
+    }
+    await expect(show).toBeFocused();
+    await take("card");
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await take("answer");
+    await page.keyboard.press("3");
+  }
+  await expect(done).toBeVisible();
+  expect([...left.keys()], "every shot taken").toEqual([]);
+}
 
 test("sign-in screen", async ({ page }) => {
   await page.goto("/");
@@ -76,8 +143,9 @@ test("sign-in screen", async ({ page }) => {
   await shoot(page, "install");
 });
 
-test("first source, sessions and settings", async ({ page }) => {
-  await previewSampleFrom(page, sample);
+test("first source, a lesson, a session and settings", async ({ page }) => {
+  const lessons = SAMPLE.policies.study ?? 0;
+  await previewAs(page, SAMPLE.url, sample);
   await page.goto("/");
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
@@ -90,17 +158,36 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "settings", { folder: "account", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await page.getByRole("button", { name: messages.today.addSample }).click();
-  await expect(page.getByRole("heading", { name: SAMPLE.source.title })).toBeVisible();
+  // "Add your first source": the catalog of common feeds on Add a source.
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toBeVisible();
+  await shoot(page, "add-source", { area: "content" });
+  await page.getByRole("button", { name: messages.nav.today }).click();
+
+  await openCommonFeed(page, SAMPLE);
+  await expect(page.getByRole("heading", { name: SAMPLE.title })).toBeVisible();
   await shoot(page, "preview-sample", { area: "content" });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  // The course card with the sample's first lesson (CRS-14).
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
   await shoot(page, "today", { area: "screen" });
   await shoot(page, "today", { folder: "learning", area: "screen" });
 
   await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SAMPLE.source.title)).toBeVisible();
+  await expect(page.getByText(messages.sources.lessons(0, lessons))).toBeVisible();
   await shoot(page, "sources", { area: "screen" });
+
+  // "Add a common feed": the catalog with the sample "Added" (CF-4), and the
+  // preview of a common feed with its license and credits (SRC-6).
+  await previewAs(page, SCIENCE.url, science);
+  await page.getByRole("button", { name: messages.sources.addSource }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SAMPLE.title}`) })).toContainText(
+    messages.addSource.added,
+  );
+  await shoot(page, "catalog", { folder: "sources", area: "content" });
+  await page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) }).click();
+  await expect(page.getByText(messages.preview.basedOn)).toBeVisible();
+  await shoot(page, "preview-common", { folder: "sources", area: "content" });
 
   // "Reference items": Search on a first visit, then a cheat sheet opened.
   await page.getByRole("button", { name: messages.nav.search }).click();
@@ -113,49 +200,73 @@ test("first source, sessions and settings", async ({ page }) => {
   await shoot(page, "search-result", { folder: "content", area: "screen" });
   await page.getByRole("button", { name: messages.nav.today }).click();
 
-  await page.getByRole("button", { name: messages.today.learn }).click();
-  await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeVisible();
-  await shoot(page, "session", { area: "screen" });
-  await page.getByRole("button", { name: messages.session.showAnswer }).click();
-  await shoot(page, "answer", { folder: "learning", area: "screen" });
-  await page.keyboard.press("3");
-
-  // Each card rated Good twice and each quote answered with Fine. The first
-  // quote and the end of the first session are shot on the way.
+  // "Work through a course": the first lesson, with its second text, after
+  // the first exercise, shot on the way, and its end. Each text is read, each
+  // card rated Good and the quote answered with Fine.
+  await page.getByRole("button", { name: messages.lessons.start }).click();
+  const next = page.getByRole("button", { name: messages.lesson.continue });
   const show = page.getByRole("button", { name: messages.session.showAnswer });
   const fine = page.getByRole("button", { name: messages.session.feedback.fine });
-  const done = page.getByRole("heading", { level: 1, name: messages.done.title });
-  const sessionDone = page.getByRole("heading", { level: 1, name: messages.done.sessionDone });
-  let quoteShot = false;
-  let sessionDoneShot = false;
-  for (let step = 0; step < 200; step++) {
-    await expect(show.or(fine).or(done).or(sessionDone)).toBeVisible();
-    if (await done.isVisible()) break;
-    if (await sessionDone.isVisible()) {
-      if (!sessionDoneShot)
-        await shoot(page, "session-done", { folder: "learning", area: "screen" });
-      sessionDoneShot = true;
-      await page.getByRole("button", { name: messages.done.keepGoing }).click();
-      continue;
-    }
-    if (await fine.isVisible()) {
-      // Before the shot, which takes the focus ring away.
-      await expect(fine).toBeFocused();
-      if (!quoteShot) await shoot(page, "quote", { folder: "content", area: "screen" });
-      quoteShot = true;
+  const finished = page.getByRole("heading", { level: 1, name: messages.lesson.finished });
+  const bar = page.getByRole("progressbar", { name: messages.lesson.stepsDone });
+  let lessonShot = false;
+  for (let step = 0; step < 50; step++) {
+    await expect(next.or(show).or(fine).or(finished)).toBeVisible();
+    if (await finished.isVisible()) break;
+    if (await next.isVisible()) {
+      if ((await bar.getAttribute("aria-valuenow")) === "2") {
+        await shoot(page, "lesson", { folder: "learning", area: "screen" });
+        lessonShot = true;
+      }
+      await next.click();
+    } else if (await fine.isVisible()) {
       const quote = (await page.locator("blockquote").textContent()) ?? "";
       await page.keyboard.press("2");
       await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
-      continue;
+    } else {
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+      await page.keyboard.press("3");
     }
-    await expect(show).toBeFocused();
-    await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
-    await page.keyboard.press("3");
   }
-  expect(quoteShot && sessionDoneShot).toBe(true);
+  await expect(finished).toBeVisible();
+  expect(lessonShot).toBe(true);
+  await shoot(page, "lesson-finished", { folder: "learning", area: "screen" });
+  await page.getByRole("button", { name: messages.lesson.done }).click();
+
+  // "Your first session": today's quotes, then the lesson's cards, a few
+  // minutes early (SCH-11).
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  await learnDay(page, {
+    quote: () => shoot(page, "quote", { folder: "content", area: "screen" }),
+    card: () => shoot(page, "session", { area: "screen" }),
+  });
   await shoot(page, "done", { area: "screen" });
   await shoot(page, "done", { folder: "learning", area: "screen" });
+  await page.getByRole("button", { name: messages.done.backToToday }).click();
+
+  // "Work through a course": the course's screen, its first lesson finished.
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SAMPLE.title}`) }).click();
+  await expect(page.getByText(messages.lessons.progress(1, lessons))).toBeVisible();
+  await shoot(page, "course", { folder: "learning", area: "screen" });
+});
+
+test("a day of sessions", async ({ page }) => {
+  // "Answer exercises and rate yourself" and "Run a session": Learning
+  // science basics has no lessons, so its first day takes more than one
+  // session (SCH-18). The account is a fresh one of its own.
+  await previewAs(page, SCIENCE.url, science);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_OFFLINE")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SCIENCE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  await learnDay(page, {
+    answer: () => shoot(page, "answer", { folder: "learning", area: "screen" }),
+    sessionDone: () => shoot(page, "session-done", { folder: "learning", area: "screen" }),
+  });
 });
 
 test("a source added by URL", async ({ page }) => {
@@ -163,13 +274,440 @@ test("a source added by URL", async ({ page }) => {
   await page.goto("/");
   expect(await signIn(page, "E2E_DOWNLOAD")).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.today.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(EXAMPLE_URL);
   await shoot(page, "add-source", { folder: "sources", area: "content" });
 
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await expect(page.getByRole("heading", { name: "Notes on security" })).toBeVisible();
   await shoot(page, "preview", { folder: "sources", area: "content" });
+});
+
+/**
+ * A course as Claude writes it with the notablia-feed skill: no revisions,
+ * each item with the page its facts come from, and the works it is based on.
+ * The newer version adds a concept and rewrites another.
+ */
+function hokusai(newer: boolean) {
+  const wiki = (page: string) => `https://en.wikipedia.org/wiki/${page}`;
+  const concept = (id: string, term: string, body: string, page: string) => ({
+    id,
+    kind: "concept",
+    policy: "memorize",
+    term,
+    body,
+    url: wiki(page),
+  });
+  return {
+    format: 1,
+    source: {
+      title: "Hokusai",
+      author: "Claude",
+      language: "en",
+      description:
+        "The life and work of Katsushika Hokusai, from Edo to the Great Wave, in two short lessons.",
+      credits: [
+        {
+          title: "Hokusai",
+          author: "Wikipedia contributors",
+          url: wiki("Hokusai"),
+          license: "CC-BY-SA-4.0",
+        },
+        {
+          title: "The Great Wave off Kanagawa",
+          author: "Wikipedia contributors",
+          url: wiki("The_Great_Wave_off_Kanagawa"),
+          license: "CC-BY-SA-4.0",
+        },
+      ],
+    },
+    items: [
+      {
+        id: "lessons/born-in-edo",
+        kind: "lesson",
+        policy: "study",
+        title: "Born in Edo",
+        url: wiki("Hokusai"),
+        steps: [
+          { type: "text", body: "Hokusai was born in **Edo**, today's Tokyo, in 1760." },
+          { type: "practice", item: "edo" },
+          { type: "text", body: "He trained in the studio of **Katsukawa Shunshō**." },
+          { type: "practice", item: "ukiyo-e" },
+        ],
+      },
+      {
+        id: "lessons/the-great-wave",
+        kind: "lesson",
+        policy: "study",
+        title: "The Great Wave",
+        url: wiki("The_Great_Wave_off_Kanagawa"),
+        steps: [
+          { type: "text", body: "Around 1831 he published **Thirty-six Views of Mount Fuji**." },
+          { type: "practice", item: "great-wave" },
+        ],
+      },
+      concept(
+        "edo",
+        "Edo",
+        "The old name of **Tokyo**, the seat of the shoguns, where Hokusai was born.",
+        "Edo",
+      ),
+      concept(
+        "ukiyo-e",
+        "Ukiyo-e",
+        newer
+          ? "Woodblock prints and paintings of the **floating world**: actors, landscapes and the pleasures of city life in Edo."
+          : "Pictures of the floating world.",
+        "Ukiyo-e",
+      ),
+      concept(
+        "great-wave",
+        "The Great Wave off Kanagawa",
+        "Hokusai's best-known print: a wave about to break over three boats, with **Mount Fuji** behind it.",
+        "The_Great_Wave_off_Kanagawa",
+      ),
+      ...(newer
+        ? [
+            concept(
+              "mount-fuji",
+              "Mount Fuji",
+              "Japan's highest mountain, in every print of the **Thirty-six Views**.",
+              "Mount_Fuji",
+            ),
+          ]
+        : []),
+    ],
+  };
+}
+
+/** Picks the course with the file picker that `button` opens. */
+async function chooseHokusai(page: Page, button: string, newer: boolean) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await (await chooser).setFiles({
+    name: "hokusai.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(hokusai(newer), null, 2)),
+  });
+}
+
+test("a course from a file", async ({ page }) => {
+  await page.goto("/");
+  expect(await signIn(page, "E2E_FILE_COURSE")).toBeNull();
+  await page.reload();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await shoot(page, "add-file", { folder: "sources", area: "content" });
+
+  await chooseHokusai(page, messages.addSource.chooseFile, false);
+  await expect(page.getByRole("heading", { name: "Hokusai" })).toBeVisible();
+  await shoot(page, "preview-file", { folder: "sources", area: "content" });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Added from a file on /)).toBeVisible();
+  await shoot(page, "source-file", { folder: "sources", area: "content" });
+
+  await chooseHokusai(page, messages.source.updateFromFile, true);
+  await expect(page.getByRole("heading", { name: messages.changes.added(1) })).toBeVisible();
+  await page.getByRole("button", { name: /^Ukiyo-e/ }).click();
+  await expect(page.getByText(messages.changes.before)).toBeVisible();
+  await shoot(page, "changes-file", { folder: "sources", area: "screen" });
+  await page.getByRole("button", { name: messages.updates.update, exact: true }).click();
+  await expect(page.getByText(messages.updates.upToDate("Hokusai"))).toBeVisible();
+
+  await page.getByRole("button", { name: messages.source.remove, exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await shoot(page, "remove-file", { folder: "sources", area: "screen" });
+  await page.getByRole("button", { name: messages.dialog.cancel }).click();
+});
+
+/**
+ * Shows the MCP server's production address and an example token on Your new
+ * token, as the guide's setups do. The returned function gives the token the
+ * backend really created, for the agent to connect with.
+ */
+async function showExampleToken(page: Page) {
+  let created = "";
+  await page.route("**/src/create-token-flow.tsx*", async (route) => {
+    const response = await fetch(route.request().url());
+    const code = await response.text();
+    expect(code).toContain(LOCAL_MCP_URL);
+    await route.fulfill({
+      contentType: "text/javascript",
+      body: code.replaceAll(LOCAL_MCP_URL, "https://mcp.notablia.dev/mcp"),
+    });
+  });
+  await page.route(
+    (url) => url.pathname.endsWith("/create_access_token"),
+    async (route) => {
+      // Node's fetch, as in previewAs.
+      const request = route.request();
+      const response = await fetch(request.url(), {
+        method: "POST",
+        headers: await request.allHeaders(),
+        body: request.postData(),
+      });
+      created = (await response.json()) as string;
+      const cors = response.headers.get("access-control-allow-origin");
+      await route.fulfill({
+        status: response.status,
+        headers: cors ? { "access-control-allow-origin": cors } : {},
+        json: EXAMPLE_TOKEN,
+      });
+    },
+  );
+  return () => created;
+}
+
+test("a course from an agent", async ({ page }) => {
+  const tokens = messages.accessTokens;
+  const tokenName = "Claude Code on my laptop";
+  const realToken = await showExampleToken(page);
+  // A course of the user's own, so Today and Sources look as they do in use.
+  await previewAs(page, SAMPLE.url, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_MCP")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SAMPLE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
+
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await page.getByRole("button", { name: tokens.create }).click();
+  await page.getByRole("textbox", { name: messages.createToken.name }).fill(tokenName);
+  await shoot(page, "create-token", { folder: "authors", area: "screen" });
+  await page.getByRole("button", { name: messages.createToken.create, exact: true }).click();
+  await expect(page.getByText(EXAMPLE_TOKEN, { exact: true })).toBeVisible();
+  await shoot(page, "new-token", { folder: "authors", area: "content" });
+  await page.getByRole("button", { name: messages.newToken.done }).click();
+  await expect(page.getByText(tokenName, { exact: true })).toBeVisible();
+
+  const agent = await connect(LOCAL_MCP_URL, realToken());
+  await call(agent, "create_source", hokusai(false));
+  await agent.close();
+  await page.reload();
+  await expect(page.getByText(messages.today.newSources(["Hokusai"]))).toBeVisible();
+  await shoot(page, "today-new-source", { folder: "authors", area: "screen" });
+
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await expect(page.getByText(/ · Last used today · /)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shoot(page, "access-tokens", { folder: "authors", area: "screen" });
+
+  await page.getByRole("button", { name: messages.nav.sourcesMarked }).click();
+  await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toBeVisible();
+  await shoot(page, "sources-new", { folder: "authors", area: "screen" });
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Written by your agent on /)).toBeVisible();
+  await shoot(page, "preview-agent", { folder: "authors", area: "content" });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hokusai/ }).click();
+  await expect(page.getByText(/^Added by your agent on /)).toBeVisible();
+  await shoot(page, "source-agent", { folder: "authors", area: "content" });
+});
+
+test("statistics after a few weeks", async ({ page }) => {
+  await previewAs(page, SAMPLE.url, sample);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_STATISTICS")).toBeNull();
+  await page.reload();
+  await openCommonFeed(page, SAMPLE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.lessons.start })).toBeVisible();
+  await previewAs(page, SCIENCE.url, science);
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: messages.sources.addSource }).click();
+  await page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) }).click();
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toBeVisible();
+
+  const admin = createClient("http://localhost:3001", {
+    awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
+  });
+  const feedId = async ({ url }: ServedFeed) => {
+    const { data } = await admin.from("feeds").select("id").eq("url", url).single();
+    return (data as { id: string }).id;
+  };
+  await saveEvents(
+    page,
+    await weeksOfLearning(
+      { feedId: await feedId(sample), feed: SAMPLE },
+      { feedId: await feedId(science), feed: SCIENCE },
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: messages.nav.statistics }).click();
+  await expect(page.getByText(/^You remembered \d+ of \d+ cards/)).toBeVisible({
+    timeout: 15_000,
+  });
+  await shoot(page, "statistics", { folder: "learning", area: "screen" });
+  // The rest of the screen, from the forecast on, on a screen as tall as it.
+  const forecast = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: messages.statistics.forecast }) });
+  const rest = await forecast.evaluate(
+    (card) => document.documentElement.scrollHeight - card.getBoundingClientRect().top + 16,
+  );
+  await page.setViewportSize({ width: 390, height: Math.ceil(rest) });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shoot(page, "statistics-sources", { folder: "learning", area: "screen" });
+});
+
+test("words on flip cards, typed and in Search", async ({ page }) => {
+  const w = messages.word;
+  const fromEnglish = w.direction("understand", { language: "en", translationLanguage: "de" });
+  await page.goto("/");
+  expect(await signIn(page, "E2E_WORDS")).toBeNull();
+  await page.reload();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: messages.addSource.chooseFile, exact: true }).click();
+  await (await chooser).setFiles({
+    name: "learn.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(VOCABULARY)),
+  });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  const feedId = await page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
+    const { data, error } = await backend().from("subscriptions").select("feed_id").single();
+    if (error) throw new Error(error.message);
+    return (data as { feed_id: string }).feed_id;
+  });
+  await saveEvents(page, await wordReviews(feedId, READ_AND_TYPED));
+  await page.reload();
+  await expect(page.getByText(/^3 /).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: messages.today.learn }).click();
+
+  const front = page.getByRole("heading", { level: 1 });
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const field = page.getByRole("textbox", { name: w.typeIt("en") });
+  const next = page.getByRole("button", { name: w.continue, exact: true });
+  const left = new Set(["thorough", "Brettspiel", "Fehler"]);
+  for (let step = 0; step < 20 && left.size > 0; step++) {
+    await expect(show.or(field)).toBeFocused();
+    const asked = (await front.textContent()) ?? "";
+    if (await show.isVisible()) {
+      const shown = asked === "thorough" && (await page.getByText(fromEnglish).isVisible());
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+      if (shown && left.delete(asked)) {
+        await shoot(page, "word-flip", { folder: "content", area: "screen" });
+      }
+      await page.keyboard.press("3");
+    } else {
+      left.delete(asked);
+      if (asked === "Brettspiel") {
+        await shoot(page, "word-type", { folder: "content", area: "screen" });
+        await field.fill("game board");
+        await field.press("Enter");
+        await expect(page.getByText(w.notQuite)).toBeVisible();
+        await shoot(page, "word-wrong", { folder: "content", area: "screen" });
+      } else {
+        await field.fill("fault");
+        await field.press("Enter");
+        await expect(page.getByText(w.alsoRight({ word: "fault", startsWith: "m" }))).toBeVisible();
+        await shoot(page, "word-other", { folder: "content", area: "screen" });
+        await field.fill("mistake");
+        await field.press("Enter");
+        await expect(page.getByText(w.right, { exact: true })).toBeVisible();
+      }
+      await next.click();
+    }
+    // The next card, or the end of the session, replaces this one.
+    await expect(next).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Good/ })).toBeHidden();
+  }
+  expect([...left], "every word shown").toEqual([]);
+
+  await page.getByRole("button", { name: messages.session.endSession }).click();
+  await page.getByRole("button", { name: messages.nav.search }).click();
+  await page.getByRole("searchbox").or(page.getByRole("textbox")).fill("thorough");
+  await page.getByRole("button", { name: /^thorough/ }).click();
+  await expect(page.getByText(new RegExp(`^${fromEnglish}: Next review`))).toBeVisible();
+  await shoot(page, "word-search", { folder: "content", area: "screen" });
+});
+
+test("words heard and said, uploaded by a repository", async ({ context, page }) => {
+  const w = messages.word;
+  await context.grantPermissions(["microphone"]);
+  await replaceSpeechRecognition(page);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_REPOSITORY")).toBeNull();
+  const token = await page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
+    const { data, error } = await backend().rpc("create_access_token", {
+      p_name: "English vocabulary",
+      p_days: 365,
+    });
+    if (error) throw new Error(error.message);
+    return data as string;
+  });
+  const feedId = await uploadWithSounds(token);
+  await saveEvents(page, await wordReviews(feedId, HEARD_AND_SAID));
+  await page.reload();
+  await expect(page.getByText(/^2 /).first()).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const url = "/src/lib/db.ts"; // a URL on the dev server, loaded in the page
+        const { deviceDb } = (await import(url)) as typeof import("../../src/lib/db");
+        return deviceDb().media.count();
+      }),
+    )
+    .toBe(VOCABULARY.items.length);
+
+  await page.getByRole("button", { name: messages.nav.sources, exact: true }).click();
+  await page.getByRole("button", { name: /^English vocabulary/ }).click();
+  await expect(page.getByText(/^Uploaded by your repository on /)).toBeVisible();
+  await expect(page.getByText(/on this device/)).toHaveCount(0);
+  await shoot(page, "source-repository", { folder: "authors", area: "content" });
+
+  await page.getByRole("button", { name: messages.nav.today, exact: true }).click();
+  await page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const cantListen = page.getByRole("button", { name: w.cantListen });
+  const speak = page.getByRole("button", { name: w.speak, exact: true });
+  const good = page.getByRole("button", { name: /^Good/ });
+  const left = new Set(["listen", "speak"]);
+  for (let step = 0; step < 20 && left.size > 0; step++) {
+    await expect(show.or(speak)).toBeVisible();
+    if (await speak.isVisible()) {
+      left.delete("speak");
+      await shoot(page, "word-speak", { folder: "content", area: "screen" });
+      await speak.click();
+      await expect(page.getByText(w.listening)).toBeVisible();
+      await say(page, "bored game");
+      await expect(page.getByText(w.heardOnce("bored game"))).toBeVisible();
+      await shoot(page, "word-misheard", { folder: "content", area: "screen" });
+      // The card ignores the first half second after listening (VOC-21).
+      const next = page.getByRole("button", { name: w.continue, exact: true });
+      await expect(async () => {
+        await page.getByRole("button", { name: w.dontKnow }).click({ timeout: 500 });
+        await expect(next).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await next.click();
+      await expect(page.getByText(w.sayIt("en"))).toBeHidden();
+      continue;
+    }
+    const listens = await cantListen.isVisible();
+    if (listens) await shoot(page, "word-listen", { folder: "content", area: "screen" });
+    await show.click();
+    await expect(good).toBeVisible();
+    if (listens) {
+      left.delete("listen");
+      await shoot(page, "word-play", { folder: "content", area: "screen" });
+    }
+    await good.click();
+    await expect(good).toBeHidden();
+  }
+  expect([...left], "every way shown").toEqual([]);
 });
 
 test("a new device and the status line", async ({ context, page }) => {
@@ -186,14 +724,15 @@ test("a new device and the status line", async ({ context, page }) => {
       await route.continue();
     },
   );
-  await previewSampleFrom(page, sample);
+  // Learning science basics, whose new items start without a lesson.
+  await previewAs(page, SCIENCE.url, science);
   await page.goto("/");
   expect(await signIn(page, "E2E_SYNC")).toBeNull();
   await page.reload();
   await expect(page.getByText(messages.firstLoad.loading)).toBeVisible();
   await shoot(page, "first-load", { folder: "learning", area: "screen" });
   release();
-  await page.getByRole("button", { name: messages.today.addSample }).click();
+  await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
     timeout: 15_000,
@@ -266,7 +805,7 @@ test("content updates, pausing and removing", async ({ page }) => {
     await page.goto("/");
     expect(await signIn(page, "E2E_CONTENT")).toBeNull();
     await page.reload();
-    await page.getByRole("button", { name: messages.today.addByUrl }).click();
+    await page.getByRole("button", { name: messages.today.addSource }).click();
     await page.getByLabel(messages.addSource.feedAddress).fill(url);
     await page.getByRole("button", { name: messages.addSource.check }).click();
     await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
@@ -289,6 +828,16 @@ test("content updates, pausing and removing", async ({ page }) => {
     ]);
     const due = new Date(Date.now() - 2 * 3_600_000).toISOString();
     await admin.from("feeds").update({ fetched_at: due }).eq("url", url);
+    // The first check ran when the source was added: let the next one run, as
+    // a minute later (UPD-24).
+    const { data: feed } = await admin.from("feeds").select("id").eq("url", url).single();
+    const { data: owners } = await admin
+      .from("subscriptions")
+      .select("owner_id")
+      .eq("feed_id", (feed as { id: string }).id);
+    for (const { owner_id } of (owners ?? []) as Array<{ owner_id: string }>) {
+      await admin.from("source_checks").delete().eq("owner_id", owner_id);
+    }
     await page.reload();
     await expect(page.getByText(messages.today.updates(["Notes on security"]))).toBeVisible();
     await shoot(page, "today-updates", { folder: "sources", area: "screen" });

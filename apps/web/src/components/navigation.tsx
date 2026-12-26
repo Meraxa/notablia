@@ -1,23 +1,24 @@
-import { CircleUserRound, Library, Search, Sun } from "lucide-react";
+import { ChartColumn, CircleUserRound, Library, Search, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavItem } from "@/components/ui/nav-item";
 import { messages } from "@/messages/en";
 
 /** The app's destinations (docs/architecture/design-system.md). */
-export type Destination = "today" | "search" | "sources" | "account";
+export type Destination = "today" | "search" | "sources" | "statistics" | "account";
 
 // The two used every day first (design-system.md).
 const DESTINATIONS = [
   { id: "today", icon: Sun },
   { id: "search", icon: Search },
   { id: "sources", icon: Library },
+  { id: "statistics", icon: ChartColumn },
   { id: "account", icon: CircleUserRound },
 ] as const;
 
 type NavigationProps = {
   current: Destination;
   onSelect: (destination: Destination) => void;
-  /** Sources has an update waiting (UPD-18). */
+  /** Sources has an update or a new source from an agent waiting (UPD-18). */
   sourcesMarked?: boolean;
   /** The screen of the current destination. */
   children: ReactNode;

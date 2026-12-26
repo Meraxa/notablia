@@ -1,17 +1,26 @@
 import { Navigation } from "@/components/navigation";
+import type { DeviceCourse } from "@/lib/courses";
 import type { StartData, StartSource } from "@/lib/start";
 import { Today } from "./today";
+import { git, hokusai } from "./waiting-sources.sample";
 
 export default { title: "Screens / Today" };
 
 const noop = () => {};
 const sample: StartSource = {
   feedId: "f1",
+  versionId: "v1",
   title: "How notablia works",
   itemCount: 15,
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
+  origin: null,
+  addedAt: new Date("2026-12-10T12:00:00Z"),
+  uploadedAt: null,
   author: "notablia",
   homepage: null,
+  description: null,
+  license: null,
+  credits: null,
   policyCounts: { memorize: 15 },
   autoUpdate: false,
   pausedUntil: null,
@@ -19,21 +28,41 @@ const sample: StartSource = {
   lastUpdate: null,
   failure: null,
   update: null,
+  lessons: null,
 };
 
 // As in the app, Today sits in the navigation.
 function story(
-  data: Omit<StartData, "allPaused" | "updates"> & { allPaused?: boolean; updates?: string[] },
+  data: Omit<
+    StartData,
+    "allPaused" | "updates" | "waiting" | "courses" | "course" | "newUsedUp"
+  > & {
+    allPaused?: boolean;
+    updates?: string[];
+    waiting?: StartData["waiting"];
+    course?: StartData["course"];
+    newUsedUp?: boolean;
+  },
 ) {
   return () => (
     <Navigation current="today" onSelect={noop}>
       <Today
-        data={{ allPaused: false, updates: [], ...data }}
-        onAddSample={noop}
+        data={{
+          allPaused: false,
+          updates: [],
+          waiting: [],
+          courses: [],
+          course: null,
+          newUsedUp: false,
+          ...data,
+        }}
         onAddSource={noop}
         onLearn={noop}
         onReview={noop}
         onLater={noop}
+        onReviewNew={noop}
+        onLaterNew={noop}
+        onOpenLesson={noop}
       />
     </Navigation>
   );
@@ -106,4 +135,103 @@ export const OneUpdate = story({
   quotes: 0,
   next: { when: "tomorrow" },
   updates: ["How notablia works"],
+});
+
+/** An agent wrote a new source: the line above the updates (HOST-19). */
+export const NewSource = story({
+  sources: [sample],
+  due: 12,
+  newToday: 10,
+  quotes: 3,
+  next: null,
+  waiting: [hokusai],
+  updates: ["How notablia works"],
+});
+
+/** Two new sources wait, one put off: the line names the other (HOST-19). */
+export const NewSourcesOnePutOff = story({
+  sources: [sample],
+  due: 12,
+  newToday: 10,
+  quotes: 3,
+  next: null,
+  waiting: [git, { ...hokusai, putOff: true }],
+});
+
+/** Two new sources wait (HOST-19). */
+export const NewSources = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "tomorrow" },
+  waiting: [git, hokusai],
+});
+
+/** The first source the user gets is one from an agent (HOST-19). */
+export const EmptyWithNewSource = story({
+  sources: [],
+  due: 0,
+  newToday: 0,
+  quotes: null,
+  next: null,
+  waiting: [hokusai],
+});
+
+/** A course halfway through, its third lesson next (CRS-14). */
+function course(finished: number): DeviceCourse {
+  const titles = ["What notablia is for", "Sources and feeds", "Sessions and ratings", "Quotes"];
+  const lessons = titles.map((title, index) => ({
+    feedId: "f1",
+    itemId: `lesson-${index + 1}`,
+    number: index + 1,
+    title,
+    unit: null,
+    state:
+      index < finished
+        ? ("finished" as const)
+        : index === finished
+          ? ("next" as const)
+          : ("locked" as const),
+  }));
+  return {
+    feedId: "f1",
+    title: "How notablia works",
+    addedAt: new Date("2026-12-01T10:00:00Z"),
+    paused: false,
+    lessons,
+    finished,
+    next: lessons[finished] ?? null,
+  };
+}
+
+/** The course card below the Learn card, with Continue (CRS-14). */
+export const Course = story({
+  sources: [sample],
+  due: 4,
+  newToday: 3,
+  quotes: 1,
+  next: null,
+  course: course(2),
+});
+
+/** A course not started yet: Start (CRS-14). */
+export const CourseStart = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: null,
+  next: null,
+  course: course(0),
+});
+
+/** Today's new items are used up, and nothing else is left (CRS-15, CRS-16). */
+export const CourseBudgetUsedUp = story({
+  sources: [sample],
+  due: 0,
+  newToday: 0,
+  quotes: 0,
+  next: { when: "tomorrow" },
+  course: course(2),
+  newUsedUp: true,
 });

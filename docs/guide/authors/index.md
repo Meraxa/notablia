@@ -6,8 +6,10 @@
 * [Write podcast notes](./write-podcast-notes.md) - Write podcast notes with quotes and the timestamps of their clips.
 * [Write lists, comparisons and commands](./write-lists-comparisons-commands.md) - Mark up lists, comparisons and commands so they get the right exercises.
 * [Add images, sounds and diagrams](./add-images-and-sounds.md) - Attach pictures, audio and diagrams to items, and hide labels in a diagram.
-* [Build a vocabulary list](./build-a-vocabulary-list.md) - Create a vocabulary repository, import word lists and add words with an agent.
+* [Build a vocabulary list](./build-a-vocabulary-list.md) - Keep your words as tables in a private repository, let an agent set it up, import lists and add words, and build the file you add in notablia.
+* [Write a course](./write-a-course.md) - Turn a topic into a course, with lessons in order, units, and the items each lesson teaches.
+* [Write with your agent](./write-with-your-agent.md) - Install notablia's skill in Claude or a coding agent, ask it for a course or another source, add the file it writes, and change the source later.
 * [The feed format](./feed-format.md) - The versioned learn.json format every source publishes.
 * [Publish a feed from an Astro site](./publish-from-astro.md) - Add the notablia integration to an Astro site so its build publishes learn.json.
-* [Upload a private source with the CLI](./upload-with-cli.md) - Build a feed from a private repository and upload it with the learn CLI.
-* [Add content with an agent](./add-content-with-an-agent.md) - Connect a coding agent to notablia's MCP server and let it create hosted sources and write their items.
+* [Upload a source from a private repository](./upload-from-a-repository.md) - Let your private repository send its words and their sounds to notablia each time you change them.
+* [Add content with an agent](./add-content-with-an-agent.md) - Create an access token and connect a coding agent, such as Claude Code, to notablia's MCP server, so it writes a course or another source straight into notablia, and review what it writes.

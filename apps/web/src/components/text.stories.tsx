@@ -10,5 +10,8 @@ export const Tones = () => (
     <Text tone="muted" size="sm">
       notablia is invite-only for now.
     </Text>
+    <Text size="3xl" weight="semibold">
+      91%
+    </Text>
   </div>
 );

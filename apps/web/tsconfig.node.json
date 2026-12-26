@@ -21,6 +21,7 @@
   },
   "include": [
     "vite.config.ts",
+    "common-feeds.ts",
     ".ladle/vite.config.ts",
     "playwright.config.ts",
     "playwright.e2e.config.ts",

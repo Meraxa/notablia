@@ -22,6 +22,23 @@ const TEST_USERS = [
   { email: "e2e-updates@example.com", name: "E2E updates", env: "E2E_UPDATES" },
   { email: "e2e-check@example.com", name: "E2E check", env: "E2E_CHECK" },
   { email: "e2e-content@example.com", name: "E2E content updates", env: "E2E_CONTENT" },
+  { email: "e2e-course@example.com", name: "E2E course", env: "E2E_COURSE" },
+  { email: "e2e-hosted@example.com", name: "E2E hosted sources", env: "E2E_HOSTED" },
+  { email: "e2e-file@example.com", name: "E2E file", env: "E2E_FILE" },
+  { email: "e2e-file-course@example.com", name: "E2E course from a file", env: "E2E_FILE_COURSE" },
+  { email: "e2e-tokens@example.com", name: "E2E access tokens", env: "E2E_TOKENS" },
+  { email: "e2e-mcp@example.com", name: "E2E MCP server", env: "E2E_MCP" },
+  { email: "e2e-statistics@example.com", name: "E2E statistics", env: "E2E_STATISTICS" },
+  { email: "e2e-words@example.com", name: "E2E words", env: "E2E_WORDS" },
+  { email: "e2e-uploads@example.com", name: "E2E uploads", env: "E2E_UPLOADS" },
+  {
+    email: "e2e-uploads-other@example.com",
+    name: "E2E uploads, other user",
+    env: "E2E_UPLOADS_OTHER",
+  },
+  { email: "e2e-repository@example.com", name: "E2E repository", env: "E2E_REPOSITORY" },
+  { email: "e2e-sounds@example.com", name: "E2E sounds", env: "E2E_SOUNDS" },
+  { email: "e2e-unreadable@example.com", name: "E2E unreadable", env: "E2E_UNREADABLE" },
 ];
 
 function user(args: string[], password?: string) {

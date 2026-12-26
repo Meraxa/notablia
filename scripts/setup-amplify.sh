@@ -4,8 +4,9 @@
 # first, so running the script again is safe.
 #
 # Usage: scripts/setup-amplify.sh [step...]
-#   steps: app git backend auth access-control domain sources   (default: all, in that order)
-#   sources needs the NotabliaSources stack deployed from infra/ first.
+#   steps: app git backend auth access-control domain sources mcp   (default: all, in that order)
+#   sources needs the NotabliaSources stack deployed from infra/ first,
+#   mcp the NotabliaMcp stack and its DNS records too.
 #   AUTH_ENVS="preview" scripts/setup-amplify.sh auth  stores the auth config on preview only
 #   The auth config takes effect with the next deployment: store it before
 #   merging the pull request that needs it.
@@ -20,6 +21,7 @@ PROFILE="${AWS_PROFILE:-notablia}"
 REPO_URL=https://github.com/Meraxa/notablia
 PRODUCTION_BRANCH=main
 DOMAIN=notablia.dev
+MCP_DOMAIN=mcp.notablia.dev
 PREVIEW_GROUP=notablia-preview
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -133,18 +135,25 @@ setup_domain() {
   fi
 }
 
+# An output of a CDK stack: stack_output <stack> <region> <output>
+stack_output() {
+  local value
+  value=$(aws cloudformation describe-stacks --profile "$PROFILE" --region "$2" \
+    --stack-name "$1" \
+    --query "Stacks[0].Outputs[?OutputKey=='$3'].OutputValue" --output text) || value=""
+  if [ -z "$value" ] || [ "$value" = "None" ]; then
+    echo "Deploy the $1 stack first: cd infra && AWS_PROFILE=$PROFILE pnpm exec cdk deploy $1" >&2
+    return 1
+  fi
+  echo "$value"
+}
+
 setup_sources() {
   step "VITE_SOURCES_URL from the NotabliaSources stack, on production and preview"
   # The function URL is the stack's output (infra/lib/sources-stack.ts). Vite
   # inlines it at build time, so it takes effect with the next deployment.
   local url
-  url=$(aws cloudformation describe-stacks --profile "$PROFILE" --region "$REGION" \
-    --stack-name NotabliaSources \
-    --query "Stacks[0].Outputs[?OutputKey=='SourcesUrl'].OutputValue" --output text)
-  if [ -z "$url" ] || [ "$url" = "None" ]; then
-    echo "Deploy the NotabliaSources stack first: cd infra && AWS_PROFILE=$PROFILE pnpm exec cdk deploy NotabliaSources" >&2
-    exit 1
-  fi
+  url=$(stack_output NotabliaSources "$REGION" SourcesUrl)
   # The output ends in a slash; the app adds paths such as /preview itself.
   url="${url%/}"
   echo "$url"
@@ -152,8 +161,24 @@ setup_sources() {
   echo "Takes effect with each environment's next deployment."
 }
 
+setup_mcp() {
+  step "VITE_MCP_URL, the MCP server's address, on production and preview (MCP-9)"
+  local target url
+  # Agents keep production's address, so it must work before the app shows it.
+  target=$(stack_output NotabliaMcp us-east-1 McpDistributionDomain)
+  if ! getent hosts "$MCP_DOMAIN" >/dev/null; then
+    echo "$MCP_DOMAIN doesn't resolve yet. Add the DNS record: $MCP_DOMAIN CNAME $target" >&2
+    exit 1
+  fi
+  url=$(stack_output NotabliaSources "$REGION" SourcesUrl)
+  amp var set VITE_MCP_URL "https://$MCP_DOMAIN/mcp" --app "$APP" -e production
+  # The app fills in {branch}, its own backend's (apps/web/src/lib/access-tokens.ts).
+  amp var set VITE_MCP_URL "${url%/}/mcp/{branch}" --app "$APP" -e preview
+  echo "Takes effect with each environment's next deployment."
+}
+
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(app git backend auth access-control domain sources)
+[ ${#steps[@]} -eq 0 ] && steps=(app git backend auth access-control domain sources mcp)
 for s in "${steps[@]}"; do
   case "$s" in
     app) setup_app ;;
@@ -163,6 +188,7 @@ for s in "${steps[@]}"; do
     access-control) setup_access_control ;;
     domain) setup_domain ;;
     sources) setup_sources ;;
+    mcp) setup_mcp ;;
     *) echo "unknown step: $s" >&2; exit 2 ;;
   esac
 done

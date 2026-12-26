@@ -23,7 +23,7 @@ Its screen shows:
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 12 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
+![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 23 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
 
 ## Pause a source
 
@@ -62,6 +62,8 @@ You are back on **Sources**, which says "How notablia works was removed."
 
 Removing a source keeps your progress.
 If you add the same address again ([Add a source by URL](./add-a-source.md)), its items come back with their progress, as if you had never removed it.
+
+A source from a file, an agent or your repository is different: it has no address to add again, so removing it deletes it with your progress, after notablia offers to export it ([Add a source from a file](./add-from-a-file.md#remove-it-for-good)).
 
 To delete your progress for good, delete your account ([Export your data and delete your account](../account/export-and-delete.md)).
 

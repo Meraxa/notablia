@@ -53,7 +53,11 @@ async function deviceWithData() {
     title: "Notes",
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     itemCount: 1,
+    origin: null,
     addedAt: new Date(),
     ...SOURCE_DEFAULTS,
   });

@@ -67,6 +67,20 @@ test.beforeAll(async () => {
     revisions.push(rev);
     items.push({ ...item, revision: rev });
   }
+  // A lesson that practises the first concept (FEED-16), stored like any item.
+  const lesson = {
+    kind: "lesson" as const,
+    id: "lessons/one",
+    policy: "study",
+    title: `Lesson ${run}`,
+    steps: [
+      { type: "text", body: "Read *this*.", "x-note": "not stored" },
+      { type: "practice", item: "first" },
+    ],
+  };
+  const lessonRevision = await revision(lesson);
+  revisions.push(lessonRevision);
+  items.push({ ...lesson, revision: lessonRevision });
   items.push({
     kind: "poster",
     id: "later",
@@ -111,7 +125,7 @@ test("SRC-1: the function answers only signed-in users", async () => {
   expect((await preview("not-a-token", `${base}/learn.json`)).status).toBe(401);
 });
 
-test("SRC-6, SRC-8: a preview stores the version and describes it", async () => {
+test("SRC-6, SRC-8, KIND-3: a preview stores the version and describes it, lessons included", async () => {
   const user = await signedIn("E2E");
   const response = await preview(await tokenOf(user), `${base}/learn.json#section`);
   expect(response.status).toBe(200);
@@ -120,8 +134,8 @@ test("SRC-6, SRC-8: a preview stores the version and describes it", async () => 
     url: `${base}/learn.json`,
     title: `E2E feed ${run}`,
     author: "E2E",
-    itemCount: 2,
-    policyCounts: { memorize: 2 },
+    itemCount: 3,
+    policyCounts: { memorize: 2, study: 1 },
     skippedCount: 1,
     alreadySubscribed: false,
   });
@@ -133,7 +147,7 @@ test("SRC-6, SRC-8: a preview stores the version and describes it", async () => 
     .single();
   expect(version).toEqual({
     feed_id: body.feedId,
-    item_count: 2,
+    item_count: 3,
     skipped_count: 1,
     title: `E2E feed ${run}`,
   });
@@ -145,6 +159,7 @@ test("SRC-6, SRC-8: a preview stores the version and describes it", async () => 
   expect(items).toEqual([
     { item_id: "first", position: 0, revision: revisions[0], policy: "memorize" },
     { item_id: "second", position: 1, revision: revisions[1], policy: "memorize" },
+    { item_id: "lessons/one", position: 2, revision: revisions[2], policy: "study" },
   ]);
   const { data: content } = await admin
     .from("item_revisions")
@@ -154,6 +169,21 @@ test("SRC-6, SRC-8: a preview stores the version and describes it", async () => 
   expect(content).toEqual({
     kind: "concept",
     content: { term: `First ${run}`, body: "**Bold** body" },
+  });
+  const { data: lesson } = await admin
+    .from("item_revisions")
+    .select("kind, content")
+    .eq("revision", revisions[2] ?? "")
+    .single();
+  expect(lesson).toEqual({
+    kind: "lesson",
+    content: {
+      title: `Lesson ${run}`,
+      steps: [
+        { type: "text", body: "Read *this*." },
+        { type: "practice", item: "first" },
+      ],
+    },
   });
 });
 

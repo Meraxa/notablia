@@ -22,7 +22,7 @@ The counter at the top right says how many cards are left in this session.
 notablia puts the session together as you go:
 
 1. **Cards in their first steps come first.** A card you just learned or forgot comes back after a few minutes, as soon as it is due.
-2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first.
+2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first, and your sources take turns with new items.
 3. **A quote comes after every four cards,** while today's quotes are left. When only quotes are left, they come one after another.
 
 Every card counts towards the session's 20, also a card that comes back in its first steps, and a quote.
@@ -42,9 +42,9 @@ A session ends when it reaches its size, or when nothing is left for today.
 - **Nothing is left:** notablia says "Done for today", how many cards you went through and when your next review is due.
   Select **Back to Today**.
 
-![The done screen after a full session: Session done, You went through 20 cards, 3 more are waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
+![The done screen after a full session: Session done, You went through 20 cards, 1 more is waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
 
-![The done screen with nothing left: Done for today, You went through 3 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
+![The done screen with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
 
 ## Stop early
 

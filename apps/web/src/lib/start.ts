@@ -1,12 +1,19 @@
+import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
+  dayStart,
+  introducedToday,
+  learningDay,
   type NewItem,
   type NextReview,
   nextReview,
   quotesForToday,
+  type ReviewEvent,
+  skillsToPlanWith,
   today,
 } from "@notablia/scheduler";
-import { quoteContent, schedules, skillOf } from "@/kinds";
+import { quoteContent, schedules, skillsOf } from "@/kinds";
+import { coursesOf, type DeviceCourse, gatedOn, todayCourse } from "./courses";
 import {
   type DeviceDb,
   deviceDb,
@@ -15,8 +22,8 @@ import {
   isPaused,
   type LastUpdate,
   type PendingUpdate,
-  recallSkill,
   type SourceRow,
+  type WaitingSourceRow,
 } from "./db";
 import { readSettings } from "./settings";
 
@@ -25,11 +32,25 @@ import { readSettings } from "./settings";
 /** A source as the Sources screen and the source screen show it (SRC-20 to SRC-25). */
 export interface StartSource {
   feedId: string;
+  /** The accepted version, which Export saves (HOST-11). */
+  versionId: string;
   title: string;
   itemCount: number;
-  url: string;
+  /** The feed's address, or null for a hosted source (HOST-15). */
+  url: string | null;
+  /** Where a hosted source comes from (HOST-6, UP-9); null for a feed with an address. */
+  origin: SourceRow["origin"];
+  /** When it was subscribed, or for one from an agent created; a hosted source says so (HOST-6). */
+  addedAt: Date;
+  /** When its repository last uploaded it (UP-9); null for every other source. */
+  uploadedAt: Date | null;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
   /** The source's items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
   policyCounts: Readonly<Record<string, number>>;
   autoUpdate: boolean;
@@ -41,6 +62,8 @@ export interface StartSource {
   failure: FetchFailure | null;
   /** The update waiting for it, or null (UPD-7). */
   update: PendingUpdate | null;
+  /** A course's finished and all lessons (CRS-18); null for a source without lessons. */
+  lessons: { finished: number; total: number } | null;
 }
 
 /** The sources as the screens show them, with their items counted by policy. */
@@ -48,7 +71,14 @@ export function startSources(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   now: Date,
+  courses: readonly DeviceCourse[] = [],
 ): StartSource[] {
+  const lessons = new Map(
+    courses.map((course) => [
+      course.feedId,
+      { finished: course.finished, total: course.lessons.length },
+    ]),
+  );
   const counts = new Map<string, Record<string, number>>();
   for (const item of items) {
     const own = counts.get(item.feedId) ?? {};
@@ -57,11 +87,18 @@ export function startSources(
   }
   return sources.map((source) => ({
     feedId: source.feedId,
+    versionId: source.versionId,
     title: source.title,
     itemCount: source.itemCount,
     url: source.url,
+    origin: source.origin,
+    addedAt: source.addedAt,
+    uploadedAt: source.uploadedAt,
     author: source.author,
     homepage: source.homepage,
+    description: source.description,
+    license: source.license,
+    credits: source.credits,
     policyCounts: counts.get(source.feedId) ?? {},
     autoUpdate: source.autoUpdate,
     pausedUntil: source.pausedUntil,
@@ -69,6 +106,7 @@ export function startSources(
     lastUpdate: source.lastUpdate,
     failure: source.failure,
     update: source.update,
+    lessons: lessons.get(source.feedId) ?? null,
   }));
 }
 
@@ -85,6 +123,14 @@ export interface StartData {
   allPaused: boolean;
   /** The titles of the sources whose update the Today line names: not put off with Later (UPD-19, UPD-20). */
   updates: string[];
+  /** The new sources from agents that wait to be added, newest first (HOST-18). */
+  waiting: WaitingSourceRow[];
+  /** The sources with lessons, in the order they were added (CRS-1 to CRS-3). */
+  courses: DeviceCourse[];
+  /** The course the Today screen shows (CRS-14), or null. */
+  course: DeviceCourse | null;
+  /** Today's new items are used up (SCH-7, CRS-15). */
+  newUsedUp: boolean;
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -93,35 +139,43 @@ export function deviceTimeZone(): string {
 }
 
 /**
- * The items to memorize whose skill has no card yet, with their place in the
- * order new items are introduced (SCH-6). Items of a source no longer on the
- * device, items this app doesn't learn (KIND-5), reference items (KIND-8) and
- * quotes, which come through the daily draw (SCH-7), are left out.
+ * The skills of the items to memorize that have no card yet, with their item's
+ * place in the order new items are introduced (SCH-6). Items of a source no
+ * longer on the device, items this app doesn't learn (KIND-5), reference items
+ * (KIND-8), quotes, which come through the daily draw (SCH-7), and items waiting for a
+ * lesson (`gated`, CRS-4) are left out.
  */
 export function newItemsOf(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   cards: readonly Card[],
+  gated: ReadonlySet<string> = new Set(),
 ): NewItem[] {
   const order = new Map(sources.map((source, index) => [source.feedId, index]));
   const rated = new Set(cards.map((card) => card.cardId));
   return items.flatMap((item) => {
-    const skillId = recallSkill(item.feedId, item.itemId);
     const sourceOrder = order.get(item.feedId);
-    return sourceOrder === undefined ||
-      rated.has(skillId) ||
-      !schedules(item) ||
-      item.policy !== "memorize"
-      ? []
-      : [{ skillId, sourceOrder, position: item.position }];
+    if (sourceOrder === undefined || !schedules(item) || item.policy !== "memorize") return [];
+    return skillsOf(item)
+      .filter((skillId) => !rated.has(skillId) && !gated.has(skillId))
+      .map((skillId) => ({ skillId, sourceOrder, position: item.position }));
   });
 }
 
-/** The skill IDs of the quotes the app shows, of sources on the device. */
-export function quotesOf(sources: readonly SourceRow[], items: readonly ItemRow[]): string[] {
+/**
+ * The skill IDs of the quotes the app shows, of sources on the device; a
+ * quote waiting for a lesson isn't drawn (`gated`, CRS-4).
+ */
+export function quotesOf(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  gated: ReadonlySet<string> = new Set(),
+): string[] {
   const present = new Set(sources.map((source) => source.feedId));
   return items.flatMap((item) =>
-    present.has(item.feedId) && schedules(item) && quoteContent(item) ? [skillOf(item)] : [],
+    present.has(item.feedId) && schedules(item) && quoteContent(item)
+      ? skillsOf(item).filter((skillId) => !gated.has(skillId))
+      : [],
   );
 }
 
@@ -139,7 +193,7 @@ export function scheduledCards(
   const memorized = new Set(
     items.flatMap((item) =>
       present.has(item.feedId) && schedules(item) && item.policy === "memorize"
-        ? [recallSkill(item.feedId, item.itemId)]
+        ? skillsOf(item)
         : [],
     ),
   );
@@ -149,6 +203,27 @@ export function scheduledCards(
 /** The sources that aren't paused at `now`: only theirs are learned (SRC-21, SRC-22). */
 export function activeSources(sources: readonly SourceRow[], now: Date): SourceRow[] {
   return sources.filter((source) => !isPaused(source, now));
+}
+
+/**
+ * The review events the plan of a day needs, never the whole log (DEV-17):
+ * all of the skills rated since the day started, and of those that say when
+ * the new items' turn comes.
+ */
+export async function readDayEvents(
+  newItems: readonly NewItem[],
+  now: Date,
+  timeZone: string,
+  db: DeviceDb = deviceDb(),
+): Promise<ReviewEvent[]> {
+  const start = dayStart(learningDay(now, timeZone), timeZone);
+  return db.transaction("r", db.reviews, async () => {
+    const ratedToday = await db.reviews.where("ratedAt").aboveOrEqual(start).toArray();
+    const skills = [...skillsToPlanWith(ratedToday, newItems)];
+    // One request each, all at once: `anyOf` would step through the events one by one.
+    const histories = skills.map((id) => db.reviews.where("skillId").equals(id).toArray());
+    return (await Promise.all(histories)).flat();
+  });
 }
 
 /**
@@ -162,17 +237,21 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, events, feedback, resets, settings] = await Promise.all([
+  const [sources, items, cards, feedback, resets, studies, settings, waiting] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
-    db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
+    db.studyEvents.toArray(),
     readSettings(db),
+    db.waitingSources.toArray(),
   ]);
   const active = activeSources(sources, now);
-  const quotes = quotesOf(active, items);
+  const gated = gatedOn(sources, items, studies);
+  const newItems = newItemsOf(active, items, cards, gated);
+  const events = await readDayEvents(newItems, now, timeZone, db);
+  const quotes = quotesOf(active, items, gated);
   const left = quotesForToday({
     quotes,
     events: feedback,
@@ -183,7 +262,7 @@ export async function readStart(
   }).left.length;
   const counts = today({
     cards: scheduledCards(active, items, cards),
-    newItems: newItemsOf(active, items, cards),
+    newItems,
     events,
     resets,
     now,
@@ -192,8 +271,9 @@ export async function readStart(
     quotesLeft: left,
     quoteCount: quotes.length,
   });
+  const courses = coursesOf(sources, items, studies, now);
   return {
-    sources: startSources(sources, items, now),
+    sources: startSources(sources, items, now, courses),
     due: counts.due,
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,
@@ -202,5 +282,9 @@ export async function readStart(
     updates: sources.flatMap((source) =>
       source.update && source.laterVersionId !== source.update.versionId ? [source.title] : [],
     ),
+    waiting: waiting.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+    courses,
+    course: todayCourse(sources, items, studies, now),
+    newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],
   };
 }

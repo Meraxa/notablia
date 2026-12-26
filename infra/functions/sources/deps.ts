@@ -3,11 +3,13 @@
 // docs/architecture/sources.md, "The source function"
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import {
+  branchBackend,
   type DataApiClient,
   dataApiStore,
   type FetchPolicy,
   fetchFeed,
   type HandlerDeps,
+  type MediaFiles,
   originMatcher,
   type Store,
   tokenVerifier,
@@ -27,6 +29,12 @@ export interface SourcesConfig {
   /** Signs the Data API requests, which makes them service_role. */
   credentials: () => Promise<AwsCredentials>;
   policy: FetchPolicy;
+  /** Where the media files of a backend are (media.md, "Storage"). */
+  mediaFor: (backend: string) => MediaFiles;
+  /** The backend of the MCP server's `/mcp`; `/mcp/<branch>` fills a backend pattern in (MCP-9). */
+  mcpBackend: string;
+  /** The text of .agents/skills/notablia-feed/SKILL.md, which get_writing_guide hands out (HOST-16). */
+  skill: string;
 }
 
 /** A comma-separated environment variable as a list. */
@@ -42,6 +50,9 @@ export function sourcesDeps({
   origins,
   credentials,
   policy,
+  mediaFor,
+  mcpBackend,
+  skill,
 }: SourcesConfig): HandlerDeps {
   if (backends.length === 0) throw new Error("SOURCES_BACKENDS names no backend");
   const stores = new Map<string, Store>();
@@ -62,7 +73,7 @@ export function sourcesDeps({
           updateWhere: (table, values, equal) =>
             client.from(table).update(values).match(equal).select(),
         };
-        store = dataApiStore(api);
+        store = dataApiStore(api, mediaFor(backend));
         stores.set(backend, store);
       }
       return store;
@@ -71,5 +82,9 @@ export function sourcesDeps({
       fetchFeed(url, { policy, ...(validators ? { validators } : {}) }),
     policy,
     isAllowedOrigin: originMatcher(origins),
+    mcp: {
+      backendFor: (branch) => (branch === null ? mcpBackend : branchBackend(backends, branch)),
+      skill,
+    },
   };
 }

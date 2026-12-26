@@ -1,0 +1,122 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { VocabContent } from "@/kinds";
+import { deviceDb } from "./db";
+import { clearAccountData } from "./device-data";
+import { playSound, stopSound, useWordPlayer } from "./sound";
+
+const A = "a".repeat(64);
+const B = "b".repeat(64);
+
+/** The sounds made, in order; jsdom plays nothing itself. */
+let sounds: FakeAudio[] = [];
+let refuse = false;
+
+class FakeAudio extends EventTarget {
+  playing = false;
+  readonly src: string;
+  constructor(src: string) {
+    super();
+    this.src = src;
+    sounds.push(this);
+  }
+  async play() {
+    if (refuse) throw new DOMException("Not allowed", "NotAllowedError");
+    this.playing = true;
+  }
+  pause() {
+    this.playing = false;
+  }
+}
+
+const revoked = vi.fn();
+
+const word = (sound: string | null): VocabContent => ({
+  word: "thorough",
+  translation: "gründlich",
+  language: "en",
+  translationLanguage: "de",
+  accept: [],
+  example: null,
+  exampleTranslation: null,
+  note: null,
+  sound,
+});
+
+beforeEach(async () => {
+  await clearAccountData();
+  sounds = [];
+  refuse = false;
+  revoked.mockClear();
+  vi.stubGlobal("Audio", FakeAudio);
+  let made = 0;
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, {
+      createObjectURL: (blob: Blob) => `blob:${++made}:${blob.type}`,
+      revokeObjectURL: revoked,
+    }),
+  );
+  await deviceDb().media.bulkPut([
+    { sha256: A, type: "audio/mpeg", bytes: new ArrayBuffer(1) },
+    { sha256: B, type: "audio/webm", bytes: new ArrayBuffer(1) },
+  ]);
+});
+
+afterEach(() => {
+  stopSound();
+  vi.unstubAllGlobals();
+});
+
+const playing = () => sounds.filter((sound) => sound.playing).map((sound) => sound.src);
+
+describe("VOC-17, MEDIA-12: playing a word's sound", () => {
+  it("plays the file on the device, and a new sound stops the one that plays", async () => {
+    await playSound(A);
+    expect(playing()).toEqual(["blob:1:audio/mpeg"]);
+    await playSound(B);
+    expect(playing()).toEqual(["blob:2:audio/webm"]);
+    expect(revoked).toHaveBeenCalledWith("blob:1:audio/mpeg");
+  });
+
+  it("plays only the last of two sounds selected at once", async () => {
+    await Promise.all([playSound(A), playSound(B)]);
+    expect(playing()).toEqual(["blob:1:audio/webm"]);
+  });
+
+  it("frees a sound that ended, and one the browser refuses", async () => {
+    await playSound(A);
+    sounds[0]?.dispatchEvent(new Event("ended"));
+    expect(revoked).toHaveBeenCalledTimes(1);
+    refuse = true;
+    await playSound(B);
+    expect(playing()).toEqual([]);
+    expect(revoked).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers Play once the sound is on the device, and never without one", async () => {
+    await deviceDb().media.delete(A);
+    const { result } = renderHook(() => useWordPlayer(0));
+    await waitFor(() => expect(result.current(word(B))).not.toBeNull());
+    expect(result.current(word(null))).toBeNull();
+    expect(result.current(word(A))).toBeNull();
+    await act(() =>
+      deviceDb().media.put({ sha256: A, type: "audio/mpeg", bytes: new ArrayBuffer(1) }),
+    );
+    await waitFor(() => expect(result.current(word(A))).not.toBeNull());
+  });
+
+  it("stops with the card and with the screen, not when the card is turned over", async () => {
+    const { rerender, unmount } = renderHook(({ step }) => useWordPlayer(step), {
+      initialProps: { step: 0 },
+    });
+    await playSound(A);
+    rerender({ step: 0 });
+    expect(playing()).toHaveLength(1);
+    rerender({ step: 1 });
+    expect(playing()).toEqual([]);
+    await playSound(B);
+    unmount();
+    expect(playing()).toEqual([]);
+  });
+});

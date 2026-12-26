@@ -4,6 +4,7 @@ export {
   describeError,
   type Feed,
   type FeedCheck,
+  type FeedCredit,
   type FeedItem,
   type FeedProblem,
   type FeedSource,
@@ -23,20 +24,35 @@ export {
   type VersionItem,
   wordSimilarity,
 } from "./compare.ts";
+export { exportFeed, exportFileName, type StoredVersion } from "./export.ts";
+export { fillRevisions } from "./file.ts";
 export {
   type ConceptContent,
   type ConceptItem,
   isLearnable,
+  isPracticeStep,
+  isTextStep,
   type JsonSchema,
   KINDS,
   type Kind,
   kindOf,
   type LearnableItem,
+  type LessonContent,
+  type LessonItem,
+  type LessonStep,
+  type OtherStep,
+  type PracticeStep,
   type QuoteContent,
   type QuoteItem,
   type QuoteWork,
   READER,
+  STEP_TYPES,
+  type TextStep,
+  type VocabContent,
+  type VocabItem,
 } from "./kinds/index.ts";
+export { isLicense, licenseUrl } from "./licenses.ts";
+export type { MediaObject } from "./media.ts";
 export { normalizeBody, normalizeTerm } from "./normalize.ts";
 export { contentHash, type RevisionInput, revision, type VersionContent } from "./revision.ts";
 export { feedSchema, SCHEMA_URL } from "./schema.ts";

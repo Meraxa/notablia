@@ -33,6 +33,34 @@
       "maxLength": 2000,
       "pattern": "^https://\\S+$"
     },
+    "media": {
+      "description": "An image or a sound (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
+      "type": "object",
+      "required": ["src", "sha256"],
+      "properties": {
+        "src": {
+          "$ref": "#/$defs/mediaSource"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "mediaSource": {
+      "description": "Where the file is: an https address, or a path relative to the feed's address or its repository (MEDIA-2).",
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(?:https://|(?![A-Za-z][A-Za-z0-9+.-]*:))\\S+$"
+    },
+    "sha256": {
+      "description": "The SHA-256 of the file's bytes, as 64 lowercase hex digits.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "source": {
       "description": "The source the feed belongs to.",
       "type": "object",
@@ -56,6 +84,60 @@
         },
         "language": {
           "$ref": "#/$defs/language"
+        },
+        "description": {
+          "description": "What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of common feeds. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "license": {
+          "description": "The license of the source's content.",
+          "$ref": "#/$defs/license"
+        },
+        "credits": {
+          "description": "The works the source is based on (FEED-15).",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/credit"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "license": {
+      "description": "An identifier from the SPDX License List, written as the list writes it, such as CC-BY-4.0 or CC-BY-SA-4.0 (FEED-14). See https://spdx.org/licenses/.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9.+-]{1,64}$"
+    },
+    "credit": {
+      "description": "A work the source is based on (FEED-15).",
+      "type": "object",
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "description": "The work's title. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "author": {
+          "description": "Who made the work. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "url": {
+          "description": "Where the work is published.",
+          "$ref": "#/$defs/https"
+        },
+        "license": {
+          "description": "The work's license.",
+          "$ref": "#/$defs/license"
         }
       },
       "patternProperties": {
@@ -74,7 +156,7 @@
       "pattern": "^[a-z0-9][a-z0-9._/-]{0,127}$"
     },
     "revision": {
-      "description": "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6).",
+      "description": "The item's revision: sha256: and 64 lowercase hex digits, the hash of its normalized content (FEED-6). A file the user adds in the notablia app may leave it out of the items notablia learns: notablia fills it in (HOST-3).",
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"
     },
@@ -87,7 +169,7 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "description": "What the item is: concept, quote.",
+          "description": "What the item is: concept, vocab, quote, lesson.",
           "type": "string",
           "minLength": 1
         },
@@ -124,6 +206,23 @@
             "required": ["kind", "policy"],
             "properties": {
               "kind": {
+                "const": "vocab"
+              },
+              "policy": {
+                "enum": ["memorize"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/vocab"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
                 "const": "quote"
               },
               "policy": {
@@ -133,6 +232,23 @@
           },
           "then": {
             "$ref": "#/$defs/quote"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "lesson"
+              },
+              "policy": {
+                "enum": ["study"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/lesson"
           }
         }
       ]
@@ -163,6 +279,96 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 10000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "vocab": {
+      "description": "A word, phrase or sentence of a language the user learns, with its translation. It is learned in both directions, each on a schedule of its own: understanding the word, and finding it from its translation, with a flip card or by typing it. One item holds one meaning: a word with two meanings is two items.",
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "policy",
+        "word",
+        "translation",
+        "language",
+        "translationLanguage",
+        "revision"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "vocab"
+        },
+        "policy": {
+          "description": "The item's policy: memorize.",
+          "enum": ["memorize"]
+        },
+        "word": {
+          "description": "The word, phrase or sentence in the language the user learns, such as board game or to rummage. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "translation": {
+          "description": "Its translation into a language the user knows. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "language": {
+          "description": "The language of word and example, a BCP 47 tag such as en or de-CH.",
+          "$ref": "#/$defs/language"
+        },
+        "translationLanguage": {
+          "description": "The language of translation and exampleTranslation, a BCP 47 tag such as en or de-CH.",
+          "$ref": "#/$defs/language"
+        },
+        "accept": {
+          "description": "Other ways to write the word that count as right when the user types it, such as color for colour. Capitals, accents and punctuation never matter, so they need no entry.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "description": "Another way to write the word. Plain text.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "example": {
+          "description": "A sentence that uses the word, in its language. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "exampleTranslation": {
+          "description": "The translation of example. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "note": {
+          "description": "Anything worth knowing about the word, such as its grammar. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "sound": {
+          "description": "The word spoken. Its file comes with an upload from a private repository; leave it out of a feed that is written by hand or by an agent.",
+          "$ref": "#/$defs/media"
         },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",
@@ -230,6 +436,124 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "lesson": {
+      "description": "A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way. Lessons are learned in the order of the feed's items, and an item a lesson practises waits for that lesson before it is learned.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "title", "steps", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "lesson"
+        },
+        "policy": {
+          "description": "The item's policy: study.",
+          "enum": ["study"]
+        },
+        "title": {
+          "description": "The lesson's title. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "unit": {
+          "description": "The unit the lesson belongs to, such as \"Life\" or \"Works\". Consecutive lessons with the same unit form a group. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "steps": {
+          "description": "The lesson's steps, shown one at a time.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "description": "A step: text to read, or the practice of another item of the same feed. A step of a type notablia doesn't know yet is left out of the lesson (FEED-17).",
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "description": "What the step is: text or practice.",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "required": ["type", "body"],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    },
+                    "body": {
+                      "description": "The text to read. Markdown.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 10000
+                    }
+                  },
+                  "patternProperties": {
+                    "^x-": true
+                  },
+                  "additionalProperties": false
+                }
+              },
+              {
+                "if": {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "practice"
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "required": ["type", "item"],
+                  "properties": {
+                    "type": {
+                      "const": "practice"
+                    },
+                    "item": {
+                      "description": "The ID of the item the step practises: an item of the same feed that is memorized or resurfaces, and that no other step practises (FEED-16).",
+                      "$ref": "#/$defs/id"
+                    }
+                  },
+                  "patternProperties": {
+                    "^x-": true
+                  },
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
         },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",

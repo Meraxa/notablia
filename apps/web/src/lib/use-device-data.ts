@@ -1,13 +1,17 @@
+import { learningDay } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { unsavedReviewCount } from "./device-data";
+import { type UnsavedReviews, unsavedReviews } from "./device-data";
 import { readSettings, type Settings } from "./settings";
-import { readStart, type StartData } from "./start";
+import { deviceTimeZone, readStart, type StartData } from "./start";
+import { readStatistics, type StatisticsData } from "./statistics";
 import { isLoaded, onSyncActivity, type SyncActivity, syncActivity } from "./sync";
 
-/** Reviews and feedback not yet saved to the account, kept current as they are added (ACC-11, DEV-4). */
-export function useUnsavedReviewCount(): number {
-  return useLiveQuery(unsavedReviewCount, [], 0);
+const NONE: UnsavedReviews = { waiting: 0, setAside: 0 };
+
+/** Reviews and feedback not saved to the account, kept current as they are added (ACC-11, DEV-4). */
+export function useUnsavedReviews(): UnsavedReviews {
+  return useLiveQuery(() => unsavedReviews(), [], NONE);
 }
 
 /** The current time, updated every minute, so counts follow cards as they come due. */
@@ -24,7 +28,7 @@ function useMinute(): Date {
  * The Today and Sources screens' data, kept current as sources arrive,
  * settings change and time passes; undefined while it loads. The account's
  * ID seeds the daily draw of quotes (RES-5). While `paused`, such as during a
- * session, it isn't read again with every rating.
+ * session or the first load, it isn't read again with every change.
  */
 export function useStartData(account: string, paused = false): StartData | undefined {
   const now = useMinute();
@@ -37,6 +41,16 @@ export function useStartData(account: string, paused = false): StartData | undef
   const last = useRef<StartData | undefined>(undefined);
   if (data !== undefined) last.current = data;
   return data ?? last.current;
+}
+
+/**
+ * The Statistics screen's data, kept current as events arrive and days pass
+ * (STAT-1), but not read again every minute (DEV-18); null before the first
+ * rating or feedback (STAT-2), undefined while it loads.
+ */
+export function useStatistics(): StatisticsData | null | undefined {
+  const day = learningDay(useMinute(), deviceTimeZone());
+  return useLiveQuery(() => readStatistics(new Date()), [day]);
 }
 
 /** The settings on this device, kept current as they change (SET-3); undefined while they load. */

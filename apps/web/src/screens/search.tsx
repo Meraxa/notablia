@@ -1,6 +1,7 @@
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
 import { Screen } from "@/components/screen";
+import type { StatusLine } from "@/components/search-result";
 import { SearchResult } from "@/components/search-result";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
@@ -15,10 +16,15 @@ export type ResultView = {
   key: string;
   headline: string;
   source: string;
-  policy: "memorize" | "resurface" | "reference";
+  policy: "memorize" | "resurface" | "reference" | "study";
   content: ShownContent;
-  status: string;
+  /** One line, or one for each direction of a word (SEARCH-13). */
+  status: readonly StatusLine[];
   url: string | null;
+  /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
+  onOpenLesson: (() => void) | null;
+  /** Plays a word; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
 };
 
 /** Which list the screen shows (SEARCH-7 to SEARCH-9). */
@@ -40,6 +46,8 @@ type SearchProps = {
   onQueryChange: (query: string) => void;
   filter: PolicyFilter;
   onFilterChange: (filter: PolicyFilter) => void;
+  /** The user has a course: the filter offers Lessons (SEARCH-4). */
+  courses: boolean;
   list: SearchList;
   /** The results shown, at most 50 more than before each Show more (SEARCH-7). */
   results: readonly ResultView[];
@@ -50,10 +58,10 @@ type SearchProps = {
   onOpenChange: (key: string, open: boolean) => void;
 };
 
-const FILTERS = (["all", "memorize", "resurface", "reference"] as const).map((value) => ({
-  value,
-  label: messages.search.filters[value],
-}));
+const filters = (courses: boolean) =>
+  (["all", "study", "memorize", "resurface", "reference"] as const)
+    .filter((value) => courses || value !== "study")
+    .map((value) => ({ value, label: messages.search.filters[value] }));
 
 function title(list: SearchList): string {
   const m = messages.search;
@@ -65,7 +73,7 @@ function title(list: SearchList): string {
     case "first":
       return m.referenceItems;
     case "policy":
-      return m.policies[list.policy];
+      return m.filters[list.policy];
   }
 }
 
@@ -107,7 +115,7 @@ export function Search(props: SearchProps) {
       />
       <SegmentedControl
         label={m.filter}
-        options={FILTERS}
+        options={filters(props.courses)}
         value={props.filter}
         onValueChange={props.onFilterChange}
       />
@@ -132,6 +140,8 @@ export function Search(props: SearchProps) {
                   content={result.content}
                   status={result.status}
                   url={result.url}
+                  onOpenLesson={result.onOpenLesson}
+                  onPlay={result.onPlay}
                   open={props.openKey === result.key}
                   onOpenChange={(open) => props.onOpenChange(result.key, open)}
                 />

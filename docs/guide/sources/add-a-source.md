@@ -9,8 +9,9 @@ tags: [guide, sources]
 # Add a source by URL
 
 A source is a feed of learning items, a file usually called `learn.json`, published at a web address.
-Your notes can become one, as described in [Publish a feed from an Astro site](../authors/publish-from-astro.md), and other people can publish their own.
+Your notes can become one, as described in [Publish a feed from an Astro site](../authors/publish-from-astro.md), other people can publish their own, and notablia publishes a few for everyone ([Add a common feed](./add-a-common-feed.md)).
 You add a source by its address, and notablia keeps its items on your device.
+A file that your agent wrote needs no address: you add the file itself ([Add a source from a file](./add-from-a-file.md)).
 
 ## Add a source
 
@@ -18,10 +19,13 @@ You add a source by its address, and notablia keeps its items on your device.
    Before your first source, **Today** offers the same as **Add a source by URL**.
 2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
 
-   ![The Add a source screen: the Feed address field with its hint and an address, and the Check button](./images/add-source.png)
+   ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them From a file and Feeds from notablia](./images/add-source.png)
+
+   Below it, **From a file** adds a file that your agent wrote ([Add a source from a file](./add-from-a-file.md)), and **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
 3. Select **Check**.
-   notablia loads the feed and shows its title, its author and how many items it holds, by [learning policy](../content/learning-policies.md), such as "19 items: 13 to memorize, 3 to resurface, 3 for reference.":
+   notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.".
+   If the feed states its license or the works it is based on, the preview shows them too, as in [Add a common feed](./add-a-common-feed.md):
 
    ![The preview of a feed: its address, Notes on security by Sam Example, 3 items: 3 to memorize, a link to its homepage, and the buttons Back and Add](./images/preview.png)
 
@@ -31,6 +35,7 @@ You add a source by its address, and notablia keeps its items on your device.
 You are back on **Sources**, and the new source appears in the list.
 Its reference items never come up in sessions; you find them with **Search** (see [Reference items](../content/reference-items.md)).
 Its items to memorize join your sessions in the order the author wrote them, at most 10 new items a day over all your sources, or as many as **New items per day** says in [Settings](../account/settings.md).
+If you have several sources with new items, they take turns.
 
 Adding a source needs a connection.
 Without one, notablia says "You're offline. Adding a source needs a connection."

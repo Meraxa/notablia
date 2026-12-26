@@ -1,23 +1,37 @@
 import { ExternalLink } from "@/components/external-link";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
+import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { WordContent } from "@/components/word-card";
 import type { ShownContent } from "@/kinds";
 import { messages } from "@/messages/en";
 
+/** Where an item, or one direction of a word, stands. */
+export interface StatusLine {
+  /** Tells the lines of a result apart, even with the same text. */
+  id: string;
+  text: string;
+}
+
 type SearchResultProps = {
-  /** A concept's term, or the first words of a quote. */
+  /** A concept's term, a word, or the first words of a quote. */
   headline: string;
   /** The source's title. */
   source: string;
-  policy: "memorize" | "resurface" | "reference";
-  /** What the result shows opened: a concept's explanation, or a quote. */
+  policy: "memorize" | "resurface" | "reference" | "study";
+  /** What the result shows opened: a concept's explanation, a word's translation, a quote, or a lesson's unit. */
   content: ShownContent;
-  /** One line on where the item stands (SEARCH-13). */
-  status: string;
+  /** Where the item stands (SEARCH-13): one line, or one for each direction of a word. */
+  status: readonly StatusLine[];
   /** The page the item comes from; shown only when it uses https (FEED-7). */
   url: string | null;
+  /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
+  onOpenLesson?: (() => void) | null;
+  /** Plays a word; null while it has no sound on the device (VOC-17). */
+  onPlay?: (() => void) | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -25,7 +39,8 @@ type SearchResultProps = {
 /**
  * A search result (SEARCH-11), built on `Disclosure`: its headline, source and
  * policy, and, opened in place, its content as on its card, its status and
- * **Open in source**.
+ * **Open in source**. A lesson shows its unit and status instead of its steps,
+ * with **Open lesson** where it can be opened.
  */
 export function SearchResult({
   headline,
@@ -34,6 +49,8 @@ export function SearchResult({
   content,
   status,
   url,
+  onOpenLesson = null,
+  onPlay = null,
   open,
   onOpenChange,
 }: SearchResultProps) {
@@ -44,21 +61,35 @@ export function SearchResult({
       onOpenChange={onOpenChange}
       summary={
         <>
-          <span className="truncate font-content font-semibold text-foreground">{headline}</span>
+          <span
+            lang={content.kind === "vocab" ? content.word.language : undefined}
+            className="truncate font-content font-semibold text-foreground"
+          >
+            {headline}
+          </span>
           <span className="truncate text-sm text-muted">
             {messages.search.detail(source, policy)}
           </span>
         </>
       }
     >
-      {content.kind === "concept" ? (
-        <Markdown>{content.body}</Markdown>
-      ) : (
+      {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
+      {content.kind === "vocab" && onPlay && (
+        <PlayButton word={content.word.word} labelled onPlay={onPlay} />
+      )}
+      {content.kind === "vocab" && <WordContent word={content.word} />}
+      {content.kind === "quote" && (
         <QuoteContent text={content.text} work={content.work} note={content.note} />
       )}
-      <Text tone="muted" size="sm">
-        {status}
-      </Text>
+      {content.kind === "lesson" && content.unit && <Text>{content.unit}</Text>}
+      <div>
+        {status.map(({ id, text }) => (
+          <Text key={id} tone="muted" size="sm">
+            {text}
+          </Text>
+        ))}
+      </div>
+      {onOpenLesson && <Button onClick={onOpenLesson}>{messages.search.openLesson}</Button>}
       {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
     </Disclosure>
   );

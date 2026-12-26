@@ -1,16 +1,45 @@
 import type { Interval, NextReview } from "@notablia/scheduler";
 
+/** "12", "6,096". */
+const number = new Intl.NumberFormat("en").format;
+
 /** "1 card", "12 cards". */
-const cards = (count: number) => (count === 1 ? "1 card" : `${count} cards`);
+const cards = (count: number) => (count === 1 ? "1 card" : `${number(count)} cards`);
 
 /** "1 review", "12 reviews": ratings and feedback on quotes (SYNC-11). */
-const reviews = (count: number) => (count === 1 ? "1 review" : `${count} reviews`);
+const reviews = (count: number) => (count === 1 ? "1 review" : `${number(count)} reviews`);
 
 /** "1 item", "12 items". */
-const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
+const items = (count: number) => (count === 1 ? "1 item" : `${number(count)} items`);
 
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
+
+const unitWords = { min: "minute", h: "hour", d: "day", mo: "month", y: "year" } as const;
+
+/** "1 minute", "4 days", "1.5 years" (VOC-11). */
+const intervalWords = ({ amount, unit }: Interval) =>
+  `${amount} ${unitWords[unit]}${amount === 1 ? "" : "s"}`;
+
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+
+/** "English" for `en`. A feed's language tag can be well formed for the feed check and still unknown to `Intl`. */
+const languageName = (tag: string) => {
+  try {
+    return languageNames.of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+};
+
+/** "English to German": what a word's direction shows, and what it asks for (VOC-8). */
+const direction = (
+  shown: "understand" | "produce",
+  word: { language: string; translationLanguage: string },
+) => {
+  const names = [languageName(word.language), languageName(word.translationLanguage)];
+  return (shown === "understand" ? names : names.reverse()).join(" to ");
+};
 
 /** "Next review in 10 min", "Next review tomorrow", "Next review in 3 days" (SCH-13, SEARCH-13). */
 const nextReviewLine = (next: NextReview) => {
@@ -26,6 +55,37 @@ const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long
 
 /** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
 const day = (date: Date) => dayMonth.format(date);
+
+/** "24 December" for a learning day, YYYY-MM-DD (STAT-13). */
+const learningDay = (isoDay: string) => day(new Date(`${isoDay}T12:00`));
+
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** The day a date falls on, at midnight on the device. */
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+/**
+ * "19 December", with the year for a day a year or more before or after
+ * today, such as "19 December 2027" (MCP-1).
+ */
+const dayNear = (date: Date, now: Date) => {
+  const today = startOfDay(now);
+  const yearBefore = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+  const yearAfter = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
+  const then = startOfDay(date);
+  return then <= yearBefore || then >= yearAfter ? dayMonthYear.format(date) : day(date);
+};
+
+/** When a token was last used, as its line in Access tokens says it (MCP-1). */
+const lastUsed = (at: Date | null, now: Date) => {
+  if (at === null) return "Never used";
+  if (startOfDay(at).getTime() === startOfDay(now).getTime()) return "Last used today";
+  return `Last used ${dayNear(at, now)}`;
+};
 
 /** "3 new, 2 changed, 1 removed", leaving out the parts that are zero (UPD-13, UPD-21). */
 const changeCounts = ({
@@ -43,7 +103,7 @@ const changeCounts = ({
     [removed, "removed"],
   ]
     .filter(([count]) => (count as number) > 0)
-    .map(([count, words]) => `${count} ${words}`)
+    .map(([count, words]) => `${number(count as number)} ${words}`)
     .join(", ");
 
 /** What a policy does with an item, as the changes view says it (UPD-8). */
@@ -53,8 +113,17 @@ const policyWords: Readonly<Record<string, string>> = {
   reference: "For reference",
 };
 
-/** The policies' names (Learning policies in the guide). */
-const policies = { memorize: "Memorize", resurface: "Resurface", reference: "Reference" } as const;
+/**
+ * What an item is by its policy, as a search result says it (SEARCH-11). The
+ * filter uses the same words (SEARCH-4): the policies' own names don't fit
+ * five side by side on a phone.
+ */
+const itemWords = {
+  study: "Lesson",
+  memorize: "Card",
+  resurface: "Quote",
+  reference: "Reference",
+} as const;
 
 /**
  * Every text the app shows (DS-9). Components read them from here and never
@@ -75,6 +144,7 @@ export const en = {
     today: "Today",
     search: "Search",
     sources: "Sources",
+    statistics: "Statistics",
     /** The Sources destination while a source has an update (UPD-18). */
     sourcesMarked: "Sources, updates available",
     back: "Back",
@@ -106,6 +176,9 @@ export const en = {
       `You're offline. ${reviews(count)} will be saved to your account when you're back online.`,
     failed: (count: number) =>
       `${reviews(count)} couldn't be saved to your account yet. notablia tries again in a few minutes.`,
+    /** SYNC-13 */
+    setAside: (count: number) =>
+      `${reviews(count)} can't be saved to your account. ${count === 1 ? "It counts" : "They count"} only on this device.`,
   },
   // SYNC-9, SYNC-10: the first start on a device.
   firstLoad: {
@@ -117,20 +190,29 @@ export const en = {
   },
   today: {
     empty: "Nothing to learn yet",
-    emptyBody: "Add a source to get something to learn. The sample feed shows how notablia works.",
-    addSample: "Add the sample feed",
-    addByUrl: "Add a source by URL",
+    emptyBody: "Add a source to get something to learn. notablia's own feeds are a good start.",
+    // CF-7: one way in, to Add a source and its catalog.
+    addSource: "Add a source",
     toLearn: "To learn today",
     toReview: "to review",
     new: "new",
     quotes: (count: number) => (count === 1 ? "quote" : "quotes"),
     learn: "Learn",
     nothingNow: "Nothing to learn right now.",
+    /** Nothing left in sessions, but a lesson is (CRS-16). */
+    noCards: "No cards left for today.",
+    /** CRS-15 */
+    newUsedUp: "Today's new items are used up. Another lesson adds more to your reviews.",
     nextReview,
     allPaused: "All your sources are paused.",
     /** "An update for How notablia works", "Updates for 2 sources" (UPD-19). */
     updates: (titles: readonly string[]) =>
       titles.length === 1 ? `An update for ${titles[0]}` : `Updates for ${titles.length} sources`,
+    /** "Your agent wrote a new source: Hokusai.", "Your agent wrote 2 new sources." (HOST-19) */
+    newSources: (titles: readonly string[]) =>
+      titles.length === 1
+        ? `Your agent wrote a new source: ${titles[0]}.`
+        : `Your agent wrote ${titles.length} new sources.`,
     review: "Review",
     later: "Later",
   },
@@ -139,13 +221,19 @@ export const en = {
     empty: "You have no sources yet.",
     items,
     addSource: "Add a source",
-    addSample: "Add the sample feed",
     /** A row's detail: "48 items · Paused", "19 items · Update available" (SRC-20, UPD-18). */
     detail: (count: number, paused: boolean, update = false) =>
       [items(count), ...(update ? ["Update available"] : []), ...(paused ? ["Paused"] : [])].join(
         " · ",
       ),
+    /** A course's line under its title (CRS-18). */
+    lessons: (finished: number, total: number) =>
+      finished === total ? "Course finished" : `${finished} of ${total} lessons`,
     removed: (title: string) => `${title} was removed.`,
+    /** HOST-18 */
+    newFromAgent: "New from your agent",
+    /** HOST-21 */
+    discarded: (title: string) => `${title} was discarded.`,
   },
   // The Updates screen (UPD-21).
   updates: {
@@ -169,9 +257,9 @@ export const en = {
     title: (title: string) => `Changes in ${title}`,
     loading: "Loading the changes…",
     offline: "You're offline. Showing changes needs a connection.",
-    added: (count: number) => `New (${count})`,
-    changed: (count: number) => `Changed (${count})`,
-    removed: (count: number) => `Removed (${count})`,
+    added: (count: number) => `New (${number(count)})`,
+    changed: (count: number) => `Changed (${number(count)})`,
+    removed: (count: number) => `Removed (${number(count)})`,
     removedNote: "Your progress on these items is kept. If one comes back, so does its progress.",
     before: "Before",
     now: "Now",
@@ -179,6 +267,8 @@ export const en = {
     startOver: "Start over",
     /** The switch's name for screen readers: "Start over: Retrievability". */
     startOverFor: (headline: string) => `Start over: ${headline}`,
+    /** A changed sound, which has no words of its own (UPD-8). */
+    sound: { before: "The recording until now", after: "A new recording" },
     policy: "Policy",
     /** "To memorize → For reference" (UPD-8) */
     policyChange: (before: string, after: string) =>
@@ -189,6 +279,17 @@ export const en = {
       text: "Quote",
       work: "Book or podcast",
       note: "Note",
+      title: "Title",
+      unit: "Unit",
+      steps: "Text",
+      word: "Word",
+      translation: "Translation",
+      language: "Language",
+      translationLanguage: "Language of the translation",
+      accept: "Also right",
+      example: "Example",
+      exampleTranslation: "Translation of the example",
+      sound: "Sound",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -215,8 +316,27 @@ export const en = {
       "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
     } as Readonly<Record<string, string>>,
     itemsStay: "Your items stay as they are.",
+    /** HOST-6: where other sources show their address. */
+    addedFromFile: (at: Date) => `Added from a file on ${day(at)}.`,
+    addedByAgent: (at: Date) => `Added by your agent on ${day(at)}.`,
+    /** UP-9 */
+    uploaded: (at: Date) => `Uploaded by your repository on ${day(at)}.`,
+    /** MEDIA-14; the word joiner keeps "Wi-Fi" on one line. */
+    sounds: (onDevice: number, total: number, waiting: boolean) =>
+      `${number(onDevice)} of ${number(total)} ${total === 1 ? "sound is" : "sounds are"} on this device.${
+        waiting ? " The rest follow over Wi-\u2060Fi." : ""
+      }`,
+    /** HOST-7 */
+    updateFromFile: "Update from a file",
+    /** HOST-11 */
+    export: "Export",
     autoUpdate: "Update automatically",
     autoUpdateHint: "New versions are accepted without asking. Progress is always kept.",
+    /** UP-11, while it is on and while it is off. */
+    autoUpdateUploads: {
+      on: "What your repository uploads counts from your next session. Your progress is kept.",
+      off: "What your repository uploads waits until you accept it.",
+    },
     pause: "Pause",
     resume: "Resume",
     remove: "Remove",
@@ -233,6 +353,11 @@ export const en = {
       title: (title: string) => `Remove ${title}?`,
       body: "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back.",
       confirm: "Remove",
+    },
+    /** HOST-12: a source from a file is removed for good. */
+    removeFileDialog: {
+      title: (title: string) => `Remove ${title} for good?`,
+      body: "Its items and your progress on them are deleted, on all your devices. Export it first to keep a copy of its items.",
     },
   },
   settings: {
@@ -259,6 +384,80 @@ export const en = {
     offline:
       "You're offline. Your changes are saved on this device and reach your account when you're back online.",
   },
+  // MCP-1 to MCP-8: the tokens that let a coding agent reach the MCP server.
+  accessTokens: {
+    title: "Access tokens",
+    intro:
+      "Let a coding agent, such as Claude Code, or a private repository write sources into notablia.",
+    help: "How to connect an agent",
+    empty: "You have no tokens.",
+    loading: "Loading your tokens…",
+    create: "Create a token",
+    /** MCP-4 */
+    limit: "You have 10 tokens, the most notablia allows. Revoke one to create another.",
+    /** MCP-8 */
+    offline: "You're offline. Access tokens need a connection.",
+    failed: "notablia can't be reached right now. Please try again.",
+    /** MCP-1, MCP-5: "Created 19 December · Last used today · Expires 19 March". */
+    detail: (token: { createdAt: Date; lastUsedAt: Date | null; expiresAt: Date }, now: Date) =>
+      [
+        `Created ${dayNear(token.createdAt, now)}`,
+        lastUsed(token.lastUsedAt, now),
+        token.expiresAt <= now
+          ? `Expired on ${dayNear(token.expiresAt, now)}`
+          : `Expires ${dayNear(token.expiresAt, now)}`,
+      ].join(" · "),
+    revoke: "Revoke",
+    /** The name of a token's Revoke button for screen readers. */
+    revokeLabel: (name: string) => `Revoke ${name}`,
+    /** MCP-7 */
+    revokeDialog: {
+      title: (name: string) => `Revoke ${name}?`,
+      body: "Agents and repositories that use it can no longer reach notablia.",
+    },
+    revoked: (name: string) => `${name} was revoked.`,
+  },
+  /** MCP-2 */
+  createToken: {
+    title: "Create a token",
+    name: "Name",
+    nameHint: "So you know where you use it, such as Claude Code on my laptop.",
+    nameMissing: "Enter a name.",
+    expiresIn: "Expires in",
+    days: { "30": "30 days", "90": "90 days", "365": "1 year" },
+    create: "Create",
+  },
+  /** MCP-3, MCP-6 */
+  newToken: {
+    title: "Your new token",
+    token: "Your token",
+    copyNow: "Copy your token now. You won't see it again.",
+    copyToken: "Copy your token",
+    connect: "Use your token",
+    agent: "Where you use it",
+    agents: {
+      claude: "Claude Code",
+      opencode: "opencode",
+      codex: "Codex",
+      github: "GitHub",
+    },
+    hints: {
+      claude: "Run this in a terminal.",
+      opencode: "Run this in a terminal.",
+      codex: "Add these lines to ~/.codex/config.toml.",
+      github:
+        "Run this in the repository that uploads to notablia. Or save the token on GitHub, as the repository's secret NOTABLIA_TOKEN.",
+    },
+    /** For a repository, in place of "How to connect an agent" (MCP-3). */
+    uploadHelp: "How a repository uploads",
+    copySetup: (agent: string) => `Copy the setup for ${agent}`,
+    done: "Done",
+  },
+  /** MCP-3: a copy button says that it copied for two seconds. */
+  copy: {
+    copy: "Copy",
+    copied: "Copied",
+  },
   addSource: {
     title: "Add a source",
     feedAddress: "Feed address",
@@ -267,6 +466,15 @@ export const en = {
     check: "Check",
     checking: "Checking…",
     offline: "You're offline. Adding a source needs a connection.",
+    // CF-4: the catalog of common feeds.
+    catalog: "Feeds from notablia",
+    catalogIntro: "Free to add, written for anyone who wants to learn these topics.",
+    added: "Added",
+    // HOST-1: a file that an agent wrote.
+    fromFile: "From a file",
+    fileHint: "A learn.json file that your agent wrote, for example Claude on your phone.",
+    chooseFile: "Choose a file",
+    fileHelp: "How to get one from your agent",
     // SRC-12 to SRC-19; a detail sentence follows SRC-13 and SRC-15.
     errors: {
       "invalid-url": "Enter an address that starts with https://.",
@@ -276,14 +484,20 @@ export const en = {
       "newer-format": "This feed uses a newer format than notablia understands yet.",
       "too-big": "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items.",
       "rate-limited": "You've checked many feeds in a short time. Please wait a few minutes.",
+      /** HOST-4 */
+      "too-many-files":
+        "You have 50 sources from files and agents, the most notablia keeps for now. Remove one to add another.",
       failed: "notablia can't be reached right now. Please try again.",
     },
+    /** HOST-2: a file that isn't JSON or has no format (SRC-14). */
+    fileNotAFeed: "This file isn't a notablia feed.",
   },
   preview: {
     loading: "Loading the feed…",
     by: (author: string) => `by ${author}`,
     /** "19 items: 13 to memorize, 3 to resurface, 3 for reference." (SRC-6) */
     items: (count: number, byPolicy: Readonly<Record<string, number>>) => {
+      const lessons = byPolicy.study ?? 0;
       const parts = (
         [
           ["memorize", "to memorize"],
@@ -292,19 +506,35 @@ export const en = {
         ] as const
       )
         .filter(([policy]) => (byPolicy[policy] ?? 0) > 0)
-        .map(([policy, words]) => `${byPolicy[policy]} ${words}`);
+        .map(([policy, words]) => `${number(byPolicy[policy] ?? 0)} ${words}`);
+      if (lessons > 0) parts.unshift(lessons === 1 ? "1 lesson" : `${lessons} lessons`);
       return parts.length ? `${items(count)}: ${parts.join(", ")}.` : `${items(count)}.`;
     },
-    skipped: (count: number) => `${count} of them can't be learned yet.`,
+    skipped: (count: number) => `${number(count)} of them can't be learned yet.`,
+    // SRC-6, FEED-14, FEED-15: a source's license and the works it is based on.
+    license: "License:",
+    basedOn: "Based on",
+    /** Below a work's title: "by OWASP Foundation, CC-BY-SA-4.0". */
+    credit: (author: string | undefined, license: string | undefined) =>
+      [author ? `by ${author}` : null, license ?? null].filter(Boolean).join(", "),
     alreadyHave: "You already have this source.",
     add: "Add",
     adding: "Adding…",
     back: "Back",
+    // HOST-20, HOST-21: the preview of a new source from an agent.
+    newFromAgent: "New from your agent",
+    writtenByAgent: (at: Date) => `Written by your agent on ${day(at)}.`,
+    discard: "Discard",
+    discardDialog: {
+      title: (title: string) => `Discard ${title}?`,
+      body: "The source your agent wrote is deleted. Ask your agent to write it again if you change your mind.",
+      confirm: "Discard",
+    },
   },
   session: {
     failed: "notablia couldn't open your cards. Please try again.",
     endSession: "End session",
-    left: (count: number) => `${count} left`,
+    left: (count: number) => `${number(count)} left`,
     showAnswer: "Show answer",
     openInSource: "Open in source",
     quote: "Quote",
@@ -318,6 +548,45 @@ export const en = {
     ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
     interval,
   },
+  // A word's cards (VOC-8 to VOC-12).
+  word: {
+    direction,
+    /** VOC-17 */
+    play: "Play",
+    playWord: (word: string) => `Play “${word}”`,
+    /** VOC-18: what a listening card asks, for screen readers; it shows only Play. */
+    listen: "Listen to the word",
+    /** VOC-19 */
+    cantListen: "Can't listen now",
+    /** VOC-21 */
+    sayIt: (language: string) => `Say it in ${languageName(language)}`,
+    speak: "Speak",
+    stop: "Stop",
+    cantSpeak: "Can't speak now",
+    listening: "Listening…",
+    whoListens:
+      "Your browser turns your voice into text. Chrome sends it to Google for that. notablia only gets the text.",
+    /** VOC-22 */
+    speechUnavailable: "Speech recognition isn't available right now.",
+    /** VOC-24; a full stop follows what was heard, so its own one goes. */
+    heardOnce: (heard: string) =>
+      `notablia heard: ${heard.replace(/[.!?…]+$/, "")}. Try once more.`,
+    heard: (heard: string) => `notablia heard: ${heard}`,
+    /** VOC-25 */
+    heardNothing: "notablia heard nothing. Try again.",
+    typeIt: (language: string) => `Type it in ${languageName(language)}`,
+    check: "Check",
+    dontKnow: "I don't know",
+    right: "Right",
+    notQuite: "Not quite",
+    youTyped: (typed: string) => `You typed: ${typed}`,
+    /** VOC-12 */
+    alsoRight: ({ word, startsWith }: { word: string; startsWith: string }) =>
+      `${word} is right too, but another word is asked here. It starts with ${startsWith}.`,
+    /** "Comes back in 4 days." (VOC-11) */
+    comesBack: (interval: Interval) => `Comes back in ${intervalWords(interval)}.`,
+    continue: "Continue",
+  },
   done: {
     title: "Done for today",
     sessionDone: "Session done",
@@ -328,14 +597,59 @@ export const en = {
     keepGoing: "Keep going",
     backToToday: "Back to Today",
   },
+  // A course's Lessons card on its source screen (CRS-17, CRS-19).
+  lessons: {
+    title: "Lessons",
+    progress: (finished: number, total: number) =>
+      finished === total ? "Course finished" : `${finished} of ${total} lessons finished`,
+    paused: "Paused. Resume this source to continue its lessons.",
+    start: "Start",
+    continue: "Continue",
+    /** "3. Sessions and ratings" */
+    row: (number: number, title: string) => `${number}. ${title}`,
+    states: { finished: "Finished", updated: "Updated", next: "Next", locked: "Locked" },
+  },
+  // The lesson screen (CRS-7 to CRS-11).
+  lesson: {
+    failed: "notablia couldn't open this lesson. Please try again.",
+    leave: "Leave lesson",
+    /** "Lesson 3 of 12" */
+    which: (number: number, total: number) => `Lesson ${number} of ${total}`,
+    /** A missed exercise, back after the last step (CRS-8). */
+    onceMore: "Once more",
+    /** A finished lesson, read again (CRS-11). */
+    readingAgain: "Reading again",
+    stepsDone: "Steps done",
+    steps: (done: number, total: number) => `${done} of ${total} steps`,
+    continue: "Continue",
+    leaveDialog: {
+      title: "Leave this lesson?",
+      body: "Your answers in this lesson aren't kept. Next time, it starts from the beginning.",
+      leave: "Leave",
+      stay: "Stay",
+    },
+    finished: "Lesson finished",
+    courseFinished: (title: string) => `You finished ${title}.`,
+    joined: (count: number) =>
+      count === 1 ? "1 item joins your reviews." : `${count} items join your reviews.`,
+    endOfLesson: "End of the lesson",
+    readAgain: "Reading a lesson again doesn't change your reviews.",
+    nextLesson: "Next lesson",
+    done: "Done",
+  },
   search: {
     field: "Search your items",
     // SEARCH-4: the filter's name for screen readers, and its choices.
     filter: "Policy",
-    filters: { all: "All", ...policies },
-    policies,
-    /** A result's source and policy: "Security notes · Reference" (SEARCH-11). */
-    detail: (source: string, policy: keyof typeof policies) => `${source} · ${policies[policy]}`,
+    filters: {
+      all: "All",
+      study: "Lessons",
+      memorize: "Cards",
+      resurface: "Quotes",
+      reference: "Reference",
+    },
+    /** A result's source and what it is: "Security notes · Reference" (SEARCH-11). */
+    detail: (source: string, policy: keyof typeof itemWords) => `${source} · ${itemWords[policy]}`,
     // SEARCH-8, SEARCH-9: the lists before a query.
     recent: "Recently opened",
     referenceItems: "Reference items",
@@ -359,7 +673,56 @@ export const en = {
             ? "Came back yesterday"
             : `Came back ${daysAgo} days ago`,
       reference: "For reference, never in sessions",
+      /** "Lesson 3 of 12 · Finished" */
+      lesson: (number: number, total: number, state: string) =>
+        `Lesson ${number} of ${total} · ${state}`,
+      /** "English to German: Next review in 8 days" */
+      direction: (name: string, state: string) => `${name}: ${state}`,
+      /** An item waiting for its lesson (CRS-4). */
+      gated: (lesson: string) => `Comes with the lesson ${lesson}`,
     },
+    openLesson: "Open lesson",
+  },
+  // The Statistics screen (docs/architecture/statistics.md).
+  statistics: {
+    /** STAT-2 */
+    empty: "Nothing to show yet. Your statistics start with your first session.",
+    // STAT-6
+    remembered: "Remembered",
+    /** "91%" */
+    share: (share: number) => `${Math.round(share * 100)}%`,
+    rememberedOf: (remembered: number, total: number) =>
+      `You remembered ${number(remembered)} of ${number(total)} cards when they came back in the last 30 days. notablia aims for about 90%.`,
+    notEnough: (needed: number, soFar: number) =>
+      `Not enough reviews yet. Your share shows after ${needed} cards have come back, ${soFar} so far.`,
+    // STAT-7
+    history: "History",
+    historyTotal: (count: number, days: number) =>
+      `${cards(count)} on ${days} of the last 30 days.`,
+    historyEmpty: "No cards in the last 30 days.",
+    // STAT-9
+    forecast: "Forecast",
+    forecastTotal: (tomorrow: number, week: number) =>
+      `${cards(tomorrow)} tomorrow, ${week} in the next 7 days.`,
+    forecastHint: "New items, and cards you forget, come on top.",
+    forecastEmpty: "No reviews due in the next 14 days.",
+    // STAT-13, STAT-14: the charts' days.
+    today: "Today",
+    tomorrow: "Tomorrow",
+    day: learningDay,
+    /** "24 December: 21 cards", for screen readers. */
+    dayCount: (isoDay: string, count: number) => `${learningDay(isoDay)}: ${cards(count)}`,
+    // STAT-11
+    bySource: "By source",
+    known: (count: number) => `${number(count)} known`,
+    learning: (count: number) => `${number(count)} learning`,
+    notStarted: (count: number) => `${number(count)} not started`,
+    // STAT-12
+    quotes: "Quotes",
+    cameBack: "came back",
+    more: "more often",
+    less: "less often",
+    lastDays: "In the last 30 days",
   },
   signOutWarning: {
     title: "Sign out?",

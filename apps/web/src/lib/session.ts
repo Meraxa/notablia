@@ -1,12 +1,13 @@
 import {
   type Card,
+  type Direction,
   type Feedback,
   type Interval,
   interval,
-  introducedToday,
-  newItemsForToday,
+  isDirection,
   nextCard,
   type Pick,
+  planDay,
   quotesForToday,
   type Rating,
   rateAndRecord,
@@ -16,12 +17,24 @@ import {
   type Scheduler,
   type Session,
   startSession,
+  wayToPractise,
 } from "@notablia/scheduler";
-import { conceptContent, type QuoteContent, quoteContent, schedules, skillOf } from "@/kinds";
+import {
+  conceptContent,
+  type QuoteContent,
+  quoteContent,
+  schedules,
+  skillsOf,
+  type VocabContent,
+  vocabContent,
+} from "@/kinds";
+import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
+import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { readSettings } from "./settings";
-import { activeSources, newItemsOf } from "./start";
+import { canRecognizeSpeech } from "./speech";
+import { activeSources, newItemsOf, readDayEvents } from "./start";
 
 // A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
 // docs/architecture/scheduling.md, "Sessions" and "Resurfacing".
@@ -34,9 +47,10 @@ interface ItemBase {
   url: string | null;
 }
 
-/** What a card shows: a concept to recall, or a quote to read again. */
+/** What a card shows: a concept or one direction of a word to recall, or a quote to read again. */
 export type SessionItem =
   | (ItemBase & { kind: "concept"; term: string; body: string })
+  | (ItemBase & { kind: "vocab"; feedId: string; direction: Direction; word: VocabContent })
   | (ItemBase & { kind: "quote" } & QuoteContent);
 
 /**
@@ -53,16 +67,41 @@ export interface Learning {
   cards: ReadonlyMap<string, Card>;
 }
 
-/** The card to show; a concept with when it would come back with each rating (SCH-2). */
+/**
+ * How a word is practised (VOC-6): turned over and rated by the user, with the
+ * word shown or only heard, or typed, or said.
+ */
+export type Way = "flip" | "listen" | "type" | "speak";
+
+/** How long **Can't listen now** and **Can't speak now** last (VOC-19, VOC-22). */
+export const PAUSED_WAY_MS = 60 * 60_000;
+
+/**
+ * The card to show; one to recall with when it would come back with each
+ * rating (SCH-2), and a word with how it is practised this time (VOC-6).
+ */
 export type Shown =
   | { pick: Pick; item: SessionItem & { kind: "concept" }; intervals: Record<Rating, Interval> }
+  | {
+      pick: Pick;
+      item: SessionItem & { kind: "vocab" };
+      intervals: Record<Rating, Interval>;
+      way: Way;
+    }
   | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
 
-/** The item as a session shows it, or null when this app doesn't learn it (KIND-5). */
-function sessionItem(row: ItemRow, source: string): SessionItem | null {
-  const base = { skillId: skillOf(row), revision: row.revision, source, url: row.url };
+/** One skill of the item as a session shows it, or null when this app doesn't learn it (KIND-5). */
+export function sessionItem(row: ItemRow, skillId: string, source: string): SessionItem | null {
+  const base = { skillId, revision: row.revision, source, url: row.url };
   const concept = conceptContent(row);
   if (concept) return { ...base, kind: "concept", ...concept };
+  const word = vocabContent(row);
+  if (word) {
+    const direction = skillId.slice(skillId.lastIndexOf("/") + 1);
+    return isDirection(direction)
+      ? { ...base, kind: "vocab", feedId: row.feedId, direction, word }
+      : null;
+  }
   const quote = quoteContent(row);
   return quote ? { ...base, kind: "quote", ...quote } : null;
 }
@@ -79,15 +118,17 @@ export async function openSession(
   account: string,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const [all, rows, stored, events, feedback, resets, settings] = await Promise.all([
+  const [all, rows, stored, feedback, resets, studies, settings] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
-    db.reviews.toArray(),
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
+    db.studyEvents.toArray(),
     readSettings(db),
   ]);
+  // Items that wait for a lesson are neither new items nor drawn (CRS-4).
+  const gated = gatedOn(all, rows, studies);
   // A paused source's items stay out of the session (SRC-21).
   const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
@@ -96,19 +137,31 @@ export async function openSession(
     const source = titles.get(row.feedId);
     // Items this app doesn't learn stay on the device, out of sessions (KIND-5),
     // and so do reference items, which keep their cards (KIND-8).
-    const item = source !== undefined && schedules(row) ? sessionItem(row, source) : null;
-    if (item) items.set(item.skillId, item);
+    if (source === undefined || !schedules(row)) continue;
+    for (const skill of skillsOf(row)) {
+      const item = sessionItem(row, skill, source);
+      if (item) items.set(skill, item);
+    }
   }
+  const fresh = newItemsOf(sources, rows, stored, gated);
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
-  const cards = stored.filter((card) => items.get(card.cardId)?.kind === "concept");
-  const fresh = newItemsForToday(
-    newItemsOf(sources, rows, stored),
-    introducedToday(events, now, timeZone, resets),
-    settings["new-per-day"],
-  );
+  const { cards, newItems } = planDay({
+    cards: stored.filter((card) => {
+      const item = items.get(card.cardId);
+      return item !== undefined && item.kind !== "quote";
+    }),
+    newItems: fresh,
+    events: await readDayEvents(fresh, now, timeZone, db),
+    resets,
+    now,
+    timeZone,
+    newPerDay: settings["new-per-day"],
+  });
   const quotes = quotesForToday({
-    quotes: [...items.values()].flatMap((item) => (item.kind === "quote" ? [item.skillId] : [])),
+    quotes: [...items.values()].flatMap((item) =>
+      item.kind === "quote" && !gated.has(item.skillId) ? [item.skillId] : [],
+    ),
     events: feedback,
     account,
     now,
@@ -120,7 +173,7 @@ export async function openSession(
     timeZone,
     session: startSession({
       cards,
-      newItems: fresh.map((item) => item.skillId),
+      newItems,
       quotes: quotes.left,
       size: settings["session-size"],
       now,
@@ -142,7 +195,97 @@ export function showNext(learning: Learning, now: Date): Shown | null {
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {
     intervals[rating] = interval(intervalMs);
   }
-  return { pick, item, intervals };
+  if (item.kind === "concept") return { pick, item, intervals };
+  return { pick, item, intervals, way: drawWay(learning, item) };
+}
+
+/** Draws from the ways that fit the word (VOC-6), and again from the others if it is `unusable`. */
+function drawWay(
+  learning: Learning,
+  item: SessionItem & { kind: "vocab" },
+  unusable?: ReadonlySet<Way>,
+): Way {
+  const ways: [Way, ...Way[]] = ["flip"];
+  if (item.direction === "understand" && item.word.sound) ways.push("listen");
+  if (item.direction === "produce" && canType(item.word)) ways.push("type");
+  if (item.direction === "produce" && canSay(item.word)) ways.push("speak");
+  const ratings = learning.cards.get(item.skillId)?.reps ?? 0;
+  return wayToPractise(item.skillId, ratings, ways, unusable);
+}
+
+/** The same card in another way than the one it has. */
+function inAnotherWay(learning: Learning, shown: Shown): Shown {
+  if (!("way" in shown)) return shown;
+  return { ...shown, way: drawWay(learning, shown.item, new Set([shown.way])) };
+}
+
+/** Whether the user can't listen or speak at `now` (VOC-19, VOC-22). */
+async function isPaused(way: "listen" | "speak", now: Date, db: DeviceDb): Promise<boolean> {
+  const paused = await db.pausedWays.get(way);
+  if (!paused) return false;
+  const since = now.getTime() - paused.since.getTime();
+  // A pause from the future comes from a clock set back, and doesn't count.
+  return since >= 0 && since < PAUSED_WAY_MS;
+}
+
+/** Whether the word's sound is on the device (MEDIA-10). */
+async function isHere(sound: string | null, db: DeviceDb): Promise<boolean> {
+  return sound !== null && (await db.media.where("sha256").equals(sound).count()) > 0;
+}
+
+/**
+ * The card in a way this device can use at `now`: another one than listening
+ * while the word's sound isn't here yet, another one than speaking while the
+ * browser can't recognize speech, and another one than either while the user
+ * can't use it (VOC-19, VOC-22).
+ */
+export async function inUsableWay(
+  learning: Learning,
+  shown: Shown,
+  now: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Shown> {
+  if (!("way" in shown)) return shown;
+  const { way, item } = shown;
+  if (way !== "listen" && way !== "speak") return shown;
+  const [able, paused] = await Promise.all([
+    way === "listen" ? isHere(item.word.sound, db) : canRecognizeSpeech(),
+    isPaused(way, now, db),
+  ]);
+  return able && !paused ? shown : inAnotherWay(learning, shown);
+}
+
+/**
+ * **Can't listen now**, **Can't speak now** or a failed recognition: draws
+ * another way for the card, and none of that sort for an hour (VOC-19, VOC-22).
+ */
+export async function pauseWay(
+  learning: Learning,
+  shown: Shown,
+  now: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Shown> {
+  if ("way" in shown && (shown.way === "listen" || shown.way === "speak")) {
+    await db.pausedWays.put({ way: shown.way, since: now });
+  }
+  return inAnotherWay(learning, shown);
+}
+
+/**
+ * Compares the answers for a word, what was typed or each alternative that was
+ * heard, with it and with its source's other words (VOC-10, VOC-12, VOC-23).
+ */
+export function checkAnswer(
+  learning: Learning,
+  item: SessionItem & { kind: "vocab" },
+  answers: readonly string[],
+): AnswerCheck {
+  const words = [...learning.items.values()].flatMap((other) =>
+    other.kind === "vocab" && other.feedId === item.feedId && other.direction === item.direction
+      ? [other.word]
+      : [],
+  );
+  return checkAnswers(answers, item.word, words);
 }
 
 /**

@@ -1,23 +1,29 @@
-import { type ItemRow, recallSkill, resurfaceSkill } from "@/lib/db";
+// Only the kinds: the package's index also loads the feed check, whose schema
+// compiler needs eval, which the app's CSP forbids (APP-9).
+import { kindOf } from "@notablia/feed/kinds";
+import { firstDirection } from "@notablia/scheduler";
+import { type ItemRow, skillId } from "@/lib/db";
 import { type ConceptContent, type ConceptShown, concept } from "./concept";
 import type { AppKind } from "./kind";
+import { type LessonContent, type LessonShown, type LessonStep, lesson } from "./lesson";
 import { type QuoteContent, type QuoteShown, quote } from "./quote";
+import { type VocabContent, type VocabShown, vocab } from "./vocab";
 
 // The kinds this version of the app learns, each in its own folder (KIND-5).
 // docs/architecture/item-kinds.md, "The kind definition" and "Rules". Adding
 // a kind adds its folder and one entry in KINDS.
 
-export type { ConceptContent, QuoteContent };
+export type { ConceptContent, LessonContent, LessonStep, QuoteContent, VocabContent };
 
 /** What an item shows under its headline, as on its card: in Search and the changes view. */
-export type ShownContent = ConceptShown | QuoteShown;
+export type ShownContent = ConceptShown | QuoteShown | LessonShown | VocabShown;
 
 /**
  * The kinds this app learns, by name. An item of another kind or policy stays
  * on the device and is left out until an app that knows it starts (KIND-5).
  */
 const KINDS: ReadonlyMap<string, AppKind<unknown, ShownContent>> = new Map(
-  [concept, quote].map((kind) => [kind.kind, kind]),
+  [concept, vocab, quote, lesson].map((kind) => [kind.kind, kind]),
 );
 
 /** Whether this app learns the item (KIND-5): it can show it, and Search finds it (SEARCH-1). */
@@ -29,16 +35,29 @@ export function learns(item: Pick<ItemRow, "kind" | "policy">): boolean {
  * Whether the item comes up in sessions and Today's counts: every item the app
  * learns except reference items, which are only searched (KIND-8). Its cards
  * stay when its policy changes; only this decides whether they are used.
+ * Lessons aren't scheduled either: they come in their course's order (CRS-2).
  */
 export function schedules(item: Pick<ItemRow, "kind" | "policy">): boolean {
-  return learns(item) && item.policy !== "reference";
+  return learns(item) && item.policy !== "reference" && item.policy !== "study";
 }
 
-/** The skill the app learns an item with: `recall` to memorize, `resurface` to resurface. */
-export function skillOf(item: Pick<ItemRow, "feedId" | "itemId" | "policy">): string {
-  return item.policy === "resurface"
-    ? resurfaceSkill(item.feedId, item.itemId)
-    : recallSkill(item.feedId, item.itemId);
+/**
+ * The IDs of the skills an item is learned through, in its kind's order
+ * (KIND-7): one for most kinds, two for a word (VOC-1). Whatever its policy
+ * is now, since its cards stay when the policy changes (KIND-8); `schedules`
+ * says whether they are used. None for a kind the app doesn't know.
+ */
+export function skillsOf(item: Pick<ItemRow, "feedId" | "itemId" | "kind">): string[] {
+  const names = kindOf(item.kind)?.skills ?? [];
+  return names.map((name) => skillId(item.feedId, item.itemId, name));
+}
+
+/** The skill a lesson practises an item with: a word's first direction (VOC-5), or its only skill. */
+export function firstSkillOf(
+  item: Pick<ItemRow, "feedId" | "itemId" | "kind">,
+): string | undefined {
+  if (item.kind !== vocab.kind) return skillsOf(item)[0];
+  return skillId(item.feedId, item.itemId, firstDirection(item.feedId, item.itemId));
 }
 
 /** The content of a concept, or null when the item isn't one or its content is broken. */
@@ -46,9 +65,19 @@ export function conceptContent(item: Pick<ItemRow, "kind" | "content">): Concept
   return item.kind === concept.kind ? concept.read(item.content) : null;
 }
 
+/** The content of a word, or null when the item isn't one or its content is broken. */
+export function vocabContent(item: Pick<ItemRow, "kind" | "content">): VocabContent | null {
+  return item.kind === vocab.kind ? vocab.read(item.content) : null;
+}
+
 /** The content of a quote, or null when the item isn't one or its content is broken. */
 export function quoteContent(item: Pick<ItemRow, "kind" | "content">): QuoteContent | null {
   return item.kind === quote.kind ? quote.read(item.content) : null;
+}
+
+/** The content of a lesson, or null when the item isn't one or its content is broken. */
+export function lessonContent(item: Pick<ItemRow, "kind" | "content">): LessonContent | null {
+  return item.kind === lesson.kind ? lesson.read(item.content) : null;
 }
 
 /** The item's kind with its content, or null for a kind the app doesn't know or broken content. */

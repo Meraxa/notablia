@@ -1,9 +1,9 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, PAUSED_INDEFINITELY, recallSkill, SOURCE_DEFAULTS } from "./db";
 import { clearAccountData, recordResets, recordReview } from "./device-data";
 import { changeSetting } from "./settings";
-import { readStart } from "./start";
+import { newItemsOf, readDayEvents, readStart } from "./start";
 
 const ACCOUNT = "account-1";
 const TZ = "Europe/Berlin";
@@ -18,7 +18,11 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
     title,
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     itemCount: items,
+    origin: null,
     addedAt,
     ...SOURCE_DEFAULTS,
   });
@@ -94,6 +98,10 @@ describe("SCH-8: the start screen's data", () => {
       next: null,
       allPaused: false,
       updates: [],
+      waiting: [],
+      courses: [],
+      course: null,
+      newUsedUp: false,
     });
   });
 });
@@ -103,12 +111,12 @@ describe("KIND-5: items this app doesn't learn", () => {
     await addSource("a", "Notes", 2, now);
     await deviceDb().items.put({
       feedId: "a",
-      itemId: "vocab",
+      itemId: "video",
       position: 2,
       revision: "sha256:v",
-      kind: "vocab",
+      kind: "video",
       policy: "memorize",
-      content: { word: "Haus" },
+      content: { title: "A film" },
       url: null,
     });
     expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(2);
@@ -238,5 +246,32 @@ describe("SRC-20: a source as its screen shows it", () => {
     });
     const [later] = (await readStart(new Date("2026-12-07T10:00:00Z"), ACCOUNT, TZ)).sources;
     expect(later?.paused).toBe(false);
+  });
+});
+
+describe("DEV-17: Today reads only the events it needs", () => {
+  it("reads the skills rated today with their history, and leaves the rest of the log", async () => {
+    await addSource("a", "Concepts", 4, new Date("2026-12-01T00:00:00Z"));
+    await rate("a", "i0", new Date("2026-12-02T10:00:00Z"));
+    await rate("a", "i0", new Date("2026-12-06T09:00:00Z"));
+    await rate("a", "i1", new Date("2026-12-02T10:00:00Z"));
+    // 3:30 in Berlin still belongs to yesterday (SCH-4).
+    await rate("a", "i2", new Date("2026-12-06T02:30:00Z"));
+    const db = deviceDb();
+    const [sources, items, cards] = await Promise.all([
+      db.sources.toArray(),
+      db.items.toArray(),
+      db.cards.toArray(),
+    ]);
+    const events = await readDayEvents(newItemsOf(sources, items, cards), now, TZ);
+    expect(events.map((event) => event.skillId)).toEqual([
+      recallSkill("a", "i0"),
+      recallSkill("a", "i0"),
+    ]);
+    const wholeLog = vi.spyOn(db.reviews, "toArray");
+    // Rated again today, but introduced on an earlier day (SCH-7).
+    await changeSetting("new-per-day", 1);
+    expect((await readStart(now, ACCOUNT, TZ)).newUsedUp).toBe(false);
+    expect(wholeLog).not.toHaveBeenCalled();
   });
 });

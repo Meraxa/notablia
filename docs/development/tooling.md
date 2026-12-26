@@ -27,9 +27,10 @@ pnpm tokens:sync                   # copy the design tokens to docs/prototypes/
 pnpm --filter @notablia/web test:stories         # screenshot, axe and keyboard checks of every story
 pnpm --filter @notablia/web test:stories:update  # the same, writing new screenshot baselines
 pnpm --filter @notablia/web test:e2e             # end-to-end tests against the local stack
+pnpm --filter @notablia/web measure:speed        # how long the user waits with thousands of words
 ```
 
-The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.65.2-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
+The story checks run in the Playwright container `mcr.microsoft.com/playwright:v1.66.1-noble` (Docker), the same one CI uses, because font rendering differs between machines. Its version matches the pinned `@playwright/test`; update both together.
 
 The end-to-end tests start `aws amplifygen3 local run` and the local source function, or reuse running ones, and need `.secrets/client_secrets.env` (see [Environments](./environments.md)) and Playwright's Chromium once per machine: `pnpm --filter @notablia/web exec playwright install chromium`.
 Before the tests, `e2e/global-setup.ts` creates the test users, each with a new random password: `e2e@example.com`, shared by tests that look only at their own data, and one user each for the tests whose screens show everything an account has, such as a first run.
@@ -40,7 +41,7 @@ They run in three Playwright projects:
 - `build`: a production build on :4173 with a made-up backend, whose requests the tests answer, for the service worker, installing and updating ([App shell](../architecture/app-shell.md)).
 - `stack-build`: a production build on :4174 against the local stack, for learning offline with real data. The local backend answers only the dev server's origin, so this build reaches the backend and the source function at `/backend` and `/sources` on its own origin, which `vite preview` passes on (`e2e/stack-build/vite.config.ts`). A test user signs in on the dev server, and the build gets that session.
 
-The tests serve their feeds themselves, the sample feed too: the app's previews of the sample's address go to a copy of `docs/sample/learn.json` that the test serves.
+The tests serve their feeds themselves, the common feeds too: the app's previews of a common feed's address go to a copy of its `docs/feeds/<slug>/learn.json` that the test serves.
 
 ## Code quality
 
@@ -56,6 +57,8 @@ The tests serve their feeds themselves, the sample feed too: the app's previews 
 | PR title check | Pull request titles follow the commit message rules | CI |
 
 Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm install`.
+
+`measure:speed` prints how long the app takes with the amounts of DEV-16, next to the limits ([Device data](../architecture/device-data.md#speed)). It needs neither the local stack nor Docker, takes about two minutes, and isn't part of CI. Compare results only from the same machine.
 
 ## CI
 

@@ -19,5 +19,6 @@ coverage/
 *.log
 dist-ladle/
 dist-e2e-stack/
+dist-speed/
 test-results/
 playwright-report/

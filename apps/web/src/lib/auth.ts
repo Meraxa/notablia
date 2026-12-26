@@ -14,9 +14,7 @@ export interface User {
  * which changes nothing (DEV-10).
  */
 export type SessionCheck =
-  | { kind: "signedIn"; user: User }
-  | { kind: "signedOut" }
-  | { kind: "unknown" };
+  { kind: "signedIn"; user: User } | { kind: "signedOut" } | { kind: "unknown" };
 
 export async function checkSession(): Promise<SessionCheck> {
   try {

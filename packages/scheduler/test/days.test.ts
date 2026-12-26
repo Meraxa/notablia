@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { availableAt, dayStart, isDue, learningDay, RATINGS } from "../src/index.ts";
-import { at, rated, scheduler, TZ } from "./helpers.ts";
+import {
+  availableAt,
+  dayStart,
+  dueCheck,
+  isDue,
+  learningDay,
+  nextDueAt,
+  RATINGS,
+} from "../src/index.ts";
+import { at, later, MIN, rated, scheduler, TZ } from "./helpers.ts";
 
 describe("SCH-4: a learning day starts at 4:00", () => {
   it("counts the night until 4:00 to the previous day", () => {
@@ -40,6 +48,24 @@ describe("SCH-4: a learning day starts at 4:00", () => {
 });
 
 describe("SCH-5: when a card is due", () => {
+  it("says the same for many cards at once, also around a clock change", () => {
+    const review = rated("f/a/recall", at("2026-01-01T09:00:00Z"), [4]);
+    const learning = rated("f/b/recall", at("2026-01-01T09:00:00Z"), [1]);
+    for (const middle of ["2026-03-29T02:00:00Z", "2026-10-25T03:00:00Z", "2026-12-06T12:00:00Z"]) {
+      const times = Array.from({ length: 121 }, (_, i) => later(at(middle), (i - 60) * 37 * MIN));
+      const cards = times.flatMap((dueAt) => [
+        { ...review, dueAt },
+        { ...learning, dueAt },
+      ]);
+      for (const now of times) {
+        const due = cards.filter((card) => availableAt(card, TZ) <= now);
+        expect(cards.filter(dueCheck(now, TZ))).toEqual(due);
+      }
+      const available = cards.map((card) => availableAt(card, TZ).getTime());
+      expect(nextDueAt(cards, TZ)?.getTime()).toBe(Math.min(...available));
+    }
+  });
+
   const start = at("2026-12-06T10:00:00Z");
 
   it("is due in learning once its due time has passed", () => {

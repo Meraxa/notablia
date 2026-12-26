@@ -1,11 +1,19 @@
 // Item revisions (FEED-6) and version content hashes.
 // docs/architecture/feed-format.md, "Revisions" and "Versions and the content hash".
-import { type ConceptContent, kindOf, type QuoteContent } from "./kinds/index.ts";
+import {
+  type ConceptContent,
+  kindOf,
+  type LessonContent,
+  type QuoteContent,
+  type VocabContent,
+} from "./kinds/index.ts";
 
 /** An item to fingerprint: its kind and the content its kind names. */
 export type RevisionInput =
   | ({ kind: "concept" } & ConceptContent)
+  | ({ kind: "vocab" } & VocabContent)
   | ({ kind: "quote" } & QuoteContent)
+  | ({ kind: "lesson" } & LessonContent)
   | { kind: string };
 
 async function sha256(text: string): Promise<string> {
@@ -26,7 +34,15 @@ export async function revision(item: RevisionInput): Promise<string> {
 /** What a version's content hash covers. */
 export interface VersionContent {
   format: number;
-  source: { title: string; author?: string; homepage?: string; language: string };
+  source: {
+    title: string;
+    author?: string;
+    homepage?: string;
+    language: string;
+    description?: string;
+    license?: string;
+    credits?: ReadonlyArray<{ title: string; author?: string; url?: string; license?: string }>;
+  };
   items: ReadonlyArray<{
     id: string;
     kind: string;
@@ -42,10 +58,23 @@ export interface VersionContent {
  * in the file don't change it.
  */
 export async function contentHash(feed: VersionContent): Promise<string> {
-  const { title, author, homepage, language } = feed.source;
+  const { title, author, homepage, language, description, license, credits } = feed.source;
   const content = [
     feed.format,
-    [title, author ?? null, homepage ?? null, language],
+    [
+      title,
+      author ?? null,
+      homepage ?? null,
+      language,
+      description ?? null,
+      license ?? null,
+      credits?.map((credit) => [
+        credit.title,
+        credit.author ?? null,
+        credit.url ?? null,
+        credit.license ?? null,
+      ]) ?? null,
+    ],
     feed.items.map(({ id, kind, policy, revision, url }) => [
       id,
       kind,

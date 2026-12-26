@@ -97,7 +97,86 @@ describe("UPD-7, SRC-20: upgrading a database from version 6", () => {
     await v6.table("sources").put(before);
     v6.close();
 
-    expect(await deviceDb().sources.get("f")).toEqual({ ...before, ...SOURCE_DEFAULTS });
+    expect(await deviceDb().sources.get("f")).toEqual({
+      ...before,
+      ...SOURCE_DEFAULTS,
+      description: null,
+      license: null,
+      credits: null,
+      origin: null,
+    });
     expect(await deviceDb().resetEvents.count()).toBe(0);
+  });
+});
+
+describe("SYNC-5: upgrading a database from version 11", () => {
+  it("fetches the whole log once more, and stays loaded", async () => {
+    closeDeviceDb();
+    const v11 = new Dexie(DATABASE_NAME);
+    v11.version(11).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      studyEvents: "id, skillId, studiedAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      removedSources: "feedId",
+      waitingSources: "feedId",
+      sync: "key",
+    });
+    await v11.table("sync").put({ key: "events", fetched: 120, loaded: true });
+    await v11.table("reviews").put({ id: "r1", skillId: "f/a/recall", unsaved: 1 });
+    v11.close();
+
+    expect(await deviceDb().sync.get("events")).toEqual({
+      key: "events",
+      fetched: 0,
+      loaded: true,
+    });
+    // What the device hasn't uploaded yet stays marked (SYNC-1).
+    expect(await deviceDb().reviews.where("unsaved").equals(1).count()).toBe(1);
+  });
+});
+
+describe("HOST-6: upgrading a database from version 10", () => {
+  it("marks every source without an address as one from a file", async () => {
+    closeDeviceDb();
+    const v10 = new Dexie(DATABASE_NAME);
+    v10.version(10).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      studyEvents: "id, skillId, studiedAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      removedSources: "feedId",
+      sync: "key",
+    });
+    await v10.table("sources").bulkPut([
+      { feedId: "file", url: null },
+      { feedId: "feed", url: "https://example.com/learn.json" },
+    ]);
+    v10.close();
+
+    expect((await deviceDb().sources.get("file"))?.origin).toBe("file");
+    expect((await deviceDb().sources.get("feed"))?.origin).toBeNull();
+    expect(await deviceDb().waitingSources.count()).toBe(0);
+  });
+});
+
+describe("UP-9: upgrading a database from version 12", () => {
+  it("knows of no upload of any source yet", async () => {
+    closeDeviceDb();
+    const v12 = new Dexie(DATABASE_NAME);
+    v12.version(12).stores({ sources: "feedId, addedAt", sync: "key" });
+    await v12.table("sources").put({ feedId: "file", url: null, origin: "file" });
+    v12.close();
+    expect((await deviceDb().sources.get("file"))?.uploadedAt).toBeNull();
   });
 });

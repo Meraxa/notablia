@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="app">
+    <div class="page">
+      <header class="header"><h1>Account</h1></header>
+      <main>
+        <section class="card stack">
+          <div><p class="muted">Signed in as</p><p><strong>you@gmail.com</strong></p></div>
+          <p class="muted small" id="saved" role="status"></p>
+          <button type="button" class="wide">Sign out</button>
+        </section>
+        <section class="card stack">
+          <h2>Settings</h2>
+          <ul class="list">
+            <li><span>New items per day</span><strong>10</strong></li>
+            <li><span>Quotes per day</span><strong>3</strong></li>
+            <li><span>Cards per session</span><strong>20</strong></li>
+          </ul>
+        </section>
+        <section class="card stack">
+          <h2>Your progress</h2>
+          <p class="muted small">Save a copy of everything you've learned as a file.</p>
+          <p class="note small" id="failed" role="status" hidden>The file couldn't be made. Please try again.</p>
+          <button type="button" class="wide" id="download">Download your progress</button>
+        </section>
+        <section class="card stack">
+          <h2>Access tokens</h2>
+          <p class="muted small">Tokens let coding agents and repositories write sources into notablia.</p>
+          <button type="button" class="wide">Create a token</button>
+        </section>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Main" data-current="account"></nav>
+  </div>
+  <script src="proto.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>

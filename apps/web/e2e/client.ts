@@ -18,7 +18,20 @@ export type TestUser =
   | "E2E_SYNC"
   | "E2E_UPDATES"
   | "E2E_CHECK"
-  | "E2E_CONTENT";
+  | "E2E_CONTENT"
+  | "E2E_COURSE"
+  | "E2E_HOSTED"
+  | "E2E_FILE"
+  | "E2E_FILE_COURSE"
+  | "E2E_TOKENS"
+  | "E2E_MCP"
+  | "E2E_STATISTICS"
+  | "E2E_WORDS"
+  | "E2E_UPLOADS"
+  | "E2E_UPLOADS_OTHER"
+  | "E2E_REPOSITORY"
+  | "E2E_SOUNDS"
+  | "E2E_UNREADABLE";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];
@@ -97,5 +110,24 @@ export function accountEventCount(page: Page) {
     const { data, error } = await backend().from("learning_events").select("number");
     if (error) throw new Error(error.message);
     return data.length;
+  });
+}
+
+/** The learning events of the page's signed-in user on the account, in order (SYNC-1). */
+export function accountEvents(page: Page) {
+  return page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as BackendModule;
+    const { data, error } = await backend()
+      .from("learning_events")
+      .select("kind, skill_id, rating, feedback")
+      .order("number");
+    if (error) throw new Error(error.message);
+    return data as Array<{
+      kind: string;
+      skill_id: string;
+      rating: number | null;
+      feedback: string | null;
+    }>;
   });
 }

@@ -12,7 +12,7 @@ export function contentSecurityPolicy(connect: ReadonlyArray<string | undefined>
     connect.filter((address): address is string => !!address).map((a) => new URL(a).origin),
   );
   const directives: Record<string, string[]> = {
-    // Anything not named below is refused: plugins, frames, media.
+    // Anything not named below is refused, such as plugins and frames.
     "default-src": ["'none'"],
     // Only the app's own bundles: no inline scripts, no eval.
     "script-src": ["'self'"],
@@ -23,6 +23,8 @@ export function contentSecurityPolicy(connect: ReadonlyArray<string | undefined>
     // data: lets Vite inline small assets; it loads nothing from elsewhere.
     "img-src": ["'self'", "data:"],
     "font-src": ["'self'", "data:"],
+    // The words' sounds, from the device's own database (MEDIA-12).
+    "media-src": ["blob:"],
     // The only hosts the app sends data to.
     "connect-src": ["'self'", ...origins],
     "manifest-src": ["'self'"],

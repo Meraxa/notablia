@@ -15,13 +15,14 @@ They never come up in a session, and you find them with **Search** when you need
 Search finds every item in your sources: reference items, the items you memorize and your quotes.
 It runs on your device, so it works offline too.
 
-![Search before anything was opened: the field Search your items, the filter All, Memorize, Resurface and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
+![Search before anything was opened: the field Search your items, the filter All, Lessons, Cards, Quotes and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
 
 ## Look something up
 
 1. Select the **Search** tab.
 2. Type a few words into **Search your items**, such as `git undo`.
    The results update as you type.
+   Each result shows its source and what it is: a lesson, a card, a quote or a reference item.
 3. Select a result to open it in place.
    It shows the whole item, where it comes from, and **Open in source**.
    Select it again to close it. Opening another result closes the one that was open.
@@ -39,7 +40,9 @@ Search looks at:
 | Item | Searched |
 | --- | --- |
 | A concept or a reference item | Its term, its explanation and the name of its source |
+| A word | The word, its translation, its example sentence, its note and the name of its source |
 | A quote | The quote, the book or podcast, its author, the author's note and the name of its source |
+| A lesson | Its title, its unit, its text and the name of its course |
 
 Results whose term matches come first, or a quote's book or podcast, then the rest.
 Each group is sorted from A to Z.
@@ -51,8 +54,9 @@ Above the results, choose which items to search:
 | Filter | Shows |
 | --- | --- |
 | **All** | Every item |
-| **Memorize** | Items you learn with flip cards |
-| **Resurface** | Quotes that come back now and then |
+| **Lessons** | The lessons of your courses; shown only when you have a course |
+| **Cards** | Items you memorize with flip cards |
+| **Quotes** | Quotes that resurface now and then |
 | **Reference** | Reference items |
 
 [Learning policies](./learning-policies.md) explains the difference.
@@ -76,14 +80,21 @@ Long lists show 50 items at a time. **Show more** adds the next 50.
 | The source | The name of the source it comes from |
 | Its status | One line on where the item stands, see below |
 | **Open in source** | The note the item comes from, in a new tab |
+| **Open lesson** | For a lesson you finished or the next one: opens it ([Work through a course](../learning/courses.md)) |
 
-The status line depends on the item's policy:
+An opened lesson shows its unit and status instead of its text.
 
-| Policy | Status, for example |
+The status line depends on what the item is:
+
+| Item | Status, for example |
 | --- | --- |
-| Memorize | "Next review in 8 days", "Next review tomorrow", "Due now", or "New, not learned yet" |
-| Resurface | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
-| Reference | "For reference, never in sessions" |
+| A card | "Next review in 8 days", "Next review tomorrow", "Due now", or "New, not learned yet" |
+| A word | One line for each direction, such as "English to German: Next review in 8 days" ([Vocabulary](./vocabulary.md)) |
+| A quote | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
+| A reference item | "For reference, never in sessions" |
+| A lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Locked" in place of "Finished" |
+
+An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
 
 Opening an item in Search changes nothing about when it comes back.
 

@@ -15,9 +15,21 @@ const quote = (
 });
 
 /** One item of each kind, for checks that run over every kind. */
+function lesson(title: string, steps: Array<{ type: string; body: string }>) {
+  return { kind: "lesson" as const, title, steps };
+}
+
 const SAMPLES: Record<string, { kind: string }> = {
   concept: concept("Term", "Body"),
   quote: quote("Text", { type: "book", title: "Title" }),
+  lesson: lesson("Title", [{ type: "text", body: "Body" }]),
+  vocab: {
+    kind: "vocab",
+    word: "house",
+    translation: "Haus",
+    language: "en",
+    translationLanguage: "de",
+  } as { kind: string },
 };
 
 describe("FEED-6: revisions", () => {
@@ -138,6 +150,25 @@ describe("Version content hash", () => {
   it("changes when the source's title changes", async () => {
     const changed = { ...feed, source: { ...feed.source, title: "U" } };
     expect(await contentHash(changed)).not.toBe(await contentHash(feed));
+  });
+
+  it("changes when the source's description, license or credits change", async () => {
+    const hash = await contentHash(feed);
+    const changes = [
+      { description: "About T." },
+      { license: "CC-BY-4.0" },
+      { credits: [{ title: "A work" }] },
+    ];
+    const hashes = await Promise.all(
+      changes.map((change) => contentHash({ ...feed, source: { ...feed.source, ...change } })),
+    );
+    expect(new Set([hash, ...hashes]).size).toBe(4);
+    const credited = { ...feed, source: { ...feed.source, credits: [{ title: "A work" }] } };
+    const otherCredit = {
+      ...feed,
+      source: { ...feed.source, credits: [{ title: "A work", license: "MIT" }] },
+    };
+    expect(await contentHash(otherCredit)).not.toBe(await contentHash(credited));
   });
 
   it("changes when items are reordered", async () => {

@@ -22,7 +22,7 @@ Concepts from your notes are learned with flip cards (see [Notes and concepts](.
 2. Select **Show answer**, or press the space bar.
 3. Compare what you recalled with the explanation, then rate yourself:
 
-   ![A card turned over: the term Spaced repetition, its explanation, Open in source, and the ratings Again 1 min, Hard 6 min, Good 10 min and Easy 2 mo](./images/answer.png)
+   ![A card turned over: the term Forgetting curve, its explanation, Open in source, and the ratings Again 1 min, Hard 6 min, Good 10 min and Easy 2 mo](./images/answer.png)
 
 **Open in source**, below the explanation, opens the page the item comes from.
 Use it to read more, or, if it is your own source, to fix an item that is wrong or unclear.
@@ -61,7 +61,7 @@ A session after midnight still counts towards the evening before, so it doesn't 
 
 ## More exercises
 
-Other kinds of content get other exercises: typing a term, multiple choice, putting a list in order, matching statements and vocabulary in both directions.
+Other kinds of content get other exercises: typing a word of your [vocabulary](../content/vocabulary.md), multiple choice, putting a list in order and matching statements.
 They are described on each content page in [What you learn](../content/), and arrive in later versions of notablia.
 
 How notablia schedules your cards is described in [Scheduling](../../architecture/scheduling.md).

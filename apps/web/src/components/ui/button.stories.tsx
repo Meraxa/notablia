@@ -45,6 +45,15 @@ export const Icon = () => (
   </Button>
 );
 
+/** A way out below a card's main action. */
+export const Quiet = () => (
+  <div className="max-w-sm">
+    <Button variant="quiet" className="w-full">
+      Can't listen now
+    </Button>
+  </div>
+);
+
 /** A whole list row that opens something (`ListRowButton`). */
 export const Row = () => (
   <div className="max-w-sm px-4">

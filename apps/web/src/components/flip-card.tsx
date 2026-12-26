@@ -15,6 +15,8 @@ type FlipCardProps = {
   url: string | null;
   /** Whether the card is turned over and shows the explanation. */
   revealed: boolean;
+  /** The ID of the part that asks, which describes **Show answer**. */
+  promptId?: string | undefined;
 };
 
 /**
@@ -22,17 +24,19 @@ type FlipCardProps = {
  * **Open in source**. It fills the height it is given. Screen readers
  * announce a new term and the explanation as they appear.
  */
-export function FlipCard({ source, term, body, url, revealed }: FlipCardProps) {
+export function FlipCard({ source, term, body, url, revealed, promptId }: FlipCardProps) {
   const href = url ? httpsHref(url) : null;
   return (
     <Card className="flex-1 content-start gap-3 px-5 py-6">
       <div aria-live="polite" className="grid gap-3">
-        <Text tone="muted" size="sm">
-          {source}
-        </Text>
-        <Heading level={1} variant="display">
-          {term}
-        </Heading>
+        <div id={promptId} className="grid gap-3">
+          <Text tone="muted" size="sm">
+            {source}
+          </Text>
+          <Heading level={1} variant="display">
+            {term}
+          </Heading>
+        </div>
         {revealed && (
           <div className="grid gap-3 border-t border-line pt-3">
             <Markdown>{body}</Markdown>

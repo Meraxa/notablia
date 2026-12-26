@@ -25,7 +25,8 @@ export function NavItem({ icon: Icon, label, current, marked, className, ...prop
       aria-current={current ? "page" : undefined}
       aria-label={marked}
       className={cn(
-        "flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors duration-fast ease-standard",
+        // px-1: five names fit side by side at 320 pixels.
+        "flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-xs font-semibold transition-colors duration-fast ease-standard",
         current ? "text-accent" : "text-muted hover:bg-accent-soft",
         className,
       )}

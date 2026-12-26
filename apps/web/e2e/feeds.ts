@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import type { BrowserContext, Page } from "@playwright/test";
-import { SAMPLE_FEED_URL } from "../src/lib/sources";
+import { COMMON_FEEDS_URL } from "../common-feeds";
+import { messages } from "../src/messages/en";
 
 // Feeds the tests serve themselves on localhost, which the local source
 // function may fetch (SOURCES_ALLOW_LOCAL_FEEDS, docs/architecture/sources.md).
@@ -44,26 +45,49 @@ export async function conceptFeed(title: string, terms: readonly string[]): Prom
   return JSON.stringify({ format: 1, source: { title, language: "en" }, items });
 }
 
-/** The sample feed as the docs site serves it at SAMPLE_FEED_URL (docs/sample/learn.json). */
-export const SAMPLE_FEED = readFileSync(
-  new URL("../../../docs/sample/learn.json", import.meta.url),
-  "utf8",
-);
-export const SAMPLE = JSON.parse(SAMPLE_FEED) as {
-  source: { title: string };
+/** A common feed as the docs site publishes it (CF-1), read from docs/feeds/<slug>/learn.json. */
+export interface CommonFeed {
+  /** Its address on the docs site. */
+  url: string;
+  /** The file, as the docs site serves it. */
+  body: string;
+  title: string;
   items: { policy: string }[];
-};
+  /** Its items by policy, as the preview counts them (SRC-6). */
+  policies: Record<string, number>;
+}
 
-/** The sample's items by policy, as the preview counts them (SRC-6). */
-export const SAMPLE_POLICIES = SAMPLE.items.reduce<Record<string, number>>((counts, { policy }) => {
-  counts[policy] = (counts[policy] ?? 0) + 1;
-  return counts;
-}, {});
+function commonFeed(slug: string): CommonFeed {
+  const body = readFileSync(
+    new URL(`../../../docs/feeds/${slug}/learn.json`, import.meta.url),
+    "utf8",
+  );
+  const { source, items } = JSON.parse(body) as {
+    source: { title: string };
+    items: CommonFeed["items"];
+  };
+  const policies: Record<string, number> = {};
+  for (const { policy } of items) policies[policy] = (policies[policy] ?? 0) + 1;
+  return {
+    url: `${COMMON_FEEDS_URL}${slug}/learn.json`,
+    body,
+    title: source.title,
+    items,
+    policies,
+  };
+}
+
+/** The sample feed, a short course (feed-format.md, "The sample feed"). */
+export const SAMPLE = commonFeed("how-notablia-works");
+
+/** A common feed without lessons, so its concepts are new items from the start (CRS-4). */
+export const SCIENCE = commonFeed("learning-science-basics");
 
 /**
  * Sends the app's previews of `address` to `served` instead: the source
- * function fetches the copy this test serves, and the preview shows `address`
- * as the app asked for it.
+ * function fetches the copy this test serves, and the preview and the
+ * subscriptions the app reads show `address` as the app asked for it, so a
+ * common feed is "Added" in the catalog (CF-4).
  */
 export async function previewAs(
   target: Page | BrowserContext,
@@ -94,11 +118,30 @@ export async function previewAs(
       json: answer,
     });
   });
+  await target.route(
+    (url) => url.pathname.endsWith("/subscriptions"),
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== "GET") return route.continue();
+      // Node's fetch, as above.
+      const response = await fetch(request.url(), { headers: await request.allHeaders() });
+      const body = await response.text();
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: body.replaceAll(JSON.stringify(served.url), JSON.stringify(address)),
+      });
+    },
+  );
 }
 
-/** The sample feed from `served`, so the tests don't depend on the docs site. */
-export function previewSampleFrom(target: Page | BrowserContext, served: ServedFeed) {
-  return previewAs(target, SAMPLE_FEED_URL, served);
+/**
+ * Opens a common feed's preview from the empty Today screen: **Add a
+ * source**, then its row in the catalog (CF-5, CF-7).
+ */
+export async function openCommonFeed(page: Page, feed: CommonFeed) {
+  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await page.getByRole("button", { name: new RegExp(`^${feed.title}`) }).click();
 }
 
 /** Deletes everything stored for the feeds at these addresses, subscriptions included. */

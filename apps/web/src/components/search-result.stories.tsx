@@ -10,6 +10,21 @@ const cheatSheet: ShownContent = {
   body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |",
 };
 
+const word: ShownContent = {
+  kind: "vocab",
+  word: {
+    word: "thorough",
+    translation: "gründlich",
+    language: "en",
+    translationLanguage: "de",
+    accept: [],
+    example: "He gave the draft a **thorough** read.",
+    exampleTranslation: "Er hat den Entwurf **gründlich** gelesen.",
+    note: null,
+    sound: null,
+  },
+};
+
 const quote: ShownContent = {
   kind: "quote",
   text: "Everywhere means nowhere. When a person spends all his time in foreign travel, he ends by having many acquaintances, but no friends.",
@@ -45,7 +60,7 @@ export const Closed = () => (
     source="Security notes"
     policy="reference"
     content={cheatSheet}
-    status="For reference, never in sessions"
+    status={[{ id: "item", text: "For reference, never in sessions" }]}
     url={url}
   />
 );
@@ -58,7 +73,7 @@ export const OpenReference = () => (
     source="Security notes"
     policy="reference"
     content={cheatSheet}
-    status="For reference, never in sessions"
+    status={[{ id: "item", text: "For reference, never in sessions" }]}
     url={url}
   />
 );
@@ -74,8 +89,41 @@ export const OpenMemorize = () => (
       kind: "concept",
       body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
     }}
-    status="Next review in 8 days"
+    status={[{ id: "item", text: "Next review in 8 days" }]}
     url={null}
+  />
+);
+
+/** A word, opened, with where each direction stands (SEARCH-13). */
+export const OpenWord = () => (
+  <Story
+    start
+    headline="thorough"
+    source="English vocabulary"
+    policy="memorize"
+    content={word}
+    status={[
+      { id: "understand", text: "English to German: Next review in 8 days" },
+      { id: "produce", text: "German to English: New, not learned yet" },
+    ]}
+    url={null}
+  />
+);
+
+/** A word with a sound on the device, opened: Play (VOC-17). */
+export const OpenWordWithSound = () => (
+  <Story
+    start
+    headline="thorough"
+    source="English vocabulary"
+    policy="memorize"
+    content={word}
+    status={[
+      { id: "understand", text: "English to German: Next review in 8 days" },
+      { id: "produce", text: "German to English: New, not learned yet" },
+    ]}
+    url={null}
+    onPlay={() => {}}
   />
 );
 
@@ -87,7 +135,7 @@ export const OpenQuote = () => (
     source="How notablia works"
     policy="resurface"
     content={quote}
-    status="Came back 3 days ago"
+    status={[{ id: "item", text: "Came back 3 days ago" }]}
     url={url}
   />
 );

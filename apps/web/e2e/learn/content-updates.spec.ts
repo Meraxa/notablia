@@ -119,7 +119,7 @@ async function openSource(page: Page) {
 
 test("a source is added and two of its items are learned", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: messages.today.addByUrl }).click();
+  await page.getByRole("button", { name: messages.today.addSource }).click();
   await page.getByLabel(messages.addSource.feedAddress).fill(url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();

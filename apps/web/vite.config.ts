@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import { commonFeeds } from "./common-feeds.ts";
 import { contentSecurityPolicy } from "./src/lib/csp.ts";
 
 // The source function (docs/architecture/sources.md): set per environment by
@@ -11,6 +12,15 @@ import { contentSecurityPolicy } from "./src/lib/csp.ts";
 const SOURCES_URL =
   process.env.VITE_SOURCES_URL ??
   (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:") ? "http://localhost:3002" : "");
+
+// The MCP server's address that Your new token shows (MCP-9): set per
+// environment by scripts/setup-amplify.sh mcp, with `{branch}` on previews;
+// against the local stack, the local server's /mcp.
+const MCP_URL =
+  process.env.VITE_MCP_URL ??
+  (process.env.AMPLIFY_BACKEND_URL?.startsWith("http://localhost:")
+    ? "http://localhost:3002/mcp"
+    : "");
 
 /**
  * Puts the Content Security Policy into index.html (APP-9), right after the
@@ -37,6 +47,7 @@ function csp(): Plugin {
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
+    commonFeeds(),
     csp(),
     react(),
     tailwindcss(),
@@ -83,6 +94,7 @@ export default defineConfig({
       process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
     ),
     "import.meta.env.VITE_SOURCES_URL": JSON.stringify(SOURCES_URL),
+    "import.meta.env.VITE_MCP_URL": JSON.stringify(MCP_URL),
   },
   test: {
     environment: "jsdom",

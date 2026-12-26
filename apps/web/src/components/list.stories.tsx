@@ -39,3 +39,30 @@ export const Buttons = () => (
     </List>
   </div>
 );
+
+/** Rows with a description, such as the catalog of common feeds; offline they can't be selected (CF-4, CF-6). */
+export const WithDescriptions = () => (
+  <div className="max-w-sm">
+    <List>
+      <ListRowButton
+        title="How notablia works"
+        description="Spaced repetition, sources, ratings and sessions: how notablia works, in short items."
+        detail="Added"
+        onSelect={noop}
+      />
+      <ListRowButton
+        title="Web security basics"
+        description="The ten most critical risks to web applications, and how to prevent each one."
+        detail="20 items"
+        onSelect={noop}
+      />
+      <ListRowButton
+        title="Offline"
+        description="A row that can't be selected without a connection."
+        detail="12 items"
+        disabled
+        onSelect={noop}
+      />
+    </List>
+  </div>
+);

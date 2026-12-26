@@ -1,7 +1,8 @@
-// Checks a feed against format 1 (FEED-1 to FEED-7).
+// Checks a feed against format 1 (FEED-1 to FEED-7, FEED-14 to FEED-17).
 // docs/architecture/feed-format.md
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
-import { isLearnable, type LearnableItem } from "./kinds/index.ts";
+import { isLearnable, isPracticeStep, type LearnableItem } from "./kinds/index.ts";
+import { isLicense } from "./licenses.ts";
 import { contentHash, revision } from "./revision.ts";
 import { feedSchema } from "./schema.ts";
 
@@ -11,11 +12,24 @@ export const FORMAT = 1;
 /** The most items a feed may hold (FEED-3). */
 export const MAX_ITEMS = 10_000;
 
+/** A work a source is based on (FEED-15). */
+export interface FeedCredit {
+  title: string;
+  author?: string;
+  url?: string;
+  /** An SPDX license identifier (FEED-14). */
+  license?: string;
+}
+
 export interface FeedSource {
   title: string;
   author?: string;
   homepage?: string;
   language: string;
+  description?: string;
+  /** An SPDX license identifier (FEED-14). */
+  license?: string;
+  credits?: FeedCredit[];
 }
 
 /** An item of a kind or policy notablia doesn't know yet (FEED-5). */
@@ -79,7 +93,10 @@ function fieldName(pointer: string): string {
 
 const PATTERN_MESSAGES: Record<string, string> = {
   https: "must be an address that starts with https://",
+  mediaSource: "must be an address that starts with https://, or a relative path without spaces",
+  sha256: "isn't a SHA-256: 64 lowercase hex digits",
   language: "isn't a language tag such as en or de",
+  license: "isn't an SPDX license identifier, such as CC-BY-4.0",
   id: "isn't a valid item ID: 1 to 128 characters from a-z, 0-9, -, _, . and /, starting with a letter or digit",
   revision: "isn't a revision: sha256: followed by 64 lowercase hex digits",
 };
@@ -113,8 +130,12 @@ export function describeError(error: ErrorObject): string {
       return `${subject} is empty.`;
     case "maxLength":
       return `${subject} is longer than ${String(params.limit)} characters.`;
-    case "maxItems":
-      return `The feed has more than ${Number(params.limit).toLocaleString("en")} items.`;
+    case "maxItems": {
+      const limit = Number(params.limit).toLocaleString("en");
+      return field === "items"
+        ? `The feed has more than ${limit} items.`
+        : `${subject} has more than ${limit} entries.`;
+    }
     case "const":
       return `${subject} must be ${JSON.stringify(params.allowedValue)}.`;
     case "enum":
@@ -146,6 +167,21 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
   }
   const feed = json;
 
+  // FEED-14: the schema checks the form of a license; the SPDX list decides whether it exists.
+  const licenses: [string, string | undefined][] = [
+    ["source.license", feed.source.license],
+    ...(feed.source.credits ?? []).map((credit, index): [string, string | undefined] => [
+      `source.credits[${index}].license`,
+      credit.license,
+    ]),
+  ];
+  for (const [field, license] of licenses) {
+    if (license !== undefined && !isLicense(license)) {
+      const message = `${field} isn't an SPDX license identifier, such as CC-BY-4.0.`;
+      return { ok: false, problem: { kind: "invalid", message } };
+    }
+  }
+
   const seen = new Map<string, number>();
   for (const [index, item] of feed.items.entries()) {
     const first = seen.get(item.id);
@@ -166,6 +202,9 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     learnable.push(item as LearnableItem);
   }
 
+  const practice = checkPractice(feed.items, learnable, seen);
+  if (practice) return { ok: false, problem: { kind: "invalid", message: practice } };
+
   return {
     ok: true,
     feed,
@@ -173,4 +212,40 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     skipped: feed.items.length - learnable.length,
     contentHash: await contentHash(feed),
   };
+}
+
+/** The policies an item a lesson practises may have (FEED-16). */
+const PRACTISED_POLICIES: readonly string[] = ["memorize", "resurface"];
+
+/**
+ * FEED-16: each practice step names an item of the same feed that is no
+ * lesson and is memorized or resurfaces, and no item is practised twice. A
+ * step naming an item notablia doesn't learn yet (FEED-5) is left out of its
+ * lesson by the app, not refused. Returns the first problem's sentence.
+ */
+function checkPractice(
+  items: readonly FeedItem[],
+  learnable: readonly LearnableItem[],
+  positions: ReadonlyMap<string, number>,
+): string | undefined {
+  const practised = new Map<string, string>();
+  for (const lesson of learnable) {
+    if (lesson.kind !== "lesson") continue;
+    const at = `items[${positions.get(lesson.id)}]`;
+    for (const [index, step] of lesson.steps.entries()) {
+      if (!isPracticeStep(step)) continue;
+      const field = `${at}.steps[${index}].item`;
+      const position = positions.get(step.item);
+      const target = position === undefined ? undefined : items[position];
+      if (!target) return `${field} names no item of the feed, "${step.item}".`;
+      if (target.kind === "lesson") return `${field} names a lesson, "${step.item}".`;
+      if (isLearnable(target) && !PRACTISED_POLICIES.includes(target.policy)) {
+        return `${field} names "${step.item}", whose policy is ${target.policy}: a lesson practises only items to memorize or resurface.`;
+      }
+      const earlier = practised.get(step.item);
+      if (earlier) return `${field} practises "${step.item}" again, after ${earlier}.`;
+      practised.set(step.item, field);
+    }
+  }
+  return undefined;
 }

@@ -37,6 +37,11 @@ describe("APP-9: the Content Security Policy", () => {
     expect(policy.get("font-src")).toEqual(["'self'", "data:"]);
   });
 
+  it("plays sounds only from the device (MEDIA-12)", () => {
+    const policy = parse(contentSecurityPolicy([BACKEND, SOURCES]));
+    expect(policy.get("media-src")).toEqual(["blob:"]);
+  });
+
   it("allows no <base> and no form posts", () => {
     const policy = parse(contentSecurityPolicy([BACKEND]));
     expect(policy.get("base-uri")).toEqual(["'none'"]);

@@ -1,8 +1,13 @@
 // The source function on AWS Lambda, behind a function URL (payload format
 // 2.0). The NotabliaSources stack sets the environment variables.
 // docs/architecture/sources.md, "The source function"
+import { S3Client } from "@aws-sdk/client-s3";
 import { handleRequest } from "@notablia/sources";
+// Bundled as text (sources-stack.ts), so the function hands out the skill as
+// the repository holds it (HOST-16).
+import skill from "../../../.agents/skills/notablia-feed/SKILL.md";
 import { list, sourcesDeps } from "./deps.ts";
+import { s3Media } from "./media-s3.ts";
 
 /** The parts of a function URL event the adapter reads. */
 interface FunctionUrlEvent {
@@ -18,6 +23,7 @@ interface FunctionUrlResult {
   statusCode: number;
   headers: Record<string, string>;
   body: string;
+  isBase64Encoded: boolean;
 }
 
 function required(name: string): string {
@@ -25,6 +31,11 @@ function required(name: string): string {
   if (!value) throw new Error(`${name} isn't set`);
   return value;
 }
+
+const s3 = new S3Client();
+const mcpBackend = required("SOURCES_MCP_BACKEND");
+const productionMedia = required("SOURCES_MEDIA_PRODUCTION");
+const previewMedia = required("SOURCES_MEDIA_PREVIEW");
 
 const deps = sourcesDeps({
   backends: list(required("SOURCES_BACKENDS")),
@@ -41,6 +52,14 @@ const deps = sourcesDeps({
   },
   // Never relaxed here: SRC-2 and SRC-3 hold in full.
   policy: { allowLocalFeeds: false },
+  // The previews' databases don't know of each other's files, so each keeps
+  // its own ones, below its host.
+  mediaFor: (backend) =>
+    backend === mcpBackend
+      ? s3Media(s3, productionMedia)
+      : s3Media(s3, previewMedia, `${new URL(backend).hostname}/`),
+  mcpBackend,
+  skill,
 });
 
 export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResult> {
@@ -62,9 +81,14 @@ export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResul
     },
   );
   const response = await handleRequest(request, deps);
+  // Lambda answers in JSON, which holds bytes only as text.
+  const binary = response.headers.get("content-type") === "application/octet-stream";
   return {
     statusCode: response.status,
     headers: Object.fromEntries(response.headers),
-    body: await response.text(),
+    body: binary
+      ? Buffer.from(await response.arrayBuffer()).toString("base64")
+      : await response.text(),
+    isBase64Encoded: binary,
   };
 }

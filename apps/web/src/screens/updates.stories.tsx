@@ -9,11 +9,18 @@ const noop = () => {};
 function source(feedId: string, title: string, update: StartSource["update"]): StartSource {
   return {
     feedId,
+    versionId: `${feedId}-v1`,
     title,
     itemCount: 19,
     url: `https://example.com/${feedId}/learn.json`,
+    origin: null,
+    addedAt: new Date("2026-12-10T12:00:00Z"),
+    uploadedAt: null,
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     policyCounts: { memorize: 19 },
     autoUpdate: false,
     pausedUntil: null,
@@ -21,6 +28,7 @@ function source(feedId: string, title: string, update: StartSource["update"]): S
     lastUpdate: null,
     failure: null,
     update,
+    lessons: null,
   };
 }
 

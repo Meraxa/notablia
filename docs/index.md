@@ -1,13 +1,13 @@
 ---
 okf_version: "0.3"
 title: notablia documentation
-description: Vision, architecture and development guides for notablia, the learning app fed by Markdown notes in git.
+description: Vision, architecture and development guides for notablia, the learning app fed by Markdown notes in git and by your agent.
 license: MIT
 ---
 
 # Product
 
-* [notablia vision](./vision.md) - Why notablia exists, what it does, and how content flows from git into the app.
+* [notablia vision](./vision.md) - Why notablia exists, who it is for, what it does, and how content flows from git and agents into the app.
 * [Milestones](./milestones.md) - The order in which notablia comes true, the guide pages each milestone delivers, and what is done.
 
 # User guide

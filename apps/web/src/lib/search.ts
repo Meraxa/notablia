@@ -6,20 +6,14 @@ import {
   nextReview,
   type ResurfaceEvent,
 } from "@notablia/scheduler";
-import { learns, searchable, skillOf } from "@/kinds";
-import {
-  type DeviceDb,
-  deviceDb,
-  type HistoryRow,
-  type ItemRow,
-  recallSkill,
-  type SourceRow,
-} from "./db";
+import { learns, searchable, skillsOf } from "@/kinds";
+import { coursesOf, type DeviceLesson, gatingLessons } from "./courses";
+import { type DeviceDb, deviceDb, type HistoryRow, type ItemRow, type SourceRow } from "./db";
 
 // Search over the items on the device (docs/architecture/search.md).
 
 /** The policy filter (SEARCH-4). */
-export type PolicyFilter = "all" | "memorize" | "resurface" | "reference";
+export type PolicyFilter = "all" | "study" | "memorize" | "resurface" | "reference";
 
 /** How many results a list shows at first, and how many more **Show more** adds (SEARCH-7). */
 export const SEARCH_PAGE = 50;
@@ -139,23 +133,62 @@ export function browse(
   return { kind: "first", entries: search(index, "", "reference") };
 }
 
-/** An opened item's one line of status (SEARCH-13). */
-export type ItemStatus =
-  | { policy: "memorize"; state: "new" }
-  | { policy: "memorize"; state: "due" }
-  | { policy: "memorize"; state: "later"; next: NextReview }
-  | { policy: "resurface"; daysAgo: number | null }
-  | { policy: "reference" };
+/** Where one skill of an item to memorize stands (SEARCH-13). */
+export type SkillStatus =
+  | { skillId: string; state: "new" }
+  | { skillId: string; state: "due" }
+  | { skillId: string; state: "later"; next: NextReview };
 
-/** What the status lines are read from: the cards, and each quote's last time shown. */
+/** An opened item's status (SEARCH-13). */
+export type ItemStatus =
+  /** One entry for each skill, two for a word (VOC-1). */
+  | { policy: "memorize"; skills: SkillStatus[] }
+  | { policy: "resurface"; daysAgo: number | null }
+  | { policy: "reference" }
+  /** A lesson: its number in its course and its state (CRS-2, CRS-12). */
+  | { policy: "study"; lesson: DeviceLesson; total: number; paused: boolean }
+  /** An item waiting for the lesson with this title (CRS-4). */
+  | { policy: "memorize" | "resurface"; gatedBy: string };
+
+/**
+ * What the status lines are read from: the cards, each quote's last time
+ * shown, the courses' lessons by entry key, and the gated skills with their
+ * lesson's title.
+ */
 export interface Progress {
   cards: ReadonlyMap<string, Card>;
   lastShown: ReadonlyMap<string, Date>;
+  lessons: ReadonlyMap<string, { lesson: DeviceLesson; total: number; paused: boolean }>;
+  gates: ReadonlyMap<string, string>;
 }
 
-export async function readProgress(db: DeviceDb = deviceDb()): Promise<Progress> {
-  const [cards, events] = await Promise.all([db.cards.toArray(), db.resurfaceEvents.toArray()]);
-  return { cards: new Map(cards.map((card) => [card.cardId, card])), lastShown: lastShown(events) };
+export async function readProgress(
+  now: Date = new Date(),
+  db: DeviceDb = deviceDb(),
+): Promise<Progress> {
+  const [cards, events, sources, items, studies] = await Promise.all([
+    db.cards.toArray(),
+    db.resurfaceEvents.toArray(),
+    db.sources.toArray(),
+    db.items.toArray(),
+    db.studyEvents.toArray(),
+  ]);
+  const lessons = new Map<string, { lesson: DeviceLesson; total: number; paused: boolean }>();
+  for (const course of coursesOf(sources, items, studies, now)) {
+    for (const lesson of course.lessons) {
+      lessons.set(entryKey(lesson.feedId, lesson.itemId), {
+        lesson,
+        total: course.lessons.length,
+        paused: course.paused,
+      });
+    }
+  }
+  return {
+    cards: new Map(cards.map((card) => [card.cardId, card])),
+    lastShown: lastShown(events),
+    lessons,
+    gates: gatingLessons(sources, items, studies),
+  };
 }
 
 /** Each quote's last time shown, by skill ID. */
@@ -171,23 +204,36 @@ export function lastShown(events: readonly ResurfaceEvent[]): Map<string, Date> 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function statusOf(
-  item: Pick<ItemRow, "feedId" | "itemId" | "policy">,
+  item: Pick<ItemRow, "feedId" | "itemId" | "kind" | "policy">,
   progress: Progress,
   now: Date,
   timeZone: string,
 ): ItemStatus {
   if (item.policy === "reference") return { policy: "reference" };
+  if (item.policy === "study") {
+    const found = progress.lessons.get(entryKey(item.feedId, item.itemId));
+    if (found) return { policy: "study", ...found };
+  }
+  const skillIds = skillsOf(item);
+  // A lesson gates every skill of an item it practises (VOC-5).
+  const gatedBy = skillIds[0] && progress.gates.get(skillIds[0]);
+  if (gatedBy !== undefined && (item.policy === "memorize" || item.policy === "resurface")) {
+    return { policy: item.policy, gatedBy };
+  }
   if (item.policy === "resurface") {
-    const shown = progress.lastShown.get(skillOf(item));
+    const shown = skillIds[0] && progress.lastShown.get(skillIds[0]);
     if (!shown) return { policy: "resurface", daysAgo: null };
     const days =
       (Date.parse(learningDay(now, timeZone)) - Date.parse(learningDay(shown, timeZone))) / DAY;
     return { policy: "resurface", daysAgo: Math.max(0, Math.round(days)) };
   }
-  const card = progress.cards.get(recallSkill(item.feedId, item.itemId));
-  if (!card || card.scheduleStatus === "new") return { policy: "memorize", state: "new" };
-  if (isDue(card, now, timeZone)) return { policy: "memorize", state: "due" };
-  return { policy: "memorize", state: "later", next: nextReview(card.dueAt, now, timeZone) };
+  const skills = skillIds.map((skillId): SkillStatus => {
+    const card = progress.cards.get(skillId);
+    if (!card || card.scheduleStatus === "new") return { skillId, state: "new" };
+    if (isDue(card, now, timeZone)) return { skillId, state: "due" };
+    return { skillId, state: "later", next: nextReview(card.dueAt, now, timeZone) };
+  });
+  return { policy: "memorize", skills };
 }
 
 /** Records that an item was opened, keeping the 10 most recent, each once (SEARCH-12). */

@@ -4,6 +4,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as nodejs from "aws-cdk-lib/aws-lambda-nodejs";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
 export interface SourcesStackProps extends StackProps {
@@ -15,6 +16,8 @@ export interface SourcesStackProps extends StackProps {
   readonly backends: readonly string[];
   /** App origin patterns the function answers from a browser (CORS). */
   readonly origins: readonly string[];
+  /** The backend of the MCP server's `/mcp`, production's (MCP-9). */
+  readonly mcpBackend: string;
   /**
    * How many instances of the function may run at once (reserved
    * concurrency). Its URL is public, so this bounds its bill however many
@@ -25,10 +28,13 @@ export interface SourcesStackProps extends StackProps {
 
 /**
  * The source function: fetches and checks a feed when a user adds a source,
- * and stores it in the backend that issued the user's token
- * (docs/architecture/sources.md).
+ * stores it in the backend that issued the user's token, and serves the MCP
+ * server for coding agents (docs/architecture/sources.md, mcp-server.md).
  */
 export class SourcesStack extends Stack {
+  /** The function's URL, which NotabliaMcp puts the MCP server's address in front of. */
+  readonly functionUrl: lambda.FunctionUrl;
+
   constructor(scope: Construct, id: string, props: SourcesStackProps) {
     super(scope, id, props);
 
@@ -37,8 +43,24 @@ export class SourcesStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
+    // The sounds of private repositories (media.md, "Storage"). Only the
+    // function reaches them; production's stay when the stack goes.
+    const mediaBucket = (name: string, props: s3.BucketProps) =>
+      new s3.Bucket(this, name, {
+        encryption: s3.BucketEncryption.S3_MANAGED,
+        blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        enforceSSL: true,
+        ...props,
+      });
+    const media = mediaBucket("Media", { removalPolicy: RemovalPolicy.RETAIN });
+    // A preview's database goes with its branch, without a cleanup of its files.
+    const previewMedia = mediaBucket("PreviewMedia", {
+      removalPolicy: RemovalPolicy.DESTROY,
+      lifecycleRules: [{ expiration: Duration.days(30) }],
+    });
+
     const fn = new nodejs.NodejsFunction(this, "SourceFunction", {
-      description: "notablia: previews feeds and checks sources for updates",
+      description: "notablia: previews feeds, checks sources for updates and serves the MCP server",
       entry: fileURLToPath(new URL("../functions/sources/lambda.ts", import.meta.url)),
       handler: "handler",
       runtime: lambda.Runtime.NODEJS_24_X,
@@ -51,6 +73,9 @@ export class SourcesStack extends Stack {
       environment: {
         SOURCES_BACKENDS: props.backends.join(","),
         SOURCES_ALLOWED_ORIGINS: props.origins.join(","),
+        SOURCES_MCP_BACKEND: props.mcpBackend,
+        SOURCES_MEDIA_PRODUCTION: media.bucketName,
+        SOURCES_MEDIA_PREVIEW: previewMedia.bucketName,
       },
       bundling: {
         format: nodejs.OutputFormat.ESM,
@@ -60,6 +85,8 @@ export class SourcesStack extends Stack {
         // Some dependencies still call require(); ESM bundles need it defined.
         banner:
           "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+        // The notablia-feed skill, which get_writing_guide hands out (HOST-16).
+        loader: { ".md": "text" },
       },
     });
 
@@ -75,12 +102,19 @@ export class SourcesStack extends Stack {
       }),
     );
 
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+        resources: [media.arnForObjects("*"), previewMedia.arnForObjects("*")],
+      }),
+    );
+
     // The function checks the user's JWT itself (SRC-1) and answers CORS
     // itself, with the origin patterns the local server uses too.
-    const url = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    this.functionUrl = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
     new CfnOutput(this, "SourcesUrl", {
-      value: url.url,
+      value: this.functionUrl.url,
       description: "VITE_SOURCES_URL for the app (scripts/setup-amplify.sh sources)",
     });
   }

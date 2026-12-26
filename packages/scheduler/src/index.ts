@@ -1,5 +1,18 @@
-// @notablia/scheduler: when memorize items and quotes come back (docs/architecture/scheduling.md).
-export { availableAt, DAY_START_HOUR, dayStart, isDue, learningDay } from "./days.ts";
+// @notablia/scheduler: when memorize items and quotes come back, how lessons hand them over, and the statistics of it all (docs/architecture/scheduling.md, courses.md, statistics.md).
+
+export {
+  type CourseLesson,
+  type CourseProgress,
+  courseForToday,
+  courseProgress,
+  gatedSkills,
+  type LessonState,
+  lessonStates,
+  recordStudy,
+  type StudyEvent,
+  type UserCourse,
+} from "./courses.ts";
+export { availableAt, DAY_START_HOUR, dayStart, dueCheck, isDue, learningDay } from "./days.ts";
 export {
   isAfter,
   type ResetEvent,
@@ -11,11 +24,12 @@ export {
 } from "./events.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
 export {
+  type DayPlan,
   introducedToday,
   NEW_ITEMS_PER_DAY,
   type NewItem,
-  newItemsForToday,
-  orderNewItems,
+  planDay,
+  skillsToPlanWith,
 } from "./new-items.ts";
 export {
   type Candidate,
@@ -59,4 +73,27 @@ export {
   type Session,
   startSession,
 } from "./session.ts";
+export {
+  type DayCount,
+  FORECAST_DAYS,
+  forecast,
+  HISTORY_DAYS,
+  history,
+  type ItemStates,
+  itemStates,
+  KNOWN_DAYS,
+  MIN_RECALLS,
+  type QuoteCounts,
+  quoteCounts,
+  type Recalls,
+  recalls,
+} from "./statistics.ts";
 export { type NextReview, nextReview, type Today, today } from "./today.ts";
+export {
+  type Direction,
+  firstDirection,
+  heldBack,
+  isDirection,
+  otherDirection,
+  wayToPractise,
+} from "./words.ts";

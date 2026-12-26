@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session – notablia (prototype)</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="proto">
+    <strong>Prototype</strong>
+    <a href="index.html">All screens</a>
+  </div>
+  <div class="page session">
+    <header class="header"><a class="button icon-button" href="today.html" aria-label="End session">✕</a><p class="muted" id="left">20 left</p></header>
+    <main>
+      <section class="card stack">
+        <p class="muted small">English vocabulary<br>English to German</p>
+        <p class="term">thorough</p>
+        <div class="back stack">
+          <p class="term">gründlich</p>
+          <p>He gave the draft a <strong>thorough</strong> read.</p>
+        </div>
+        <p class="note small" id="failed" role="status" hidden>This answer couldn't be saved on this device. Check that it has free space, and answer again.</p>
+        <p class="note small" id="next" role="status" hidden>Saved. The next card would show now.</p>
+      </section>
+      <div class="ratings">
+        <button type="button">Again<small>10 min</small></button>
+        <button type="button">Hard<small>5 d</small></button>
+        <button type="button">Good<small>8 d</small></button>
+        <button type="button">Easy<small>14 d</small></button>
+      </div>
+    </main>
+  </div>
+  <script src="proto.js"></script>
+  <script src="session.js"></script>
+</body>
+</html>

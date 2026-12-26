@@ -1,7 +1,15 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange } from "@notablia/feed/compare";
-import { headline, isMarkdownField, type ShownContent, shownContent, skillOf } from "@/kinds";
+import {
+  headline,
+  isMarkdownField,
+  lessonContent,
+  type ShownContent,
+  shownContent,
+  skillsOf,
+} from "@/kinds";
+import { messages } from "@/messages/en";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
 import { recordResets } from "./device-data";
@@ -26,6 +34,8 @@ export interface FieldValue {
   text: string;
   /** The value is Markdown (FEED-8), such as an explanation. */
   markdown: boolean;
+  /** notablia's own words for a value that has none, such as a sound. */
+  described?: true;
 }
 
 /** A changed field, with its old and new value (UPD-8). */
@@ -43,8 +53,8 @@ export interface ChangedEntry extends ChangeEntry {
   big: boolean;
   /** Whether **Start over** is offered: its content changed, and the user has a card (UPD-10). */
   canStartOver: boolean;
-  /** The skill a reset starts over, with the item's new revision (UPD-11). */
-  skillId: string;
+  /** The skills a reset starts over, all of the item's, with its new revision (UPD-11). */
+  skillIds: string[];
   revision: string;
 }
 
@@ -70,11 +80,27 @@ function entry(item: ItemRow): ChangeEntry {
 
 /**
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
- * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau".
+ * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
+ * word's other spellings as a list, a lesson's steps as the Markdown of its
+ * text steps. A sound can't be put in words, so it only says which one it is.
  */
-function fieldValue(kind: string, field: string, value: unknown): FieldValue | null {
+function fieldValue(
+  kind: string,
+  field: string,
+  value: unknown,
+  side: "before" | "after",
+): FieldValue | null {
   if (value === undefined || value === null) return null;
+  if (kind === "vocab" && field === "sound") {
+    return { text: messages.changes.sound[side], markdown: false, described: true };
+  }
   if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
+  if (kind === "lesson" && field === "steps" && Array.isArray(value)) {
+    const shown = lessonContent({ kind, content: { title: "", steps: value } });
+    const text = shown?.steps.flatMap((step) => (step.type === "text" ? [step.body] : [])) ?? [];
+    return { text: text.join("\n\n"), markdown: true };
+  }
+  if (kind === "vocab" && Array.isArray(value)) return { text: value.join(", "), markdown: false };
   if (typeof value === "object" && "title" in value) {
     const { title, author } = value as { title: unknown; author?: unknown };
     const parts = [title, author].filter((part): part is string => typeof part === "string");
@@ -112,20 +138,20 @@ export function describeChanges(
     removed: comparison.removed.map((item) => entry(row(before, item.id))),
     changed: comparison.changed.map((change) => {
       const now = row(after, change.after.id);
-      // The card belongs to the skill the user learned the item with.
-      const skillId = skillOf(row(before, change.before.id));
-      const hasCard = cardIds.has(skillId);
+      // The cards belong to the skills the user learned the item with.
+      const skillIds = skillsOf(row(before, change.before.id));
+      const hasCard = skillIds.some((skillId) => cardIds.has(skillId));
       return {
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
           field,
-          before: fieldValue(change.before.kind, field, old),
-          after: fieldValue(change.after.kind, field, next),
+          before: fieldValue(change.before.kind, field, old, "before"),
+          after: fieldValue(change.after.kind, field, next, "after"),
         })),
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),
         canStartOver: change.fields.length > 0 && hasCard,
-        skillId,
+        skillIds,
         revision: now.revision,
       };
     }),
@@ -232,7 +258,7 @@ export async function acceptUpdate(
   if (accepted) {
     const resets = changes.changed
       .filter((item) => item.canStartOver && startOver.has(item.itemId))
-      .map(({ skillId, revision }) => ({ skillId, revision }));
+      .flatMap(({ skillIds, revision }) => skillIds.map((skillId) => ({ skillId, revision })));
     if (resets.length > 0) {
       await recordResets(resets, now, db);
       // The resets go up at once, like a run of answers (SYNC-8).

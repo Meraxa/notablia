@@ -1,4 +1,11 @@
-import type { Card, ResetEvent, ResurfaceEvent, ReviewEvent } from "@notablia/scheduler";
+import type { FeedCredit } from "@notablia/feed";
+import type {
+  Card,
+  ResetEvent,
+  ResurfaceEvent,
+  ReviewEvent,
+  StudyEvent,
+} from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
 
 // The local database (docs/architecture/device-data.md, "The local database").
@@ -39,11 +46,22 @@ export interface PendingUpdate {
 /** A subscription as the account keeps it, with its accepted version. */
 export interface Subscription {
   feedId: string;
-  url: string;
+  /** The feed's address, or null for a hosted source (HOST-15). */
+  url: string | null;
+  /**
+   * Whether a file or an agent created a hosted source (HOST-6), or a
+   * repository uploads it (UP-9); null for a feed with an address.
+   */
+  origin: "file" | "agent" | "repository" | null;
   versionId: string;
   title: string;
   author: string | null;
   homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
   itemCount: number;
   /** When it was subscribed: sources are learned in this order (SCH-6). */
   addedAt: Date;
@@ -55,6 +73,8 @@ export interface Subscription {
   /** The feed's newest version (UPD-3), or null when there is none. */
   newestVersionId: string | null;
   failure: FetchFailure | null;
+  /** When its repository last uploaded it (UP-9); null for every other source. */
+  uploadedAt: Date | null;
 }
 
 /** A subscription on the device, with what only the device knows of it. */
@@ -65,20 +85,49 @@ export interface SourceRow extends Subscription {
   laterVersionId: string | null;
 }
 
-/** A source's state before anything happened to it: no switch, pause, update or failure. */
+/**
+ * A new source from an agent that waits for the user to add it (HOST-17),
+ * kept apart from the user's sources and without its items (DEV-5).
+ */
+export interface WaitingSourceRow {
+  feedId: string;
+  /** The feed's newest version, which the preview shows and **Add** accepts (HOST-20). */
+  versionId: string;
+  title: string;
+  author: string | null;
+  homepage: string | null;
+  description: string | null;
+  /** An SPDX license identifier (FEED-14). */
+  license: string | null;
+  /** The works the source is based on (FEED-15). */
+  credits: readonly FeedCredit[] | null;
+  /** Items that can be learned. */
+  itemCount: number;
+  /** Items left out of learning (FEED-5). */
+  skippedCount: number;
+  /** The items that can be learned, by policy (SRC-6). */
+  policyCounts: Readonly<Record<string, number>>;
+  /** When the agent created it (HOST-18, HOST-20). */
+  createdAt: Date;
+  /** Put off with Later, on this device only (HOST-19). */
+  putOff: boolean;
+}
+
+/** A source's state before anything happened to it: no switch, pause, update, failure or upload. */
 export const SOURCE_DEFAULTS = {
   autoUpdate: false,
   pausedUntil: null,
   lastUpdate: null,
   newestVersionId: null,
   failure: null,
+  uploadedAt: null,
   update: null,
   laterVersionId: null,
 } as const satisfies Omit<
   SourceRow,
   keyof Omit<
     Subscription,
-    "autoUpdate" | "pausedUntil" | "lastUpdate" | "newestVersionId" | "failure"
+    "autoUpdate" | "pausedUntil" | "lastUpdate" | "newestVersionId" | "failure" | "uploadedAt"
   >
 >;
 
@@ -120,14 +169,24 @@ export interface SettingRow {
   unsent: boolean;
 }
 
+/** The mark of an event that waits for its upload (SYNC-1). */
+export const WAITING = 1;
+/** The mark of an event the backend can't read, set aside so it doesn't hold back the others (SYNC-13). */
+export const SET_ASIDE = 2;
+/** Why an event isn't saved to the account; a saved one has no mark. */
+export type Unsaved = typeof WAITING | typeof SET_ASIDE;
+
 /** A rating as the device keeps it: `unsaved` while the backend hasn't confirmed it (SYNC-1). */
-export type ReviewRow = ReviewEvent & { unsaved?: 1 };
+export type ReviewRow = ReviewEvent & { unsaved?: Unsaved };
 
 /** A feedback on a quote as the device keeps it, marked like a rating (SYNC-1). */
-export type FeedbackRow = ResurfaceEvent & { unsaved?: 1 };
+export type FeedbackRow = ResurfaceEvent & { unsaved?: Unsaved };
 
 /** A skill started over as the device keeps it, marked like a rating (UPD-11, SYNC-1). */
-export type ResetRow = ResetEvent & { unsaved?: 1 };
+export type ResetRow = ResetEvent & { unsaved?: Unsaved };
+
+/** A finished lesson as the device keeps it, marked like a rating (CRS-9, SYNC-1). */
+export type StudyRow = StudyEvent & { unsaved?: Unsaved };
 
 /** Where sync stands on this device (SYNC-5, SYNC-9). */
 export interface SyncRow {
@@ -136,6 +195,33 @@ export interface SyncRow {
   fetched: number;
   /** Whether the device has loaded the account's data. */
   loaded: boolean;
+  /** The first load stored events whose cards aren't computed yet (DEV-19). */
+  cardsOutdated?: true;
+}
+
+/** A source from a file this device saw removed, whose progress it deletes (HOST-14). */
+export interface RemovedSourceRow {
+  feedId: string;
+}
+
+/** A sound of an accepted version, once for all items that use it (MEDIA-10). */
+export interface MediaRow {
+  sha256: string;
+  /** Such as `audio/mpeg`. */
+  type: string;
+  bytes: ArrayBuffer;
+}
+
+/** A way to practise words the user can't use right now, on this device only (VOC-19, VOC-22). */
+export interface PausedWayRow {
+  way: "listen" | "speak";
+  /** When that was noticed; the pause lasts an hour. */
+  since: Date;
+}
+
+/** A hint the user no longer needs on this device, such as who turns speech into text (VOC-21). */
+export interface SeenHintRow {
+  hint: "speech";
 }
 
 /** An item opened in Search (SEARCH-12). */
@@ -152,11 +238,17 @@ export type DeviceDb = Dexie & {
   reviews: EntityTable<ReviewRow, "id">;
   resurfaceEvents: EntityTable<FeedbackRow, "id">;
   resetEvents: EntityTable<ResetRow, "id">;
+  studyEvents: EntityTable<StudyRow, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
   searchHistory: Table<HistoryRow, [string, string]>;
+  removedSources: EntityTable<RemovedSourceRow, "feedId">;
+  waitingSources: EntityTable<WaitingSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
+  media: EntityTable<MediaRow, "sha256">;
+  pausedWays: EntityTable<PausedWayRow, "way">;
+  seenHints: EntityTable<SeenHintRow, "hint">;
 };
 
 function open(): DeviceDb {
@@ -235,6 +327,69 @@ function open(): DeviceDb {
           row.laterVersionId ??= null;
         });
     });
+  // Version 8: a source's description, license and credits (FEED-14, FEED-15).
+  // The next read of the subscriptions fills them in.
+  db.version(8)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.description ??= null;
+          row.license ??= null;
+          row.credits ??= null;
+        });
+    });
+  // Version 9: finished lessons (CRS-9, DEV-3).
+  db.version(9).stores({ studyEvents: "id, skillId, studiedAt, unsaved" });
+  // Version 10: the sources from files removed on the account, whose cards
+  // and events the device deletes at every read of the subscriptions (HOST-14).
+  db.version(10).stores({ removedSources: "feedId" });
+  // Version 11: the new sources from agents that wait (HOST-17, DEV-5), and
+  // where each hosted source came from (HOST-6). Every hosted source so far
+  // came from a file; the next read of the subscriptions fills in the rest.
+  db.version(11)
+    .stores({ waitingSources: "feedId" })
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.origin ??= row.url === null ? "file" : null;
+        });
+    });
+  // Version 12: the account gave the numbers of a removed source's events
+  // again (SYNC-3), so a device may have passed over events it never saw. It
+  // fetches the whole log once more; events it has already are skipped (SYNC-6).
+  db.version(12)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sync")
+        .toCollection()
+        .modify((row: SyncRow) => {
+          row.fetched = 0;
+        });
+    });
+  // Version 13: when a repository last uploaded a source (UP-9). The next read
+  // of the subscriptions fills it in, with where the source comes from.
+  db.version(13)
+    .stores({})
+    .upgrade(async (tx) => {
+      await tx
+        .table("sources")
+        .toCollection()
+        .modify((row: Partial<SourceRow>) => {
+          row.uploadedAt ??= null;
+        });
+    });
+  // Version 14: the sounds of the accepted versions (MEDIA-10).
+  db.version(14).stores({ media: "sha256" });
+  // Version 15: the ways to practise the user can't use right now (VOC-19).
+  db.version(15).stores({ pausedWays: "way" });
+  // Version 16: the hints the user no longer needs (VOC-21).
+  db.version(16).stores({ seenHints: "hint" });
   return db;
 }
 
@@ -266,12 +421,22 @@ export function isPaused(source: Pick<SourceRow, "pausedUntil">, now: Date): boo
   return source.pausedUntil !== null && now < source.pausedUntil;
 }
 
-/** A skill's ID: one `recall` skill per concept (docs/architecture/scheduling.md). */
+/** A skill's ID (KIND-7): its item and the skill's name from the item's kind. */
+export function skillId(feedId: string, itemId: string, name: string): string {
+  return `${feedId}/${itemId}/${name}`;
+}
+
+/** A concept's one skill, `recall` (docs/architecture/scheduling.md). */
 export function recallSkill(feedId: string, itemId: string): string {
-  return `${feedId}/${itemId}/recall`;
+  return skillId(feedId, itemId, "recall");
+}
+
+/** A lesson's one skill, `study`, which has no card (CRS-9). */
+export function studySkill(feedId: string, itemId: string): string {
+  return skillId(feedId, itemId, "study");
 }
 
 /** A quote's one skill, `resurface` (docs/architecture/scheduling.md). */
 export function resurfaceSkill(feedId: string, itemId: string): string {
-  return `${feedId}/${itemId}/resurface`;
+  return skillId(feedId, itemId, "resurface");
 }

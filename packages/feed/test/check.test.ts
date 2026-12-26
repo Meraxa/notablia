@@ -149,17 +149,17 @@ describe("FEED-4: format versions", () => {
 
 describe("FEED-5: items notablia can't learn yet", () => {
   it("keeps them in the feed, leaves them out of learning and counts them", async () => {
-    // Vocabulary arrives with M8; a concept can't resurface.
-    const vocab = {
+    // A kind of a later milestone; and a concept can't resurface.
+    const unknown = {
       id: "v",
-      kind: "vocab",
+      kind: "later",
       policy: "memorize",
       revision: `sha256:${"0".repeat(64)}`,
       word: "…",
     };
     const resurfacedConcept = { ...(await concept("c")), policy: "resurface" };
     const result = await checkFeed(
-      await feed({ items: [await concept("a"), vocab, resurfacedConcept] }),
+      await feed({ items: [await concept("a"), unknown, resurfacedConcept] }),
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -169,11 +169,11 @@ describe("FEED-5: items notablia can't learn yet", () => {
   });
 
   it("still needs their ID, kind, policy and a revision of the right form", async () => {
-    const vocab = { id: "v", kind: "vocab", policy: "memorize", revision: "abc" };
-    expect(await invalid(await feed({ items: [vocab] }))).toBe(
+    const unknown = { id: "v", kind: "later", policy: "memorize", revision: "abc" };
+    expect(await invalid(await feed({ items: [unknown] }))).toBe(
       "items[0].revision isn't a revision: sha256: followed by 64 lowercase hex digits.",
     );
-    expect(await invalid(await feed({ items: [{ id: "v", kind: "vocab" }] }))).toBe(
+    expect(await invalid(await feed({ items: [{ id: "v", kind: "later" }] }))).toBe(
       "items[0].policy is missing.",
     );
   });
@@ -208,5 +208,78 @@ describe("FEED-7: https addresses", () => {
   it("doesn't check links inside a body", async () => {
     const link = await feed({ items: [await concept("a", "T", "[link](http://example.com)")] });
     expect((await checkFeed(link)).ok).toBe(true);
+  });
+});
+
+describe("FEED-14: licenses", () => {
+  it("accepts SPDX identifiers for the source and its credits", async () => {
+    const base = await feed();
+    const licensed = {
+      ...base,
+      source: {
+        ...base.source,
+        license: "CC-BY-SA-4.0",
+        credits: [{ title: "OWASP Top 10:2021", license: "CC-BY-SA-4.0" }],
+      },
+    };
+    expect((await checkFeed(licensed)).ok).toBe(true);
+  });
+
+  it("refuses a license that isn't on the SPDX list, or isn't written as the list writes it", async () => {
+    const base = await feed();
+    for (const license of ["CC-BY-5.0", "cc-by-4.0", "Creative Commons"]) {
+      expect(await invalid({ ...base, source: { ...base.source, license } })).toBe(
+        "source.license isn't an SPDX license identifier, such as CC-BY-4.0.",
+      );
+    }
+  });
+
+  it("names the credit whose license isn't on the SPDX list", async () => {
+    const base = await feed();
+    const credits = [
+      { title: "A", license: "MIT" },
+      { title: "B", license: "Public domain" },
+    ];
+    expect(await invalid({ ...base, source: { ...base.source, credits } })).toBe(
+      "source.credits[1].license isn't an SPDX license identifier, such as CC-BY-4.0.",
+    );
+  });
+});
+
+describe("FEED-15: credits", () => {
+  it("accepts a credit with only a title", async () => {
+    const base = await feed();
+    const credited = { ...base, source: { ...base.source, credits: [{ title: "A book" }] } };
+    expect((await checkFeed(credited)).ok).toBe(true);
+  });
+
+  it("refuses a credit without a title, with an address that isn't https, or with unknown fields", async () => {
+    const base = await feed();
+    const withCredits = (credits: unknown[]) => ({ ...base, source: { ...base.source, credits } });
+    expect(await invalid(withCredits([{ author: "Someone" }]))).toBe(
+      "source.credits[0].title is missing.",
+    );
+    expect(await invalid(withCredits([{ title: "A", url: "http://example.com/" }]))).toBe(
+      "source.credits[0].url must be an address that starts with https://.",
+    );
+    expect(await invalid(withCredits([{ title: "A", year: 2021 }]))).toBe(
+      "source.credits[0].year isn't allowed.",
+    );
+  });
+
+  it("refuses more than 20 credits", async () => {
+    const base = await feed();
+    const credits = Array.from({ length: 21 }, (_, index) => ({ title: `Work ${index}` }));
+    expect(await invalid({ ...base, source: { ...base.source, credits } })).toBe(
+      "source.credits has more than 20 entries.",
+    );
+  });
+
+  it("refuses a description over 200 characters", async () => {
+    const base = await feed();
+    const description = "a".repeat(201);
+    expect(await invalid({ ...base, source: { ...base.source, description } })).toBe(
+      "source.description is longer than 200 characters.",
+    );
   });
 });

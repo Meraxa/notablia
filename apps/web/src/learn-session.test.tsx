@@ -1,7 +1,8 @@
+import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
-import { clearAccountData } from "./lib/device-data";
+import { clearAccountData, recordReview } from "./lib/device-data";
 import { changeSetting } from "./lib/settings";
 import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
@@ -39,7 +40,11 @@ async function addSource(items: number) {
     title: "How notablia works",
     author: null,
     homepage: null,
+    description: null,
+    license: null,
+    credits: null,
     itemCount: items,
+    origin: null,
     addedAt: new Date(),
     ...SOURCE_DEFAULTS,
   });
@@ -249,6 +254,440 @@ describe("quotes in a session", () => {
   });
 });
 
+/** The ways to practise a word from its translation (VOC-6). */
+const WAYS = ["flip", "type", "speak"] as const;
+
+describe("typing a word (VOC-9 to VOC-12)", () => {
+  const w = messages.word;
+  const skill = (id: string) => `f1/${id}/produce`;
+  // Words whose second practice is typed (VOC-6).
+  const [asked, fault] = Array.from({ length: 50 }, (_, i) => `w${i}`).filter(
+    // jsdom can't recognize speech, so speaking is drawn again (VOC-22).
+    (id) => wayToPractise(skill(id), 1, WAYS, new Set(["speak"])) === "type",
+  ) as [string, string];
+
+  /** "mistake", due and to be typed, and "fault", new, with the same translation. */
+  async function openTyping() {
+    await addSource(0);
+    const item = (itemId: string, position: number, word: string) => ({
+      feedId: "f1",
+      itemId,
+      position,
+      revision: "sha256:w",
+      kind: "vocab",
+      policy: "memorize",
+      content: { word, translation: "Fehler", language: "en", translationLanguage: "de" },
+      url: null,
+    });
+    await deviceDb().items.bulkPut([item(asked, 0, "mistake"), item(fault, 1, "fault")]);
+    await changeSetting("new-per-day", 0);
+    const before = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+    const { card, event } = rateAndRecord(await createScheduler(), {
+      skillId: skill(asked),
+      revision: "sha256:w",
+      card: undefined,
+      rating: RATINGS.good,
+      shownAt: before,
+      ratedAt: before,
+      utcOffset: 60,
+    });
+    await recordReview(event, card);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: "Fehler" });
+    const field = screen.getByRole("textbox", { name: "Type it in English" });
+    await focused(field);
+    return field as HTMLInputElement;
+  }
+
+  const type = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field);
+  };
+  const ratings = async () =>
+    (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("asks for the word and keeps the keyboard from helping", async () => {
+    const field = await openTyping();
+    expect(screen.getByText("German to English")).toBeDefined();
+    expect(field.lang).toBe("en");
+    expect(field.getAttribute("autocomplete")).toBe("off");
+    expect(field.getAttribute("autocorrect")).toBe("off");
+    expect(field.getAttribute("autocapitalize")).toBe("off");
+    expect(field.getAttribute("spellcheck")).toBe("false");
+    const check = screen.getByRole<HTMLButtonElement>("button", { name: w.check });
+    expect(check.disabled).toBe(true);
+    // Keys that rate other cards are text here.
+    fireEvent.keyDown(field, { key: "3" });
+    fireEvent.submit(field);
+    expect(await ratings()).toEqual([RATINGS.good]);
+    fireEvent.change(field, { target: { value: "m" } });
+    expect(check.disabled).toBe(false);
+  });
+
+  it("rates a right answer Good, says when it comes back, and goes on with Continue", async () => {
+    type(await openTyping(), "Mistake");
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText(w.right)).toBeDefined();
+    expect(screen.getByText("mistake")).toBeDefined();
+    expect(screen.getByText(/^Comes back in \d+ (minute|hour|day)s?\.$/)).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+    fireEvent.click(screen.getByRole("button", { name: w.continue }));
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("rates a wrong answer Again and shows what was typed", async () => {
+    type(await openTyping(), "mistakes");
+    expect(await screen.findByText(w.notQuite)).toBeDefined();
+    expect(screen.getByText(w.youTyped("mistakes"))).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("rates I don't know Again, without a verdict", async () => {
+    await openTyping();
+    fireEvent.click(screen.getByRole("button", { name: w.dontKnow }));
+    expect(await screen.findByText("mistake")).toBeDefined();
+    expect(screen.queryByText(w.notQuite)).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("rates nothing for another word that fits, and lets the user try again", async () => {
+    const field = await openTyping();
+    type(field, "fault");
+    expect(
+      await screen.findByText(
+        "fault is right too, but another word is asked here. It starts with m.",
+      ),
+    ).toBeDefined();
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    expect(await ratings()).toEqual([RATINGS.good]);
+    type(field, "mistake");
+    expect(await screen.findByText(w.right)).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+  });
+
+  it("goes on with Enter wherever the focus is, once the answer was checked", async () => {
+    type(await openTyping(), "mistake");
+    const next = await screen.findByRole("button", { name: w.continue });
+    await focused(next);
+    // A click on the card, for example to select the word, takes the focus away.
+    next.blur();
+    fireEvent.keyDown(document.body, { key: "Enter", repeat: true });
+    expect(screen.getByRole("button", { name: w.continue })).toBe(next);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+  });
+
+  it("ignores a held Enter key, which would otherwise select Continue", async () => {
+    type(await openTyping(), "mistake");
+    const next = await screen.findByRole("button", { name: w.continue });
+    // True when nothing prevented the key's default action, a click.
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
+  });
+});
+
+describe("saying a word (VOC-21 to VOC-26)", () => {
+  const w = messages.word;
+  const skill = (id: string) => `f1/${id}/produce`;
+  const candidates = Array.from({ length: 200 }, (_, i) => `w${i}`);
+  // Words whose second practice is said, and typed or turned over without speech (VOC-6).
+  const said = (without: string) =>
+    candidates.find(
+      (id) =>
+        wayToPractise(skill(id), 1, WAYS) === "speak" &&
+        wayToPractise(skill(id), 1, WAYS, new Set(["speak"])) === without,
+    ) as string;
+  const [asked, turnedOver] = [said("type"), said("flip")];
+  const HOUR = 60 * 60_000;
+
+  /** The browser's recognition, whose events the test sends. */
+  class FakeRecognition extends EventTarget {
+    static all: FakeRecognition[] = [];
+    lang = "";
+    maxAlternatives = 1;
+    start = vi.fn();
+    stop = vi.fn(() => this.end());
+    abort = vi.fn();
+    constructor() {
+      super();
+      FakeRecognition.all.push(this);
+    }
+    send(type: string, detail: object = {}) {
+      act(() => void this.dispatchEvent(Object.assign(new Event(type), detail)));
+    }
+    end = () => this.send("end");
+    hear(...transcripts: string[]) {
+      this.send("start");
+      this.send("result", { results: [transcripts.map((transcript) => ({ transcript }))] });
+      this.end();
+    }
+    fail(error: string) {
+      this.send("error", { error });
+      this.end();
+    }
+  }
+  /** Time passes until the card no longer ignores taps meant for Stop. */
+  let passed = 0;
+  const settle = () => {
+    passed += 500;
+  };
+  const latest = () => FakeRecognition.all.at(-1) as FakeRecognition;
+  const microphone = { state: "granted" };
+
+  beforeEach(() => {
+    FakeRecognition.all = [];
+    microphone.state = "granted";
+    passed = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + passed);
+    vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
+    vi.stubGlobal("navigator", {
+      onLine: true,
+      userAgent: navigator.userAgent,
+      language: "en",
+      permissions: { query: async () => microphone },
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** "mistake", due and to be said, and "fault", new, with the same translation. */
+  async function addWord(id = asked) {
+    await addSource(0);
+    const item = (itemId: string, position: number, word: string) => ({
+      feedId: "f1",
+      itemId,
+      position,
+      revision: "sha256:w",
+      kind: "vocab",
+      policy: "memorize",
+      content: { word, translation: "Fehler", language: "en", translationLanguage: "de" },
+      url: null,
+    });
+    await deviceDb().items.bulkPut([item(id, 0, "mistake"), item("other", 1, "fault")]);
+    await changeSetting("new-per-day", 0);
+    const before = new Date(Date.now() - 3 * 24 * HOUR);
+    const { card, event } = rateAndRecord(await createScheduler(), {
+      skillId: skill(id),
+      revision: "sha256:w",
+      card: undefined,
+      rating: RATINGS.good,
+      shownAt: before,
+      ratedAt: before,
+      utcOffset: 60,
+    });
+    await recordReview(event, card);
+  }
+  async function open() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: "Fehler" });
+  }
+  const speakButton = () => screen.findByRole("button", { name: w.speak });
+  /** Selects Speak once it has the focus, as each state's main action. */
+  async function speak() {
+    const button = await speakButton();
+    await focused(button);
+    settle();
+    fireEvent.click(button);
+    await focused(screen.getByRole("button", { name: w.stop }));
+    expect(screen.getByText(w.listening)).toBeTruthy();
+    return latest();
+  }
+  const ratings = async () =>
+    (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("rates a right answer Good, whichever alternative it is, and says who listens only until then (VOC-21, VOC-23)", async () => {
+    await addWord();
+    await open();
+    expect(await screen.findByText(w.whoListens)).toBeTruthy();
+    expect(screen.getByText("Say it in English")).toBeTruthy();
+    expect(screen.queryByText("mistake")).toBeNull();
+
+    const recognition = await speak();
+    expect(recognition).toMatchObject({ lang: "en-US", maxAlternatives: 5 });
+    recognition.hear("miss steak", "Mistake");
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText(w.right)).toBeTruthy();
+    expect(screen.getByText("mistake")).toBeTruthy();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+    await waitFor(async () => expect(await deviceDb().seenHints.count()).toBe(1));
+
+    // As after a typed answer, Enter goes on wherever the focus is.
+    settle();
+    (document.activeElement as HTMLElement).blur();
+    key("Enter");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("lets the user try once more, and then rate, when something else is heard (VOC-24, VOC-25)", async () => {
+    await addWord();
+    await open();
+    (await speak()).hear("Miss steak.");
+    expect(await screen.findByText("notablia heard: Miss steak. Try once more.")).toBeTruthy();
+    // Silence between the tries doesn't count.
+    (await speak()).fail("no-speech");
+    expect(await screen.findByText(w.heardNothing)).toBeTruthy();
+    expect(await ratings()).toHaveLength(1);
+
+    (await speak()).hear("mystic");
+    const good = await screen.findByRole("button", { name: /^Good/ });
+    await focused(good);
+    expect(screen.getByText("notablia heard: mystic")).toBeTruthy();
+    expect(screen.getByText("mistake")).toBeTruthy();
+    // A tap meant for Stop, and an impatient key, don't rate the word (VOC-21).
+    fireEvent.click(good);
+    key("4");
+    expect(good).toHaveProperty("disabled", false);
+    expect(await ratings()).toHaveLength(1);
+    settle();
+    key("4");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.easy]);
+  });
+
+  it("rates nothing for another word that fits, which isn't a try (VOC-12, VOC-23)", async () => {
+    await addWord();
+    await open();
+    (await speak()).hear("fault");
+    expect(await screen.findByText(/^fault is right too/)).toBeTruthy();
+    (await speak()).hear("mystic");
+    expect(await screen.findByText(w.heardOnce("mystic"))).toBeTruthy();
+    expect(await ratings()).toHaveLength(1);
+  });
+
+  it("rates I don't know Again, without a verdict (VOC-24)", async () => {
+    await addWord();
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: w.dontKnow }));
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.queryByText(w.notQuite)).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("hears nothing after 8 seconds of nothing, but waits while the browser asks for the microphone (VOC-25)", async () => {
+    await addWord();
+    microphone.state = "prompt";
+    await open();
+    const button = await speakButton();
+    await focused(button);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(button);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.getByText(w.listening)).toBeTruthy();
+    latest().send("start");
+    act(() => void vi.advanceTimersByTime(7000));
+    latest().send("speechstart");
+    act(() => void vi.advanceTimersByTime(7999));
+    expect(screen.getByText(w.listening)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.getByText(w.heardNothing)).toBeTruthy();
+    expect(latest().abort).toHaveBeenCalled();
+  });
+
+  it("asks another way when the recognition doesn't start although the microphone is allowed (VOC-22)", async () => {
+    await addWord();
+    await open();
+    const button = await speakButton();
+    await focused(button);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(button);
+    await act(async () => {});
+    act(() => void vi.advanceTimersByTime(7999));
+    expect(screen.getByText(w.listening)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1));
+    vi.useRealTimers();
+    expect(await screen.findByText(w.speechUnavailable)).toBeTruthy();
+    expect(await deviceDb().pausedWays.count()).toBe(1);
+  });
+
+  it("stops when the user selects Stop, also before the browser listens, and when they leave", async () => {
+    await addWord();
+    await open();
+    const first = await speak();
+    fireEvent.click(screen.getByRole("button", { name: w.stop }));
+    expect(first.abort).toHaveBeenCalled();
+    expect(await screen.findByText(w.heardNothing)).toBeTruthy();
+
+    const second = await speak();
+    second.send("start");
+    fireEvent.click(screen.getByRole("button", { name: w.stop }));
+    expect(second.stop).toHaveBeenCalled();
+    expect(await screen.findByText(w.heardNothing)).toBeTruthy();
+
+    const third = await speak();
+    fireEvent.click(screen.getByRole("button", { name: m.endSession }));
+    await waitFor(() => expect(third.abort).toHaveBeenCalled());
+  });
+
+  it("says so and asks another way when the recognition fails, and doesn't speak for an hour (VOC-22)", async () => {
+    await addWord();
+    await open();
+    (await speak()).fail("not-allowed");
+    const field = await screen.findByRole("textbox", { name: "Type it in English" });
+    await focused(field);
+    // The focus lands on another exercise, which says why.
+    const note = screen.getByText(w.speechUnavailable);
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(note.id);
+    fireEvent.click(screen.getByRole("button", { name: w.dontKnow }));
+    expect(await ratings()).toHaveLength(1);
+    expect((await deviceDb().pausedWays.toArray()).map(({ way }) => way)).toEqual(["speak"]);
+
+    // Opened again, the word comes the same other way, and nothing has failed this time.
+    fireEvent.click(screen.getByRole("button", { name: m.endSession }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("textbox", { name: "Type it in English" });
+    expect(screen.queryByText(w.speechUnavailable)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: m.endSession }));
+    await deviceDb().pausedWays.put({ way: "speak", since: new Date(Date.now() - HOUR) });
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await speakButton();
+  });
+
+  it("asks another way after Can't speak now, without a note (VOC-19, VOC-22)", async () => {
+    await addWord(turnedOver);
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: w.cantSpeak }));
+    await focused(await screen.findByRole("button", { name: m.showAnswer }));
+    expect(screen.queryByText(w.speechUnavailable)).toBeNull();
+    expect(await deviceDb().pausedWays.count()).toBe(1);
+  });
+
+  it("says so on a flip card too, until it is turned over", async () => {
+    await addWord(turnedOver);
+    await open();
+    (await speak()).fail("network");
+    const show = await screen.findByRole("button", { name: m.showAnswer });
+    const note = screen.getByText(w.speechUnavailable);
+    expect(show.getAttribute("aria-describedby")?.split(" ")).toContain(note.id);
+    settle();
+    fireEvent.click(show);
+    expect(screen.queryByText(w.speechUnavailable)).toBeNull();
+  });
+
+  it.each([
+    ["offline", () => vi.stubGlobal("navigator", { ...navigator, onLine: false })],
+    ["with a refused microphone", () => Object.assign(microphone, { state: "denied" })],
+    [
+      "in a browser without speech recognition",
+      () => vi.stubGlobal("webkitSpeechRecognition", undefined),
+    ],
+  ])("never asks to speak %s (VOC-22)", async (_, change) => {
+    change();
+    await addWord();
+    await open();
+    await screen.findByRole("textbox", { name: "Type it in English" });
+    expect(screen.queryByRole("button", { name: w.speak })).toBeNull();
+  });
+});
+
 describe("Keep going (SCH-13, SCH-18)", () => {
   it("ends a session at its size with how many more are waiting, and starts another one", async () => {
     await changeSetting("session-size", 5);
@@ -268,5 +707,149 @@ describe("Keep going (SCH-13, SCH-18)", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.done.keepGoing }));
     await screen.findByRole("heading", { level: 1, name: "Term 5" });
     expect(screen.getByText(m.left(3))).toBeDefined();
+  });
+});
+
+describe("listening to a word (VOC-18, VOC-19)", () => {
+  const w = messages.word;
+  const skill = (id: string) => `f1/${id}/understand`;
+  const sound = (id: string) => id.padStart(64, "0").replaceAll("w", "a");
+  // Words whose second practice is listening (VOC-6).
+  const [one, two] = Array.from({ length: 50 }, (_, i) => `w${i}`).filter(
+    (id) => wayToPractise(skill(id), 1, ["flip", "listen"]) === "listen",
+  ) as [string, string];
+  const HOUR = 60 * 60_000;
+
+  /** "thorough" and "advice", due and to be heard, with their sounds on the device. */
+  async function addWords() {
+    await addSource(0);
+    // Only an uploaded source has its sounds on notablia (UP-6).
+    await deviceDb().sources.update("f1", { url: null, origin: "repository" });
+    const words = [
+      { id: one, word: "thorough", translation: "gründlich" },
+      { id: two, word: "advice", translation: "Rat" },
+    ];
+    await changeSetting("new-per-day", 0);
+    for (const [position, { id, ...pair }] of words.entries()) {
+      await deviceDb().items.put({
+        feedId: "f1",
+        itemId: id,
+        position,
+        revision: "sha256:w",
+        kind: "vocab",
+        policy: "memorize",
+        content: {
+          ...pair,
+          language: "en",
+          translationLanguage: "de",
+          sound: { src: `media/${sound(id)}`, sha256: sound(id) },
+        },
+        url: null,
+      });
+      await deviceDb().media.put({
+        sha256: sound(id),
+        type: `audio/${id}`,
+        bytes: new ArrayBuffer(1),
+      });
+      const before = new Date(Date.now() - 3 * 24 * HOUR + position * 1000);
+      const { card, event } = rateAndRecord(await createScheduler(), {
+        skillId: skill(id),
+        revision: "sha256:w",
+        card: undefined,
+        rating: RATINGS.good,
+        shownAt: before,
+        ratedAt: before,
+        utcOffset: 60,
+      });
+      await recordReview(event, card);
+    }
+  }
+
+  async function open() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    const show = await screen.findByRole("button", { name: m.showAnswer });
+    await focused(show);
+    return show;
+  }
+  const listening = () => screen.queryByRole("heading", { level: 1, name: w.listen }) !== null;
+
+  /** The words played, in order; jsdom plays nothing itself. */
+  let played: string[] = [];
+  beforeEach(() => {
+    played = [];
+    class SilentAudio extends EventTarget {
+      src: string;
+      constructor(src: string) {
+        super();
+        this.src = src;
+      }
+      play = async () => void played.push(this.src);
+      pause() {}
+    }
+    vi.stubGlobal("Audio", SilentAudio);
+    Object.assign(URL, {
+      createObjectURL: (blob: Blob) => blob.type.replace("audio/", ""),
+      revokeObjectURL: () => {},
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("plays the word once and never shows it before the answer, not to screen readers either", async () => {
+    await addWords();
+    const show = await open();
+    expect(listening()).toBe(true);
+    expect(screen.getByText("English to German")).toBeDefined();
+    await waitFor(() => expect(played).toEqual([one]));
+    expect(document.body.innerHTML).not.toContain("thorough");
+
+    fireEvent.click(screen.getByRole("button", { name: w.play }));
+    await waitFor(() => expect(played).toEqual([one, one]));
+    fireEvent.click(show);
+    expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();
+    expect(screen.getByText("gründlich")).toBeDefined();
+    expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();
+    await focused(screen.getByRole("button", { name: /^Good/ }));
+    // Turning it over plays nothing; the next word plays by itself.
+    expect(played).toHaveLength(2);
+    key("4");
+    await waitFor(() => expect(played).toEqual([one, one, two]));
+  });
+
+  it("shows the word after Can't listen now, and no listening for an hour, also in a new session", async () => {
+    await addWords();
+    await open();
+    await waitFor(() => expect(played).toEqual([one]));
+    fireEvent.click(screen.getByRole("button", { name: w.cantListen }));
+    // A key pressed meanwhile doesn't show the answer, which would then be hidden again.
+    key(" ");
+    expect(screen.queryByText("gründlich")).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: "thorough" });
+    await focused(screen.getByRole("button", { name: m.showAnswer }));
+    expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();
+    expect(played).toEqual([one]);
+    // Nothing was rated.
+    expect(await deviceDb().reviews.count()).toBe(2);
+
+    key(" ");
+    key("4");
+    await screen.findByRole("heading", { level: 1, name: "advice" });
+    await leave(screen.getByRole("button", { name: m.endSession }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await screen.findByRole("heading", { level: 1, name: "advice" });
+    await leave(screen.getByRole("button", { name: m.endSession }));
+
+    await deviceDb().pausedWays.put({ way: "listen", since: new Date(Date.now() - HOUR) });
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await waitFor(() => expect(listening()).toBe(true));
+    await waitFor(() => expect(played).toEqual([one, two]));
+  });
+
+  it("shows a word whose sound isn't on the device yet (MEDIA-10)", async () => {
+    await addWords();
+    await deviceDb().media.delete(sound(one));
+    await open();
+    expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();
+    expect(played).toEqual([]);
   });
 });

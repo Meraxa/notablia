@@ -53,6 +53,8 @@
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-content: "Source Serif 4", Georgia, serif;
   --font-google: "Google Sans", var(--font-ui);
+  /* Code to copy, such as an access token and an agent's setup (MCP-3): the system's own monospace font. */
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;

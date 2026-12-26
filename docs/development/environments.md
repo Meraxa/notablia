@@ -93,11 +93,13 @@ AWS_PROFILE=notablia pnpm exec cdk deploy   # apply
 
 The first deployment into an account and region needs a one-time `cdk bootstrap`.
 
-`NotabliaBudget` exists only when the alert address is set, so that it never lands in the public repository:
+`NotabliaBudget` and `NotabliaAlarms` exist only when the alert address is set, so that it never lands in the public repository:
 
 ```bash
-NOTABLIA_BUDGET_EMAIL=<address> AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaBudget
+NOTABLIA_ALERT_EMAIL=<address> AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaBudget NotabliaAlarms
 ```
+
+The first deployment of `NotabliaAlarms` sends an email with a link that confirms the address. No alarm arrives before that.
 
 The app finds the source function through `VITE_SOURCES_URL`, which Vite builds into the app.
 After the first deployment of `NotabliaSources`, and whenever its URL changes, store the URL on both environments and deploy the app again:
@@ -107,3 +109,32 @@ scripts/setup-amplify.sh sources   # reads the stack's SourcesUrl output, sets V
 ```
 
 A change to the function itself needs only its deployment from CI.
+
+### The MCP server's address
+
+`NotabliaMcp` puts `mcp.notablia.dev` in front of the source function, for `/mcp` and `/upload` ([MCP server](../architecture/mcp-server.md#infrastructure)).
+It lives in us-east-1, which needs its own one-time `cdk bootstrap`, and `NotabliaSources` must be deployed from `main` first, because `NotabliaMcp` reads its output.
+
+```bash
+cd infra
+AWS_PROFILE=notablia pnpm exec cdk bootstrap aws://<account>/us-east-1   # once
+AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaMcp --exclusively      # leaves NotabliaSources to CI
+```
+
+1. **While the deployment waits**, add the certificate's validation record at the DNS provider of `notablia.dev`. The deployment continues once ACM sees it. This command, in a second terminal, prints the record:
+
+   ```bash
+   aws acm describe-certificate --profile notablia --region us-east-1 \
+     --certificate-arn "$(aws acm list-certificates --profile notablia --region us-east-1 \
+       --query "CertificateSummaryList[?DomainName=='mcp.notablia.dev'].CertificateArn | [0]" --output text)" \
+     --query "Certificate.DomainValidationOptions[0].ResourceRecord"
+   ```
+
+   Keep the record: ACM renews the certificate with it.
+2. **After the deployment**, add the record `mcp.notablia.dev` `CNAME` to the output `McpDistributionDomain`.
+3. **Check the address:** `curl -i -d '{}' https://mcp.notablia.dev/mcp` and `curl -i https://mcp.notablia.dev/upload` answer 401 with "Your notablia access token is missing, expired or revoked. …".
+4. **Store the address for the app**, then deploy the app again. Previews get the function's own URL with their branch (MCP-9):
+
+   ```bash
+   scripts/setup-amplify.sh mcp   # sets VITE_MCP_URL on production and preview
+   ```

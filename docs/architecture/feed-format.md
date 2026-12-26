@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Feed format
-description: The learn.json format a source publishes, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
+description: The learn.json format a source publishes, its license and credits, how notablia checks it, how item revisions are computed, the published schema, and the sample feed.
 status: draft
 tags: [architecture, feed, json-schema, revisions]
 ---
@@ -13,13 +13,13 @@ It is the contract between sources and notablia: a source can be built any way i
 The backend only accepts valid feeds and never parses Markdown (see [Vision](../vision.md)).
 
 The schema and the checks live in the package `@notablia/feed` (`packages/feed/`), plain TypeScript with no AWS code.
-The backend's source function, the app and, later, the Astro integration, the `learn` CLI and the MCP server for hosted sources all use it.
+The backend's source function, with the MCP server for hosted sources, the app and, later, the Astro integration all use it.
 
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns two kinds so far: the **concept**, with the policy **memorize** or **reference**, and the **quote**, with the policy **resurface**.
-Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M8 vocabulary, M9 lists, comparisons, commands, images and podcast clips.
+Format 1 learns four kinds so far: the **concept**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11 lists, comparisons, commands, images and podcast clips.
 
 ```json
 {
@@ -28,7 +28,9 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
     "title": "How notablia works",
     "author": "notablia",
     "homepage": "https://docs.notablia.dev/",
-    "language": "en"
+    "language": "en",
+    "description": "Spaced repetition, sources, ratings and sessions: how notablia works, in short items.",
+    "license": "CC-BY-4.0"
   },
   "items": [
     {
@@ -50,12 +52,15 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `source.title` | yes | The source's name, shown in the app. At most 100 characters. |
 | `source.author` | no | Who writes the source. At most 100 characters. |
 | `source.homepage` | no | An `https` address where people can read the source. |
-| `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. |
+| `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. For a source of words, the language the user learns. |
+| `source.description` | no | What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
+| `source.license` | no | The license of the source's content, such as `CC-BY-4.0` (FEED-14). |
+| `source.credits` | no | The works the source is based on, at most 20 (FEED-15). Each has a `title` (required), an `author`, an `https` `url` and a `license`, the texts plain and at most 200 characters. |
 | `items[].id` | yes | The item's stable ID, unique within the feed. |
 | `items[].kind` | yes | The item's kind (see [Kinds](#kinds)). |
 | `items[].policy` | yes | The item's policy, one its kind allows. |
 | `items[].url` | no | An `https` address of the page the item comes from, for the "Open in source" link. |
-| `items[].revision` | yes | The item's revision (FEED-6). |
+| `items[].revision` | yes | The item's revision (FEED-6). A file added in the app may leave it out (HOST-3). |
 | `items[].x-…` | no | Anything the source wants to keep with the item. notablia ignores it. |
 
 Every other field of an item belongs to its kind.
@@ -74,6 +79,46 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
 
 Policies: `memorize`, or `reference` for a cheat sheet that is only looked up ([Search](./search.md)). A reference concept's `term` names the sheet and its `body` usually holds a table or a list.
+
+### Word
+
+A word or phrase of a language the user learns, with its translation, learned in both directions ([Vocabulary](./vocabulary.md)).
+
+```json
+{
+  "id": "kitchen/board-game",
+  "kind": "vocab",
+  "policy": "memorize",
+  "word": "board game",
+  "translation": "Brettspiel",
+  "language": "en",
+  "translationLanguage": "de",
+  "accept": ["boardgame"],
+  "example": "Do you know this **board game**?",
+  "exampleTranslation": "Kennst du dieses **Brettspiel**?",
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `word` | yes | The word, phrase or sentence in the language the user learns. Plain text, at most 200 characters. |
+| `translation` | yes | Its translation. Plain text, at most 200 characters. |
+| `language` | yes | The language of `word` and `example`, as a BCP 47 tag. |
+| `translationLanguage` | yes | The language of `translation` and `exampleTranslation`, as a BCP 47 tag. |
+| `accept` | no | Other ways to write the word that count as right when it is typed (VOC-10), at most 10. Plain text, each at most 200 characters. |
+| `example` | no | A sentence that uses the word. Markdown, at most 1,000 characters. |
+| `exampleTranslation` | no | The sentence's translation. Markdown, at most 1,000 characters. |
+| `note` | no | Anything worth knowing about the word, such as its grammar. Markdown, at most 2,000 characters. |
+| `sound` | no | The word spoken: a media object ([Media](./media.md#the-media-object)). |
+
+Policies: `memorize`.
+Its skills are `understand` and `produce` (VOC-1), and its tested fields `word` and `translation` (KIND-9).
+Its revision covers `kind` and the fields in the order of the table: `example`, `exampleTranslation` and `note` normalized like `body`, the others like `term`, a missing field as an empty string and a missing `accept` as an empty list.
+The `sound` follows only for a word that has one, so words without a sound keep the revision they had before the field existed.
+
+**Why the languages are on the word:** the card names the direction, and the keyboard, screen readers and speech recognition need to know which language they deal with.
+On the item, one source can also hold words of several languages.
 
 ### Quote
 
@@ -106,7 +151,47 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
 Policies: `resurface`.
 Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string.
 
-M9 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
+M11 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
+
+### Lesson
+
+A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way ([Courses and lessons](./courses.md)).
+A feed with lessons is a course, and its lessons come in the order of its items (CRS-1).
+
+```json
+{
+  "id": "lessons/rating",
+  "kind": "lesson",
+  "policy": "study",
+  "title": "How a card comes back",
+  "unit": "Learning with notablia",
+  "steps": [
+    { "type": "text", "body": "After you turn a card over, you **rate** how well you remembered it." },
+    { "type": "practice", "item": "ratings" },
+    { "type": "text", "body": "FSRS turns your rating into the next review." },
+    { "type": "practice", "item": "fsrs" }
+  ],
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | The lesson's title. Plain text, at most 200 characters. |
+| `unit` | no | The unit the lesson belongs to, such as "Life" or "Works". Plain text, at most 100 characters. Consecutive lessons with the same unit form a group (CRS-1). |
+| `steps` | yes | 1 to 50 steps, shown one at a time. Each has a `type`. |
+| `steps[].type` | yes | `text` or `practice`. Later milestones add more (FEED-17). |
+| `steps[].body` | for `text` | The text of a text step. Markdown, at most 10,000 characters, rendered like a concept's `body` (FEED-8). |
+| `steps[].item` | for `practice` | The ID of the item the step practises, an item of the same feed (FEED-16). |
+
+Policies: `study`.
+
+Its revision covers `kind`, `title`, `unit` and `steps`: `title` and `unit` normalized like `term`, a missing `unit` as an empty string, and each step as its fields sorted by name, without `x-` fields, with every text in them normalized like `body`.
+Steps of every type are fingerprinted this one way, so a step of a type notablia learns later keeps its revision (FEED-17).
+Its skill is `study`, without a card: finishing the lesson records a study event (CRS-9). Its tested fields are `title` and `steps` (KIND-9), but it has no card, so a change to it is never a big change (UPD-9).
+
+**Why typed steps:** sessions stay simple and predictable, while lessons grow into a more immersive and flexible way of teaching, with new kinds of step added one at a time ([Courses and lessons](./courses.md)).
+A step's `type` lets an older app recognize a step it doesn't know and leave it out, instead of refusing the course.
 
 ## Rules
 
@@ -117,9 +202,17 @@ M9 adds what the other quote exercises need, such as the key phrase and the podc
 | FEED-3 | A feed is at most 5 MB and holds at most 10,000 items. |
 | FEED-4 | A feed whose `format` is higher than the backend knows is refused as "newer format", not checked against an older schema. |
 | FEED-5 | An item whose `kind` or `policy` notablia doesn't know yet is part of the feed's version but left out of learning: the backend doesn't store it until it learns that kind or policy ([Data model](./data-model.md), DATA-5). The preview counts such items. All other errors refuse the whole feed. |
-| FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. |
+| FEED-6 | An item's `revision` is `sha256:` followed by 64 lowercase hex digits: the SHA-256 of its normalized learning content (see [Revisions](#revisions)). For items notablia can learn, the backend recomputes it, and a feed with a wrong revision is refused. Items left out of learning (FEED-5) need only the form. In a file the user adds in the app, the backend fills in the missing revisions of the items it can learn before the checks (HOST-3). |
 | FEED-7 | `source.homepage` and `items[].url` use `https`. Links inside a body are not checked; the app shows a link that doesn't use `https` as plain text (FEED-10). |
 | FEED-11 | Media objects follow [Media](./media.md) (MEDIA-1 to MEDIA-5). Their files are not part of the feed and don't count towards FEED-3. |
+| FEED-14 | `source.license` and `source.credits[].license` are identifiers from the [SPDX License List](https://spdx.org/licenses/), written as the list writes them, such as `CC-BY-SA-4.0`. `@notablia/feed` ships the list. The app links the source's license to its page, `https://spdx.org/licenses/<id>.html`. |
+| FEED-15 | `source.credits` holds at most 20 works. Each has a `title`, and can have an `author`, a `url` that uses `https`, and a `license` (FEED-14). |
+| FEED-16 | A practice step names an item of the same feed that is not a lesson and whose policy is `memorize` or `resurface`. No item is practised by more than one practice step in the feed. A step that names an item notablia doesn't learn yet (FEED-5) is left out of its lesson; every other mismatch refuses the feed. |
+| FEED-17 | A step whose `type` notablia doesn't know yet is part of the lesson and its revision, but the app leaves it out of the lesson until it knows the type (KIND-5). Only its `type` is checked. A new step type is an addition to format 1 (KIND-6). |
+
+**Why license fields:** a source based on someone else's work must credit it and state its own license.
+The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
+With the fields in the feed, the credit travels with it: the app shows both in the preview and on the source screen ([Sources](./sources.md)).
 
 ### Markdown in a body
 
@@ -159,6 +252,7 @@ Re-wrapping a paragraph changes its line breaks, and so its revision. The backen
 
 `@notablia/feed` exports `revision(item)`.
 A source's build computes revisions with it, and the backend recomputes them to check FEED-6.
+An agent that writes a file for the app leaves them out, and the backend fills them in (HOST-3).
 `policy`, `url`, `x-` fields and the `src` of media are not part of the revision: changing them doesn't count as a new revision.
 
 ## Versions and the content hash
@@ -178,16 +272,26 @@ Reading the same file with a newer reader, one that learns kinds or policies the
 | FEED-13 | The published schema and the one the backend checks with are the same file. A test fails when `docs/schema/feed-1.json` differs from the one `@notablia/feed` generates. |
 
 **Why publish it:** source authors, editors and agents can check a feed and read what each field means without notablia's code.
-An agent that writes items, whether in a git repository with a skill or through notablia's MCP server (M11), reads the same descriptions.
+An agent that writes items reads the same descriptions, whether it writes a common feed in this repository with the [`write-feed` skill](./common-feeds.md#writing-common-feeds), a file for the app with the public [`notablia-feed` skill](./hosted-sources.md#the-notablia-feed-skill), or a hosted source through notablia's [MCP server](./mcp-server.md).
 `pnpm --filter @notablia/feed schema` writes the file into `docs/schema/`; the docs site serves it as it is (DOCS-7).
 
 ## The sample feed
 
-The sample feed teaches how notablia works: spaced repetition, FSRS, sources, items, revisions, ratings, policies and sessions, in about 12 concepts, and adds a few book quotes about learning and memory from works in the public domain, so a new user meets quotes too.
+The sample feed is a short course on how notablia works, so a new user meets lessons first.
+Its four lessons teach spaced repetition, FSRS, ratings, sessions, policies, sources, items and revisions, in about 13 concepts, each practised in its lesson:
+
+| Lesson | Practises |
+| --- | --- |
+| 1. Why things come back | Spaced repetition, Retrieval practice, and Ebbinghaus's quote on spacing |
+| 2. How a card comes back | The four ratings, FSRS, Desired retention, Learning steps |
+| 3. Your day with notablia | Learning day, Session, Learning policy |
+| 4. Where your items come from | Source, Feed, Item, Revision |
+
+Two more book quotes about learning and memory, from works in the public domain, aren't part of a lesson, so a new user's sessions show quotes from the first day.
 Three reference concepts hold tables to look up: **The four ratings at a glance**, **Learning policies compared** and **Feed item fields**, so Search has something to find from the first source on.
 
-- It lives in the docs bundle as `docs/sample/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/sample/learn.json` (DOCS-7).
-- It is written by hand until the Astro integration exists (M7). `pnpm --filter @notablia/feed revisions docs/sample/learn.json` fills in the revisions.
+- It is the first [common feed](./common-feeds.md): it lives in the docs bundle as `docs/feeds/how-notablia-works/learn.json`, and the docs site publishes it at `https://docs.notablia.dev/feeds/how-notablia-works/learn.json` (CF-1, DOCS-7).
+- It is written with the `write-feed` skill, like every common feed. `pnpm --filter @notablia/feed revisions docs/feeds/how-notablia-works/learn.json` fills in the revisions.
 - Its items link to the docs pages that explain them.
 - A test checks it against the schema and its revisions, so a broken sample feed fails CI.
 
@@ -195,7 +299,7 @@ Three reference concepts hold tables to look up: **The four ratings at a glance*
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-17) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.

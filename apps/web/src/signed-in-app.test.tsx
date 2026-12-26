@@ -1,17 +1,27 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type AccessToken,
+  createAccessToken,
+  loadAccessTokens,
+  revokeAccessToken,
+} from "./lib/access-tokens";
 import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
-import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
+import { deviceDb, type ItemRow, SOURCE_DEFAULTS, type WaitingSourceRow } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
+import * as media from "./lib/media";
 import {
+  addWaitingSource,
   previewSource,
+  removeHostedSource,
   removeSubscription,
   type SourcePreview,
   setAutoUpdate,
   setPause,
   subscribe,
 } from "./lib/sources";
+import * as start from "./lib/start";
 import { eventsApi, isLoaded, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
@@ -20,9 +30,17 @@ vi.mock("./lib/sources", async (original) => ({
   ...(await original<typeof import("./lib/sources")>()),
   previewSource: vi.fn(),
   subscribe: vi.fn(),
+  addWaitingSource: vi.fn(),
+  removeHostedSource: vi.fn(),
   setAutoUpdate: vi.fn(),
   setPause: vi.fn(),
   removeSubscription: vi.fn(),
+}));
+vi.mock("./lib/access-tokens", async (original) => ({
+  ...(await original<typeof import("./lib/access-tokens")>()),
+  loadAccessTokens: vi.fn(),
+  createAccessToken: vi.fn(),
+  revokeAccessToken: vi.fn(),
 }));
 vi.mock("./lib/downloads", () => ({ syncSources: vi.fn() }));
 vi.mock("./lib/changes", async (original) => ({
@@ -34,10 +52,13 @@ vi.mock("./lib/changes", async (original) => ({
 const sample: SourcePreview = {
   feedId: "f1",
   versionId: "v1",
-  url: "https://docs.notablia.dev/sample/learn.json",
+  url: "https://docs.notablia.dev/feeds/how-notablia-works/learn.json",
   title: "How notablia works",
   author: "notablia",
   homepage: "https://docs.notablia.dev/",
+  description: null,
+  license: null,
+  credits: null,
   itemCount: 12,
   policyCounts: { memorize: 12 },
   skippedCount: 0,
@@ -68,7 +89,11 @@ function downloadsOnSubscribe() {
         title: preview.title,
         author: preview.author,
         homepage: preview.homepage,
+        description: preview.description,
+        license: preview.license,
+        credits: preview.credits,
         itemCount: preview.itemCount,
+        origin: preview.url === null ? "file" : null,
         addedAt: new Date(),
         ...SOURCE_DEFAULTS,
       });
@@ -95,9 +120,14 @@ beforeEach(async () => {
   vi.mocked(setAutoUpdate).mockReset().mockResolvedValue();
   vi.mocked(setPause).mockReset().mockResolvedValue();
   vi.mocked(removeSubscription).mockReset().mockResolvedValue();
+  vi.mocked(addWaitingSource).mockReset();
+  vi.mocked(removeHostedSource).mockReset();
   vi.mocked(loadChanges).mockReset();
   vi.mocked(acceptUpdate).mockReset();
   vi.mocked(syncSources).mockReset().mockResolvedValue(0);
+  vi.mocked(loadAccessTokens).mockReset().mockResolvedValue([]);
+  vi.mocked(createAccessToken).mockReset();
+  vi.mocked(revokeAccessToken).mockReset().mockResolvedValue();
   online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   history.replaceState(null, "");
 });
@@ -108,16 +138,24 @@ afterEach(() => {
   vi.mocked(eventsApi.save).mockRestore();
 });
 
-describe("adding the sample feed", () => {
-  it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, SRC-10)", async () => {
+describe("adding a common feed", () => {
+  /** The sample feed's row in the catalog on Add a source (CF-4). */
+  const sampleRow = () => screen.getByRole("button", { name: new RegExp(`^${sample.title}`) });
+
+  async function openCatalog() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
+    expect(screen.getByRole("heading", { name: messages.addSource.catalog })).toBeDefined();
+  }
+
+  it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, CF-5, CF-7)", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
     downloadsOnSubscribe();
-    renderApp();
+    await openCatalog();
 
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
-    expect(previewSource).toHaveBeenCalledWith("https://docs.notablia.dev/sample/learn.json");
-    expect(screen.queryByLabelText(messages.addSource.feedAddress)).toBeNull();
-    expect(await screen.findByText(sample.title)).toBeDefined();
+    fireEvent.click(sampleRow());
+    expect(previewSource).toHaveBeenCalledWith(sample.url);
+    expect(await screen.findByRole("heading", { name: sample.title })).toBeDefined();
     expect(screen.getByText(messages.preview.by("notablia"))).toBeDefined();
     expect(screen.getByText(messages.preview.items(12, { memorize: 12 }))).toBeDefined();
     expect(screen.getByRole("link", { name: /docs\.notablia\.dev/ }).getAttribute("href")).toBe(
@@ -125,27 +163,84 @@ describe("adding the sample feed", () => {
     );
 
     fireEvent.click(button(messages.preview.add));
-    // Back on Today, where Add the sample feed was opened (SRC-9).
+    // Back on Today, where Add a source was opened (SRC-9).
     expect(await screen.findByText(messages.today.nothingNow)).toBeDefined();
     expect(subscribe).toHaveBeenCalledWith(sample);
     fireEvent.click(button(messages.nav.sources));
     expect(await screen.findByText(sample.title)).toBeDefined();
     expect(screen.getByText(messages.sources.items(12))).toBeDefined();
+
+    // CF-4: the catalog marks it "Added".
+    fireEvent.click(button(messages.sources.addSource));
+    expect(sampleRow().textContent).toContain(messages.addSource.added);
+  });
+
+  it("returns from the preview to Add a source with Back (CF-5)", async () => {
+    vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
+    await openCatalog();
+    fireEvent.click(sampleRow());
+    await screen.findByRole("heading", { name: sample.title });
+    // The header's Back; the preview has a Back button of its own too.
+    const [back] = screen.getAllByRole("button", { name: messages.nav.back });
+    await act(async () => {
+      fireEvent.click(back);
+      await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+    });
+    expect(screen.getByRole("heading", { name: messages.addSource.catalog })).toBeDefined();
+  });
+
+  it("shows the description, license and credits on the preview (SRC-6)", async () => {
+    vi.mocked(previewSource).mockResolvedValue({
+      ok: true,
+      preview: {
+        ...sample,
+        description: "The ten most critical risks to web applications.",
+        license: "CC-BY-SA-4.0",
+        credits: [
+          {
+            title: "OWASP Top 10:2021",
+            author: "OWASP Foundation",
+            url: "https://owasp.org/Top10/",
+            license: "CC-BY-SA-4.0",
+          },
+        ],
+      },
+    });
+    await openCatalog();
+    fireEvent.click(sampleRow());
+    expect(
+      await screen.findByText("The ten most critical risks to web applications."),
+    ).toBeDefined();
+    expect(screen.getByRole("link", { name: /^CC-BY-SA-4\.0/ }).getAttribute("href")).toBe(
+      "https://spdx.org/licenses/CC-BY-SA-4.0.html",
+    );
+    expect(screen.getByRole("link", { name: /^OWASP Top 10:2021/ }).getAttribute("href")).toBe(
+      "https://owasp.org/Top10/",
+    );
+    expect(
+      screen.getByText(messages.preview.credit("OWASP Foundation", "CC-BY-SA-4.0")),
+    ).toBeDefined();
   });
 
   it("says so on the preview when it can't be loaded", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: false, error: "failed" });
-    renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSample }));
+    await openCatalog();
+    fireEvent.click(sampleRow());
     expect(await screen.findByText(messages.addSource.errors.failed)).toBeDefined();
     expect(screen.queryByRole("button", { name: messages.preview.add })).toBeNull();
+  });
+
+  it("shows the catalog offline, but its rows can't be selected (CF-6)", async () => {
+    online.mockReturnValue(false);
+    await openCatalog();
+    expect((sampleRow() as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
 describe("adding a source by URL", () => {
   async function openAddSource() {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
   }
 
   it("shows an error below the field with its reason and keeps the address (SRC-13)", async () => {
@@ -288,7 +383,8 @@ describe("the destinations", () => {
     renderApp();
     await screen.findByText(messages.today.empty);
     fireEvent.click(button(messages.nav.sources));
-    fireEvent.click(button(messages.sources.addSample));
+    fireEvent.click(button(messages.sources.addSource));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${sample.title}`) }));
     fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
     expect(await screen.findByText(messages.sources.items(12))).toBeDefined();
     expect(button(messages.nav.sources).getAttribute("aria-current")).toBe("page");
@@ -296,7 +392,7 @@ describe("the destinations", () => {
 
   it("leaves Add a source when another destination is selected", async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.addByUrl }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.addSource }));
     expect(screen.getByLabelText(messages.addSource.feedAddress)).toBeDefined();
     await act(async () => {
       fireEvent.click(button(messages.nav.account));
@@ -316,7 +412,11 @@ describe("the Search tab", () => {
       title: "Security notes",
       author: null,
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 3,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
     });
@@ -434,6 +534,30 @@ describe("the Search tab", () => {
   });
 });
 
+describe("the Statistics tab", () => {
+  it("opens from the tab bar, offline too, and follows events that arrive while it is open (STAT-1, STAT-2)", async () => {
+    online.mockReturnValue(false);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.statistics }));
+    expect(await screen.findByText(messages.statistics.empty)).toBeDefined();
+    await focused(screen.getByRole("heading", { level: 1, name: messages.nav.statistics }));
+    expect(button(messages.nav.statistics).getAttribute("aria-current")).toBe("page");
+
+    const at = new Date();
+    await deviceDb().reviews.add({
+      id: "r1",
+      skillId: "f1/a/recall",
+      revision: "sha256:r",
+      rating: 3,
+      shownAt: at,
+      ratedAt: at,
+      utcOffset: 0 - at.getTimezoneOffset(),
+    });
+    expect(await screen.findByText(messages.statistics.historyTotal(1, 1))).toBeDefined();
+    expect(screen.queryByText(messages.statistics.empty)).toBeNull();
+  });
+});
+
 describe("the Account screen", () => {
   it("shows the settings with their defaults, and a change applies at once (SET-1, SET-3, SET-6)", async () => {
     renderApp();
@@ -447,6 +571,78 @@ describe("the Account screen", () => {
     );
     expect(await within(size).findByText("21")).toBeDefined();
     expect((await deviceDb().settings.get("session-size"))?.value).toBe(21);
+  });
+
+  const token: AccessToken = {
+    id: "t1",
+    name: "Claude Code on my laptop",
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60_000),
+    lastUsedAt: null,
+  };
+  const t = messages.accessTokens;
+
+  it("reads the tokens when it opens, and Revoke says so and reads them again (MCP-7, MCP-8)", async () => {
+    vi.mocked(loadAccessTokens).mockResolvedValueOnce([token]).mockResolvedValue([]);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.revoked(token.name))).toBeDefined();
+    expect(revokeAccessToken).toHaveBeenCalledWith("t1");
+    expect(await screen.findByText(t.empty)).toBeDefined();
+    expect(loadAccessTokens).toHaveBeenCalledTimes(2);
+  });
+
+  it("says once that notablia can't be reached when neither Revoke nor reading the tokens works (MCP-7)", async () => {
+    vi.mocked(loadAccessTokens)
+      .mockResolvedValueOnce([token])
+      .mockRejectedValue(new Error("unreachable"));
+    vi.mocked(revokeAccessToken).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.failed)).toBeDefined();
+    await waitFor(() => expect(loadAccessTokens).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByText(t.failed)).toHaveLength(1);
+  });
+
+  it("says that notablia can't be reached when Revoke fails but the tokens can be read (MCP-7)", async () => {
+    vi.mocked(loadAccessTokens).mockResolvedValue([token]);
+    vi.mocked(revokeAccessToken).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.revokeLabel(token.name) }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.revoke }),
+    );
+    expect(await screen.findByText(t.failed)).toBeDefined();
+    expect(screen.getByRole("button", { name: t.revokeLabel(token.name) })).toBeDefined();
+  });
+
+  it("creates a token, and Done returns to Account, which reads the tokens again (MCP-3, MCP-8)", async () => {
+    vi.mocked(createAccessToken).mockResolvedValue({ ok: true, token: "notablia_0123" });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    fireEvent.click(await screen.findByRole("button", { name: t.create }));
+    await focused(screen.getByRole("heading", { level: 1, name: messages.createToken.title }));
+    fireEvent.change(screen.getByRole("textbox", { name: messages.createToken.name }), {
+      target: { value: "Claude Code on my laptop" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.createToken.create }));
+    await focused(await screen.findByRole("heading", { level: 1, name: messages.newToken.title }));
+    expect(screen.getByText("notablia_0123")).toBeDefined();
+
+    vi.mocked(loadAccessTokens).mockResolvedValue([token]);
+    fireEvent.click(screen.getByRole("button", { name: messages.newToken.done }));
+    expect(await screen.findByRole("button", { name: t.revokeLabel(token.name) })).toBeDefined();
+    expect(screen.queryByText("notablia_0123")).toBeNull();
+    expect(loadAccessTokens).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -473,6 +669,34 @@ describe("SYNC-9, SYNC-10: the first load on a device", () => {
     expect(await screen.findByText(messages.today.empty)).toBeDefined();
     expect(screen.getByRole("navigation")).toBeDefined();
     expect(await isLoaded()).toBe(true);
+  });
+
+  it("reads Today only once the data is there, and the sounds after it (DEV-19, MEDIA-10)", async () => {
+    const order: string[] = [];
+    const { readStart } = start;
+    vi.spyOn(start, "readStart").mockImplementation(async (...input) => {
+      const data = await readStart(...input);
+      order.push((await isLoaded()) ? "Today" : "Today, too early");
+      return data;
+    });
+    vi.spyOn(media, "syncMedia").mockImplementation(async () => {
+      order.push("sounds");
+    });
+    let fetched: () => void = () => {};
+    vi.mocked(eventsApi.fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          fetched = () => resolve([]);
+        }),
+    );
+    renderApp();
+    await waitFor(() => expect(eventsApi.fetch).toHaveBeenCalled());
+    expect(order).toEqual([]);
+    await act(async () => fetched());
+    expect(await screen.findByText(messages.today.empty)).toBeDefined();
+    await waitFor(() => expect(order).toContain("sounds"));
+    expect(order[0]).toBe("Today");
+    expect(order).not.toContain("Today, too early");
   });
 
   it("says so when loading fails, and Try again loads again", async () => {
@@ -503,7 +727,11 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
       title: "Notes",
       author: "notablia",
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 2,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
     });
@@ -553,6 +781,65 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     await openSource();
     fireEvent.click(screen.getByRole("switch", { name: messages.source.autoUpdate }));
     await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", true));
+  });
+
+  it("says how many sounds are on the device until all are (MEDIA-14)", async () => {
+    await withSource();
+    await deviceDb().sources.update("f1", { url: null, origin: "repository" });
+    const sounds = ["a", "b"].map((letter) => letter.repeat(64));
+    await deviceDb().items.bulkPut(
+      sounds.map((sha256, position) => ({
+        feedId: "f1",
+        itemId: `word-${position}`,
+        position: 100 + position,
+        revision: "sha256:1",
+        kind: "vocab",
+        policy: "memorize",
+        content: {
+          word: "word",
+          translation: "Wort",
+          language: "en",
+          translationLanguage: "de",
+          sound: { src: `media/${sha256}`, sha256 },
+        },
+        url: null,
+      })),
+    );
+    await openSource();
+    const store = (sha256: string) =>
+      deviceDb().media.put({ sha256, type: "audio/mpeg", bytes: new ArrayBuffer(1) });
+    await screen.findByText(messages.source.sounds(0, 2, false));
+    await store(sounds[0] ?? "");
+    await screen.findByText(messages.source.sounds(1, 2, false));
+    await store(sounds[1] ?? "");
+    await waitFor(() => expect(screen.queryByText(/on this device/)).toBeNull());
+  });
+
+  it("shows a source from a repository with its last upload and the switch (UP-9, UP-11)", async () => {
+    await withSource();
+    const uploadedAt = new Date("2026-12-25T09:00:00Z");
+    await deviceDb().sources.update("f1", {
+      url: null,
+      origin: "repository",
+      uploadedAt,
+      autoUpdate: true,
+    });
+    await openSource();
+    const m = messages.source;
+    expect(screen.getByText(m.uploaded(uploadedAt))).toBeDefined();
+    expect(screen.getByText(m.autoUpdateUploads.on)).toBeDefined();
+    expect(button(m.export)).toBeDefined();
+    // Only the repository changes it.
+    expect(screen.queryByRole("button", { name: m.updateFromFile })).toBeNull();
+
+    // The account keeps the switch; the device follows with its next read.
+    vi.mocked(syncSources).mockImplementation(async () => {
+      await deviceDb().sources.update("f1", { autoUpdate: false });
+      return 0;
+    });
+    fireEvent.click(screen.getByRole("switch", { name: m.autoUpdate }));
+    await waitFor(() => expect(setAutoUpdate).toHaveBeenCalledWith("f1", false));
+    expect(await screen.findByText(m.autoUpdateUploads.off)).toBeDefined();
   });
 
   it("asks before removing, and says on Sources that it was removed (SRC-23)", async () => {
@@ -628,7 +915,11 @@ describe("updates (UPD-18 to UPD-22)", () => {
       title: "Notes",
       author: null,
       homepage: null,
+      description: null,
+      license: null,
+      credits: null,
       itemCount: 2,
+      origin: null,
       addedAt: new Date(),
       ...SOURCE_DEFAULTS,
       update: { versionId: "v2", added: 1, changed: 1, removed: 0, big: 1 },
@@ -735,5 +1026,299 @@ describe("updates (UPD-18 to UPD-22)", () => {
     fireEvent.click(button(messages.updates.update));
     await waitFor(() => expect(acceptUpdate).toHaveBeenCalled());
     expect(await screen.findByText(messages.updates.upToDate("Notes"))).toBeDefined();
+  });
+});
+
+describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
+  const hokusai: WaitingSourceRow = {
+    feedId: "h",
+    versionId: "h-v2",
+    title: "Hokusai",
+    author: "Claude",
+    homepage: null,
+    description: "The life and work of Katsushika Hokusai.",
+    license: null,
+    credits: null,
+    itemCount: 5,
+    skippedCount: 0,
+    policyCounts: { study: 2, memorize: 3 },
+    createdAt: new Date(2026, 11, 19, 9),
+    putOff: false,
+  };
+  const git: WaitingSourceRow = {
+    ...hokusai,
+    feedId: "g",
+    versionId: "g-v1",
+    title: "Git commands",
+    createdAt: new Date(2026, 11, 19, 10),
+  };
+
+  /** Adding moves the source to the user's sources, as the next read of the subscriptions would. */
+  function addsAsTheReadWould() {
+    vi.mocked(addWaitingSource).mockImplementation(async (feedId, versionId) => {
+      const row = await deviceDb().waitingSources.get(feedId);
+      if (!row) return false;
+      await deviceDb().waitingSources.delete(feedId);
+      await deviceDb().sources.put({
+        feedId,
+        url: null,
+        origin: "agent",
+        versionId,
+        title: row.title,
+        author: row.author,
+        homepage: null,
+        description: row.description,
+        license: null,
+        credits: null,
+        itemCount: row.itemCount,
+        addedAt: row.createdAt,
+        ...SOURCE_DEFAULTS,
+      });
+      return true;
+    });
+  }
+
+  it("names it on Today, lists it on Sources and marks Sources; Later hides the line but keeps the mark", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    renderApp();
+    expect(await screen.findByText(messages.today.newSources(["Hokusai"]))).toBeDefined();
+    fireEvent.click(button(messages.today.later));
+    await waitFor(() =>
+      expect(screen.queryByText(messages.today.newSources(["Hokusai"]))).toBeNull(),
+    );
+    fireEvent.click(button(messages.nav.sourcesMarked));
+    expect(
+      await screen.findByRole("heading", { name: messages.sources.newFromAgent }),
+    ).toBeDefined();
+    expect(screen.getByRole("button", { name: /Hokusai/ }).textContent).toContain(
+      messages.sources.items(5),
+    );
+  });
+
+  it("Review opens the one source's preview, and Add accepts the version it shows and returns to Sources (HOST-19, HOST-20)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    addsAsTheReadWould();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.preview.newFromAgent }),
+    ).toBeDefined();
+    expect(screen.getByText(messages.preview.writtenByAgent(hokusai.createdAt))).toBeDefined();
+    expect(screen.getByText(messages.preview.items(5, hokusai.policyCounts))).toBeDefined();
+    // The preview reads the subscriptions, so it shows the newest version.
+    expect(syncSources).toHaveBeenCalled();
+    fireEvent.click(button(messages.preview.add));
+    await waitFor(() => expect(addWaitingSource).toHaveBeenCalledWith("h", "h-v2"));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: messages.nav.sources }),
+    ).toBeDefined();
+    // The list follows the device's data a moment after the screen opens; until
+    // then, Hokusai is still among the new sources.
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: messages.sources.newFromAgent })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: /Hokusai/ })).toBeDefined();
+    expect(screen.queryByRole("button", { name: messages.nav.sourcesMarked })).toBeNull();
+
+    // HOST-6: its screen says when the agent created it.
+    fireEvent.click(screen.getByRole("button", { name: /Hokusai/ }));
+    expect(await screen.findByText(messages.source.addedByAgent(hokusai.createdAt))).toBeDefined();
+  });
+
+  it("Review opens Sources for several, newest first (HOST-18, HOST-19)", async () => {
+    await deviceDb().waitingSources.bulkPut([hokusai, git]);
+    renderApp();
+    expect(
+      await screen.findByText(messages.today.newSources(["Git commands", "Hokusai"])),
+    ).toBeDefined();
+    fireEvent.click(button(messages.today.review));
+    await screen.findByRole("heading", { name: messages.sources.newFromAgent });
+    const rows = screen
+      .getAllByRole("button", { name: /Git commands|Hokusai/ })
+      .map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining("Git commands"),
+      expect.stringContaining("Hokusai"),
+    ]);
+  });
+
+  it("asks before discarding, and says on Sources that it was discarded (HOST-21)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    vi.mocked(removeHostedSource).mockImplementation(async () => {
+      await deviceDb().waitingSources.clear();
+    });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sourcesMarked }));
+    fireEvent.click(await screen.findByRole("button", { name: /Hokusai/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.discard }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(messages.preview.discardDialog.body)).toBeDefined();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.preview.discardDialog.confirm }),
+    );
+    await waitFor(() => expect(removeHostedSource).toHaveBeenCalledWith("h"));
+    expect(await screen.findByText(messages.sources.discarded("Hokusai"))).toBeDefined();
+  });
+
+  it("disables Add and Discard offline, and says so (SRC-11)", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    online.mockReturnValue(false);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sourcesMarked }));
+    fireEvent.click(await screen.findByRole("button", { name: /Hokusai/ }));
+    expect(await screen.findByText(messages.addSource.offline)).toBeDefined();
+    expect((button(messages.preview.add) as HTMLButtonElement).disabled).toBe(true);
+    expect((button(messages.preview.discard) as HTMLButtonElement).disabled).toBe(true);
+    expect(syncSources).not.toHaveBeenCalled();
+  });
+
+  it("keeps the preview and says so when adding can't reach the account", async () => {
+    await deviceDb().waitingSources.put(hokusai);
+    vi.mocked(addWaitingSource).mockRejectedValue(new Error("unreachable"));
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
+    expect(await screen.findByText(messages.addSource.errors.failed)).toBeDefined();
+    expect(
+      screen.getByRole("heading", { level: 1, name: messages.preview.newFromAgent }),
+    ).toBeDefined();
+  });
+});
+
+describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
+  async function withCourse() {
+    await deviceDb().sources.put({
+      feedId: "c",
+      url: "https://example.com/c.json",
+      versionId: "v1",
+      title: "How notablia works",
+      author: null,
+      homepage: null,
+      description: null,
+      license: null,
+      credits: null,
+      itemCount: 4,
+      origin: null,
+      addedAt: new Date(),
+      ...SOURCE_DEFAULTS,
+    });
+    const item = (
+      itemId: string,
+      position: number,
+      kind: string,
+      policy: string,
+      content: Record<string, unknown>,
+    ) => ({
+      feedId: "c",
+      itemId,
+      position,
+      revision: `sha256:${itemId}`,
+      kind,
+      policy,
+      content,
+      url: null,
+    });
+    await deviceDb().items.bulkPut([
+      item("one", 0, "lesson", "study", {
+        title: "Spacing",
+        unit: "Basics",
+        steps: [
+          { type: "text", body: "Reviews come back just before you forget." },
+          { type: "practice", item: "spacing" },
+        ],
+      }),
+      item("spacing", 1, "concept", "memorize", { term: "Spacing effect", body: "Spread out." }),
+      item("two", 2, "lesson", "study", {
+        title: "Ratings",
+        steps: [{ type: "practice", item: "rating" }],
+      }),
+      item("rating", 3, "concept", "memorize", { term: "Rating", body: "How well." }),
+    ]);
+  }
+
+  async function openCourse() {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.sources }));
+    fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
+    await screen.findByText(messages.lessons.progress(0, 2));
+  }
+
+  it("works through the first lesson from the source screen and records it at the end", async () => {
+    await withCourse();
+    await openCourse();
+    expect(screen.getByRole("button", { name: /^2\. Ratings/ }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    fireEvent.click(button(messages.lessons.start));
+
+    await screen.findByText("Reviews come back just before you forget.");
+    expect(screen.getByText(messages.lesson.which(1, 2))).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    fireEvent.click(button(messages.lesson.continue));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    // Nothing is recorded before the lesson is finished (CRS-5).
+    expect(await deviceDb().reviews.count()).toBe(0);
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+
+    await screen.findByText(messages.lesson.finished);
+    expect(screen.getByText(messages.lesson.joined(1))).toBeDefined();
+    expect(await deviceDb().reviews.count()).toBe(1);
+    expect(await deviceDb().studyEvents.count()).toBe(1);
+    fireEvent.click(button(messages.lesson.done));
+    await screen.findByText(messages.lessons.progress(1, 2));
+  });
+
+  it("opens the next lesson in place with Next lesson (CRS-9)", async () => {
+    await withCourse();
+    await openCourse();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.continue }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.nextLesson }));
+    await screen.findByText(messages.lesson.which(2, 2));
+    expect(screen.getByRole("heading", { name: "Rating" })).toBeDefined();
+  });
+
+  it("starts the course from Today, and Done returns there (CRS-14)", async () => {
+    await withCourse();
+    renderApp();
+    expect(await screen.findByText(messages.lesson.which(1, 2))).toBeDefined();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.continue }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.session.showAnswer }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.done }));
+    // The next lesson, and Continue now that one is finished.
+    expect(await screen.findByText("Ratings")).toBeDefined();
+    expect(button(messages.lessons.continue)).toBeDefined();
+  });
+
+  it("finds lessons in Search, and opens the next one (SEARCH-4, SEARCH-11, SEARCH-13)", async () => {
+    await withCourse();
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.click(await screen.findByRole("radio", { name: messages.search.filters.study }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ratings/ }));
+    expect(await screen.findByText(messages.search.status.lesson(2, 2, "Locked"))).toBeDefined();
+    expect(screen.queryByRole("button", { name: messages.search.openLesson })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Spacing/ }));
+    expect(await screen.findByText(messages.search.status.lesson(1, 2, "Next"))).toBeDefined();
+    fireEvent.click(button(messages.search.openLesson));
+    expect(await screen.findByText("Reviews come back just before you forget.")).toBeDefined();
+  });
+
+  it("asks before leaving, and leaving keeps nothing (CRS-10)", async () => {
+    await withCourse();
+    await openCourse();
+    fireEvent.click(button(messages.lessons.start));
+    fireEvent.click(await screen.findByRole("button", { name: messages.lesson.leave }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(messages.lesson.leaveDialog.body)).toBeDefined();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.lesson.leaveDialog.leave }),
+    );
+    await screen.findByText(messages.lessons.progress(0, 2));
+    expect(await deviceDb().studyEvents.count()).toBe(0);
   });
 });
