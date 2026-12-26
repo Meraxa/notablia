@@ -1,17 +1,18 @@
 import type { Direction, Feedback, Interval, Rating } from "@notablia/scheduler";
 import { X } from "lucide-react";
-import { useContext, useEffect, useId, useRef } from "react";
+import { type RefObject, useContext, useEffect, useId, useRef } from "react";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { FlipCard } from "@/components/flip-card";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
+import { SpeakCard, type SpeakCardProps } from "@/components/speak-card";
 import { Text } from "@/components/text";
 import { TypeCard } from "@/components/type-card";
 import { Button } from "@/components/ui/button";
-import { WordCard, type WordOutcome } from "@/components/word-card";
+import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
-import type { OtherWord } from "@/kinds/vocab/typed";
+import type { OtherWord } from "@/kinds/vocab/answers";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 
@@ -28,6 +29,8 @@ export type SessionCard =
       onPlay?: (() => void) | null;
       /** The word is heard, not shown, until the card is turned over (VOC-18). */
       listening?: boolean;
+      /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
+      speechFailed?: boolean;
     };
 
 export interface SessionQuote {
@@ -38,7 +41,7 @@ export interface SessionQuote {
   url: string | null;
 }
 
-/** What the session shows: a card to recall and rate, a word to type, or a quote to read and answer. */
+/** What the session shows: a card to recall and rate, a word to type or to say, or a quote to read and answer. */
 export type SessionShown =
   | {
       kind: "card";
@@ -57,6 +60,8 @@ export type SessionShown =
       url: string | null;
       /** Another word that is right too, typed just before (VOC-12). */
       other: OtherWord | null;
+      /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
+      speechFailed?: boolean;
       /** How the answer went and when the card comes back; null while it is asked (VOC-11). */
       outcome: (WordOutcome & { comesBack: Interval }) | null;
       /** Checks the answer; false when the user tries again. */
@@ -66,6 +71,10 @@ export type SessionShown =
       /** Plays the word; null while it has no sound on the device (VOC-17). */
       onPlay?: (() => void) | null;
     }
+  | ({ kind: "speak" } & Omit<
+      SpeakCardProps,
+      "busy" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
+    >)
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
 
 /**
@@ -103,11 +112,13 @@ type SessionProps = {
 /**
  * A session, full-screen: **End session** and how many cards are left, then
  * a flip card with **Show answer** or the ratings (SCH-1, SCH-12, SCH-14), a
- * word to type (VOC-9), a word to hear with **Can't listen now** (VOC-18), or a quote with **Less often**, **Fine** and **More
+ * word to type (VOC-9), a word to say (VOC-21), a word to hear with **Can't
+ * listen now** (VOC-18), or a quote with **Less often**, **Fine** and **More
  * often** (RES-6). The space bar shows the answer, the keys 1 to 4 rate and
  * the keys 1 to 3 answer a quote. Focus moves to **Show answer** for each
  * card, to **Good** once it is turned over, to the field of a word to type
- * and to **Continue** once it is checked, and to **Fine** for a quote.
+ * and to **Continue** once it is checked, to **Speak** and **Stop** for a word
+ * to say, and to **Fine** for a quote.
  */
 export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
   const m = messages.session;
@@ -115,25 +126,29 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const speak = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const promptId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
-  const revealed =
-    (shown.kind === "card" && shown.revealed) || (shown.kind === "type" && shown.outcome !== null);
+
+  /** The control most users need next. */
+  let main: RefObject<HTMLElement | null> = fine;
+  if (shown.kind === "card") main = shown.revealed ? good : show;
+  else if (shown.kind !== "quote" && shown.outcome) main = next;
+  else if (shown.kind === "type") main = field;
+  else if (shown.kind === "speak") {
+    if (shown.heard !== null) main = good;
+    else main = shown.status?.kind === "listening" ? stop : speak;
+  }
 
   // Not on the first card of a page that didn't open from another one, such as a story.
   useEffect(() => {
     const opened = shownStep.current !== null || moveFocus;
     shownStep.current = step;
-    if (!opened) return;
-    const [asking, answered] = {
-      quote: [fine, fine],
-      card: [show, good],
-      type: [field, next],
-    }[shown.kind];
-    (revealed ? answered : asking)?.current?.focus();
-  }, [step, revealed, shown.kind, moveFocus]);
+    if (opened) main.current?.focus();
+  }, [step, main, moveFocus]);
 
   useAnswerKeys(shown, busy, show);
 
@@ -161,6 +176,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
           word={shown.word}
           url={shown.url}
           other={shown.other}
+          speechFailed={shown.speechFailed}
           outcome={shown.outcome}
           busy={busy}
           onCheck={shown.onCheck}
@@ -168,6 +184,16 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
           onContinue={shown.onContinue}
           onPlay={shown.onPlay}
           fieldRef={field}
+          continueRef={next}
+        />
+      )}
+      {shown.kind === "speak" && (
+        <SpeakCard
+          {...shown}
+          busy={busy}
+          speakRef={speak}
+          stopRef={stop}
+          goodRef={good}
           continueRef={next}
         />
       )}
@@ -187,7 +213,11 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
                 ref={show}
                 variant="primary"
                 className="w-full"
-                aria-describedby={promptId}
+                aria-describedby={
+                  shown.card.kind === "word" && shown.card.speechFailed
+                    ? `${promptId} ${noteId(promptId)}`
+                    : promptId
+                }
                 onClick={shown.onReveal}
               >
                 {m.showAnswer}

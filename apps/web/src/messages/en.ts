@@ -555,6 +555,22 @@ export const en = {
     listen: "Listen to the word",
     /** VOC-19 */
     cantListen: "Can't listen now",
+    /** VOC-21 */
+    sayIt: (language: string) => `Say it in ${languageName(language)}`,
+    speak: "Speak",
+    stop: "Stop",
+    cantSpeak: "Can't speak now",
+    listening: "Listening…",
+    whoListens:
+      "Your browser turns your voice into text. Chrome sends it to Google for that. notablia only gets the text.",
+    /** VOC-22 */
+    speechUnavailable: "Speech recognition isn't available right now.",
+    /** VOC-24; a full stop follows what was heard, so its own one goes. */
+    heardOnce: (heard: string) =>
+      `notablia heard: ${heard.replace(/[.!?…]+$/, "")}. Try once more.`,
+    heard: (heard: string) => `notablia heard: ${heard}`,
+    /** VOC-25 */
+    heardNothing: "notablia heard nothing. Try again.",
     typeIt: (language: string) => `Type it in ${languageName(language)}`,
     check: "Check",
     dontKnow: "I don't know",

@@ -22,7 +22,8 @@ Dexie's schema versions upgrade it when the app changes.
 | `sources` | The user's subscriptions: feed ID, URL (none for a source from a file, HOST-14), the accepted version and its title, author, homepage, description, license, credits and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), the last upload of a source from a repository (UP-9), and the version put off with **Later** (UPD-20) | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
 | `media` | The media files of the accepted versions, as bytes with their type (MEDIA-10) | SHA-256 |
-| `pausedWays` | That the user can't listen now, and since when (VOC-19); never sent to the account | the way |
+| `pausedWays` | That the user can't listen or speak now, and since when (VOC-19, VOC-22); never sent to the account | the way |
+| `seenHints` | The hints the user no longer needs, such as who turns speech into text (VOC-21); never sent to the account | the hint |
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `settings` | Each setting the user changed, with when, and whether the change still has to be sent (SET-2, SET-4) | name |
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |

@@ -8,8 +8,10 @@ const RATING_KEYS: Record<string, Rating> = { "1": 1, "2": 2, "3": 3, "4": 4 };
 /**
  * The keys of a card or quote in a session or a lesson: the space bar shows
  * the answer, the keys 1 to 4 rate and the keys 1 to 3 answer a quote. A word
- * to type takes every key as text; once it is checked, the Enter key continues
- * wherever the focus is (VOC-11). `show` is the **Show answer** button.
+ * to type takes every key as text; once it is checked, or a spoken word was
+ * right, the Enter key continues wherever the focus is (VOC-11). A word
+ * misheard twice is rated with the keys 1 to 4 (VOC-24). `show` is the **Show
+ * answer** button.
  * Without anything to answer, `shown` is null.
  */
 export function useAnswerKeys(
@@ -29,15 +31,16 @@ export function useAnswerKeys(
         if (event.key === "Enter" || key || (event.key === " " && !typing)) event.preventDefault();
         return;
       }
-      if (shown.kind === "type") {
+      if ((shown.kind === "type" || shown.kind === "speak") && shown.outcome) {
         // Enter on a control, such as Continue itself, does what it does there.
         const target = event.target instanceof Element ? event.target : null;
-        if (event.key === "Enter" && shown.outcome && !target?.closest("a, button, input")) {
+        if (event.key === "Enter" && !target?.closest("a, button, input")) {
           event.preventDefault();
           shown.onContinue();
         }
         return;
       }
+      if (shown.kind === "type") return;
       if (shown.kind === "quote") {
         const feedback = key && FEEDBACK[key - 1];
         if (feedback && !busy) {
@@ -46,7 +49,7 @@ export function useAnswerKeys(
         }
         return;
       }
-      if (event.key === " " && !shown.revealed) {
+      if (event.key === " " && shown.kind === "card" && !shown.revealed) {
         // Space on another control, such as End session, does what it does there.
         const target = event.target instanceof Element ? event.target : null;
         if (target?.closest("a, button") && target !== show.current) return;
@@ -54,7 +57,8 @@ export function useAnswerKeys(
         shown.onReveal();
         return;
       }
-      if (key && shown.revealed && !busy) {
+      const toRate = shown.kind === "card" ? shown.revealed : shown.heard !== null;
+      if (key && toRate && !busy) {
         event.preventDefault();
         shown.onRate(key);
       }

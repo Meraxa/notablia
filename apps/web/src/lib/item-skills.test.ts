@@ -121,7 +121,7 @@ describe("VOC-3, VOC-6, VOC-11, VOC-12: words in a session", () => {
     expect(next).toMatchObject({ item: { skillId: second("a") }, way: "flip" });
   });
 
-  it("asks to type some of the words to produce, never those to understand or a sentence", async () => {
+  it("asks to type or say some of the words to produce, never those to understand, and to say a sentence but never to type it", async () => {
     const ids = Array.from({ length: 30 }, (_, i) => `w${i}`);
     const sentences = ids.map((id) => `s-${id}`);
     const content = { ...word("s", 0).content, word: "How do you do?" };
@@ -140,9 +140,9 @@ describe("VOC-3, VOC-6, VOC-11, VOC-12: words in a session", () => {
       }
       return found;
     };
-    expect(await ways("produce", ids)).toEqual(new Set(["flip", "type"]));
+    expect(await ways("produce", ids)).toEqual(new Set(["flip", "type", "speak"]));
     expect(await ways("understand", ids)).toEqual(new Set(["flip"]));
-    expect(await ways("produce", sentences)).toEqual(new Set(["flip"]));
+    expect(await ways("produce", sentences)).toEqual(new Set(["flip", "speak"]));
   });
 
   it("knows the other words of the same source that fit", async () => {
@@ -150,11 +150,11 @@ describe("VOC-3, VOC-6, VOC-11, VOC-12: words in a session", () => {
     const learning = await session(now);
     const item = learning.items.get(skillId(FEED, "mistake", "produce"));
     if (item?.kind !== "vocab") throw new Error("no word");
-    expect(checkAnswer(learning, item, "fault")).toEqual({
+    expect(checkAnswer(learning, item, ["fault"])).toEqual({
       verdict: "other",
       other: { word: "fault", startsWith: "m" },
     });
-    expect(checkAnswer(learning, item, "Mistake")).toEqual({ verdict: "right" });
+    expect(checkAnswer(learning, item, ["Mistake"])).toEqual({ verdict: "right" });
   });
 });
 

@@ -7,7 +7,7 @@ import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
-import type { OtherWord } from "@/kinds/vocab/typed";
+import type { OtherWord } from "@/kinds/vocab/answers";
 import { messages } from "@/messages/en";
 
 type TypeCardProps = {
@@ -18,6 +18,8 @@ type TypeCardProps = {
   url: string | null;
   /** Another word that is right too, typed just before (VOC-12). */
   other: OtherWord | null;
+  /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
+  speechFailed?: boolean;
   /** How the answer went and when the card comes back; null while it is asked. */
   outcome: (WordOutcome & { comesBack: Interval }) | null;
   /** The rating is being stored. */
@@ -34,6 +36,37 @@ type TypeCardProps = {
   continueRef: RefObject<HTMLButtonElement | null>;
 };
 
+/** Below a word notablia has rated: when it comes back, and **Continue** (VOC-11). */
+export function Answered({
+  comesBack,
+  onContinue,
+  continueRef,
+}: {
+  comesBack: Interval;
+  onContinue: () => void;
+  continueRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-2 text-center">
+      <div id={id}>
+        <Text tone="muted" size="sm">
+          {messages.word.comesBack(comesBack)}
+        </Text>
+      </div>
+      <Button
+        ref={continueRef}
+        variant="primary"
+        className="w-full"
+        aria-describedby={id}
+        onClick={onContinue}
+      >
+        {messages.word.continue}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * A word to type from its translation (VOC-9 to VOC-12), built on `Card`: the
  * text field with **I don't know** and **Check**, which the Enter key does
@@ -46,6 +79,7 @@ export function TypeCard({
   word,
   url,
   other,
+  speechFailed = false,
   outcome,
   busy,
   onCheck,
@@ -91,7 +125,7 @@ export function TypeCard({
           <TextField
             ref={fieldRef}
             label={m.typeIt(word.language)}
-            describedBy={`${id}-prompt`}
+            describedBy={speechFailed ? `${id}-prompt ${id}-note` : `${id}-prompt`}
             lang={word.language}
             autoComplete="off"
             autoCapitalize="off"
@@ -104,24 +138,12 @@ export function TypeCard({
         )}
         {/* A new notice for each try, so that the same word again is announced again. */}
         {!outcome && other && <Notice key={tries}>{m.alsoRight(other)}</Notice>}
+        {!outcome && !other && speechFailed && (
+          <Notice id={`${id}-note`}>{m.speechUnavailable}</Notice>
+        )}
       </Card>
       {outcome ? (
-        <div className="grid gap-2 text-center">
-          <div id={`${id}-back`}>
-            <Text tone="muted" size="sm">
-              {m.comesBack(outcome.comesBack)}
-            </Text>
-          </div>
-          <Button
-            ref={continueRef}
-            variant="primary"
-            className="w-full"
-            aria-describedby={`${id}-back`}
-            onClick={onContinue}
-          >
-            {m.continue}
-          </Button>
-        </div>
+        <Answered comesBack={outcome.comesBack} onContinue={onContinue} continueRef={continueRef} />
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button

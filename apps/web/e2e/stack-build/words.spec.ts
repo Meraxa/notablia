@@ -18,8 +18,9 @@ const admin = createClient(BACKEND, {
 // The source's ID decides which direction of a word comes first and when it is
 // typed (VOC-2, VOC-6), and a source added in the app gets a random one. With
 // this one, "board game" starts from English and "advice" from German, and
-// "board game" is typed the second and third time it is asked for from German.
-const FEED = "79873069-9053-4dda-b29d-c90a16eef12e";
+// "board game" is typed the second and third time it is asked for from German:
+// the second time it would be said, which needs a connection (VOC-22).
+const FEED = "721332b3-8961-4484-a062-64752c6f2c5b";
 const WORDS = [
   { id: "board-game", word: "board game", translation: "Brettspiel" },
   { id: "advice", word: "advice", translation: "Rat" },
