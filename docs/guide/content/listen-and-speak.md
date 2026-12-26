@@ -4,7 +4,6 @@ title: Listen to words and say them
 description: Hear a word and recall what it means, or say it and let notablia check what it heard.
 status: draft
 tags: [guide, content, vocabulary]
-x-notablia-planned: M10b
 ---
 
 # Listen to words and say them
@@ -25,13 +24,15 @@ After that, notablia picks one of the ways at random.
 A word with a sound has a **Play** button next to it on every card that shows the word, and below it when you open it in **Search**.
 Select it as often as you like.
 
+![The card "thorough" turned over, with a loudspeaker button next to the word, its translation "gründlich", an example sentence and a note](./images/word-play.png)
+
 ## Listen to a word
 
 1. The word plays when the card appears, without its text. Select **Play** to hear it again.
 2. Recall what it means, and select **Show answer**.
 3. Rate yourself with **Again**, **Hard**, **Good** or **Easy**, as on any flip card.
 
-You can try it in the [session prototype](../../prototypes/M10b/session.html?card=listen).
+![A card from English to German that shows only the button Play, above Show answer and Can't listen now](./images/word-listen.png)
 
 ## Say a word
 
@@ -43,9 +44,11 @@ You can try it in the [session prototype](../../prototypes/M10b/session.html?car
    - **It heard nothing:** that doesn't count. Select **Speak** again.
 3. Select **Continue**.
 
-If you can't think of the word, select **I don't know**, which counts as **Again**.
+![The card "Brettspiel" with "Say it in English" and a note on who turns your voice into text, above I don't know, Speak and Can't speak now](./images/word-speak.png)
 
-You can try it in the [session prototype](../../prototypes/M10b/session.html?card=speak), with your own voice in Chrome.
+![The same card after a try: "notablia heard: bored game. Try once more."](./images/word-misheard.png)
+
+If you can't think of the word, select **I don't know**, which counts as **Again**.
 
 Long sentences are never asked this way, because one misheard word would make them wrong.
 
@@ -73,7 +76,7 @@ notablia also uses another way by itself when:
 notablia keeps the sounds on your device, so they play offline.
 It first loads those of the words that come up next, and the rest after that.
 A list of 6,000 words has about 150 MB of sounds, so on a mobile connection it only loads the ones you need soon, and waits with the rest for Wi-Fi.
-The source's screen shows how far it is (see the [source prototype](../../prototypes/M10b/source.html)).
+The source's screen shows how far it is, such as "180 of 6,096 sounds are on this device. The rest follow over Wi-Fi."
 
 ## Where the sounds come from
 
