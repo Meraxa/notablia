@@ -1,7 +1,7 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SourcesStack } from "../lib/sources-stack.ts";
+import { FUNCTION_NAME_OUTPUT, SourcesStack } from "../lib/sources-stack.ts";
 
 let template: Template;
 
@@ -19,6 +19,11 @@ beforeAll(() => {
 }, 60_000);
 
 describe("NotabliaSources", () => {
+  it("names the function in an output, which NotabliaAlarms reads", () => {
+    const [name] = Object.keys(template.findResources("AWS::Lambda::Function"));
+    template.hasOutput(FUNCTION_NAME_OUTPUT, { Value: { Ref: name } });
+  });
+
   it("runs the function on Node.js 24 with the backends and origins it serves", () => {
     template.hasResourceProperties("AWS::Lambda::Function", {
       Runtime: "nodejs24.x",

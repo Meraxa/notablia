@@ -1,8 +1,9 @@
-import { App } from "aws-cdk-lib";
+import { App, Fn } from "aws-cdk-lib";
+import { AlarmsStack } from "../lib/alarms-stack.ts";
 import { BudgetStack } from "../lib/budget-stack.ts";
 import { GitHubAccessStack } from "../lib/github-access-stack.ts";
 import { McpStack } from "../lib/mcp-stack.ts";
-import { SourcesStack } from "../lib/sources-stack.ts";
+import { FUNCTION_NAME_OUTPUT, SourcesStack } from "../lib/sources-stack.ts";
 
 const app = new App();
 
@@ -50,16 +51,24 @@ new McpStack(app, "NotabliaMcp", {
   description: "notablia: the MCP server's address, mcp.notablia.dev",
 });
 
-// The repository is public, so the alert address comes from the environment
-// at deploy time: NOTABLIA_BUDGET_EMAIL=... pnpm exec cdk deploy NotabliaBudget.
-// Without it the stack isn't defined, so other stacks synthesize and deploy
-// without it.
-const budgetEmail = process.env.NOTABLIA_BUDGET_EMAIL;
-if (budgetEmail) {
+// The repository is public, so the alert address comes from the environment at
+// deploy time: NOTABLIA_ALERT_EMAIL=... pnpm exec cdk deploy NotabliaBudget NotabliaAlarms.
+// Without it these stacks aren't defined, so other stacks synthesize and
+// deploy without it.
+const alertEmail = process.env.NOTABLIA_ALERT_EMAIL;
+if (alertEmail) {
   new BudgetStack(app, "NotabliaBudget", {
     env,
     limitUsd: 10,
-    email: budgetEmail,
+    email: alertEmail,
     description: "notablia: emails the owner when the monthly AWS costs rise",
+  });
+  new AlarmsStack(app, "NotabliaAlarms", {
+    env,
+    // Read from the deployed stack by name, not passed as a reference: CI
+    // deploys NotabliaSources without this stack, and this one without that.
+    functionName: Fn.getStackOutput(sources.stackName, FUNCTION_NAME_OUTPUT),
+    email: alertEmail,
+    description: "notablia: emails the owner when the source function fails",
   });
 }
