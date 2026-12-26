@@ -156,4 +156,16 @@ test(`DEV-16: ${WORDS} words and ${EVENTS} events`, async ({ page, context }) =>
     statistics.push((await page.evaluate(() => performance.now())) - start);
   }
   report("Statistics", 2000, statistics);
+
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  const files: number[] = [];
+  for (let i = 0; i < TIMES; i++) {
+    const downloading = page.waitForEvent("download");
+    const start = Date.now();
+    await page.getByRole("button", { name: messages.progress.download }).click();
+    await downloading;
+    files.push(Date.now() - start);
+    await expect(page.getByRole("button", { name: messages.progress.download })).toBeVisible();
+  }
+  report("The progress file", 5000, files);
 });

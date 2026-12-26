@@ -62,7 +62,7 @@ There is no import in the app.
 If an account's data is ever lost, the maintainer stores the file's events again with `save_learning_events`, up to 500 in one call, signed in as the user:
 
 1. **The sources come first,** because the backend skips events of a feed it doesn't have (SYNC-2). A source with the same ID needs nothing. A source that was added again has a new ID: replace the old one at the start of each `skill_id`.
-2. **The events follow, oldest first.** An event the account already has is stored once, so a file can be stored twice.
+2. **The events follow, oldest first.** An event the account already has is stored once, so a file can be stored twice. When a call is refused, one of its events can't be read: store it again in halves until that event is alone, and leave it out, as the app does (SYNC-13).
 3. **Every device signs out and in again.** A device remembers the highest event number it has seen (SYNC-5), and after a loss the account counts from 1 again. Signing in loads everything anew (SYNC-9). A device with answers that aren't in the file downloads its own file first.
 
 ## How the rules are checked

@@ -21,6 +21,7 @@ import { saveFile, sourceFile } from "@/lib/export";
 import { syncMedia } from "@/lib/media";
 import { useScreens } from "@/lib/navigation";
 import { useOnline } from "@/lib/online";
+import { progressFile } from "@/lib/progress";
 import { saveSetting } from "@/lib/settings";
 import {
   addWaitingSource,
@@ -699,6 +700,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           settings={settings}
           onSettingChange={(name, value) => void saveSetting(name, value)}
           offline={!online}
+          onDownloadProgress={async () => saveFile(await progressFile())}
           tokens={tokens.state}
           tokensNotice={tokensNotice}
           now={new Date()}

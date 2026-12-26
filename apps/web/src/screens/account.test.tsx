@@ -21,6 +21,7 @@ function renderAccount(props: Partial<ComponentProps<typeof Account>> = {}) {
       settings={settings}
       onSettingChange={() => {}}
       offline={false}
+      onDownloadProgress={() => Promise.resolve()}
       tokens={{ kind: "ready", tokens: [] }}
       tokensNotice={null}
       now={new Date()}

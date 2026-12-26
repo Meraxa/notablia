@@ -10,6 +10,7 @@ import { acceptUpdate, describeChanges, loadChanges } from "./lib/changes";
 import { deviceDb, type ItemRow, SOURCE_DEFAULTS, type WaitingSourceRow } from "./lib/db";
 import { clearAccountData } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
+import * as files from "./lib/export";
 import * as media from "./lib/media";
 import {
   addWaitingSource,
@@ -618,6 +619,26 @@ describe("the Account screen", () => {
     );
     expect(await within(size).findByText("21")).toBeDefined();
     expect((await deviceDb().settings.get("session-size"))?.value).toBe(21);
+  });
+
+  it("saves the progress as a file, and says so when it can't be made (PROG-1)", async () => {
+    const p = messages.progress;
+    const save = vi.spyOn(files, "saveFile").mockImplementation(() => {});
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.nav.account }));
+    vi.spyOn(deviceDb().reviews, "toArray").mockRejectedValueOnce(new Error("unreadable"));
+    fireEvent.click(await screen.findByRole("button", { name: p.download }));
+    expect(await screen.findByText(p.failed)).toBeDefined();
+    expect(save).not.toHaveBeenCalled();
+
+    // Selected twice while the file is made, it's saved once.
+    fireEvent.click(await screen.findByRole("button", { name: p.download }));
+    fireEvent.click(screen.getByRole("button", { name: p.preparing }));
+    expect(screen.queryByText(p.failed)).toBeNull();
+    await screen.findByRole("button", { name: p.download });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]?.[0].name).toMatch(/^notablia-progress-\d{4}-\d\d-\d\d\.json$/);
+    save.mockRestore();
   });
 
   const token: AccessToken = {

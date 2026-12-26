@@ -9,6 +9,7 @@ import {
   type Scheduler,
   type StudyEvent,
 } from "@notablia/scheduler";
+import type { EntityTable } from "dexie";
 import { backend } from "./backend";
 import {
   currentStart,
@@ -51,8 +52,8 @@ export interface AccountEvent {
   utc_offset: number;
 }
 
-/** An event as it goes up to the account. */
-type Upload = Omit<AccountEvent, "number">;
+/** An event as it goes up to the account, and as the progress file holds it (PROG-4). */
+export type Upload = Omit<AccountEvent, "number">;
 
 /** The backend refused an upload because it can't read an event in it (SYNC-2, SYNC-13). */
 export class UnreadableEvents extends Error {}
@@ -154,13 +155,15 @@ function feedbackUpload(event: ResurfaceEvent): Upload {
   };
 }
 
-/** The device's events with this mark, oldest first, as they go up. */
-async function uploadsMarked(mark: Unsaved, db: DeviceDb): Promise<Upload[]> {
+/** The device's events with this mark, or all of them without one, oldest first, as they go up. */
+export async function uploads(mark: Unsaved | null, db: DeviceDb): Promise<Upload[]> {
+  const read = <T extends { id: string; unsaved?: Unsaved }>(table: EntityTable<T, "id">) =>
+    mark === null ? table.toArray() : table.where("unsaved").equals(mark).toArray();
   const [reviews, feedback, resets, studies] = await Promise.all([
-    db.reviews.where("unsaved").equals(mark).toArray(),
-    db.resurfaceEvents.where("unsaved").equals(mark).toArray(),
-    db.resetEvents.where("unsaved").equals(mark).toArray(),
-    db.studyEvents.where("unsaved").equals(mark).toArray(),
+    read(db.reviews),
+    read(db.resurfaceEvents),
+    read(db.resetEvents),
+    read(db.studyEvents),
   ]);
   // UUIDv7 IDs sort by when the events were made.
   return [
@@ -168,7 +171,7 @@ async function uploadsMarked(mark: Unsaved, db: DeviceDb): Promise<Upload[]> {
     ...feedback.map(feedbackUpload),
     ...resets.map(resetUpload),
     ...studies.map(studyUpload),
-  ].sort((a, b) => a.id.localeCompare(b.id));
+  ].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
 /** Marks events as set aside, or as saved without a mark. */
@@ -221,9 +224,9 @@ export async function uploadEvents(
 ): Promise<void> {
   // Read before the upload, so an event set aside by it waits for the next start.
   const start = currentStart();
-  const again = triedAgain === start ? [] : await uploadsMarked(SET_ASIDE, db);
+  const again = triedAgain === start ? [] : await uploads(SET_ASIDE, db);
   for (;;) {
-    const batch = (await uploadsMarked(WAITING, db)).slice(0, UPLOAD_BATCH);
+    const batch = (await uploads(WAITING, db)).slice(0, UPLOAD_BATCH);
     if (batch.length === 0) break;
     await saveEvents(batch, api, db);
   }
