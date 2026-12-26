@@ -44,7 +44,7 @@ import {
   useSettings,
   useStartData,
   useSyncActivity,
-  useUnsavedReviewCount,
+  useUnsavedReviews,
 } from "@/lib/use-device-data";
 import { useSourceSounds } from "@/lib/use-source-sounds";
 import { messages } from "@/messages/en";
@@ -104,7 +104,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // Sessions and lessons read their own data; Today is read again once they end.
   const data = useStartData(user.id, screens.screen === "session" || screens.screen === "lesson");
   const settings = useSettings();
-  const unsavedReviews = useUnsavedReviewCount();
+  const unsaved = useUnsavedReviews();
   const online = useOnline();
   const activity = useSyncActivity();
   // A device that hasn't loaded the account's data loads it first (SYNC-9).
@@ -678,8 +678,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       return (
         <Account
           email={user.email}
-          unsavedReviews={unsavedReviews}
-          sync={syncLine(unsavedReviews, online, activity)}
+          unsavedReviews={unsaved.waiting + unsaved.setAside}
+          sync={syncLine(unsaved, online, activity)}
           onSaveProgress={() => saveBeforeSignOut()}
           onSignOut={onSignOut}
           onInstall={onInstall}

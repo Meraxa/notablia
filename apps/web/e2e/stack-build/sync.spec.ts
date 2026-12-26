@@ -1,10 +1,13 @@
 // Two devices of one account in a production build (docs/architecture/sync.md,
 // "How the rules are checked"): each learns offline, both come back online and
 // end up with the same cards and the same Today screen; a third signs in
-// afresh, waits for the history, and shows the same (SYNC-1 to SYNC-9).
+// afresh, waits for the history, and shows the same (SYNC-1 to SYNC-9). An
+// answer the account can't read doesn't hold back the others (SYNC-13).
+import { createClient } from "@aws-amplifygen3/backend-client-js";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { testUser } from "../client";
 import {
   deleteFeeds,
   openCommonFeed,
@@ -185,4 +188,79 @@ test("SYNC-1 to SYNC-9: two devices learn offline and end up the same, and a new
   expect(await cardsOnDevice(laptopPage)).toEqual(await cardsOnDevice(deskPage));
 
   await Promise.all([phone.close(), laptop.close()]);
+});
+
+/** Gives an answer in the build's local database another revision. */
+function setRevision(page: Page, store: string, id: string, revision: string) {
+  return page.evaluate(
+    (change) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("notablia");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const transaction = open.result.transaction(change.store, "readwrite");
+          const events = transaction.objectStore(change.store);
+          const get = events.get(change.id);
+          get.onsuccess = () => events.put({ ...get.result, revision: change.revision });
+          transaction.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+      }),
+    { store, id, revision },
+  );
+}
+
+test("SYNC-13, SYNC-11: an answer the account can't read holds back no other, and goes up once it can", async ({
+  context,
+  page,
+}) => {
+  const account = createClient("http://localhost:3001", "hpk_v1.local", {
+    auth: { authMode: "token" },
+  });
+  const signedIn = await account.auth.signIn.email(testUser("E2E_UNREADABLE"));
+  if (signedIn.error) throw new Error(signedIn.error.message);
+  /** The IDs of the user's events on the account. */
+  const onAccount = async () => {
+    const { data, error } = await account.from("learning_events").select("id");
+    if (error) throw new Error(error.message);
+    return (data as { id: string }[]).map((event) => event.id).sort();
+  };
+
+  await previewAs(context, SCIENCE.url, science);
+  await signInBuild(context, page, "E2E_UNREADABLE");
+  await openCommonFeed(page, SCIENCE);
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
+    timeout: 15_000,
+  });
+  await readyOffline(page);
+  await context.setOffline(true);
+  await learnSome(page, 3, "3");
+
+  type Answer = { id: string; revision: string };
+  const answers: (Answer & { store: string })[] = [];
+  for (const store of ["reviews", "resurfaceEvents"] as const) {
+    const rows = (await readStore(page, store)) as Answer[];
+    answers.push(...rows.map(({ id, revision }) => ({ id, revision, store })));
+  }
+  // The IDs sort by when the answers were given.
+  answers.sort((a, b) => a.id.localeCompare(b.id));
+  expect(answers).toHaveLength(3);
+  const [first, broken, last] = answers as [Answer, Answer & { store: string }, Answer];
+  await setRevision(page, broken.store, broken.id, "sha256:broken");
+
+  await context.setOffline(false);
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await expect(page.getByText(messages.sync.setAside(1))).toBeVisible({ timeout: 15_000 });
+  expect(await onAccount()).toEqual([first.id, last.id]);
+
+  // A later start sends it again: here with the answer repaired, as a later version might.
+  await setRevision(page, broken.store, broken.id, broken.revision);
+  await page.reload();
+  await page.getByRole("button", { name: messages.nav.account }).click();
+  await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
+  expect(await onAccount()).toEqual([first.id, broken.id, last.id]);
 });

@@ -34,8 +34,7 @@ This page describes how those events reach the account and the user's other devi
 | SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, a missing field, a skill ID that isn't `<feed ID>/<item ID>/<skill>` (KIND-7) with a feed's UUID and an item ID as FEED-2 allows, or a revision that isn't `sha256:` and 64 lowercase hex digits (FEED-6)), and stores none of it. It skips, without storing, an event whose skill names a feed that no longer exists, such as a removed source from a file (HOST-14). |
 | SYNC-3 | The backend numbers each user's events 1, 2, 3, … in the order it stores them. One user's uploads are stored one after another, so once a device has read an event, no event with a lower number appears later. Removing a hosted source deletes its events and leaves gaps in the numbers (HOST-13); no number is given twice, also not that of a deleted event. |
 | SYNC-4 | A time later than the moment the backend stores the event counts as that moment: a device whose clock is ahead can't push its events into the future. |
-
-| SYNC-13 | When the backend refuses an upload because it can't read an event in it (SYNC-2), the app sends the events again in halves until each one that can't be read is alone. It sets those aside; all others are saved. An event set aside stays on the device and counts there, but not as saved (DEV-4). The app sends it again, by itself, once at each start, so a later version of the app or the backend can save it. Any other failure, such as a lost connection, sets nothing aside. |
+| SYNC-13 | When the backend refuses an upload because it can't read an event in it (SYNC-2), the app sends the events again in halves until each one that can't be read is alone. It sets those aside; all others are saved. An event set aside stays on the device and counts there, but not as saved (DEV-4). Once at each start, after all others, the app sends the events set aside again, in halves too, so a later version of the app or the backend can save them. Any other failure, such as a lost connection, sets nothing aside. |
 
 ### Fetching
 
@@ -98,7 +97,7 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 ## Storage
 
 - The backend keeps the events in `learning_events`, numbered per user, and stores them only through the database function `save_learning_events` ([Data model](./data-model.md)). Devices read them through the Data API.
-- The device marks each event the backend hasn't confirmed, and keeps the highest number it has fetched and whether it is loaded in its `sync` table ([Device data](./device-data.md)).
+- The device marks each event the backend hasn't confirmed, as waiting or as set aside (SYNC-13), and keeps the highest number it has fetched and whether it is loaded in its `sync` table ([Device data](./device-data.md)).
 - Signing out deletes the device's copy (ACC-10); the account's stays, and signing in again loads it (SYNC-9).
 
 ## How the rules are checked

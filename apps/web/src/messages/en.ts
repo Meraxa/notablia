@@ -176,6 +176,9 @@ export const en = {
       `You're offline. ${reviews(count)} will be saved to your account when you're back online.`,
     failed: (count: number) =>
       `${reviews(count)} couldn't be saved to your account yet. notablia tries again in a few minutes.`,
+    /** SYNC-13 */
+    setAside: (count: number) =>
+      `${reviews(count)} can't be saved to your account. ${count === 1 ? "It counts" : "They count"} only on this device.`,
   },
   // SYNC-9, SYNC-10: the first start on a device.
   firstLoad: {

@@ -244,7 +244,7 @@ test("SYNC-4: a time later than now is stored as now", async () => {
   expect(Date.parse(stored?.shown_at ?? "")).toBeLessThanOrEqual(Date.now() + 60_000);
 });
 
-test("SYNC-2: an event that can't be read refuses the whole request", async () => {
+test("SYNC-2, SYNC-13: an event that can't be read refuses the whole request", async () => {
   await clean();
   const at = "2026-12-03T10:00:00Z";
   const good = review(at);
@@ -277,7 +277,8 @@ test("SYNC-2: an event that can't be read refuses the whole request", async () =
     { ...review(at), utc_offset: undefined },
   ]) {
     const result = await save(owner.client, [good, bad]);
-    expect(result.code, JSON.stringify(bad)).toBeDefined();
+    // Class 22, by which the app tells it from any other failure (SYNC-13).
+    expect.soft(result.code, JSON.stringify(bad)).toMatch(/^22/);
   }
   expect(await read(owner.client)).toEqual([]);
   expect((await save(owner.client, "not an array")).code).toBeDefined();
