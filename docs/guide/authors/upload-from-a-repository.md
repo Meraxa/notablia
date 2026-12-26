@@ -4,7 +4,6 @@ title: Upload a source from a private repository
 description: Let your private repository send its words and their sounds to notablia each time you change them.
 status: draft
 tags: [guide, authors, uploads]
-x-notablia-planned: M10b
 ---
 
 # Upload a source from a private repository
@@ -121,8 +120,10 @@ What you can do with sounds is described in [Listen to words and say them](../co
 
 ## What you see in notablia
 
-The source's screen says "Uploaded by your repository on 25 December."
+The source's screen says "Uploaded by your repository on 26 December."
 **Update automatically** is on, so a change counts from your next session, and your progress stays with every word.
+
+![The screen of the source "English vocabulary": uploaded by your repository on 26 December, 6 items to memorize, Update automatically switched on, and the buttons Export, Pause and Remove](./images/source-repository.png)
 
 To look at changes before they count, switch **Update automatically** off.
 Each upload then waits under **Updates** ([Keep your content up to date](../sources/content-updates.md)).
@@ -131,8 +132,6 @@ From the first upload on, change the content only in the repository: **Update fr
 
 **Remove** deletes the source with your progress for good, as for a source from a file ([Add a source from a file](../sources/add-from-a-file.md#remove-it-for-good)).
 **Export** saves its content as a file first.
-
-You can see it in the [source prototype](../../prototypes/M10b/source.html).
 
 ## If an upload fails
 

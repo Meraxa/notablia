@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Vocabulary
-description: Words come back in both directions, on flip cards and by typing them, and never in both directions on the same day.
+description: Words come back in both directions, to recall, type, hear or say, and never in both directions on the same day.
 status: draft
 tags: [guide, content, vocabulary]
 ---
@@ -35,10 +35,10 @@ After that, notablia picks a way at random each time:
 
 | Direction | Ways |
 | --- | --- |
-| English to German | Flip card |
-| German to English | Flip card, or type the word |
+| English to German | Flip card, or listen to the word |
+| German to English | Flip card, type the word, or say it |
 
-Later, you will also hear words and say them (see [Listen to words and say them](./listen-and-speak.md)).
+Listening needs a sound in your list, and speaking a browser that recognizes speech: see [Listen to words and say them](./listen-and-speak.md).
 
 ### Flip cards
 
@@ -77,7 +77,7 @@ If you type the one that wasn't asked for, notablia says that it is right too, t
 
 ![The card "Fehler" after typing "fault": a message says that it is right too, but another word is asked here, which starts with m](./images/word-other.png)
 
-Whole sentences and long phrases always come as flip cards, because there are too many right ways to write them.
+You never have to type whole sentences and long phrases, because there are too many right ways to write them.
 
 ## How many new words a day
 

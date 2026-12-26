@@ -17,7 +17,15 @@ import {
 } from "../feeds";
 import { saveEvents, weeksOfLearning } from "./month";
 import { offerInstall, shoot } from "./shoot";
-import { VOCABULARY, wordReviews } from "./words";
+import {
+  HEARD_AND_SAID,
+  READ_AND_TYPED,
+  replaceSpeechRecognition,
+  say,
+  uploadWithSounds,
+  VOCABULARY,
+  wordReviews,
+} from "./words";
 
 // The guide's screenshots from the dev server and the local stack: "Create an
 // account", "Install the app", "Add your first source", "Your first session",
@@ -25,9 +33,10 @@ import { VOCABULARY, wordReviews } from "./words";
 // "Work through a course", "Resurfacing quotes", "Reference items",
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
-// remove a source", "Add content with an agent", "Statistics" and
-// "Vocabulary". The test users sign in through the backend client (ACC-14);
-// the feeds are served here, picked as files, or written through the MCP
+// remove a source", "Add content with an agent", "Statistics", "Vocabulary",
+// "Listen to words and say them" and "Upload a source from a private
+// repository". The test users sign in through the backend client (ACC-14); the
+// feeds are served here, picked as files, uploaded, or written through the MCP
 // server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
@@ -570,7 +579,7 @@ test("words on flip cards, typed and in Search", async ({ page }) => {
     if (error) throw new Error(error.message);
     return (data as { feed_id: string }).feed_id;
   });
-  await saveEvents(page, await wordReviews(feedId));
+  await saveEvents(page, await wordReviews(feedId, READ_AND_TYPED));
   await page.reload();
   await expect(page.getByText(/^3 /).first()).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: messages.today.learn }).click();
@@ -622,6 +631,83 @@ test("words on flip cards, typed and in Search", async ({ page }) => {
   await page.getByRole("button", { name: /^thorough/ }).click();
   await expect(page.getByText(new RegExp(`^${fromEnglish}: Next review`))).toBeVisible();
   await shoot(page, "word-search", { folder: "content", area: "screen" });
+});
+
+test("words heard and said, uploaded by a repository", async ({ context, page }) => {
+  const w = messages.word;
+  await context.grantPermissions(["microphone"]);
+  await replaceSpeechRecognition(page);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_REPOSITORY")).toBeNull();
+  const token = await page.evaluate(async () => {
+    const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
+    const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
+    const { data, error } = await backend().rpc("create_access_token", {
+      p_name: "English vocabulary",
+      p_days: 365,
+    });
+    if (error) throw new Error(error.message);
+    return data as string;
+  });
+  const feedId = await uploadWithSounds(token);
+  await saveEvents(page, await wordReviews(feedId, HEARD_AND_SAID));
+  await page.reload();
+  await expect(page.getByText(/^2 /).first()).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const url = "/src/lib/db.ts"; // a URL on the dev server, loaded in the page
+        const { deviceDb } = (await import(url)) as typeof import("../../src/lib/db");
+        return deviceDb().media.count();
+      }),
+    )
+    .toBe(VOCABULARY.items.length);
+
+  await page.getByRole("button", { name: messages.nav.sources, exact: true }).click();
+  await page.getByRole("button", { name: /^English vocabulary/ }).click();
+  await expect(page.getByText(/^Uploaded by your repository on /)).toBeVisible();
+  await expect(page.getByText(/on this device/)).toHaveCount(0);
+  await shoot(page, "source-repository", { folder: "authors", area: "content" });
+
+  await page.getByRole("button", { name: messages.nav.today, exact: true }).click();
+  await page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+  const show = page.getByRole("button", { name: messages.session.showAnswer });
+  const cantListen = page.getByRole("button", { name: w.cantListen });
+  const speak = page.getByRole("button", { name: w.speak, exact: true });
+  const good = page.getByRole("button", { name: /^Good/ });
+  const left = new Set(["listen", "speak"]);
+  for (let step = 0; step < 20 && left.size > 0; step++) {
+    await expect(show.or(speak)).toBeVisible();
+    if (await speak.isVisible()) {
+      left.delete("speak");
+      await shoot(page, "word-speak", { folder: "content", area: "screen" });
+      await speak.click();
+      await expect(page.getByText(w.listening)).toBeVisible();
+      await say(page, "bored game");
+      await expect(page.getByText(w.heardOnce("bored game"))).toBeVisible();
+      await shoot(page, "word-misheard", { folder: "content", area: "screen" });
+      // The card ignores the first half second after listening (VOC-21).
+      const next = page.getByRole("button", { name: w.continue, exact: true });
+      await expect(async () => {
+        await page.getByRole("button", { name: w.dontKnow }).click({ timeout: 500 });
+        await expect(next).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await next.click();
+      await expect(page.getByText(w.sayIt("en"))).toBeHidden();
+      continue;
+    }
+    const listens = await cantListen.isVisible();
+    if (listens) await shoot(page, "word-listen", { folder: "content", area: "screen" });
+    await show.click();
+    await expect(good).toBeVisible();
+    if (listens) {
+      left.delete("listen");
+      await shoot(page, "word-play", { folder: "content", area: "screen" });
+    }
+    await good.click();
+    await expect(good).toBeHidden();
+  }
+  expect([...left], "every way shown").toEqual([]);
 });
 
 test("a new device and the status line", async ({ context, page }) => {
