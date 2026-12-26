@@ -551,6 +551,10 @@ export const en = {
     /** VOC-17 */
     play: "Play",
     playWord: (word: string) => `Play “${word}”`,
+    /** VOC-18: what a listening card asks, for screen readers; it shows only Play. */
+    listen: "Listen to the word",
+    /** VOC-19 */
+    cantListen: "Can't listen now",
     typeIt: (language: string) => `Type it in ${languageName(language)}`,
     check: "Check",
     dontKnow: "I don't know",

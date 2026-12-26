@@ -90,14 +90,25 @@ export function heldBack(input: {
 /**
  * The way a direction is practised this time (VOC-6): the first of `ways`,
  * the flip card, while it has no `ratings` since it was last new; then one of
- * them at random, the same on every device and after the app was closed.
+ * them at random, the same on every device and after the app was closed. A
+ * drawn way that is among the `unusable` ones, which the first way never is,
+ * is drawn again from the others.
  */
 export function wayToPractise<Way>(
   skillId: string,
   ratings: number,
   ways: readonly [Way, ...Way[]],
+  unusable: ReadonlySet<Way> = new Set(),
 ): Way {
   if (ratings === 0) return ways[0];
-  const drawn = Math.ceil(randomFor(`${skillId}\n${ratings}`) * ways.length) - 1;
-  return ways[drawn] ?? ways[0];
+  let left: readonly Way[] = ways;
+  let seed = `${skillId}\n${ratings}`;
+  while (left.length > 1) {
+    const drawn = left[Math.ceil(randomFor(seed) * left.length) - 1] ?? ways[0];
+    if (!unusable.has(drawn)) return drawn;
+    left = left.filter((way) => way !== drawn);
+    // A number of its own: the first one would always lead to the same other way.
+    seed += "\nagain";
+  }
+  return ways[0];
 }

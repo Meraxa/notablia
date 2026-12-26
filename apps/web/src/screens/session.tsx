@@ -26,6 +26,8 @@ export type SessionCard =
       url: string | null;
       /** Plays the word; null while it has no sound on the device (VOC-17). */
       onPlay?: (() => void) | null;
+      /** The word is heard, not shown, until the card is turned over (VOC-18). */
+      listening?: boolean;
     };
 
 export interface SessionQuote {
@@ -44,6 +46,8 @@ export type SessionShown =
       intervals: Record<Rating, Interval>;
       revealed: boolean;
       onReveal: () => void;
+      /** A listening card: practises the word another way (VOC-19). */
+      onCantListen?: (() => void) | null;
       onRate: (rating: Rating) => void;
     }
   | {
@@ -99,7 +103,7 @@ type SessionProps = {
 /**
  * A session, full-screen: **End session** and how many cards are left, then
  * a flip card with **Show answer** or the ratings (SCH-1, SCH-12, SCH-14), a
- * word to type (VOC-9), or a quote with **Less often**, **Fine** and **More
+ * word to type (VOC-9), a word to hear with **Can't listen now** (VOC-18), or a quote with **Less often**, **Fine** and **More
  * often** (RES-6). The space bar shows the answer, the keys 1 to 4 rate and
  * the keys 1 to 3 answer a quote. Focus moves to **Show answer** for each
  * card, to **Good** once it is turned over, to the field of a word to type
@@ -178,15 +182,27 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
               goodRef={good}
             />
           ) : (
-            <Button
-              ref={show}
-              variant="primary"
-              className="w-full"
-              aria-describedby={promptId}
-              onClick={shown.onReveal}
-            >
-              {m.showAnswer}
-            </Button>
+            <div className="grid gap-2">
+              <Button
+                ref={show}
+                variant="primary"
+                className="w-full"
+                aria-describedby={promptId}
+                onClick={shown.onReveal}
+              >
+                {m.showAnswer}
+              </Button>
+              {shown.onCantListen && (
+                <Button
+                  variant="quiet"
+                  className="w-full"
+                  aria-disabled={busy || undefined}
+                  onClick={shown.onCantListen}
+                >
+                  {messages.word.cantListen}
+                </Button>
+              )}
+            </div>
           )}
         </>
       )}

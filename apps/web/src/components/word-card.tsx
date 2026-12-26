@@ -29,6 +29,8 @@ export type WordCardProps = {
   promptId?: string | undefined;
   /** Plays the word's sound; null while it has none on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** A listening card: until it is turned over, only **Play** stands for the word (VOC-18). */
+  listening?: boolean;
 };
 
 /** The example sentence with its translation, and the note, each if the word has it. */
@@ -92,7 +94,8 @@ function Outcome({ right, typed }: WordOutcome) {
  * What a word's card shows, on `WordCard` and `TypeCard`: the source, the
  * direction and the side to recall from; turned over, the other side, the
  * example, the note and **Open in source** (VOC-8). The word itself, on either
- * side, has **Play** next to it (VOC-17). Screen readers announce
+ * side, has **Play** next to it (VOC-17); a listening card shows only **Play**
+ * until it is turned over (VOC-18). Screen readers announce
  * the word and the answer as they appear.
  */
 export function WordFace({
@@ -104,6 +107,7 @@ export function WordFace({
   outcome,
   promptId,
   onPlay = null,
+  listening = false,
 }: WordCardProps & { outcome?: WordOutcome | null }) {
   const href = url ? httpsHref(url) : null;
   const sides = [
@@ -111,6 +115,7 @@ export function WordFace({
     { text: word.translation, lang: word.translationLanguage },
   ] as const;
   const [front, back] = direction === "understand" ? sides : [sides[1], sides[0]];
+  const hidden = listening && !revealed;
   const play = onPlay && <PlayButton word={word.word} onPlay={onPlay} />;
   return (
     <div aria-live="polite" className="grid gap-3">
@@ -125,12 +130,19 @@ export function WordFace({
               {messages.word.direction(direction, word)}
             </Text>
           </div>
-          <Heading level={1} variant="display" lang={front.lang}>
-            {front.text}
-          </Heading>
+          {hidden ? (
+            <Heading level={1} hidden>
+              {messages.word.listen}
+            </Heading>
+          ) : (
+            <Heading level={1} variant="display" lang={front.lang}>
+              {front.text}
+            </Heading>
+          )}
         </div>
-        {direction === "understand" && play}
+        {direction === "understand" && !hidden && play}
       </div>
+      {hidden && onPlay && <PlayButton word={null} onPlay={onPlay} />}
       {revealed && (
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}

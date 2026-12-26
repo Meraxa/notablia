@@ -36,6 +36,20 @@ export async function playSound(sha256: string, db: DeviceDb = deviceDb()): Prom
   await audio.play().catch(stop);
 }
 
+/**
+ * Plays `sound` once when a listening card appears (VOC-18): each time `shown`
+ * changes, so the same word plays again when it comes back. After
+ * `useWordPlayer`, which stops the sound of the card before.
+ */
+export function usePlayOnce(sound: string | null, shown: string | number | null): void {
+  const played = useRef<typeof shown>(null);
+  useEffect(() => {
+    if (sound === null || played.current === shown) return;
+    played.current = shown;
+    void playSound(sound);
+  }, [sound, shown]);
+}
+
 /** Plays a word's sound; null while the word has none on the device. */
 export type WordPlayer = (word: VocabContent) => (() => void) | null;
 

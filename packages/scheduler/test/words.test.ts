@@ -302,4 +302,24 @@ describe("VOC-6: the way to practise", () => {
   it("stays the flip card when nothing else fits", () => {
     expect(wayToPractise(skill("a", "understand"), 7, ["flip"])).toBe("flip");
   });
+
+  it("is drawn again from the others when the device can't use it, each equally likely", () => {
+    const all = ["flip", "type", "speak"] as const;
+    const again = { flip: 0, type: 0, speak: 0 };
+    for (const word of words(3000)) {
+      const id = skill(word, "produce");
+      const drawn = wayToPractise(id, 1, all);
+      const usable = wayToPractise(id, 1, all, new Set(["speak"] as const));
+      if (drawn === "speak") again[usable]++;
+      else expect(usable).toBe(drawn);
+    }
+    expect(again.speak).toBe(0);
+    expect(again.flip).toBeGreaterThan(400);
+    expect(again.type).toBeGreaterThan(400);
+    // With nothing else left, it is the flip card.
+    const two = new Set(["type", "speak"] as const);
+    expect(words(50).every((w) => wayToPractise(skill(w, "produce"), 1, all, two) === "flip")).toBe(
+      true,
+    );
+  });
 });

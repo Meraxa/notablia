@@ -14,15 +14,17 @@ import { useEffect, useState } from "react";
 import type { WordOutcome } from "@/components/word-card";
 import type { OtherWord } from "@/kinds/vocab/typed";
 import {
+  cantListen,
   checkAnswer,
   giveFeedback,
+  inUsableWay,
   type Learning,
   openSession,
   rateShown,
   type Shown,
   showNext,
 } from "@/lib/session";
-import { useWordPlayer } from "@/lib/sound";
+import { playSound, usePlayOnce, useWordPlayer } from "@/lib/sound";
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
@@ -67,7 +69,7 @@ async function advance(learning: Learning, step: number, account: string): Promi
   return {
     kind: "showing",
     learning,
-    shown,
+    shown: await inUsableWay(learning, shown, now),
     step,
     left: cardsLeft(learning.session, now),
     shownAt: now,
@@ -76,6 +78,11 @@ async function advance(learning: Learning, step: number, account: string): Promi
     outcome: null,
     busy: false,
   };
+}
+
+/** The sound of a listening card (VOC-18), or null for every other card. */
+function heardOn(shown: Shown): string | null {
+  return "way" in shown && shown.way === "listen" ? shown.item.word.sound : null;
 }
 
 type LearnSessionProps = {
@@ -94,6 +101,10 @@ type LearnSessionProps = {
 export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const play = useWordPlayer(state.kind === "showing" ? state.step : null);
+  usePlayOnce(
+    state.kind === "showing" ? heardOn(state.shown) : null,
+    state.kind === "showing" ? state.step : null,
+  );
 
   useEffect(() => {
     let current = true;
@@ -186,6 +197,18 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     );
   }
 
+  /** The same card another way, as a new step, so that its main action gets the focus (VOC-19). */
+  async function listenLater() {
+    if (showing.busy) return;
+    setState({ ...showing, busy: true });
+    try {
+      const shown = await cantListen(showing.learning, showing.shown, new Date());
+      setState({ ...showing, shown, step: showing.step + 1 });
+    } catch {
+      setState({ ...showing, busy: false });
+    }
+  }
+
   const current = showing.shown;
   let shown: SessionShown;
   if (current.item.kind === "quote") {
@@ -218,13 +241,22 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       onPlay: play(item.word),
     };
   } else {
+    const heard = heardOn(current);
+    const card = cardOf(current.item, play);
     shown = {
       kind: "card",
-      card: cardOf(current.item, play),
+      card:
+        heard && card.kind === "word"
+          ? { ...card, listening: true, onPlay: () => void playSound(heard) }
+          : card,
+      onCantListen: heard ? () => void listenLater() : null,
       // A card to recall always comes with its intervals (`showNext`).
       intervals: current.intervals ?? ({} as Record<Rating, never>),
       revealed: showing.revealed,
-      onReveal: () => setState({ ...showing, revealed: true }),
+      // Not while the card is about to come another way (VOC-19).
+      onReveal: () => {
+        if (!showing.busy) setState({ ...showing, revealed: true });
+      },
       onRate: (rating) => void rate(rating),
     };
   }
