@@ -1,14 +1,18 @@
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
+import { Notice } from "@/components/notice";
 import { Screen } from "@/components/screen";
 import { Stat } from "@/components/stat";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { Problem } from "@/lib/failures";
 import type { StartData } from "@/lib/start";
 import { messages } from "@/messages/en";
 
 type TodayProps = {
   data: StartData;
+  /** What has failed for more than a day, above the counts (SYNC-14). */
+  problem?: Problem | null;
   onAddSource: () => void;
   onLearn: () => void;
   /** Opens the Updates screen (UPD-21). */
@@ -32,10 +36,12 @@ type TodayProps = {
  * it, the course worked on last, with its next lesson (CRS-14 to CRS-16),
  * a line naming the new sources from agents that wait (HOST-19), and one
  * naming the sources with updates, each with **Review** and **Later**
- * (UPD-19, UPD-20).
+ * (UPD-19, UPD-20). When saving or updating has failed for more than a day,
+ * it says so first (SYNC-14).
  */
 export function Today({
   data,
+  problem = null,
   onAddSource,
   onLearn,
   onReview,
@@ -45,6 +51,13 @@ export function Today({
   onOpenLesson,
 }: TodayProps) {
   const m = messages.today;
+  const failing = problem && (
+    <Notice>
+      {problem.what === "saving"
+        ? m.savingFails(problem.since, problem.count)
+        : m.sourcesFail(problem.since)}
+    </Notice>
+  );
   const fresh = data.waiting.filter((source) => !source.putOff);
   // Below the Learn card and the course card, above the line of updates (HOST-19).
   const newSources = fresh.length > 0 && (
@@ -66,6 +79,7 @@ export function Today({
     return (
       <Screen wordmark>
         <Card>
+          {failing}
           <Heading variant="title">{m.empty}</Heading>
           <Text>{m.emptyBody}</Text>
           <Button variant="primary" className="w-full" onClick={onAddSource}>
@@ -82,6 +96,7 @@ export function Today({
   return (
     <Screen wordmark>
       <Card>
+        {failing}
         <Heading hidden>{m.toLearn}</Heading>
         {nothingLeft ? (
           <div className="grid gap-1">

@@ -63,7 +63,7 @@ This page describes how those events reach the account and the user's other devi
 | --- | --- |
 | SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
 | SYNC-12 | Apart from SYNC-14, nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
-| SYNC-14 | When saving has failed for more than a day, the Today screen says so above the counts: "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The line shows only while the last try failed, never without a connection, and goes away by itself with the next success. Events set aside don't bring it up. |
+| SYNC-14 | When saving has failed for more than a day, the Today screen says so above the counts: "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The day counts from the first failure after the last success, also while the app is closed. The line shows only while the last try failed, never without a connection, and goes away by itself with the next success; until then, the app reads the sources again every 5 minutes, as it saves (SYNC-8). Events set aside don't bring it up. |
 
 **Why events:** two devices that learned offline can't conflict.
 Merging their logs is taking both, an event sent twice is still one event (SYNC-2), and replaying a skill's events gives every device the same card (SYNC-6).
@@ -97,7 +97,7 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 ## Storage
 
 - The backend keeps the events in `learning_events`, numbered per user, and stores them only through the database function `save_learning_events` ([Data model](./data-model.md)). Devices read them through the Data API.
-- The device marks each event the backend hasn't confirmed, as waiting or as set aside (SYNC-13), and keeps the highest number it has fetched and whether it is loaded in its `sync` table ([Device data](./device-data.md)).
+- The device marks each event the backend hasn't confirmed, as waiting or as set aside (SYNC-13), and keeps the highest number it has fetched and whether it is loaded in its `sync` table, and since when saving or reading the sources fails in its `failures` table ([Device data](./device-data.md)).
 - Signing out deletes the device's copy (ACC-10); the account's stays, and signing in again loads it (SYNC-9).
 
 ## How the rules are checked

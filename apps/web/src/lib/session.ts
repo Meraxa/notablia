@@ -32,6 +32,7 @@ import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/a
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
+import { hasFile } from "./media-files";
 import { readSettings } from "./settings";
 import { canRecognizeSpeech } from "./speech";
 import { activeSources, newItemsOf, readDayEvents } from "./start";
@@ -230,7 +231,9 @@ async function isPaused(way: "listen" | "speak", now: Date, db: DeviceDb): Promi
 
 /** Whether the word's sound is on the device (MEDIA-10). */
 async function isHere(sound: string | null, db: DeviceDb): Promise<boolean> {
-  return sound !== null && (await db.media.where("sha256").equals(sound).count()) > 0;
+  if (sound === null || (await db.media.where("sha256").equals(sound).count()) === 0) return false;
+  // The browser may have lost it: a card that only plays would be silent.
+  return hasFile(sound);
 }
 
 /**

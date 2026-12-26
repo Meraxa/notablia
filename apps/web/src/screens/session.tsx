@@ -73,7 +73,7 @@ export type SessionShown =
     }
   | ({ kind: "speak" } & Omit<
       SpeakCardProps,
-      "busy" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
+      "busy" | "notice" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
     >)
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
 
@@ -86,15 +86,17 @@ export function RecallCard({
   card,
   revealed,
   promptId,
+  notice = null,
 }: {
   card: SessionCard;
   revealed: boolean;
   promptId?: string;
+  notice?: string | null;
 }) {
   return card.kind === "concept" ? (
-    <FlipCard {...card} revealed={revealed} promptId={promptId} />
+    <FlipCard {...card} revealed={revealed} promptId={promptId} notice={notice} />
   ) : (
-    <WordCard {...card} revealed={revealed} promptId={promptId} />
+    <WordCard {...card} revealed={revealed} promptId={promptId} notice={notice} />
   );
 }
 
@@ -106,6 +108,8 @@ type SessionProps = {
   left: number;
   /** A rating or feedback is being stored. */
   busy: boolean;
+  /** The last answer couldn't be stored: the card says so and is answered again (DEV-15). */
+  unsaved?: boolean;
   onEnd: () => void;
 };
 
@@ -120,8 +124,9 @@ type SessionProps = {
  * and to **Continue** once it is checked, to **Speak** and **Stop** for a word
  * to say, and to **Fine** for a quote.
  */
-export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
+export function Session({ step, shown, left, busy, unsaved = false, onEnd }: SessionProps) {
   const m = messages.session;
+  const notice = unsaved ? m.unsaved : null;
   const show = useRef<HTMLButtonElement>(null);
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
@@ -150,6 +155,14 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
     if (opened) main.current?.focus();
   }, [step, main, moveFocus]);
 
+  // The buttons are off while an answer is stored, which takes the focus from
+  // them; when it couldn't be stored, the same card needs it back (DEV-15).
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (unsaved && wasBusy.current && !busy) main.current?.focus();
+    wasBusy.current = busy;
+  }, [unsaved, busy, main]);
+
   useAnswerKeys(shown, busy, show);
 
   return (
@@ -164,7 +177,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
       </header>
       {shown.kind === "quote" && (
         <>
-          <QuoteCard {...shown.quote} />
+          <QuoteCard {...shown.quote} notice={notice} />
           <FeedbackButtons onFeedback={shown.onFeedback} disabled={busy} fineRef={fine} />
         </>
       )}
@@ -177,6 +190,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
           url={shown.url}
           other={shown.other}
           speechFailed={shown.speechFailed}
+          notice={notice}
           outcome={shown.outcome}
           busy={busy}
           onCheck={shown.onCheck}
@@ -190,6 +204,7 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
       {shown.kind === "speak" && (
         <SpeakCard
           {...shown}
+          notice={notice}
           busy={busy}
           speakRef={speak}
           stopRef={stop}
@@ -199,7 +214,12 @@ export function Session({ step, shown, left, busy, onEnd }: SessionProps) {
       )}
       {shown.kind === "card" && (
         <>
-          <RecallCard card={shown.card} revealed={shown.revealed} promptId={promptId} />
+          <RecallCard
+            card={shown.card}
+            revealed={shown.revealed}
+            promptId={promptId}
+            notice={notice}
+          />
           {shown.revealed ? (
             <RatingButtons
               intervals={shown.intervals}

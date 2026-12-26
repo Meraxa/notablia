@@ -3,8 +3,15 @@ import { skillsOf, vocabContent } from "@/kinds";
 import { backend } from "./backend";
 import { savesData } from "./connection";
 import { gatedOn } from "./courses";
-import { type DeviceDb, deviceDb, type ItemRow, type MediaRow, type SourceRow } from "./db";
+import { currentStart, type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
 import { storedAccount } from "./device-data";
+import {
+  deleteAllFiles,
+  deleteFiles,
+  type MediaFile,
+  storedFiles,
+  storeFiles,
+} from "./media-files";
 import { oneAtATime } from "./one-at-a-time";
 import { sourcesEndpoint } from "./sources";
 import { activeSources, newItemsOf, scheduledCards } from "./start";
@@ -12,7 +19,7 @@ import { isLoaded } from "./sync";
 
 // The sounds of the accepted versions on the device: which it needs, in which
 // order it gets them, and which it no longer needs.
-// docs/architecture/media.md, "On the device" (MEDIA-9 to MEDIA-14).
+// docs/architecture/media.md, "On the device" (MEDIA-9 to MEDIA-15).
 
 /** The most files the source function takes in one request (MEDIA-9). */
 export const FILES_PER_REQUEST = 200;
@@ -29,7 +36,7 @@ const TIMEOUT_MS = 120_000;
 
 /** An answer of the source function: files, and the hashes it can't give. */
 export interface MediaAnswer {
-  files: MediaRow[];
+  files: MediaFile[];
   missing: string[];
 }
 
@@ -148,13 +155,40 @@ async function plan(db: DeviceDb, now: Date, unavailable: ReadonlySet<string>) {
   return { unused, soon: missing(soundsOf(itemsSoon(hosted, inOrder, cards, gated, now))), rest };
 }
 
+/** The start in which the device had no room for a sound (MEDIA-15). */
+let fullSince: object | null = null;
+const roomListeners = new Set<() => void>();
+
+/** Whether the device had no room for a sound since the app started (MEDIA-15). */
+export function hasNoRoom(): boolean {
+  return fullSince === currentStart();
+}
+
+/** For `useSyncExternalStore`: calls `listener` when the device runs out of room. */
+export function onNoRoom(listener: () => void): () => void {
+  roomListeners.add(listener);
+  return () => roomListeners.delete(listener);
+}
+
+/** Lets the `media` table say which files are on the device, whatever happened to either. */
+async function matchFiles(db: DeviceDb): Promise<void> {
+  const [files, rows] = await Promise.all([storedFiles(), db.media.toCollection().primaryKeys()]);
+  const here = new Set(files);
+  const known = new Set(rows);
+  const gone = rows.filter((sha256) => !here.has(sha256));
+  const found = files.filter((sha256) => !known.has(sha256));
+  if (gone.length > 0) await db.media.bulkDelete(gone);
+  if (found.length > 0) await db.media.bulkPut(found.map((sha256) => ({ sha256 })));
+}
+
 /**
  * Brings the device's sounds in line with its items: deletes those no
  * accepted version uses (MEDIA-11), then downloads the missing ones, one
  * answer after the other, those needed soon first (MEDIA-14). Each answer is
  * planned anew, so a source or cards that arrive meanwhile count, and a phone
  * that leaves the Wi-Fi stops after the current one. Rejects when an answer
- * fails; what arrived stays, and the next run goes on.
+ * fails; what arrived stays, and the next run goes on. Without room for a
+ * file, nothing more is asked for until the next start (MEDIA-15).
  */
 export async function downloadMedia(
   db: DeviceDb = deviceDb(),
@@ -165,9 +199,14 @@ export async function downloadMedia(
   const account = storedAccount()?.id;
   // What the function can't give is asked for again with the next run.
   const unavailable = new Set<string>();
+  await matchFiles(db);
   for (;;) {
     const { unused, soon, rest } = await plan(db, now(), unavailable);
-    if (unused.length > 0) await db.media.bulkDelete(unused);
+    if (unused.length > 0) {
+      await db.media.bulkDelete(unused);
+      await deleteFiles(unused);
+    }
+    if (hasNoRoom()) return;
     const saving = saves();
     const next = soon.length > 0 ? soon : saving ? [] : rest;
     if (next.length === 0) return;
@@ -177,7 +216,13 @@ export async function downloadMedia(
     if (files.length + missing.length === 0) throw new Error("The answer holds nothing.");
     // Signed out meanwhile, maybe in another tab: nothing more is stored (ACC-10).
     if (storedAccount()?.id !== account) return;
-    await db.media.bulkPut(files);
+    const kept = await storeFiles(files);
+    if (storedAccount()?.id !== account) return deleteAllFiles();
+    await db.media.bulkPut(kept.map((sha256) => ({ sha256 })));
+    if (kept.length < files.length) {
+      fullSince = currentStart();
+      for (const listener of roomListeners) listener();
+    }
     for (const sha256 of missing) unavailable.add(sha256);
   }
 }

@@ -75,7 +75,8 @@ If only your sources can't be read, it says "Your sources haven't been updated s
 
 **Your device can't store an answer,** usually because it is full.
 The card stays and says "This answer couldn't be saved on this device. Check that it has free space, and answer again."
-Nothing is lost except that one answer.
+Nothing is lost except that one answer, but free some space soon: on a completely full device, the browser can delete notablia's data.
+What was saved to your account then comes back by itself.
 
 **notablia shows "notablia ran into a problem."**
 Select **Reload**. What you've learned is still on the device.

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, recordReview } from "./lib/device-data";
+import { deleteFiles, storeFiles } from "./lib/media-files";
 import { changeSetting } from "./lib/settings";
 import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
@@ -223,7 +224,83 @@ describe("a session", () => {
   });
 });
 
+/** What the browser says when the device is full, as Dexie passes it on. */
+const full = () => new DOMException("", "QuotaExceededError");
+
+describe("DEV-15: an answer the device can't store", () => {
+  it("keeps the card, says so, and is given again", async () => {
+    await addSource(2);
+    renderApp();
+    await learn();
+    key(" ");
+    const good = screen.getByRole("button", { name: /^Good/ });
+    vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
+    fireEvent.click(good);
+    const note = await screen.findByText(m.unsaved);
+    expect(note.getAttribute("role")).toBe("status");
+    // The same card, turned over, with nothing counted.
+    expect(screen.getByRole("heading", { level: 1, name: "Term 0" })).toBeDefined();
+    expect(screen.getByText(m.left(2))).toBeDefined();
+    expect(await deviceDb().reviews.count()).toBe(0);
+    expect(await deviceDb().cards.count()).toBe(0);
+    await focused(screen.getByRole("button", { name: /^Good/ }));
+
+    key("4");
+    await showing("Term 1");
+    expect(screen.queryByText(m.unsaved)).toBeNull();
+    expect((await deviceDb().reviews.toArray()).map((event) => event.rating)).toEqual([
+      RATINGS.easy,
+    ]);
+  });
+
+  it("says so each time it fails, also after the browser closed the database", async () => {
+    await addSource(1);
+    renderApp();
+    await learn();
+    key(" ");
+    for (let i = 0; i < 2; i++) {
+      vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
+      key("3");
+      await waitFor(() => expect(screen.queryByText(m.unsaved)).toBeNull());
+      await screen.findByText(m.unsaved);
+    }
+    // A full disk closes the connection; the next answer opens a new one.
+    const before = deviceDb();
+    before.close();
+    before.on.close.fire(new Event("close"));
+    expect(deviceDb()).not.toBe(before);
+    key("4");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await deviceDb().reviews.count()).toBe(1);
+  });
+});
+
 describe("quotes in a session", () => {
+  it("keeps the quote when its feedback can't be stored (DEV-15)", async () => {
+    await addSource(0);
+    await deviceDb().items.put({
+      feedId: "f1",
+      itemId: "q0",
+      position: 0,
+      revision: "sha256:q0",
+      kind: "quote",
+      policy: "resurface",
+      content: { text: "Everywhere means nowhere.", work: { type: "book", title: "Letters" } },
+      url: null,
+    });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    await focused(await screen.findByRole("button", { name: m.feedback.fine }));
+    vi.spyOn(deviceDb().resurfaceEvents, "add").mockRejectedValueOnce(full());
+    key("3");
+    await screen.findByText(m.unsaved);
+    expect(screen.getByText("Everywhere means nowhere.")).toBeDefined();
+    key("1");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    const events = await deviceDb().resurfaceEvents.toArray();
+    expect(events.map((event) => event.feedback)).toEqual(["less"]);
+  });
+
   it("shows a quote with Less often, Fine and More often, and keeps the answer given with a key (RES-6)", async () => {
     await addSource(0);
     await deviceDb().items.put({
@@ -334,6 +411,20 @@ describe("typing a word (VOC-9 to VOC-12)", () => {
     expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
     fireEvent.click(screen.getByRole("button", { name: w.continue }));
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("keeps what was typed when the answer can't be stored, to check it again (DEV-15)", async () => {
+    const field = await openTyping();
+    vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
+    type(field, "Mistake");
+    await screen.findByText(m.unsaved);
+    expect(field.value).toBe("Mistake");
+    await focused(field);
+    expect(await ratings()).toEqual([RATINGS.good]);
+    fireEvent.submit(field);
+    expect(await screen.findByText(w.right)).toBeDefined();
+    expect(screen.queryByText(m.unsaved)).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
   });
 
   it("rates a wrong answer Again and shows what was typed", async () => {
@@ -524,6 +615,27 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     (document.activeElement as HTMLElement).blur();
     key("Enter");
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("is said again when the answer can't be stored (DEV-15)", async () => {
+    await addWord();
+    await open();
+    const first = await speak();
+    vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
+    first.hear("mistake");
+    await screen.findByText(m.unsaved);
+    expect(screen.queryByText("mistake")).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good]);
+
+    // What happens next takes the note's place.
+    const second = await speak();
+    expect(screen.queryByText(m.unsaved)).toBeNull();
+    second.end();
+    await screen.findByText(w.heardNothing);
+    expect(screen.queryByText(m.unsaved)).toBeNull();
+    (await speak()).hear("mistake");
+    expect(await screen.findByText(w.right)).toBeTruthy();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
   });
 
   it("lets the user try once more, and then rate, when something else is heard (VOC-24, VOC-25)", async () => {
@@ -746,11 +858,8 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
         },
         url: null,
       });
-      await deviceDb().media.put({
-        sha256: sound(id),
-        type: `audio/${id}`,
-        bytes: new ArrayBuffer(1),
-      });
+      await storeFiles([{ sha256: sound(id), type: `audio/${id}`, bytes: new ArrayBuffer(1) }]);
+      await deviceDb().media.put({ sha256: sound(id) });
       const before = new Date(Date.now() - 3 * 24 * HOUR + position * 1000);
       const { card, event } = rateAndRecord(await createScheduler(), {
         skillId: skill(id),
@@ -847,6 +956,8 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
 
   it("shows a word whose sound isn't on the device yet (MEDIA-10)", async () => {
     await addWords();
+    // One the app never got, one the browser lost: neither can be heard.
+    await deleteFiles([sound(one), sound(two)]);
     await deviceDb().media.delete(sound(one));
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();

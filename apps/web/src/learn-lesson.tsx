@@ -33,6 +33,8 @@ type State =
       shownAt: Date;
       revealed: boolean;
       busy: boolean;
+      /** The lesson couldn't be stored: its last step is done again (DEV-15). */
+      unsaved: boolean;
     }
   | {
       kind: "finished";
@@ -49,9 +51,8 @@ const FAILED: State = { kind: "failed" };
 /** How a lesson in this state is opened (CRS-2, CRS-11, CRS-12); a locked one isn't. */
 const MODES: Record<string, LessonMode> = { next: "learn", finished: "read", updated: "update" };
 
-/** Records the lesson if it asks for it and says how it ended (CRS-5, CRS-9, CRS-11). */
-async function finish(run: LessonRun, course: DeviceCourse): Promise<State> {
-  const joined = await finishLesson(run, new Date());
+/** Says how a recorded lesson ended (CRS-5, CRS-9, CRS-11); `joined` items join the reviews. */
+async function ended(run: LessonRun, course: DeviceCourse, joined: number): Promise<State> {
   if (run.lesson.mode !== "read") syncAfterAnswer();
   if (run.lesson.mode !== "learn") {
     return { kind: "finished", end: "read", course: course.title, joined: 0, next: null };
@@ -98,7 +99,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
       if (!course || !lesson || !mode || (mode === "learn" && course.paused)) return FAILED;
       const run = await openLesson(await createScheduler(), feedId, itemId, mode);
       if (!run) return FAILED;
-      if (!currentStep(run)) return finish(run, course);
+      if (!currentStep(run)) return ended(run, course, await finishLesson(run, new Date()));
       const shownAt = new Date();
       return {
         kind: "showing",
@@ -109,6 +110,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
         shownAt,
         revealed: false,
         busy: false,
+        unsaved: false,
       };
     })()
       .catch(() => FAILED)
@@ -153,14 +155,19 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
         step: showing.step + 1,
         shownAt: new Date(),
         revealed: false,
+        unsaved: false,
       });
       return;
     }
     // The last step stays on screen while the lesson is recorded.
-    setState({ ...showing, busy: true });
-    void finish(after, showing.course)
-      .catch(() => FAILED)
-      .then(setState);
+    setState({ ...showing, unsaved: false, busy: true });
+    void finishLesson(after, new Date()).then(
+      (joined) =>
+        ended(after, showing.course, joined)
+          .catch(() => FAILED)
+          .then(setState),
+      () => setState({ ...showing, unsaved: true, busy: false }),
+    );
   }
 
   const step = currentStep(run) as LessonRunStep;
@@ -211,6 +218,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
         reading={reading}
         shown={shown}
         busy={showing.busy}
+        unsaved={showing.unsaved}
         onLeave={() => (reading ? onLeave() : setLeaving(true))}
       />
       <LeaveLessonDialog open={leaving} onOpenChange={setLeaving} onLeave={onLeave} />

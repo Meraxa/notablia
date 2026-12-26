@@ -1,5 +1,6 @@
 import { Navigation } from "@/components/navigation";
 import type { DeviceCourse } from "@/lib/courses";
+import type { Problem } from "@/lib/failures";
 import type { StartData, StartSource } from "@/lib/start";
 import { Today } from "./today";
 import { git, hokusai } from "./waiting-sources.sample";
@@ -43,6 +44,7 @@ function story(
     course?: StartData["course"];
     newUsedUp?: boolean;
   },
+  problem: Problem | null = null,
 ) {
   return () => (
     <Navigation current="today" onSelect={noop}>
@@ -56,6 +58,7 @@ function story(
           newUsedUp: false,
           ...data,
         }}
+        problem={problem}
         onAddSource={noop}
         onLearn={noop}
         onReview={noop}
@@ -76,6 +79,18 @@ export const FirstDay = story({ sources: [sample], due: 0, newToday: 10, quotes:
 
 /** A later day (SCH-8). */
 export const LaterDay = story({ sources: [sample], due: 12, newToday: 10, quotes: 3, next: null });
+
+/** Saving has failed for more than a day (SYNC-14). */
+export const SavingFails = story(
+  { sources: [sample], due: 42, newToday: 10, quotes: 3, next: null },
+  { what: "saving", since: new Date("2026-12-24T12:00:00Z"), count: 42 },
+);
+
+/** Only reading the sources has failed for more than a day, with nothing left today (SYNC-14). */
+export const SourcesFail = story(
+  { sources: [sample], due: 0, newToday: 0, quotes: 0, next: { when: "tomorrow" } },
+  { what: "sources", since: new Date("2026-12-24T12:00:00Z") },
+);
 
 /** Sources without quotes: no quote count. */
 export const NoQuotes = story({

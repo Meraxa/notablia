@@ -1,7 +1,9 @@
 import { learningDay } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { deviceDb } from "./db";
 import { type UnsavedReviews, unsavedReviews } from "./device-data";
+import { type Problem, problemOf } from "./failures";
 import { readSettings, type Settings } from "./settings";
 import { deviceTimeZone, readStart, type StartData } from "./start";
 import { readStatistics, type StatisticsData } from "./statistics";
@@ -51,6 +53,13 @@ export function useStartData(account: string, paused = false): StartData | undef
 export function useStatistics(): StatisticsData | null | undefined {
   const day = learningDay(useMinute(), deviceTimeZone());
   return useLiveQuery(() => readStatistics(new Date()), [day]);
+}
+
+/** What has failed for more than a day, for Today (SYNC-14); `waiting` as in `useUnsavedReviews`. */
+export function useProblem(waiting: number, online: boolean): Problem | null {
+  const now = useMinute();
+  const failures = useLiveQuery(() => deviceDb().failures.toArray(), []);
+  return problemOf(failures ?? [], waiting, online, now);
 }
 
 /** The settings on this device, kept current as they change (SET-3); undefined while they load. */

@@ -18,6 +18,7 @@ import {
   unsavedReviewCount,
   unsavedReviews,
 } from "./device-data";
+import * as downloads from "./downloads";
 import {
   type AccountEvent,
   AFTER_ANSWER_MS,
@@ -28,6 +29,7 @@ import {
   holdFetches,
   isLoaded,
   markLoaded,
+  retrySources,
   saveBeforeSignOut,
   syncActivity,
   syncAfterAnswer,
@@ -175,6 +177,39 @@ describe("SYNC-1: uploading", () => {
     expect(syncActivity()).toEqual({ running: false, failed: true });
     await syncEvents(new Account());
     expect(syncActivity()).toEqual({ running: false, failed: false });
+  });
+});
+
+describe("SYNC-14: when saving fails", () => {
+  it("remembers since when, and forgets it once the events are saved", async () => {
+    const account = new Account();
+    const save = vi.spyOn(account, "save").mockRejectedValue(new Error("unreachable"));
+    await rateHere(at(1));
+    await expect(syncEvents(account)).rejects.toThrow("unreachable");
+    const [failure] = await deviceDb().failures.toArray();
+    expect(failure?.what).toBe("saving");
+    expect(await saveBeforeSignOut(account)).toBe(false);
+    expect(await deviceDb().failures.toArray()).toEqual([failure]);
+    save.mockRestore();
+    await syncEvents(account);
+    expect(await deviceDb().failures.count()).toBe(0);
+  });
+
+  it("reads the sources again only while that fails", async () => {
+    const download = vi.spyOn(downloads, "syncSources").mockResolvedValue(0);
+    await retrySources();
+    expect(download).not.toHaveBeenCalled();
+    await deviceDb().failures.put({ what: "sources", since: at(0) });
+    await retrySources();
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't what a failed fetch is", async () => {
+    const account = new Account();
+    account.fetch = () => Promise.reject(new Error("unreachable"));
+    await rateHere(at(1));
+    await expect(syncEvents(account)).rejects.toThrow("unreachable");
+    expect(await deviceDb().failures.count()).toBe(0);
   });
 });
 

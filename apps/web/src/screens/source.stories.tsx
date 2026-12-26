@@ -284,12 +284,17 @@ export const FromARepository = story({
 
 /** Its sounds are arriving (MEDIA-14). */
 export const SoundsArriving = story(fromRepository, {
-  sounds: { onDevice: 1240, total: 6096, waiting: false },
+  sounds: { onDevice: 1240, total: 6096, rest: "arriving" },
 });
 
 /** On a mobile connection, most sounds wait (MEDIA-14). */
 export const SoundsWaiting = story(fromRepository, {
-  sounds: { onDevice: 180, total: 6096, waiting: true },
+  sounds: { onDevice: 180, total: 6096, rest: "waiting" },
+});
+
+/** The device has no room for the rest (MEDIA-15). */
+export const SoundsWithoutRoom = story(fromRepository, {
+  sounds: { onDevice: 1240, total: 6096, rest: "noRoom" },
 });
 
 /** Update automatically is off, and an upload waits (UP-11, UPD-7). */

@@ -188,7 +188,20 @@ export const en = {
     checkConnection: "Check your connection and try again.",
     tryAgain: "Try again",
   },
+  // APP-10: an error broke a screen, or the local database can't be opened.
+  broken: {
+    title: "notablia ran into a problem",
+    body: "What you've learned is still on this device.",
+    reload: "Reload",
+  },
   today: {
+    /** SYNC-14: above the counts, once it has failed for more than a day. */
+    savingFails: (since: Date, count: number) =>
+      `Your progress hasn't been saved to your account since ${day(since)}. ${
+        count === 1 ? "1 review is" : `${number(count)} reviews are`
+      } only on this device. notablia keeps trying while it's open.`,
+    sourcesFail: (since: Date) =>
+      `Your sources haven't been updated since ${day(since)}. notablia keeps trying while it's open.`,
     empty: "Nothing to learn yet",
     emptyBody: "Add a source to get something to learn. notablia's own feeds are a good start.",
     // CF-7: one way in, to Add a source and its catalog.
@@ -322,10 +335,11 @@ export const en = {
     /** UP-9 */
     uploaded: (at: Date) => `Uploaded by your repository on ${day(at)}.`,
     /** MEDIA-14; the word joiner keeps "Wi-Fi" on one line. */
-    sounds: (onDevice: number, total: number, waiting: boolean) =>
-      `${number(onDevice)} of ${number(total)} ${total === 1 ? "sound is" : "sounds are"} on this device.${
-        waiting ? " The rest follow over Wi-\u2060Fi." : ""
-      }`,
+    sounds: (onDevice: number, total: number, rest: "arriving" | "waiting" | "noRoom") => {
+      const here = `${number(onDevice)} of ${number(total)} ${total === 1 ? "sound is" : "sounds are"} on this device.`;
+      if (rest === "arriving") return here;
+      return `${here} ${rest === "waiting" ? "The rest follow over Wi-\u2060Fi." : "There's no room for the rest."}`;
+    },
     /** HOST-7 */
     updateFromFile: "Update from a file",
     /** HOST-11 */
@@ -533,6 +547,9 @@ export const en = {
   },
   session: {
     failed: "notablia couldn't open your cards. Please try again.",
+    /** DEV-15 */
+    unsaved:
+      "This answer couldn't be saved on this device. Check that it has free space, and answer again.",
     endSession: "End session",
     left: (count: number) => `${number(count)} left`,
     showAnswer: "Show answer",
@@ -612,6 +629,9 @@ export const en = {
   // The lesson screen (CRS-7 to CRS-11).
   lesson: {
     failed: "notablia couldn't open this lesson. Please try again.",
+    /** DEV-15 */
+    unsaved:
+      "This lesson couldn't be saved on this device. Check that it has free space, and try again.",
     leave: "Leave lesson",
     /** "Lesson 3 of 12" */
     which: (number: number, total: number) => `Lesson ${number} of ${total}`,

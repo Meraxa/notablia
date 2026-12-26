@@ -10,13 +10,22 @@ import {
   type StudyEvent,
 } from "@notablia/scheduler";
 import { backend } from "./backend";
-import { type DeviceDb, deviceDb, SET_ASIDE, type SyncRow, type Unsaved, WAITING } from "./db";
+import {
+  currentStart,
+  type DeviceDb,
+  deviceDb,
+  SET_ASIDE,
+  type SyncRow,
+  type Unsaved,
+  WAITING,
+} from "./db";
 import { type UnsavedReviews, unsavedReviewCount } from "./device-data";
 import { syncSources } from "./downloads";
+import { noting } from "./failures";
 import { oneAtATime } from "./one-at-a-time";
 import { checkForUpdates } from "./updates";
 
-// Learning events between the device and the account (SYNC-1 to SYNC-13).
+// Learning events between the device and the account (SYNC-1 to SYNC-14).
 // docs/architecture/sync.md.
 
 /** At most this many events go up in one request (SYNC-1). */
@@ -197,8 +206,8 @@ async function saveEvents(events: readonly Upload[], api: EventsApi, db: DeviceD
   await markEvents(events, undefined, db);
 }
 
-/** The databases whose events set aside went up again; the app opens one at each start (SYNC-13). */
-const triedAgain = new WeakSet<DeviceDb>();
+/** The start whose events set aside went up again (SYNC-13). */
+let triedAgain: object | null = null;
 
 /**
  * Uploads the events the backend hasn't confirmed, oldest first, at most
@@ -211,7 +220,8 @@ export async function uploadEvents(
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
   // Read before the upload, so an event set aside by it waits for the next start.
-  const again = triedAgain.has(db) ? [] : await uploadsMarked(SET_ASIDE, db);
+  const start = currentStart();
+  const again = triedAgain === start ? [] : await uploadsMarked(SET_ASIDE, db);
   for (;;) {
     const batch = (await uploadsMarked(WAITING, db)).slice(0, UPLOAD_BATCH);
     if (batch.length === 0) break;
@@ -220,7 +230,7 @@ export async function uploadEvents(
   for (let i = 0; i < again.length; i += UPLOAD_BATCH) {
     await saveEvents(again.slice(i, i + UPLOAD_BATCH), api, db);
   }
-  triedAgain.add(db);
+  triedAgain = start;
 }
 
 const RATINGS = new Set<number>([1, 2, 3, 4]);
@@ -433,7 +443,7 @@ export async function syncEvents(
 ): Promise<void> {
   setActivity({ ...activity, running: true });
   try {
-    await uploadEvents(api, db);
+    await noting("saving", db, () => uploadEvents(api, db));
     if (sessions === 0) await fetchEvents(api, db);
     setActivity({ running: false, failed: false });
   } catch (error) {
@@ -510,6 +520,12 @@ export async function refreshSources(
   }
 }
 
+/** Reads the sources again while that keeps failing, so Today's line goes away by itself (SYNC-14). */
+export async function retrySources(db: DeviceDb = deviceDb()): Promise<void> {
+  const failing = await db.failures.get("sources").catch(() => undefined);
+  if (failing) await refreshSources(db);
+}
+
 /**
  * Uploads what the backend hasn't confirmed before signing out (ACC-11).
  * Resolves to whether nothing is left unsaved; offline it tries nothing.
@@ -520,7 +536,7 @@ export async function saveBeforeSignOut(
 ): Promise<boolean> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return false;
   try {
-    await uploadEvents(api, db);
+    await noting("saving", db, () => uploadEvents(api, db));
   } catch {
     return false;
   }
