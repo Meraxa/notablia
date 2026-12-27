@@ -27,7 +27,7 @@ type AccessTokensCardProps = {
 };
 
 /**
- * The Access tokens card on the Account screen (MCP-1): what tokens are for,
+ * The Access tokens card in Agents and repositories (MCP-1): what tokens are for,
  * "How to connect an agent", the user's tokens newest first with their dates
  * and **Revoke** (MCP-5, MCP-7), and **Create a token**, off at the limit
  * (MCP-4). Offline, it says so instead of the list and the button (MCP-8).

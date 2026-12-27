@@ -80,7 +80,7 @@ async function open(...items: Item[]) {
 }
 
 const learn = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+  fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
 const reveal = () => fireEvent.click(screen.getByRole("button", { name: m.showAnswer }));
 const shown = () => document.querySelector("img");
 /** The size it has before its file is read, so that nothing moves (MEDIA-16). */
@@ -154,7 +154,9 @@ describe("VOC-29: a word's picture", () => {
     read();
     await screen.findByRole("heading", { level: 1, name: "Welle" });
     reveal();
-    fireEvent.click(await screen.findByRole("button", { name: /^Good/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: new RegExp(`^${messages.session.ratings[3]}`) }),
+    );
     await waitFor(async () => expect(await deviceDb().reviews.count()).toBe(1));
     const [review] = await deviceDb().reviews.toArray();
     expect(review?.shownAt.getTime()).toBeGreaterThanOrEqual(at);
@@ -198,7 +200,7 @@ describe("VOC-29: a word's picture", () => {
       if (screen.queryByRole("textbox")) break;
       expect(small()).toBe(false);
       fireEvent.click(screen.getByRole("button", { name: m.endSession }));
-      await screen.findByRole("button", { name: messages.today.learn });
+      await screen.findByRole("button", { name: messages.home.startLearning });
       await rate();
     }
     expect(small()).toBe(true);
@@ -233,9 +235,9 @@ describe("a concept's picture", () => {
 
   it("appears in an opened search result once it arrives", async () => {
     await open(print);
-    fireEvent.click(await screen.findByRole("button", { name: messages.nav.search }));
+    fireEvent.focus(await screen.findByRole("searchbox", { name: messages.search.field }));
     fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "wave" } });
-    fireEvent.click(await screen.findByRole("button", { name: /^The Great Wave/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^The Great Wave/ }));
     await screen.findByText(ALT);
     await arrives();
     await waitFor(() => expect(shown()?.getAttribute("alt")).toBe(ALT));

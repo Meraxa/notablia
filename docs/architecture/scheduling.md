@@ -11,7 +11,7 @@ tags: [architecture, scheduling, fsrs, sessions]
 notablia schedules memorize items with FSRS, a spaced-repetition algorithm that predicts when you are about to forget something.
 Quotes don't have to be recalled: they resurface now and then, drawn at random each day.
 Scheduling runs on the device, so learning works offline ([Technology stack](./stack.md)).
-[Your first session](../guide/getting-started/your-first-session.md), [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md), [Today in the user guide](../guide/learning/today-screen.md), [Run a session](../guide/learning/run-a-session.md) and [Resurfacing quotes](../guide/content/resurfacing-quotes.md) describe what users see.
+[Your first session](../guide/getting-started/your-first-session.md), [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md), [Today on your home page](../guide/learning/home-page.md#today), [Run a session](../guide/learning/run-a-session.md) and [Resurfacing quotes](../guide/content/resurfacing-quotes.md) describe what users see.
 
 The schedulers live in the package `@notablia/scheduler` (`packages/scheduler/`), plain TypeScript around [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs), with no AWS code and no browser APIs.
 

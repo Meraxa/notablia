@@ -13,7 +13,7 @@ It mixes the cards that are due, a few new items and today's quotes, so even a s
 
 ## Start a session
 
-On [Today](./today-screen.md), select **Learn**.
+On [your home page](./home-page.md#today), select **Start learning**.
 The session fills the screen.
 The counter at the top right says how many cards are left in this session.
 
@@ -38,17 +38,17 @@ A due card is never left out for a quote: quotes that don't fit into this sessio
 A session ends when it reaches its size, or when nothing is left for today.
 
 - **More is waiting:** notablia says how many cards you went through and how many more are waiting today, such as "12 more are waiting today.".
-  Select **Keep going** for another round of the same size, or **Back to Today** to stop here.
+  Select **Keep going** for another round of the same size, or **Back to the home page** to stop here.
 - **Nothing is left:** notablia says "Done for today", how many cards you went through and when your next review is due.
-  Select **Back to Today**.
+  Select **Back to the home page**.
 
-![The done screen after a full session: Session done, You went through 20 cards, 1 more is waiting today, and the buttons Keep going and Back to Today](./images/session-done.png)
+![The session window after a full round: Session done, 20 cards reviewed, 1 more is waiting today, and Keep going and Back to the home page](./images/session-done.png)
 
-![The done screen with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
+![The session window with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and Back to the home page](./images/done.png)
 
 ## Stop early
 
 Select **End session** (the cross at the top left) at any time.
-Every rating and every quote's feedback you gave is kept, and what you didn't reach waits on Today.
+notablia keeps every rating and every piece of feedback you gave. **Your cards** counts what you didn't reach.
 
 Sessions work offline, like everything on your device.

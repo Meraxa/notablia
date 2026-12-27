@@ -13,11 +13,14 @@
 @theme {
   --*: initial;
   --spacing: 0.25rem;
-  --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
   --container-sm: 24rem;
   --container-md: 28rem;
   --container-lg: 40rem;
+  --container-xl: 56rem;
+  --container-page: 74rem;
+  /* As high as the window below the bar allows, for what opens from it. */
+  --spacing-below-bar: calc(100dvh - 6rem);
 }
 
 /* Colors: bg-surface, text-muted, border-line, outline-focus, … */
@@ -88,6 +91,11 @@
     line-height: var(--leading-normal);
     background: var(--background);
     color: var(--text);
+
+    /* The bar stays in view: it covers nothing that takes the focus (HOME-2, WCAG 2.4.11). */
+    @variant lg {
+      scroll-padding-top: 6rem;
+    }
   }
 
   /* DS-12: every focusable element shows the focus ring. */

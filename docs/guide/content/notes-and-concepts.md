@@ -20,7 +20,7 @@ The first time, and now and then after that, a concept comes as a flip card: you
 Later, notablia sometimes turns the question around: you see the explanation and type what it is called.
 Where the explanation names the term, it shows "…" instead.
 
-![A concept card: the explanation of gRPC, with "…" where its name stands, a field "What is it called?", I don't know and Check](./images/concept-name.png)
+![A concept card in the session window: the explanation of gRPC with its name hidden, a What is it called? field, I don't know and Check](./images/concept-name.png)
 
 1. Read the explanation and type the term.
 2. Select **Check**, or press Enter. If you can't think of it, select **I don't know**.

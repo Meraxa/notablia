@@ -84,7 +84,7 @@ async function showing(term: string) {
 }
 
 async function learn() {
-  fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+  fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
   await showing("Term 0");
 }
 
@@ -129,9 +129,19 @@ describe("a session", () => {
     expect(
       screen.getByRole("link", { name: new RegExp(m.openInSource) }).getAttribute("href"),
     ).toBe("https://example.com/0");
-    expect(screen.getByRole("button", { name: "Again 1 min" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Hard 6 min" })).toBeDefined();
-    const good = screen.getByRole("button", { name: "Good 10 min" });
+    expect(
+      screen.getByRole("button", {
+        name: `${m.ratings[1]} ${m.interval({ amount: 1, unit: "min" })}`,
+      }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("button", {
+        name: `${m.ratings[2]} ${m.interval({ amount: 6, unit: "min" })}`,
+      }),
+    ).toBeDefined();
+    const good = screen.getByRole("button", {
+      name: `${m.ratings[3]} ${m.interval({ amount: 10, unit: "min" })}`,
+    });
     await focused(good);
   });
 
@@ -157,15 +167,15 @@ describe("a session", () => {
     key("4");
     await showing("Term 1");
     key(" ");
-    fireEvent.click(screen.getByRole("button", { name: /^Easy/ }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${m.ratings[4]}`) }));
 
     const title = await screen.findByRole("heading", { level: 1, name: messages.done.title });
     await focused(title);
     expect(screen.getByText(messages.done.wentThrough(2))).toBeDefined();
     expect(screen.getByText(/^Next review in \d+ days\.$/)).toBeDefined();
 
-    await leave(screen.getByRole("button", { name: messages.done.backToToday }));
-    expect(await screen.findByText(messages.today.nothingNow)).toBeDefined();
+    await leave(screen.getByRole("button", { name: messages.done.backToHome }));
+    expect(await screen.findByText(messages.home.done)).toBeDefined();
   });
 
   it("keeps every rating when ended early (SCH-14)", async () => {
@@ -178,8 +188,8 @@ describe("a session", () => {
 
     await leave(screen.getByRole("button", { name: m.endSession }));
     expect(await deviceDb().reviews.count()).toBe(1);
-    expect(await screen.findByText(messages.today.new)).toBeDefined();
-    expect(await screen.findByText("2")).toBeDefined();
+    expect(await screen.findByText(messages.home.whatTheyAre(0, 2, 0))).toBeDefined();
+    expect(await screen.findByText(messages.home.cards(2))).toBeDefined();
   });
 
   it("ignores the space bar on End session, which ends the session instead", async () => {
@@ -188,7 +198,7 @@ describe("a session", () => {
     await learn();
     const end = screen.getByRole("button", { name: m.endSession });
     fireEvent.keyDown(end, { key: " " });
-    expect(screen.queryByRole("button", { name: /^Good/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${m.ratings[3]}`) })).toBeNull();
   });
 
   it("ignores a held key, which would otherwise turn the card over and rate it", async () => {
@@ -196,20 +206,20 @@ describe("a session", () => {
     renderApp();
     await learn();
     fireEvent.keyDown(window, { key: " ", repeat: true });
-    expect(screen.queryByRole("button", { name: /^Good/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${m.ratings[3]}`) })).toBeNull();
     key(" ");
     fireEvent.keyDown(window, { key: "3", repeat: true });
     expect(await deviceDb().reviews.count()).toBe(0);
   });
 
-  it("says so when the cards can't be read, with Back to the start screen", async () => {
+  it("says so when the cards can't be read and lets the user go back to the home page", async () => {
     await addSource(1);
     failing.open = true;
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     expect(await screen.findByText(m.failed)).toBeDefined();
     await leave(screen.getByRole("button", { name: messages.nav.back }));
-    expect(screen.getByRole("button", { name: messages.today.learn })).toBeDefined();
+    expect(screen.getByRole("button", { name: messages.home.startLearning })).toBeDefined();
   });
 
   it("doesn't show a stored card again when what follows can't be read", async () => {
@@ -233,7 +243,7 @@ describe("DEV-15: an answer the device can't store", () => {
     renderApp();
     await learn();
     key(" ");
-    const good = screen.getByRole("button", { name: /^Good/ });
+    const good = screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) });
     vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
     fireEvent.click(good);
     const note = await screen.findByText(m.unsaved);
@@ -243,7 +253,7 @@ describe("DEV-15: an answer the device can't store", () => {
     expect(screen.getByText(m.left(2))).toBeDefined();
     expect(await deviceDb().reviews.count()).toBe(0);
     expect(await deviceDb().cards.count()).toBe(0);
-    await focused(screen.getByRole("button", { name: /^Good/ }));
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
 
     key("4");
     await showing("Term 1");
@@ -289,7 +299,7 @@ describe("quotes in a session", () => {
       url: null,
     });
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await focused(await screen.findByRole("button", { name: m.feedback.fine }));
     vi.spyOn(deviceDb().resurfaceEvents, "add").mockRejectedValueOnce(full());
     key("3");
@@ -317,8 +327,8 @@ describe("quotes in a session", () => {
       url: null,
     });
     renderApp();
-    expect(await screen.findByText(messages.today.quotes(1))).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: messages.today.learn }));
+    expect(await screen.findByText(messages.home.whatTheyAre(0, 0, 1))).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: messages.home.startLearning }));
     await screen.findByRole("heading", { level: 1, name: m.quote });
     expect(screen.getByText("Everywhere means nowhere.")).toBeDefined();
     expect(screen.getByText("Moral Letters to Lucilius")).toBeDefined();
@@ -360,7 +370,7 @@ describe("typing a command or a term (EX-5 to EX-8)", () => {
     });
     await recordReview(event, card);
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
   }
   const openCommand = async () => {
     await openDue("undo", "command", { task: "Undo it", command: "git reset --soft HEAD~1" });
@@ -390,7 +400,7 @@ describe("typing a command or a term (EX-5 to EX-8)", () => {
     // A key that rates other cards is text here.
     key("3");
     type(field, "git reset --soft @~1");
-    await focused(await screen.findByRole("button", { name: /^Good/ }));
+    await focused(await screen.findByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
     expect(screen.getByText("git reset --soft @~1")).toBeDefined();
     expect(screen.getByText("git reset --soft HEAD~1")).toBeDefined();
     expect(screen.queryByText(w.right)).toBeNull();
@@ -472,7 +482,7 @@ describe("putting in order and matching (EX-9 to EX-13)", () => {
     });
     await recordReview(event, card);
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
   }
   const openList = (count: number) =>
     openDue(idFor(["flip", "order"], "order"), "list", {
@@ -646,9 +656,9 @@ describe("typing a word (VOC-9 to VOC-12)", () => {
     });
     await recordReview(event, card);
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await screen.findByRole("heading", { level: 1, name: "Fehler" });
-    const field = screen.getByRole("textbox", { name: "Type it in English" });
+    const field = screen.getByRole("textbox", { name: messages.word.typeIt("en") });
     await focused(field);
     return field as HTMLInputElement;
   }
@@ -662,7 +672,9 @@ describe("typing a word (VOC-9 to VOC-12)", () => {
 
   it("asks for the word and keeps the keyboard from helping", async () => {
     const field = await openTyping();
-    expect(screen.getByText("German to English")).toBeDefined();
+    expect(
+      screen.getByText(w.direction("produce", { language: "en", translationLanguage: "de" })),
+    ).toBeDefined();
     expect(field.lang).toBe("en");
     expect(field.getAttribute("autocomplete")).toBe("off");
     expect(field.getAttribute("autocorrect")).toBe("off");
@@ -853,7 +865,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
   }
   async function open() {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await screen.findByRole("heading", { level: 1, name: "Fehler" });
   }
   const speakButton = () => screen.findByRole("button", { name: w.speak });
@@ -874,7 +886,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await addWord();
     await open();
     expect(await screen.findByText(w.whoListens)).toBeTruthy();
-    expect(screen.getByText("Say it in English")).toBeTruthy();
+    expect(screen.getByText(messages.word.sayIt("en"))).toBeTruthy();
     expect(screen.queryByText("mistake")).toBeNull();
 
     const recognition = await speak();
@@ -918,16 +930,16 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await addWord();
     await open();
     (await speak()).hear("Miss steak.");
-    expect(await screen.findByText("notablia heard: Miss steak. Try once more.")).toBeTruthy();
+    expect(await screen.findByText(messages.word.heardOnce("Miss steak"))).toBeTruthy();
     // Silence between the tries doesn't count.
     (await speak()).fail("no-speech");
     expect(await screen.findByText(w.heardNothing)).toBeTruthy();
     expect(await ratings()).toHaveLength(1);
 
     (await speak()).hear("mystic");
-    const good = await screen.findByRole("button", { name: /^Good/ });
+    const good = await screen.findByRole("button", { name: new RegExp(`^${m.ratings[3]}`) });
     await focused(good);
-    expect(screen.getByText("notablia heard: mystic")).toBeTruthy();
+    expect(screen.getByText(messages.word.heard("mystic"))).toBeTruthy();
     expect(screen.getByText("mistake")).toBeTruthy();
     // A tap meant for Stop, and an impatient key, don't rate the word (VOC-21).
     fireEvent.click(good);
@@ -1018,7 +1030,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     await addWord();
     await open();
     (await speak()).fail("not-allowed");
-    const field = await screen.findByRole("textbox", { name: "Type it in English" });
+    const field = await screen.findByRole("textbox", { name: messages.word.typeIt("en") });
     await focused(field);
     // The focus lands on another exercise, which says why.
     const note = screen.getByText(w.speechUnavailable);
@@ -1029,13 +1041,13 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
 
     // Opened again, the word comes the same other way, and nothing has failed this time.
     fireEvent.click(screen.getByRole("button", { name: m.endSession }));
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
-    await screen.findByRole("textbox", { name: "Type it in English" });
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
+    await screen.findByRole("textbox", { name: messages.word.typeIt("en") });
     expect(screen.queryByText(w.speechUnavailable)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: m.endSession }));
     await deviceDb().pausedWays.put({ way: "speak", since: new Date(Date.now() - HOUR) });
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await speakButton();
   });
 
@@ -1071,7 +1083,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     change();
     await addWord();
     await open();
-    await screen.findByRole("textbox", { name: "Type it in English" });
+    await screen.findByRole("textbox", { name: messages.word.typeIt("en") });
     expect(screen.queryByRole("button", { name: w.speak })).toBeNull();
   });
 });
@@ -1152,7 +1164,7 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
 
   async function open() {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     const show = await screen.findByRole("button", { name: m.showAnswer });
     await focused(show);
     return show;
@@ -1184,7 +1196,9 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
     await addWords();
     const show = await open();
     expect(listening()).toBe(true);
-    expect(screen.getByText("English to German")).toBeDefined();
+    expect(
+      screen.getByText(w.direction("understand", { language: "en", translationLanguage: "de" })),
+    ).toBeDefined();
     await waitFor(() => expect(played).toEqual([one]));
     expect(document.body.innerHTML).not.toContain("thorough");
 
@@ -1194,7 +1208,7 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "thorough" })).toBeDefined();
     expect(screen.getByText("gründlich")).toBeDefined();
     expect(screen.queryByRole("button", { name: w.cantListen })).toBeNull();
-    await focused(screen.getByRole("button", { name: /^Good/ }));
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
     // Turning it over plays nothing; the next word plays by itself.
     expect(played).toHaveLength(2);
     key("4");
@@ -1220,12 +1234,12 @@ describe("listening to a word (VOC-18, VOC-19)", () => {
     key("4");
     await screen.findByRole("heading", { level: 1, name: "advice" });
     await leave(screen.getByRole("button", { name: m.endSession }));
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await screen.findByRole("heading", { level: 1, name: "advice" });
     await leave(screen.getByRole("button", { name: m.endSession }));
 
     await deviceDb().pausedWays.put({ way: "listen", since: new Date(Date.now() - HOUR) });
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
     await waitFor(() => expect(listening()).toBe(true));
     await waitFor(() => expect(played).toEqual([one, two]));
   });

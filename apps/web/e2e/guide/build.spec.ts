@@ -15,7 +15,7 @@ test("offline page", async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByText(messages.offline.offline)).toBeVisible();
-  await shoot(page, "offline");
+  await shoot(page, "offline", { area: "card", section: page.locator("main section") });
 });
 
 test("the page after an error", async ({ page, context }) => {
@@ -29,5 +29,9 @@ test("the page after an error", async ({ page, context }) => {
   }, `${SESSION_STORAGE_KEY}:session`);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: messages.broken.title })).toBeVisible();
-  await shoot(page, "problem", { folder: "learning" });
+  await shoot(page, "problem", {
+    folder: "learning",
+    area: "card",
+    section: page.locator("main section"),
+  });
 });

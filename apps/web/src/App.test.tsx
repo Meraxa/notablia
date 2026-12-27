@@ -27,7 +27,7 @@ vi.mock("./lib/settings", async (original) => ({
 }));
 
 const you = { id: "u1", name: "You", email: "you@gmail.com" };
-const accountButton = () => screen.getByRole("button", { name: messages.nav.account });
+const accountButton = () => screen.getByRole("button", { name: messages.accountMenu.name });
 const signedIn = { kind: "signedIn" as const, user: you };
 const signedOut = { kind: "signedOut" as const };
 
@@ -82,12 +82,12 @@ describe("App", () => {
     expect((await screen.findByRole("status")).textContent).toBe(messages.signIn.cancelled);
   });
 
-  it("shows the start screen, whose Account button shows the email address (ACC-6)", async () => {
+  it("shows the home page and the email in the account menu (ACC-6, HOME-3)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    expect(await screen.findByText(messages.today.empty)).toBeDefined();
+    expect(await screen.findByText(messages.home.firstDay)).toBeDefined();
     fireEvent.click(accountButton());
-    expect(await screen.findByText("you@gmail.com")).toBeDefined();
+    expect(await screen.findByText(you.email)).toBeDefined();
     expect(screen.getByRole("button", { name: messages.signedIn.signOut })).toBeDefined();
   });
 
@@ -119,13 +119,13 @@ describe("App", () => {
     await act(async () => {});
 
     await act(async () => window.dispatchEvent(new Event("online")));
-    expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
+    expect(await screen.findByRole("button", { name: messages.accountMenu.name })).toBeDefined();
   });
 
   it("claims the device, downloads and syncs settings once the session is confirmed (ACC-8, DEV-5, SET-4, SET-5)", async () => {
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    await screen.findByRole("button", { name: messages.nav.account });
+    await screen.findByRole("button", { name: messages.accountMenu.name });
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
     expect(syncSettingsNow).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("notablia.account") ?? "null")).toEqual(you);
@@ -137,14 +137,14 @@ describe("starting from the device's data", () => {
     await deviceWithData();
     vi.mocked(checkBackend).mockReturnValue(new Promise(() => {}));
     render(<App />);
-    expect(await screen.findByRole("button", { name: messages.nav.account })).toBeDefined();
+    expect(await screen.findByRole("button", { name: messages.accountMenu.name })).toBeDefined();
   });
 
   it("stays when the check can't reach the backend (DEV-10)", async () => {
     await deviceWithData();
     vi.mocked(checkBackend).mockResolvedValue("offline");
     render(<App />);
-    await screen.findByRole("button", { name: messages.nav.account });
+    await screen.findByRole("button", { name: messages.accountMenu.name });
     await act(async () => {});
     expect(checkSession).not.toHaveBeenCalled();
     expect(accountButton()).toBeDefined();
@@ -154,7 +154,7 @@ describe("starting from the device's data", () => {
     await deviceWithData();
     vi.mocked(checkSession).mockResolvedValue({ kind: "unknown" });
     render(<App />);
-    await screen.findByRole("button", { name: messages.nav.account });
+    await screen.findByRole("button", { name: messages.accountMenu.name });
     await vi.waitFor(() => expect(checkSession).toHaveBeenCalled());
     expect(accountButton()).toBeDefined();
   });
@@ -173,7 +173,7 @@ describe("starting from the device's data", () => {
     vi.mocked(checkBackend).mockResolvedValueOnce("offline").mockResolvedValue(null);
     vi.mocked(checkSession).mockResolvedValue(signedIn);
     render(<App />);
-    await screen.findByRole("button", { name: messages.nav.account });
+    await screen.findByRole("button", { name: messages.accountMenu.name });
     // Lets React run its effects, one of which starts listening for "online".
     await act(async () => {});
     expect(syncSources).not.toHaveBeenCalled();
@@ -262,7 +262,7 @@ describe("SYNC-14: starting while the backend can't be reached", () => {
     vi.mocked(checkBackend).mockResolvedValue("unreachable");
     const save = vi.spyOn(sync, "syncEventsNow");
     render(<App />);
-    await screen.findByRole("button", { name: messages.nav.account });
+    await screen.findByRole("button", { name: messages.accountMenu.name });
     await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
     expect(save).toHaveBeenCalled();
     expect(accountButton()).toBeDefined();

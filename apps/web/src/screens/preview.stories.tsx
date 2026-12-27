@@ -36,6 +36,7 @@ function story(state: PreviewState, extra: Extra = {}) {
       error={extra.error ?? null}
       onAdd={noop}
       onBack={noop}
+      opened
       {...(extra.waiting && {
         onDiscard: noop,
         discarding: extra.waiting.discarding ?? false,

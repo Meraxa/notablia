@@ -51,7 +51,7 @@ The tests serve their feeds themselves, the common feeds too: the app's previews
 | markdownlint | Markdown style. Biome stays off Markdown so the two don't conflict | Pre-commit hook, CI |
 | typos | Spelling | CI |
 | Vitest | Unit tests, the token tests (every role in both themes, contrast, the prototype copy) and that every component has a story | CI |
-| Playwright | Screenshots of every Ladle story in both themes at 390 and 1280 pixels, axe, keyboard, touch target and reduced-motion checks; end-to-end tests against the local stack and production builds | CI |
+| Playwright | Screenshots of every Ladle story in both themes at 1,280 pixels, axe, keyboard, target size, narrow window and reduced-motion checks; end-to-end tests against the local stack and production builds | CI |
 | OKF validator | The `docs/` bundle follows OKF v0.3 | CI |
 | commitlint | [Commit messages](./commit-messages.md) | `commit-msg` hook |
 | PR title check | Pull request titles follow the commit message rules | CI |

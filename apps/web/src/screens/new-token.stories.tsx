@@ -1,5 +1,5 @@
-import { Navigation } from "@/components/navigation";
 import type { Agent } from "@/lib/access-tokens";
+import { InPanel } from "./in-panel.sample";
 import { NewToken } from "./new-token";
 
 export default { title: "Screens / Your new token" };
@@ -9,7 +9,7 @@ const TOKEN = "notablia_77d3427b1b7b33fa2fdf6b7b5425f8caad75f350e8fb3421d9bebc65
 
 function story(agent: Agent) {
   return () => (
-    <Navigation current="account" onSelect={noop}>
+    <InPanel>
       <NewToken
         token={TOKEN}
         address="https://mcp.notablia.dev/mcp"
@@ -17,7 +17,7 @@ function story(agent: Agent) {
         onAgentChange={noop}
         onDone={noop}
       />
-    </Navigation>
+    </InPanel>
   );
 }
 

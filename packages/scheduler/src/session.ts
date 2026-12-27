@@ -182,7 +182,7 @@ export function nextDueAt(cards: readonly Card[], timeZone: string): Date | unde
   return times.sort((a, b) => a.getTime() - b.getTime())[0];
 }
 
-/** How many rated cards are due now, for the start screen (SCH-8). */
+/** How many rated cards are due now, for Your cards in Today (SCH-8). */
 export function dueCount(cards: readonly Card[], now: Date, timeZone: string): number {
   return cards.filter(dueCheck(now, timeZone)).length;
 }

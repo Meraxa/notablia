@@ -8,7 +8,11 @@ export default defineConfig({
   testDir: "e2e/speed",
   timeout: 600_000,
   reporter: "line",
-  use: { baseURL: "http://localhost:4175", ...devices["Desktop Chrome"] },
+  use: {
+    baseURL: "http://localhost:4175",
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1280, height: 800 },
+  },
   webServer: {
     // Always a build of its own, so an old one is never measured.
     command:

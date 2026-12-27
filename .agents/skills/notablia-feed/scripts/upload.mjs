@@ -236,7 +236,7 @@ async function upload() {
   }
   if (TOKEN === "") {
     throw new Problem(
-      "NOTABLIA_TOKEN is empty. Create an access token on notablia's Account screen, and run: NOTABLIA_TOKEN=notablia_… node upload.mjs",
+      "NOTABLIA_TOKEN is empty. In notablia, select the button with your initial, then Agents and repositories → Create a token. Run: NOTABLIA_TOKEN=notablia_… node upload.mjs",
     );
   }
   const files = readFiles(feed);

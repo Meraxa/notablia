@@ -1,6 +1,6 @@
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
-import { Screen } from "@/components/screen";
+import { PlainPage } from "@/components/plain-page";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
@@ -12,15 +12,15 @@ type FirstLoadProps = {
 };
 
 /**
- * The Today screen on a device that hasn't loaded the account's data yet
+ * The page on a device that hasn't loaded the account's data yet
  * (SYNC-9): it says so until the sources and the progress are on the device,
- * and offers **Try again** when loading failed (SYNC-10). It has no tab bar.
+ * and offers **Try again** when loading failed (SYNC-10). The home page follows once they are there.
  * One status region holds both states, so a screen reader hears the failure.
  */
 export function FirstLoad({ failed, onTryAgain }: FirstLoadProps) {
   const m = messages.firstLoad;
   return (
-    <Screen wordmark>
+    <PlainPage>
       <Card>
         <div role="status" className="grid gap-4">
           {failed ? (
@@ -30,7 +30,7 @@ export function FirstLoad({ failed, onTryAgain }: FirstLoadProps) {
             </>
           ) : (
             <>
-              <Heading hidden>{messages.nav.today}</Heading>
+              <Heading hidden>{messages.home.sections.today}</Heading>
               <Text>{m.loading}</Text>
               <Text tone="muted">{m.once}</Text>
             </>
@@ -42,6 +42,6 @@ export function FirstLoad({ failed, onTryAgain }: FirstLoadProps) {
           </Button>
         )}
       </Card>
-    </Screen>
+    </PlainPage>
   );
 }

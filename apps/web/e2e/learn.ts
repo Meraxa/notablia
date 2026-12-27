@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { messages } from "../src/messages/en";
+import { ratingButton } from "./home";
 
 /** What `learnAll` went through. */
 export interface Learned {
@@ -52,7 +53,7 @@ export async function learnAll(page: Page, key: "1" | "2" | "3" | "4" = "3"): Pr
       await expect(show, "each other card starts at Show answer").toBeFocused();
       await page.keyboard.press("Space");
     }
-    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await expect(ratingButton(page, 3)).toBeFocused();
     learned.terms.push((await page.getByRole("heading", { level: 1 }).textContent()) ?? "");
     await page.keyboard.press(key);
     learned.cards++;

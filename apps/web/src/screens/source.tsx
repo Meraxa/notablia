@@ -29,7 +29,8 @@ type SourceScreenProps = {
   busy: boolean;
   /** Why the last change failed. */
   error: string | null;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
   files?: SourceFiles | null;
   /** Opens the changes view of the source's update (UPD-22). */
@@ -78,11 +79,11 @@ function provenance({ origin, addedAt, uploadedAt }: StartSource): string {
 }
 
 /**
- * A source's screen, opened from the Sources screen: its author, homepage,
+ * A source's panel, opened from its card in Library: its author, homepage,
  * address and items, whether it is paused, why its updates can't be checked,
  * its last update, **Update automatically**, **Pause** or **Resume**, and
- * **Remove** (docs/architecture/sources.md, "The source screen"). A course's
- * screen starts with its lessons (CRS-17). A hosted source says where it
+ * **Remove** (docs/architecture/sources.md, "The source panel"). A course's
+ * panel starts with its lessons (CRS-17). A hosted source says where it
  * comes from and when instead of its address, and has **Export**: with
  * **Update from a file** for one from a file or an agent (HOST-6), and with
  * **Update automatically** for one its repository uploads (UP-9, UP-11).

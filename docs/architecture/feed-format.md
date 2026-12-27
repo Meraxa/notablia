@@ -53,7 +53,7 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `source.author` | no | Who writes the source. At most 100 characters. |
 | `source.homepage` | no | An `https` address where people can read the source. |
 | `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. For a source of words, the language the user learns. |
-| `source.description` | no | What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
+| `source.description` | no | What the source is about, in one sentence, shown in the preview, in the source's panel and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
 | `source.license` | no | The license of the source's content, such as `CC-BY-4.0` (FEED-14). |
 | `source.credits` | no | The works the source is based on, at most 20 (FEED-15). Each has a `title` (required), an `author`, an `https` `url` and a `license`, the texts plain and at most 200 characters. |
 | `items[].id` | yes | The item's stable ID, unique within the feed. |
@@ -309,7 +309,7 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 
 **Why license fields:** a source based on someone else's work must credit it and state its own license.
 The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
-With the fields in the feed, the credit travels with it: the app shows both in the preview and on the source screen ([Sources](./sources.md)).
+With the fields in the feed, the credit travels with it: the app shows both in the preview and in the [source's panel](./sources.md#the-source-panel).
 
 ### Markdown in a body
 

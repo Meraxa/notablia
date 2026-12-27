@@ -15,40 +15,40 @@ The sample feed is the quickest way to start: it is a short course of four lesso
 ## Add the sample feed
 
 1. Sign in, as described in [Create an account](./create-an-account.md).
-   **Today** says that you have nothing to learn yet, and offers **Add a source**:
+   Your home page asks "What do you want to learn?" and offers notablia's own feeds:
 
-   ![Today with nothing to learn yet: notablia's own feeds are a good start, and the Add a source button](./images/today-empty.png)
+   ![The home page before your first source: What do you want to learn? with How notablia works and Learning science basics, each with Add](./images/today-empty.png)
 
-2. Select **Add a source**.
-   Below the feed address and **From a file**, **Feeds from notablia** lists the feeds notablia publishes for everyone:
+2. Select **Add** beside **How notablia works**.
+   You can also find the feed under **Feeds from notablia** when you select **Add** at the top of the page:
 
-   ![The Add a source screen: the Feed address field and the Check button, From a file with Choose a file, and below them Feeds from notablia with How notablia works, 23 items, and Learning science basics, 26 items, each with what it is about](./images/add-source.png)
+   ![The Add something to learn panel over the home page: Feed address and Check, From a file with Choose a file, and Feeds from notablia with How notablia works and Learning science basics](./images/add-source.png)
 
-3. Select **How notablia works**.
+3. Read the preview.
    notablia loads the feed and shows what it holds: its title, its author, what it is about, the number of items by policy and its license:
 
-   ![The preview of How notablia works by notablia: what it is about, 23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference, a link to docs.notablia.dev, License: CC-BY-4.0, and the buttons Back and Add](./images/preview-sample.png)
+   ![The How notablia works preview in the panel: its description, item counts, website and license, with Close and Add](./images/preview-sample.png)
 
 4. Select **Add**.
 
-You are back on **Today**.
-It offers the course's first lesson with **Start**.
-The course's terms wait for the lessons that teach them, so Today counts no new items yet, only the quotes.
-The **Sources** tab lists the sample feed with how far you are in it:
+The panel closes. **Today** offers the course's first lesson with **Start**.
+The course's terms wait for their lessons, so **Your cards** counts only the quotes.
 
-![Today: 0 to review, 0 new, 2 quotes and the Learn button, and below it How notablia works with Lesson 1 of 4, Why things come back and the Start button](./images/today.png)
+![The home page: Your cards with 2 quotes and Start learning, and beside it Next lesson · 1 of 4, Why things come back, with Start](./images/home.png)
 
-![The Sources tab: How notablia works with 0 of 4 lessons and 23 items, and the Add a source button](./images/sources.png)
+The course's card in **Library** shows how far you are:
+
+![Library on the home page: a Course card for How notablia works with 0 of 4 lessons, and the Add something to learn card](./images/sources.png)
 
 You need a connection to add a source.
 Once it is added, its items are on your device, and you can learn them offline.
 
 ## Add your own feed instead
 
-If you already publish a feed, select **Add a source** on the empty Today screen and enter its address.
+If you already publish a feed, select **Add** at the top and enter its address.
 [Add a source by URL](../sources/add-a-source.md) explains the steps and what each error means.
 If your agent wrote you a course as a file, select **Choose a file** there instead ([Add a source from a file](../sources/add-from-a-file.md)).
-The sample feed and notablia's other feeds stay on **Add a source**, so you can add them later ([Add a common feed](../sources/add-a-common-feed.md)).
+The panel lists notablia's own feeds, so you can add them later ([Add a common feed](../sources/add-a-common-feed.md)).
 
 ## Next steps
 

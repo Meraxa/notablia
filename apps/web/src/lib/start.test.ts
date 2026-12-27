@@ -1,4 +1,4 @@
-import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
+import { createScheduler, RATINGS, type Rating, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, PAUSED_INDEFINITELY, recallSkill, SOURCE_DEFAULTS } from "./db";
 import { clearAccountData, recordResets, recordReview } from "./device-data";
@@ -40,12 +40,12 @@ async function addSource(feedId: string, title: string, items: number, addedAt: 
   );
 }
 
-async function rate(feedId: string, itemId: string, at: Date) {
+async function rate(feedId: string, itemId: string, at: Date, rating: Rating = RATINGS.good) {
   const { event, card } = rateAndRecord(scheduler, {
     skillId: recallSkill(feedId, itemId),
     revision: "sha256:r",
     card: undefined,
-    rating: RATINGS.good,
+    rating,
     shownAt: at,
     ratedAt: at,
     utcOffset: 60,
@@ -55,7 +55,7 @@ async function rate(feedId: string, itemId: string, at: Date) {
 
 beforeEach(() => clearAccountData());
 
-describe("SCH-8: the start screen's data", () => {
+describe("SCH-8: the home page's learning data", () => {
   it("lists sources in the order they were added", async () => {
     await addSource("b", "Second", 2, new Date("2026-12-02T00:00:00Z"));
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
@@ -102,6 +102,8 @@ describe("SCH-8: the start screen's data", () => {
       courses: [],
       course: null,
       newUsedUp: false,
+      forecast: expect.arrayContaining([expect.objectContaining({ count: 0 })]),
+      answeredToday: false,
     });
   });
 });
@@ -176,6 +178,24 @@ describe("SCH-8: quotes and settings on Today", () => {
     expect((await readStart(now, ACCOUNT, TZ)).quotes).toBe(1);
   });
 
+  it("HOME-8: gives each source its scheduled cards and quotes, not its inventory", async () => {
+    await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
+    await addSource("b", "Second", 3, new Date("2026-12-02T00:00:00Z"));
+    await addSource("c", "Reference", 1, new Date("2026-12-03T00:00:00Z"));
+    await deviceDb().items.update(["c", "i0"], { policy: "reference" });
+    await rate("b", "i0", new Date("2026-12-05T10:00:00Z"));
+    await addQuotes(5);
+    await changeSetting("new-per-day", 2);
+    await changeSetting("quotes-per-day", 1);
+    const data = await readStart(now, ACCOUNT, TZ);
+    expect(data).toMatchObject({ due: 1, newToday: 2, quotes: 1 });
+    expect(data.sources.map(({ feedId, today }) => [feedId, today])).toEqual([
+      ["a", 2],
+      ["b", 2],
+      ["c", 0],
+    ]);
+  });
+
   it("offers New items per day new items", async () => {
     await addSource("a", "Notes", 14, now);
     await changeSetting("new-per-day", 4);
@@ -194,7 +214,7 @@ describe("SRC-21, SRC-22, SRC-26: paused sources", () => {
 
     const paused = await readStart(now, ACCOUNT, TZ);
     expect(paused).toMatchObject({ due: 0, newToday: 2, allPaused: false });
-    // Still listed on the Sources screen.
+    // Still listed in Library.
     expect(paused.sources.map((source) => source.feedId)).toEqual(["a", "b"]);
 
     // The pause ends by the device's clock: its overdue card and new items are back.
@@ -273,5 +293,37 @@ describe("DEV-17: Today reads only the events it needs", () => {
     await changeSetting("new-per-day", 1);
     expect((await readStart(now, ACCOUNT, TZ)).newUsedUp).toBe(false);
     expect(wholeLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("STAT-10, STAT-11: Library states", () => {
+  it("keeps paused sources in added order and counts only supported memorize items", async () => {
+    await addSource("b", "Second", 3, new Date("2026-12-02T00:00:00Z"));
+    await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
+    await deviceDb().items.update(["a", "i1"], { policy: "reference" });
+    await deviceDb().items.update(["a", "i2"], { kind: "video" });
+    await deviceDb().sources.update("b", { pausedUntil: PAUSED_INDEFINITELY });
+    const yesterday = new Date("2026-12-05T10:00:00Z");
+    await rate("b", "i0", yesterday, RATINGS.easy);
+    await rate("b", "i1", yesterday);
+    expect(
+      (await readStart(now, ACCOUNT, TZ)).sources.map(({ feedId, states }) => [feedId, states]),
+    ).toEqual([
+      ["a", { known: 0, learning: 0, notStarted: 1 }],
+      ["b", { known: 1, learning: 1, notStarted: 1 }],
+    ]);
+  });
+
+  it("keeps a source without memorize items in Library, without a states bar", async () => {
+    await addSource("a", "Notes", 1, now);
+    await addSource("quotes", "Quotes", 1, now);
+    await deviceDb().items.update(["quotes", "i0"], {
+      kind: "quote",
+      policy: "resurface",
+      content: { text: "Words" },
+    });
+    await rate("a", "i0", now);
+    const sources = (await readStart(now, ACCOUNT, TZ)).sources;
+    expect(sources.find(({ feedId }) => feedId === "quotes")?.states).toBeNull();
   });
 });

@@ -1,13 +1,14 @@
 // A course a coding agent writes, on the local stack, from the token to the
 // user's lessons (mcp-server.md, "How the rules are checked"): the MCP SDK's
 // client stands in for the agent and connects with the setup the app shows.
-// Its user is its own, so Today and Sources show only this course.
+// Its user is its own, so Today and Library show only this course.
 
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { call, connect } from "../agent";
 import { signIn } from "../client";
+import { homeSection, lessonsLine, librarySource, openAccountPanel, tokenUsedToday } from "../home";
 
 const title = "Hokusai";
 const tokenName = "Claude Code on my laptop";
@@ -46,10 +47,10 @@ const COURSE = {
   ],
 };
 
-/** Creates a token on the Account screen, and copies Claude Code's setup (MCP-2, MCP-3, MCP-6). */
+/** Creates a token in the Agents and repositories panel, and copies Claude Code's setup (MCP-2, MCP-3, MCP-6). */
 async function createToken(page: Page) {
   const m = messages.newToken;
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountPanel(page, "agents");
   await expect(page.getByText(messages.accessTokens.empty)).toBeVisible();
   await page.getByRole("button", { name: messages.accessTokens.create }).click();
   await page.getByRole("textbox", { name: messages.createToken.name }).fill(tokenName);
@@ -73,7 +74,7 @@ async function createToken(page: Page) {
   return { address, token };
 }
 
-test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20: an agent's course waits, is added, changed and reviewed, until its token is revoked", async ({
+test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20, HOME-3, HOME-10: an agent's course waits, is added, changed and reviewed, until its token is revoked", async ({
   page,
   context,
 }) => {
@@ -90,26 +91,24 @@ test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20: an agent's cour
   );
 
   // The device finds it at its next read (MCP-19). It waits: Today names it,
-  // Sources is marked and lists it apart, and nothing is there to learn yet
+  // the first-day page lists it apart, and nothing is there to learn yet
   // (HOST-17 to HOST-19).
   await page.reload();
   await expect(page.getByText(messages.today.newSources([title]))).toBeVisible();
-  await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
-  await page.getByRole("button", { name: messages.nav.sourcesMarked }).click();
+  await expect(page.getByRole("heading", { name: messages.home.firstDay })).toBeVisible();
   await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toBeVisible();
-  await expect(page.getByText(messages.sources.empty)).toBeVisible();
+  await expect(homeSection(page, "library")).toHaveCount(0);
   await expectAccessible(page);
 
   // Its preview says who wrote it; Add makes it the user's (HOST-20).
   await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
-  await expect(page.getByText(/^Written by your agent on /)).toBeVisible();
+  await expect(page.getByText(messages.preview.writtenByAgent(new Date()))).toBeVisible();
   await expect(page.getByText(messages.preview.items(4, { study: 2, memorize: 2 }))).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByText(messages.sources.lessons(0, 2))).toBeVisible();
+  await expect(librarySource(page, title)).toContainText(lessonsLine(0, 2));
   await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toHaveCount(0);
-  await page.getByRole("button", { name: messages.nav.today }).click();
-  await expect(page.getByText(messages.lesson.which(1, 2), { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.home.nextLesson(1, 2), { exact: true })).toBeVisible();
   await expect(page.getByText(messages.today.newSources([title]))).toHaveCount(0);
 
   // The agent fixes an item and adds a lesson with its item: the user's
@@ -125,7 +124,7 @@ test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20: an agent's cour
   expect(updated.message).toBe("The changes wait for the user's review.");
   await page.reload();
   await expect(page.getByText(messages.today.updates([title]))).toBeVisible();
-  await expect(page.getByText(messages.lesson.which(1, 2), { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.home.nextLesson(1, 2), { exact: true })).toBeVisible();
 
   // The changes view shows both, and Update accepts them.
   await page.getByRole("button", { name: messages.today.review }).click();
@@ -139,8 +138,8 @@ test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20: an agent's cour
   await expect(page.getByText(messages.updates.upToDate(title))).toBeVisible();
 
   // The accepted course is learned: its first lesson shows the fixed item.
-  await page.getByRole("button", { name: messages.updates.backToToday }).click();
-  await expect(page.getByText(messages.lesson.which(1, 3), { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: messages.updates.backToHome }).click();
+  await expect(page.getByText(messages.home.nextLesson(1, 3), { exact: true })).toBeVisible();
   await page.getByRole("button", { name: messages.lessons.start }).click();
   await expect(page.getByText("Hokusai was born in Edo in 1760.")).toBeVisible();
   await page.getByRole("button", { name: messages.lesson.continue }).click();
@@ -150,8 +149,8 @@ test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20: an agent's cour
   await page.reload();
 
   // Revoking the token locks the agent out at its next request (MCP-7, MCP-10).
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await expect(page.getByText(/ · Last used today · /)).toBeVisible();
+  await openAccountPanel(page, "agents");
+  await expect(tokenUsedToday(page)).toBeVisible();
   await page
     .getByRole("button", { name: messages.accessTokens.revokeLabel(tokenName), exact: true })
     .click();

@@ -139,7 +139,7 @@ export interface UnsavedReviews {
   setAside: number;
 }
 
-/** Reviews on this device that the backend hasn't confirmed yet, for the Account screen (SYNC-11). */
+/** Reviews on this device that the backend hasn't confirmed yet, for the account menu (SYNC-11). */
 export async function unsavedReviews(db: DeviceDb = deviceDb()): Promise<UnsavedReviews> {
   const count = async (mark: Unsaved) => {
     const counts = await Promise.all([

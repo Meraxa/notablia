@@ -16,20 +16,23 @@ test("ACC-7: a session lasts 365 days", async ({ page }) => {
 });
 
 test("ACC-9: signing out ends this device's session only", async ({ browser }) => {
-  const [phone, laptop] = await Promise.all([browser.newPage(), browser.newPage()]);
-  for (const device of [phone, laptop]) {
+  const [first, second] = await Promise.all([
+    browser.newPage(test.info().project.use),
+    browser.newPage(test.info().project.use),
+  ]);
+  for (const device of [first, second]) {
     await device.goto("/");
     expect(await signIn(device)).toBeNull();
   }
-  const phoneSession = await sessionId(phone);
-  const laptopSession = await sessionId(laptop);
+  const firstSession = await sessionId(first);
+  const secondSession = await sessionId(second);
 
-  await signOut(phone);
+  await signOut(first);
 
-  expect(await listSessions(phone), "the phone is signed out").toBeNull();
-  const ids = ((await listSessions(laptop)) ?? []).map((s) => s.id);
-  expect(ids, "the phone's session ended").not.toContain(phoneSession);
-  expect(ids, "the laptop's session goes on").toContain(laptopSession);
+  expect(await listSessions(first), "the first device is signed out").toBeNull();
+  const ids = ((await listSessions(second)) ?? []).map((s) => s.id);
+  expect(ids, "the first device's session ended").not.toContain(firstSession);
+  expect(ids, "the second device's session goes on").toContain(secondSession);
 });
 
 test("ACC-14: nobody can sign up with email and password", async ({ page }) => {

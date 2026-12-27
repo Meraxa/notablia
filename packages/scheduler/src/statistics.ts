@@ -1,4 +1,4 @@
-// The Statistics screen's numbers (STAT-3 to STAT-12), counted from the events
+// The Progress section's numbers (STAT-3 to STAT-12), counted from the events
 // and cards on the device. docs/architecture/statistics.md
 import { addDays, DAY_START_HOUR, dayStart, learningDay } from "./days.ts";
 import { compareMoments, type ResetEvent, type ReviewEvent } from "./events.ts";

@@ -1,5 +1,5 @@
-import { Navigation } from "@/components/navigation";
 import type { StartSource } from "@/lib/start";
+import { InPanel } from "./in-panel.sample";
 import { Updates } from "./updates";
 
 export default { title: "Screens / Updates" };
@@ -29,6 +29,9 @@ function source(feedId: string, title: string, update: StartSource["update"]): S
     failure: null,
     update,
     lessons: null,
+    sort: "notes",
+    states: null,
+    today: 0,
   };
 }
 
@@ -42,7 +45,7 @@ function story(
   extra: { offline?: boolean; updating?: string; notice?: string } = {},
 ) {
   return () => (
-    <Navigation current="today" onSelect={noop} sourcesMarked={sources.length > 0}>
+    <InPanel>
       <Updates
         sources={sources}
         offline={extra.offline ?? false}
@@ -52,9 +55,9 @@ function story(
         onShowChanges={noop}
         onUpdate={noop}
         onUpdateAll={noop}
-        onBackToToday={noop}
+        onClose={noop}
       />
-    </Navigation>
+    </InPanel>
   );
 }
 

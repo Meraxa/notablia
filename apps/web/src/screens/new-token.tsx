@@ -21,7 +21,7 @@ type NewTokenProps = {
   address: string;
   agent: Agent;
   onAgentChange: (agent: Agent) => void;
-  /** **Done** and **Back** both return to the Account screen; the token is gone then (MCP-3). */
+  /** **Done** and **Back** both return to Agents and repositories; the token is gone then (MCP-3). */
   onDone: () => void;
 };
 

@@ -42,7 +42,7 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
         <>
           {next && <Text tone="muted">{m.nextReview(next)}</Text>}
           <Button variant="primary" className="mt-2" onClick={onBack}>
-            {m.backToToday}
+            {m.backToHome}
           </Button>
         </>
       ) : (
@@ -52,7 +52,7 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
             <Button variant="primary" onClick={onKeepGoing}>
               {m.keepGoing}
             </Button>
-            <Button onClick={onBack}>{m.backToToday}</Button>
+            <Button onClick={onBack}>{m.backToHome}</Button>
           </div>
         </>
       )}

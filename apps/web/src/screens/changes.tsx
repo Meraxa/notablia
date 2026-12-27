@@ -41,7 +41,8 @@ type ChangesProps = {
   updating: boolean;
   /** Why the update failed. */
   error: string | null;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   onUpdate: () => void;
 };
 

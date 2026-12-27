@@ -1,6 +1,6 @@
-import { Navigation } from "@/components/navigation";
 import { messages } from "@/messages/en";
 import { CreateToken } from "./create-token";
+import { InPanel } from "./in-panel.sample";
 
 export default { title: "Screens / Create a token" };
 
@@ -16,7 +16,7 @@ function story(
   } = {},
 ) {
   return () => (
-    <Navigation current="account" onSelect={noop}>
+    <InPanel>
       <CreateToken
         name={props.name ?? ""}
         onNameChange={noop}
@@ -29,7 +29,7 @@ function story(
         onCreate={noop}
         onBack={noop}
       />
-    </Navigation>
+    </InPanel>
   );
 }
 

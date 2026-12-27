@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-// Every Ladle story, in both themes, at phone and desktop width (DS-10, DS-12, DS-13, DS-16).
+// Every Ladle story, in both themes, at laptop width (HOME-18, DS-10, DS-12, DS-13, DS-16),
+// and in a window as narrow as the page enlarged to 400% (HOME-19).
 const meta = JSON.parse(
   readFileSync(new URL("../dist-ladle/meta.json", import.meta.url), "utf8"),
 ) as { stories: Record<string, unknown> };
 
 const THEMES = { sunrise: "light", midnight: "dark" } as const;
-const WIDTHS = [390, 1280];
+const WIDTH = 1280;
+/** 1,280 pixels at 400% (WCAG 2.2, 1.4.10), and the least a laptop's window has (HOME-18). */
+const NARROW = [320, 1024];
 const MIN_TARGET = 44;
 
 async function openStory(page: Page, id: string, theme: string, width: number) {
@@ -44,24 +47,45 @@ async function expectUsable(page: Page, reach: string) {
 
 for (const id of Object.keys(meta.stories)) {
   for (const [themeName, ladleTheme] of Object.entries(THEMES)) {
-    for (const width of WIDTHS) {
-      test(`${id} · ${themeName} · ${width}`, async ({ page }) => {
-        await openStory(page, id, ladleTheme, width);
+    test(`${id} · ${themeName}`, async ({ page }) => {
+      await openStory(page, id, ladleTheme, WIDTH);
 
-        await expect(page).toHaveScreenshot(`${id}--${themeName}--${width}.png`, {
-          fullPage: true,
-        });
-
-        const axe = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(axe.violations).toEqual([]);
+      await expect(page).toHaveScreenshot(`${id}--${themeName}--${WIDTH}.png`, {
+        fullPage: true,
       });
-    }
+
+      const axe = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(axe.violations).toEqual([]);
+    });
+  }
+
+  for (const width of NARROW) {
+    test(`${id} · narrow · ${width}`, async ({ page }) => {
+      await openStory(page, id, "light", width);
+      // Only the row of lessons scrolls sideways (HOME-19).
+      const cutOff = await page.evaluate(() => {
+        const wide = document.documentElement.scrollWidth > window.innerWidth;
+        const outside = [
+          ...document.querySelectorAll("button, a, input, h1, h2, h3, p, li, strong"),
+        ]
+          .filter((el) => !el.closest("[data-scrolls-sideways], .sr-only, [aria-hidden=true]"))
+          .filter((el) => {
+            const { left, right, width } = el.getBoundingClientRect();
+            return width > 0 && (left < -1 || right > window.innerWidth + 1);
+          });
+        return [
+          ...(wide ? ["the page scrolls sideways"] : []),
+          ...outside.map((el) => el.outerHTML.slice(0, 100)),
+        ];
+      });
+      expect(cutOff, "nothing is cut off in a narrow window (HOME-19)").toEqual([]);
+    });
   }
 
   test(`${id} · keyboard`, async ({ page }) => {
-    await openStory(page, id, "light", 390);
+    await openStory(page, id, "light", WIDTH);
     // Controls with tabindex="-1" are out of the Tab order on purpose, such as
     // the options of a radio group that aren't chosen; the arrow keys reach
     // them, which the loop over radio groups below checks. Extended with the
@@ -106,7 +130,7 @@ for (const id of Object.keys(meta.stories)) {
 for (const id of Object.keys(meta.stories)) {
   test(`${id} · reduced motion`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openStory(page, id, "light", 390);
+    await openStory(page, id, "light", WIDTH);
     const moving = await page.evaluate(() =>
       [...document.querySelectorAll("[data-story-root] *, [role=dialog] *, [role=alertdialog]")]
         .filter((el) => {

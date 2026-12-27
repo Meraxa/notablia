@@ -1,6 +1,6 @@
 # Daily learning
 
-* [The Today screen](./today-screen.md) - What notablia shows when you open it: cards to review, new items and quotes, and how to start a session.
+* [Your home page](./home-page.md) - Find today's cards, the next lesson, your library, your progress, search and settings.
 * [Run a session](./run-a-session.md) - Learn in rounds of 20 cards, and how notablia mixes reviews, new items and quotes into a session.
 * [Work through a course](./courses.md) - Follow a course lesson by lesson, see how far you are, and how each lesson hands what it taught to your reviews.
 * [Answer exercises and rate yourself](./answer-and-rate.md) - How to answer each kind of exercise, and how your answers and ratings schedule the next review.

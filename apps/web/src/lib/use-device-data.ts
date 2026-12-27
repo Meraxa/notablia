@@ -27,32 +27,62 @@ function useMinute(): Date {
 }
 
 /**
- * The Today and Sources screens' data, kept current as sources arrive,
+ * The data of Today, Lessons and Library, kept current as sources arrive,
  * settings change and time passes; undefined while it loads. The account's
  * ID seeds the daily draw of quotes (RES-5). While `paused`, such as during a
- * session or the first load, it isn't read again with every change.
+ * session or the first load, it isn't read again with every change, and its
+ * data is `fresh` again only once it was read after that.
  */
-export function useStartData(account: string, paused = false): StartData | undefined {
+export function useStartData(
+  account: string,
+  paused = false,
+): { data: StartData | undefined; fresh: boolean } {
   const now = useMinute();
   const data = useLiveQuery(
     () => (paused ? undefined : readStart(now, account)),
     [now, account, paused],
   );
-  // The last data stays on screen until fresh data arrives, so Today doesn't
+  // The last data stays on screen until fresh data arrives, so the page doesn't
   // go blank when a session ends.
-  const last = useRef<StartData | undefined>(undefined);
-  if (data !== undefined) last.current = data;
-  return data ?? last.current;
+  const last = useRef<{ data: StartData | undefined; fresh: boolean }>({
+    data: undefined,
+    fresh: false,
+  });
+  if (paused) last.current.fresh = false;
+  else if (data !== undefined) last.current = { data, fresh: true };
+  return { data: data ?? last.current.data, fresh: last.current.fresh };
+}
+
+/** True once what `started` put on the page is painted; false again without it. */
+function usePainted(started: boolean): boolean {
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    if (!started) return;
+    let timer: ReturnType<typeof setTimeout>;
+    // The frame is drawn after its callbacks, so a task after it comes after the paint.
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => setPainted(true));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      setPainted(false);
+    };
+  }, [started]);
+  return started && painted;
 }
 
 /**
- * The Statistics screen's data, kept current as events arrive and days pass
+ * The data of **Progress**, kept current as events arrive and days pass
  * (STAT-1), but not read again every minute (DEV-18); null before the first
- * rating or feedback (STAT-2), undefined while it loads.
+ * rating or feedback (STAT-2), undefined while it loads. It is read once
+ * `started`, when everything above it was read, and that is painted, so it
+ * never holds that up (HOME-16).
  */
-export function useStatistics(): StatisticsData | null | undefined {
+export function useStatistics(started: boolean): StatisticsData | null | undefined {
+  const painted = usePainted(started);
   const day = learningDay(useMinute(), deviceTimeZone());
-  return useLiveQuery(() => readStatistics(new Date()), [day]);
+  return useLiveQuery(() => (painted ? readStatistics(new Date()) : undefined), [day, painted]);
 }
 
 /** What has failed for more than a day, for Today (SYNC-14); `waiting` as in `useUnsavedReviews`. */

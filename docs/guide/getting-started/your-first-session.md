@@ -14,7 +14,7 @@ You need a source first: see [Add your first source](./add-your-first-source.md)
 
 ## Start with the first lesson
 
-The sample feed is a short course, so **Today** offers its first lesson: "How notablia works", "Lesson 1 of 4" and **Start** (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
+The sample feed is a short course. Beside **Your cards**, **Today** shows "Next lesson · 1 of 4", "Why things come back" and **Start** (see [Add your first source](./add-your-first-source.md#add-the-sample-feed)).
 Select **Start**.
 
 The lesson shows a short text, then a card about it, and so on.
@@ -23,11 +23,11 @@ When the lesson is finished, its items join your reviews: see [Work through a co
 
 ## Start the session
 
-Back on **Today**, the items you just learned are waiting for their next review, a few minutes after the lesson.
-Select **Learn**.
+On the home page, the items you just learned wait for their next review, a few minutes after the lesson.
+Select **Start learning**.
 The session fills the screen:
 
-![A session: End session at the top left, 2 left at the top right, the card with the source How notablia works and the term Spaced repetition, and Show answer below](./images/session.png)
+![A session filling the window: End session, 2 left, a Spaced repetition card from How notablia works, and Show answer](./images/session.png)
 
 ## Recall, then turn the card over
 
@@ -66,9 +66,9 @@ For more to learn, do the next lesson.
 
 When no card is left for today, notablia says that you're done for today and when your next review is due:
 
-![The done screen: Done for today, You went through 4 cards, Next review tomorrow, and the Back to Today button](./images/done.png)
+![The session window with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and Back to the home page](./images/done.png)
 
-Select **Back to Today**.
+Select **Back to the home page**.
 
 Tomorrow **Today** shows the cards that are due again, and the course's next lesson.
 Each time you remember a card, its next review moves further away: days, then weeks, then months.

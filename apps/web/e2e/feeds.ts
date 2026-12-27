@@ -3,9 +3,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
-import type { BrowserContext, Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { COMMON_FEEDS_URL } from "../common-feeds";
 import { messages } from "../src/messages/en";
+import { openAdd, sectionLink } from "./home";
 
 // Feeds the tests serve themselves on localhost, which the local source
 // function may fetch (SOURCES_ALLOW_LOCAL_FEEDS, docs/architecture/sources.md).
@@ -136,13 +137,28 @@ export async function previewAs(
 }
 
 /**
- * Opens a common feed's preview from the empty Today screen: **Add a
- * source**, then its row in the catalog (CF-5, CF-7).
+ * Opens the preview from the first day's catalog (HOME-17) or the Add panel (CF-5, CF-7).
  */
 export async function openCommonFeed(page: Page, feed: CommonFeed) {
-  await page.getByRole("button", { name: messages.today.addSource }).click();
-  await page.getByRole("button", { name: new RegExp(`^${feed.title}`) }).click();
+  const firstDay = page.getByRole("heading", { name: messages.home.firstDay });
+  await expect(firstDay.or(sectionLink(page, "library"))).toBeVisible();
+  if (await firstDay.isVisible()) {
+    await page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: feed.title, exact: true }) })
+      .getByRole("button")
+      .click();
+    return;
+  }
+  await openAdd(page);
+  await catalogFeed(page, feed).click();
 }
+
+export const catalogFeed = (page: Page, feed: CommonFeed) =>
+  page
+    .getByRole("dialog", { name: messages.addSource.title })
+    .getByRole("button")
+    .filter({ has: page.getByText(feed.title, { exact: true }) });
 
 /** Deletes everything stored for the feeds at these addresses, subscriptions included. */
 export async function deleteFeeds(urls: readonly string[]) {

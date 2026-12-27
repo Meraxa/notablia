@@ -1,19 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../src/messages/en";
 import { listSessions, sessionId, signIn } from "./client";
+import { openAccountMenu, signOutItem } from "./home";
 
 const PENDING = "notablia.pending-sign-out";
 
-/** Signs the page in through the backend client and opens the Account screen. */
+/** Signs the page in through the backend client and opens the account menu. */
 async function openSignedIn(page: Page) {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await expect(page.getByText(messages.signedIn.signedInAs)).toBeVisible();
+  await openAccountMenu(page);
 }
 
-const signOutButton = (page: Page) => page.getByRole("button", { name: messages.signedIn.signOut });
 const googleButton = (page: Page) =>
   page.getByRole("button", { name: messages.signIn.continueWithGoogle });
 
@@ -46,7 +45,7 @@ test("ACC-10: signing out deletes the account's data but keeps the app shell", a
   await openSignedIn(page);
   await addAccountData(page);
 
-  await signOutButton(page).click();
+  await signOutItem(page).click();
   await expect(googleButton(page)).toBeVisible();
 
   expect(await deviceData(page)).toEqual({
@@ -80,23 +79,28 @@ test("ACC-8: another account's data is deleted before a different account uses t
 test("ACC-12: signing out offline signs the device out at once and the backend later", async ({
   browser,
 }) => {
-  const [phone, laptop] = await Promise.all([browser.newPage(), browser.newPage()]);
-  await openSignedIn(phone);
-  await laptop.goto("/");
-  expect(await signIn(laptop)).toBeNull();
-  const phoneSession = await sessionId(phone);
-  const sessions = async () => ((await listSessions(laptop)) ?? []).map((s) => s.id);
+  const [first, second] = await Promise.all([
+    browser.newPage(test.info().project.use),
+    browser.newPage(test.info().project.use),
+  ]);
+  await openSignedIn(first);
+  await second.goto("/");
+  expect(await signIn(second)).toBeNull();
+  const firstSession = await sessionId(first);
+  const sessions = async () => ((await listSessions(second)) ?? []).map((s) => s.id);
 
   // The sign-out request can't reach the backend, as when offline.
-  await phone.route("**/auth/sign-out", (route) => route.abort("internetdisconnected"));
-  await signOutButton(phone).click();
-  await expect(googleButton(phone), "the device is signed out at once").toBeVisible();
-  expect(await phone.evaluate((key) => localStorage.getItem(key), PENDING)).not.toBeNull();
-  expect(await sessions(), "the backend still has the phone's session").toContain(phoneSession);
+  await first.route("**/auth/sign-out", (route) => route.abort("internetdisconnected"));
+  await signOutItem(first).click();
+  await expect(googleButton(first), "the device is signed out at once").toBeVisible();
+  expect(await first.evaluate((key) => localStorage.getItem(key), PENDING)).not.toBeNull();
+  expect(await sessions(), "the backend still has the first device's session").toContain(
+    firstSession,
+  );
 
   // Back online: the app ends the session on the backend.
-  await phone.unroute("**/auth/sign-out");
-  await phone.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(() => phone.evaluate((key) => localStorage.getItem(key), PENDING)).toBeNull();
-  expect(await sessions(), "the phone's session ended").not.toContain(phoneSession);
+  await first.unroute("**/auth/sign-out");
+  await first.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => first.evaluate((key) => localStorage.getItem(key), PENDING)).toBeNull();
+  expect(await sessions(), "the first device's session ended").not.toContain(firstSession);
 });

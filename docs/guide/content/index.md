@@ -11,4 +11,4 @@
 * [Listen to words and say them](./listen-and-speak.md) - Hear a word and recall what it means, or say it and let notablia check what it heard.
 * [Pictures](./pictures.md) - Words, concepts and lessons can come with a picture, which also shows offline.
 * [Diagrams](./diagrams.md) - Diagrams hide their labels, and you recall what belongs there.
-* [Reference items](./reference-items.md) - Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.
+* [Reference items](./reference-items.md) - Look up reference items and anything else you learn from the search field on your home page, even offline.

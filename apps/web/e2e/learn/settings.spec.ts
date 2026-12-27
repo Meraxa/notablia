@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { signIn, testUser } from "../client";
+import { openAccountPanel } from "../home";
 
 const m = messages.settings;
 
@@ -20,13 +21,13 @@ async function otherDevice() {
   return client;
 }
 
-test("SET-3, SET-4, SET-5: a change applies at once, reaches the account, and the account's come back", async ({
+test("SET-3, SET-4, SET-5, HOME-3, HOME-4: a change applies at once, reaches the account, and the account's come back", async ({
   page,
 }) => {
   await page.goto("/");
   expect(await signIn(page, "E2E_SETTINGS")).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountPanel(page, "settings");
   const size = page.getByRole("group", { name: m["session-size"].label });
   await expect(size.getByText("20", { exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -48,7 +49,7 @@ test("SET-3, SET-4, SET-5: a change applies at once, reaches the account, and th
   });
   expect(saved.error).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountPanel(page, "settings");
   const quotes = page.getByRole("group", { name: m["quotes-per-day"].label });
   await expect(quotes.getByText("5", { exact: true })).toBeVisible();
   await expect(size.getByText("21", { exact: true })).toBeVisible();

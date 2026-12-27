@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAccessTokens, type TokensState } from "./access-tokens";
 
 /**
- * The Account screen's tokens: read each time `open` turns true, and again
+ * The tokens in Agents and repositories: read each time `open` turns true, and again
  * when the browser comes back online while it is, never kept on the device
  * (MCP-8). `reload` reads them again, such as after a revoke (MCP-7). A read
  * that ends after another one started is dropped.

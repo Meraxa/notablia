@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -9,20 +9,8 @@ import {
 } from "react";
 import { Heading } from "@/components/heading";
 import { Button } from "@/components/ui/button";
-import { Wordmark } from "@/components/wordmark";
+import { usePanel } from "@/components/ui/panel";
 import { messages } from "@/messages/en";
-
-type ScreenProps = { children: ReactNode } & (
-  | {
-      /** The Today screen: the wordmark as its heading. */
-      wordmark: true;
-    }
-  | {
-      /** The screen's name, after **Back** on a screen opened from a destination. */
-      title: string;
-      onBack?: () => void;
-    }
-);
 
 /**
  * True where a screen opens from another one: it then moves focus to its
@@ -31,44 +19,59 @@ type ScreenProps = { children: ReactNode } & (
  */
 export const MoveFocus = createContext(false);
 
-/** Moves focus to the page's level-1 heading when it opens from another page (`MoveFocus`). */
+/**
+ * Moves focus to the page's level-1 heading when it opens in the panel or from
+ * another page (`MoveFocus`), and shows the panel from its top.
+ */
 export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
-  const moveFocus = useContext(MoveFocus);
+  const inPanel = usePanel() !== null;
+  // Only as it opens: a page that stays, such as the home page behind the panel, keeps its place.
+  const moveFocus = useRef(useContext(MoveFocus) || inPanel);
   useEffect(() => {
-    if (moveFocus) page.current?.querySelector<HTMLElement>("h1")?.focus();
-  }, [moveFocus, page]);
+    if (!moveFocus.current) return;
+    const panel = page.current?.closest("[role=dialog]");
+    if (panel) panel.scrollTop = 0;
+    page.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [page]);
 }
 
+type ScreenProps = {
+  title: string;
+  /** **Back**, for what opened from another content of the panel (HOME-4). */
+  onBack?: (() => void) | undefined;
+  children: ReactNode;
+};
+
 /**
- * The frame of a signed-in screen: its header and its content in a column
- * at most `max-w-md` wide. The header has the wordmark on Today, the screen's
- * name on the other destinations, and **Back** before it on a screen opened
- * from one (docs/architecture/design-system.md).
+ * What the panel over the home page shows, such as a source or the settings
+ * (HOME-4): its name, with **Back** before it when it opened from another
+ * content of the panel, **Close**, and its cards below.
  */
-export function Screen(props: ScreenProps) {
+export function Screen({ title, onBack, children }: ScreenProps) {
   const frame = useRef<HTMLDivElement>(null);
+  const panel = usePanel();
   useFocusOnOpen(frame);
+  const heading = (
+    <Heading level={1} variant="display">
+      {title}
+    </Heading>
+  );
   return (
-    <div ref={frame} className="mx-auto grid w-full max-w-md content-start gap-4">
-      <header className="flex min-h-14 items-center justify-between gap-2">
-        {"wordmark" in props ? (
-          <Wordmark size="sm" />
-        ) : (
-          <>
-            {props.onBack && (
-              <Button variant="icon" aria-label={messages.nav.back} onClick={props.onBack}>
-                <ArrowLeft aria-hidden="true" className="size-6" />
-              </Button>
-            )}
-            <div className="flex-1">
-              <Heading level={1} variant="screen">
-                {props.title}
-              </Heading>
-            </div>
-          </>
+    <div ref={frame} className="mx-auto grid w-full max-w-lg content-start gap-4">
+      <header className="sticky top-0 z-10 flex min-h-20 items-center gap-2 bg-background">
+        {onBack && (
+          <Button variant="icon" aria-label={messages.nav.back} onClick={onBack}>
+            <ArrowLeft aria-hidden="true" className="size-6" />
+          </Button>
+        )}
+        <div className="flex-1">{panel ? panel.title(heading) : heading}</div>
+        {panel && (
+          <Button variant="icon" aria-label={messages.nav.close} onClick={panel.onClose}>
+            <X aria-hidden="true" className="size-6" />
+          </Button>
         )}
       </header>
-      {props.children}
+      {children}
     </div>
   );
 }

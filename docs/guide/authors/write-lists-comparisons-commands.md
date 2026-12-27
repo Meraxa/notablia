@@ -18,7 +18,7 @@ Give your agent the note, and say what you want to know by heart:
 > Turn my note on the OWASP Top 10 into notablia items. I want to know the order and what each risk is.
 
 With notablia's [skill or MCP server](./write-with-your-agent.md), it knows the kinds below and picks the right ones.
-Read what it wrote before you add it, or look it up with **Search** afterwards.
+Read what it wrote before you add it, or look it up in the search field at the top of the home page afterwards.
 
 ## Which kind for what
 
@@ -28,7 +28,7 @@ Read what it wrote before you add it, or look it up with **Search** afterwards.
 | A command and what it does | `command` | typing it |
 | Things in an order, or each with an explanation | `list` | ordering and matching them |
 | Two or three things that are easily mixed up | `comparison` | telling them apart |
-| A table you only look things up in | `concept` with the policy `reference` | nothing, Search finds it |
+| A table you only look things up in | `concept` with the policy `reference` | nothing; use the search field to find it |
 
 ## A command
 
