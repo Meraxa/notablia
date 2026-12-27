@@ -48,7 +48,7 @@ A session ends when it reaches its size, or when nothing is left for today.
 
 ## Stop early
 
-Select **End session** (the cross at the top left) at any time.
+Select **End session** at the top left at any time.
 notablia keeps every rating and every piece of feedback you gave. **Your cards** counts what you didn't reach.
 
 Sessions work offline, like everything on your device.

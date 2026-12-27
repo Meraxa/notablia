@@ -9,7 +9,7 @@ export default { title: "Components / Asked card" };
 export const SecondPart = () => {
   const next = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex max-w-lg">
+    <div className="grid max-w-xl gap-6">
       <AskedCard
         source="Domain-driven design"
         {...COMPARISON}

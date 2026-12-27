@@ -74,7 +74,7 @@ export const Text = story({ shown: { kind: "text", body: text, onContinue: noop 
 const painting =
   "In Hokusai's best-known print, **Mount Fuji** is the smallest thing in the picture. The eye goes to the wave first, and finds the mountain in its hollow.";
 
-/** A text step with a picture above the text. */
+/** A text step with a picture beside the text. */
 export const TextWithPicture = story({
   shown: {
     kind: "text",

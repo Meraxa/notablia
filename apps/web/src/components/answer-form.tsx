@@ -88,7 +88,7 @@ export function AnswerForm({
 
   return (
     <form
-      className="flex flex-1 flex-col gap-4"
+      className="grid gap-4 lg:gap-6"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

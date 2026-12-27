@@ -199,8 +199,7 @@ export const noteId = (promptId: string) => `${promptId}-note`;
 
 /**
  * A word's flip card (VOC-8), built on `LearningCard`: one side to recall the other
- * from, and once turned over both, with the example and the note. It fills
- * the height it is given.
+ * from, and once turned over both, with the example and the note.
  */
 export function WordCard({ speechFailed = false, notice = null, ...face }: WordCardProps) {
   return (

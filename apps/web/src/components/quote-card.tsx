@@ -63,7 +63,7 @@ export function QuoteContent({ text, work, note }: QuoteContentProps) {
 /**
  * A quote to read again (RES-6), built on `LearningCard`: the source, the quote in the
  * content serif, the book or podcast it comes from, the author's note and
- * **Open in source**. It fills the height it is given.
+ * **Open in source**.
  */
 export function QuoteCard({ source, text, work, note, url, notice = null }: QuoteCardProps) {
   const m = messages.session;

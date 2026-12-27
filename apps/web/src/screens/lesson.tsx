@@ -13,6 +13,7 @@ import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
 import { Text } from "@/components/text";
 import type { LoadedPicture } from "@/lib/pictures";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } from "./session";
@@ -26,7 +27,7 @@ export type LessonShown =
   | {
       kind: "text";
       body: string;
-      /** The picture above the text, or its description while it isn't on the device (MEDIA-10). */
+      /** The picture beside the text, or its description while it isn't on the device (MEDIA-10). */
       image?: { picture: LoadedPicture | null; alt: string } | null;
       onContinue: () => void;
     }
@@ -54,6 +55,8 @@ type LessonProps = {
   reading: boolean;
   shown: LessonShown;
   busy: boolean;
+  /** Something stands over the page, such as the question before leaving, so its keys are off. */
+  covered?: boolean;
   /** The lesson couldn't be stored: its last step says so and is done again (DEV-15). */
   unsaved?: boolean;
   onLeave: () => void;
@@ -68,7 +71,7 @@ type LessonProps = {
 export function Lesson(props: LessonProps) {
   const { title, step, number, lessons, done, steps, repeat, reading, shown, busy, onLeave } =
     props;
-  const { unsaved = false } = props;
+  const { unsaved = false, covered = false } = props;
   const m = messages.lesson;
   const notice = unsaved ? m.unsaved : null;
   const next = useRef<HTMLButtonElement>(null);
@@ -81,7 +84,9 @@ export function Lesson(props: LessonProps) {
   const wasBusy = useRef(busy);
   const revealed = shown.kind === "card" && shown.revealed;
   const answered = shown.kind === "card" || shown.kind === "quote" ? shown : null;
-  useAnswerKeys(answered, busy, show);
+  useAnswerKeys(covered ? null : answered, busy, show);
+  const toRead = shown.kind === "text" || shown.kind === "read" ? shown.onContinue : null;
+  useEnter(covered || busy ? null : toRead);
 
   // Not on the first step of a page that didn't open from another one, such as a story.
   useEffect(() => {

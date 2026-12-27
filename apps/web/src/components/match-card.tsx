@@ -6,6 +6,7 @@ import { MainButton } from "@/components/main-button";
 import { Text } from "@/components/text";
 import type { ComparisonShown } from "@/kinds/comparison";
 import type { ListShown } from "@/kinds/list";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 /**
@@ -46,6 +47,9 @@ export function MatchCard(props: AskedCardProps<ListShown | ComparisonShown>) {
     else if (wasPaused.current) (continueRef.current ?? choiceRef.current)?.focus();
     wasPaused.current = paused;
   }, [paused, choiceRef, continueRef]);
+
+  // Before the session's own Enter, which would go on without showing how it went (EX-12).
+  useEnter(paused && !busy ? goOnAfterMistake : null);
 
   function choose(choice: string) {
     const place = asked.drawn[at];

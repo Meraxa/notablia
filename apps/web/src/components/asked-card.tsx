@@ -120,7 +120,7 @@ export function AskedCard({
   const href = url ? httpsHref(url) : null;
   const part = partOf(content, asked);
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <>
       <LearningCard>
         <div id={headerId} className="grid gap-3">
           <Text tone="muted" size="sm">
@@ -153,6 +153,6 @@ export function AskedCard({
       ) : (
         actions
       )}
-    </div>
+    </>
   );
 }

@@ -23,6 +23,8 @@ export function useAnswerKeys(
   useEffect(() => {
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
+      // Such as an Enter that a card already took for itself (`useEnter`).
+      if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const typing =
         shown.kind === "type" ||

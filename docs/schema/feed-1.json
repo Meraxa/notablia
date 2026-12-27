@@ -824,7 +824,7 @@
                       "maxLength": 10000
                     },
                     "image": {
-                      "description": "A picture shown above the text. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+                      "description": "A picture shown beside the text. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
                       "$ref": "#/$defs/image"
                     }
                   },

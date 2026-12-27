@@ -13,6 +13,7 @@ import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 /** What is going on, or what came of the last try (VOC-21, VOC-24, VOC-25, VOC-12). */
@@ -81,6 +82,9 @@ export function SpeakCard(props: SpeakCardProps) {
     if (!busy) act();
   };
 
+  const listening = status?.kind === "listening";
+  useEnter(busy || revealed ? null : listening ? props.onStop : props.onSpeak);
+
   let actions = (
     <div className="grid grid-cols-2 gap-2 lg:mx-auto lg:w-full lg:max-w-md">
       <Button aria-disabled={busy || undefined} onClick={unlessBusy(props.onGiveUp)}>
@@ -124,7 +128,7 @@ export function SpeakCard(props: SpeakCardProps) {
         goodRef={props.goodRef}
       />
     );
-  } else if (status?.kind === "listening") {
+  } else if (listening) {
     actions = (
       <MainButton
         ref={props.stopRef}
@@ -138,7 +142,7 @@ export function SpeakCard(props: SpeakCardProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <>
       <LearningCard>
         <WordFace
           source={source}
@@ -166,6 +170,6 @@ export function SpeakCard(props: SpeakCardProps) {
         {notice && <Notice>{notice}</Notice>}
       </LearningCard>
       {actions}
-    </div>
+    </>
   );
 }

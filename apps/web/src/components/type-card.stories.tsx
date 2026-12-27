@@ -10,7 +10,7 @@ function Story(props: Partial<ComponentProps<typeof TypeCard>>) {
   const field = useRef<HTMLInputElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex max-w-lg">
+    <div className="grid max-w-xl gap-6">
       <TypeCard
         source="English vocabulary"
         word={{
