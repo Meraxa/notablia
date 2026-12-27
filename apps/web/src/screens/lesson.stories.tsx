@@ -9,10 +9,15 @@ export default { title: "Screens / Lesson" };
 
 const noop = () => {};
 const card: SessionCard = {
-  kind: "concept",
+  kind: "note",
   source: "How notablia works",
-  term: "Spaced repetition",
-  body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  headline: "Spaced repetition",
+  content: {
+    kind: "concept",
+    image: null,
+    accept: [],
+    body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  },
   url: "https://docs.notablia.dev/guide/getting-started/what-is-notablia/",
 };
 const quote: SessionQuote = {

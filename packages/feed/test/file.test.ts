@@ -5,6 +5,7 @@ import {
   exportFileName,
   type FeedCheck,
   fillRevisions,
+  KINDS,
   kindOf,
   type StoredVersion,
 } from "../src/index.ts";
@@ -80,6 +81,40 @@ function agentFile(): {
         accept: ["wood block"],
         example: "The **woodblock** wears out.",
       },
+      {
+        id: "resize",
+        kind: "command",
+        policy: "memorize",
+        task: "Make a picture 800 pixels wide",
+        command: "ffmpeg -i <picture> -vf scale=800:-1 out.webp",
+        accept: ["magick <picture> -resize 800 out.webp"],
+        note: "The height follows.",
+      },
+      {
+        id: "steps-of-a-print",
+        kind: "list",
+        policy: "memorize",
+        title: "How a print is made",
+        ordered: true,
+        entries: [
+          { text: "Drawing", detail: "The artist's design" },
+          { text: "Carving", detail: "One block for each color", "x-days": 5 },
+          { text: "Printing" },
+        ],
+      },
+      {
+        id: "print-or-painting",
+        kind: "comparison",
+        policy: "reference",
+        title: "Print or painting?",
+        sides: ["Print", "Painting"],
+        statements: [
+          { text: "There are many of it", side: "Print" },
+          { text: "Needs a carved block", side: "Print" },
+          { text: "There is only one", side: "Painting" },
+          { text: "Is made with a brush alone", side: "Painting" },
+        ],
+      },
     ],
   };
 }
@@ -124,22 +159,16 @@ function stored(result: Extract<FeedCheck, { ok: true }>): StoredVersion {
 describe("HOST-3: revisions a file leaves out", () => {
   it("fills in the revision of every item notablia learns, so the file passes", async () => {
     const file = agentFile();
-    expect(await fillRevisions(file)).toBe(5);
+    expect(await fillRevisions(file)).toBe(file.items.length);
     const result = accepted(await checkFeed(file));
-    expect(result.learnable.map((item) => item.id)).toEqual([
-      "lessons/born-in-edo",
-      "edo",
-      "everywhere",
-      "prints",
-      "woodblock",
-    ]);
+    expect(result.learnable.map((item) => item.id)).toEqual(file.items.map((item) => item.id));
   });
 
   it("keeps a revision the file gives, so a wrong one refuses the file", async () => {
     const file = agentFile();
     const wrong = `sha256:${"0".repeat(64)}`;
     file.items[1] = { ...file.items[1], revision: wrong };
-    expect(await fillRevisions(file)).toBe(4);
+    expect(await fillRevisions(file)).toBe(file.items.length - 1);
     expect(file.items[1]?.revision).toBe(wrong);
     expect(await invalid(file)).toBe("items[1].revision doesn't match the item's content.");
   });
@@ -148,8 +177,9 @@ describe("HOST-3: revisions a file leaves out", () => {
     const file = agentFile();
     file.items.push({ id: "fuji", kind: "image", policy: "memorize", src: "fuji.webp" });
     await fillRevisions(file);
-    expect(file.items[5]).not.toHaveProperty("revision");
-    expect(await invalid(file)).toBe("items[5].revision is missing.");
+    const last = file.items.length - 1;
+    expect(file.items[last]).not.toHaveProperty("revision");
+    expect(await invalid(file)).toBe(`items[${last}].revision is missing.`);
   });
 
   it("leaves an item it can't hash for the check, which names the missing field", async () => {
@@ -183,7 +213,7 @@ describe("HOST-11: the exported file", () => {
     const exported = accepted(await checkFeed(exportFeed(stored(version))));
     expect(exported.contentHash).toBe(version.contentHash);
     expect(new Set(exported.learnable.map((item) => item.kind))).toEqual(
-      new Set(["concept", "vocab", "quote", "lesson"]),
+      new Set(KINDS.map((kind) => kind.kind)),
     );
   });
 

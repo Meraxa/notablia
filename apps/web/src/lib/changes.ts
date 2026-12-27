@@ -9,7 +9,10 @@ import {
   shownContent,
   skillsOf,
 } from "@/kinds";
+import { comparisonStatements } from "@/kinds/comparison";
 import { fileHash, itemImage } from "@/kinds/files";
+import { listEntries } from "@/kinds/list";
+import { texts } from "@/kinds/read";
 import { messages } from "@/messages/en";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
@@ -35,6 +38,8 @@ export interface FieldValue {
   text: string;
   /** The value is Markdown (FEED-8), such as an explanation. */
   markdown: boolean;
+  /** A command, or several, one on each line. */
+  code?: true;
   /** notablia's own words for a value that has none, such as a sound. */
   described?: true;
 }
@@ -108,10 +113,17 @@ export function lessonMarkdown(
     .join("\n\n");
 }
 
+/** Texts one below the other, as a Markdown list, each with what belongs to it. */
+const markdownList = (rows: readonly (readonly [text: string, more: string | null])[]) =>
+  rows
+    .map(([text, more]) => `- ${asMarkdown(text)}${more === null ? "" : `: *${asMarkdown(more)}*`}`)
+    .join("\n");
+
 /**
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
  * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
- * word's other spellings as a list, a lesson's steps as the Markdown of its
+ * word's other spellings and a comparison's sides as a list, a list's entries
+ * and a comparison's statements one below the other, a lesson's steps as the Markdown of its
  * text steps, each picture by its description. A sound and a picture can't be
  * put in words, so they only say which one it is, or, if only the picture's
  * description changed, show that. `other` is the field's value on the other side.
@@ -123,6 +135,11 @@ function fieldValue(
   side: "before" | "after",
   other: unknown,
 ): FieldValue | null {
+  // A list without the field has no order, which is worth saying (UPD-8).
+  if (kind === "list" && field === "ordered") {
+    const words = messages.changes.ordered;
+    return { text: value === true ? words.yes : words.no, markdown: false, described: true };
+  }
   if (value === undefined || value === null) return null;
   if (field === "image" && (kind === "vocab" || kind === "concept")) {
     const image = itemImage(value);
@@ -133,12 +150,30 @@ function fieldValue(
   if (kind === "vocab" && field === "sound") {
     return { text: messages.changes.sound[side], markdown: false, described: true };
   }
+  if (kind === "command" && field === "command" && typeof value === "string") {
+    return { text: value, markdown: false, code: true };
+  }
   if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
   if (kind === "lesson" && field === "steps") {
     const until = side === "after" ? lessonTexts(other) : undefined;
     return { text: lessonMarkdown(lessonTexts(value), until), markdown: true };
   }
-  if (kind === "vocab" && Array.isArray(value)) return { text: value.join(", "), markdown: false };
+  if (kind === "list" && field === "entries") {
+    const rows = listEntries(value).map(({ text, detail }) => [text, detail] as const);
+    return { text: markdownList(rows), markdown: true };
+  }
+  if (kind === "comparison" && field === "statements") {
+    const rows = comparisonStatements(value).map(({ text, side }) => [text, side] as const);
+    return { text: markdownList(rows), markdown: true };
+  }
+  if (kind === "command" && field === "accept") {
+    return { text: texts(value).join("\n"), markdown: false, code: true };
+  }
+  // Other spellings and names, and a comparison's sides. Lists of anything else
+  // come from kinds this app doesn't know (KIND-5).
+  if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
+    return { text: value.join(", "), markdown: false };
+  }
   if (typeof value === "object" && "title" in value) {
     const { title, author } = value as { title: unknown; author?: unknown };
     const parts = [title, author].filter((part): part is string => typeof part === "string");

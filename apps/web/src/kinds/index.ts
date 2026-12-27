@@ -3,7 +3,9 @@
 import { kindOf } from "@notablia/feed/kinds";
 import { firstDirection } from "@notablia/scheduler";
 import { type ItemRow, skillId } from "@/lib/db";
-import { type ConceptContent, type ConceptShown, concept } from "./concept";
+import { type CommandShown, command } from "./command";
+import { type ComparisonShown, comparison } from "./comparison";
+import { type ConceptShown, concept } from "./concept";
 import type { ItemImage, UsedFiles } from "./files";
 import type { AppKind } from "./kind";
 import {
@@ -13,6 +15,7 @@ import {
   type LessonText,
   lesson,
 } from "./lesson";
+import { type ListShown, list } from "./list";
 import { type QuoteContent, type QuoteShown, quote } from "./quote";
 import { type VocabContent, type VocabShown, vocab } from "./vocab";
 
@@ -21,7 +24,6 @@ import { type VocabContent, type VocabShown, vocab } from "./vocab";
 // a kind adds its folder and one entry in KINDS.
 
 export type {
-  ConceptContent,
   ItemImage,
   LessonContent,
   LessonStep,
@@ -31,15 +33,18 @@ export type {
   VocabContent,
 };
 
+/** What an item from notes shows under its headline: a concept, a command, a list or a comparison. */
+export type NoteShown = ConceptShown | CommandShown | ListShown | ComparisonShown;
+
 /** What an item shows under its headline, as on its card: in Search and the changes view. */
-export type ShownContent = ConceptShown | QuoteShown | LessonShown | VocabShown;
+export type ShownContent = NoteShown | QuoteShown | LessonShown | VocabShown;
 
 /**
  * The kinds this app learns, by name. An item of another kind or policy stays
  * on the device and is left out until an app that knows it starts (KIND-5).
  */
 const KINDS: ReadonlyMap<string, AppKind<unknown, ShownContent>> = new Map(
-  [concept, vocab, quote, lesson].map((kind) => [kind.kind, kind]),
+  [concept, command, list, comparison, vocab, quote, lesson].map((kind) => [kind.kind, kind]),
 );
 
 /** Whether this app learns the item (KIND-5): it can show it, and Search finds it (SEARCH-1). */
@@ -76,9 +81,19 @@ export function firstSkillOf(
   return skillId(item.feedId, item.itemId, firstDirection(item.feedId, item.itemId));
 }
 
-/** The content of a concept, or null when the item isn't one or its content is broken. */
-export function conceptContent(item: Pick<ItemRow, "kind" | "content">): ConceptContent | null {
-  return item.kind === concept.kind ? concept.read(item.content) : null;
+/** Whether the content is that of an item from notes, which one card shows (EX-3). */
+export function isNote(content: ShownContent): content is NoteShown {
+  return content.kind !== "vocab" && content.kind !== "quote" && content.kind !== "lesson";
+}
+
+/** An item from notes, by its headline and what its card adds, or null when it isn't one or is broken. */
+export function noteOf(
+  item: Pick<ItemRow, "kind" | "content">,
+): { headline: string; content: NoteShown } | null {
+  const found = read(item);
+  if (!found) return null;
+  const content = found.kind.shown(found.content);
+  return isNote(content) ? { headline: found.kind.headline(found.content), content } : null;
 }
 
 /** The content of a word, or null when the item isn't one or its content is broken. */

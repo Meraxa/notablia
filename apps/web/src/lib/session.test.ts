@@ -15,7 +15,7 @@ import { changeSetting } from "./settings";
 /** What a shown card says first: a concept's term, a word or a quote's text. */
 const titleOf = (shown: Shown | null | undefined) => {
   if (shown?.item.kind === "quote") return shown.item.text;
-  return shown?.item.kind === "vocab" ? shown.item.word.word : shown?.item.term;
+  return shown?.item.kind === "vocab" ? shown.item.word.word : shown?.item.headline;
 };
 
 const TZ = "Europe/Berlin";
@@ -109,13 +109,12 @@ describe("SCH-9: a session's cards", () => {
       recallSkill("b", "i1"),
     ]);
     expect(showNext(learning, start)?.item).toEqual({
-      kind: "concept",
-      image: null,
+      kind: "note",
       skillId: recallSkill("a", "i0"),
       revision: "sha256:a0",
       source: "First",
-      term: "First 0",
-      body: "Body 0",
+      headline: "First 0",
+      content: { kind: "concept", body: "Body 0", image: null, accept: [] },
       url: "https://example.com/0",
     });
   });

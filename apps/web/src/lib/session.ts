@@ -20,8 +20,8 @@ import {
   wayToPractise,
 } from "@notablia/scheduler";
 import {
-  type ConceptContent,
-  conceptContent,
+  type NoteShown,
+  noteOf,
   type QuoteContent,
   quoteContent,
   schedules,
@@ -49,9 +49,9 @@ interface ItemBase {
   url: string | null;
 }
 
-/** What a card shows: a concept or one direction of a word to recall, or a quote to read again. */
+/** What a card shows: an item from notes or one direction of a word to recall, or a quote to read again. */
 export type SessionItem =
-  | (ItemBase & { kind: "concept" } & ConceptContent)
+  | (ItemBase & { kind: "note"; headline: string; content: NoteShown })
   | (ItemBase & { kind: "vocab"; feedId: string; direction: Direction; word: VocabContent })
   | (ItemBase & { kind: "quote" } & QuoteContent);
 
@@ -83,7 +83,7 @@ export const PAUSED_WAY_MS = 60 * 60_000;
  * rating (SCH-2), and a word with how it is practised this time (VOC-6).
  */
 export type Shown =
-  | { pick: Pick; item: SessionItem & { kind: "concept" }; intervals: Record<Rating, Interval> }
+  | { pick: Pick; item: SessionItem & { kind: "note" }; intervals: Record<Rating, Interval> }
   | {
       pick: Pick;
       item: SessionItem & { kind: "vocab" };
@@ -95,8 +95,8 @@ export type Shown =
 /** One skill of the item as a session shows it, or null when this app doesn't learn it (KIND-5). */
 export function sessionItem(row: ItemRow, skillId: string, source: string): SessionItem | null {
   const base = { skillId, revision: row.revision, source, url: row.url };
-  const concept = conceptContent(row);
-  if (concept) return { ...base, kind: "concept", ...concept };
+  const note = noteOf(row);
+  if (note) return { ...base, kind: "note", ...note };
   const word = vocabContent(row);
   if (word) {
     const direction = skillId.slice(skillId.lastIndexOf("/") + 1);
@@ -197,7 +197,7 @@ export function showNext(learning: Learning, now: Date): Shown | null {
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {
     intervals[rating] = interval(intervalMs);
   }
-  if (item.kind === "concept") return { pick, item, intervals };
+  if (item.kind === "note") return { pick, item, intervals };
   return { pick, item, intervals, way: drawWay(learning, item) };
 }
 

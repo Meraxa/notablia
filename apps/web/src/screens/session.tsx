@@ -11,21 +11,22 @@ import { Text } from "@/components/text";
 import { TypeCard } from "@/components/type-card";
 import { Button } from "@/components/ui/button";
 import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
-import type { VocabContent } from "@/kinds";
+import type { NoteShown, VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 
-/** A card to recall: a concept's term, or one side of a word (VOC-8). */
+/** A card to recall: an item from notes by its headline (EX-3), or one side of a word (VOC-8). */
 export type SessionCard =
   | {
-      kind: "concept";
+      kind: "note";
       source: string;
-      term: string;
-      body: string;
-      /** The explanation's picture, or its description while it isn't on the device (MEDIA-10). */
-      image?: { picture: LoadedPicture | null; alt: string } | null;
+      /** A concept's term, a command's task, or the title of a list or a comparison. */
+      headline: string;
+      content: NoteShown;
+      /** A concept's picture; null while it has none on the device (MEDIA-10). */
+      picture?: LoadedPicture | null;
       url: string | null;
     }
   | {
@@ -91,7 +92,7 @@ export type SessionShown =
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
 
 /**
- * The flip card of a concept or a word. `promptId` is the ID of the part that
+ * The flip card of an item from notes or of a word. `promptId` is the ID of the part that
  * asks: it describes **Show answer**, so that screen readers read it when the
  * card replaces one of another kind, whose live region is gone.
  */
@@ -106,7 +107,7 @@ export function RecallCard({
   promptId?: string;
   notice?: string | null;
 }) {
-  return card.kind === "concept" ? (
+  return card.kind === "note" ? (
     <FlipCard {...card} revealed={revealed} promptId={promptId} notice={notice} />
   ) : (
     <WordCard {...card} revealed={revealed} promptId={promptId} notice={notice} />

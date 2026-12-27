@@ -5,14 +5,14 @@ import { FieldChange } from "@/components/field-change";
 import { Heading } from "@/components/heading";
 import { List } from "@/components/list";
 import { Markdown } from "@/components/markdown";
+import { NoteContent } from "@/components/note-content";
 import { Notice } from "@/components/notice";
-import { Picture } from "@/components/picture";
 import { QuoteContent } from "@/components/quote-card";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { WordContent } from "@/components/word-card";
-import type { ShownContent } from "@/kinds";
+import { isNote, type ShownContent } from "@/kinds";
 import {
   type ChangedEntry,
   type ChangeEntry,
@@ -47,15 +47,8 @@ type ChangesProps = {
 
 function Content({ content }: { content: ShownContent | null }) {
   if (!content) return null;
-  if (content.kind === "concept") {
-    return (
-      <>
-        {/* The device has only the pictures of accepted versions (MEDIA-10): its description stands in. */}
-        {content.image && <Picture picture={null} alt={content.image.alt} size="large" />}
-        <Markdown>{content.body}</Markdown>
-      </>
-    );
-  }
+  // The device has only the pictures of accepted versions (MEDIA-10): a picture's description stands in.
+  if (isNote(content)) return <NoteContent content={content} />;
   if (content.kind === "vocab") return <WordContent word={content.word} />;
   // A lesson's text steps, one after another (CRS-7).
   if (content.kind === "lesson") return <Markdown>{lessonMarkdown(content.texts)}</Markdown>;

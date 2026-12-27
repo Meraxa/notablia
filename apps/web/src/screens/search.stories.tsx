@@ -15,6 +15,7 @@ const GIT: ResultView = {
   policy: "reference",
   content: {
     kind: "concept",
+    accept: [],
     image: null,
     body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |\n| `git commit --amend` | Change the last commit |",
   },
@@ -30,6 +31,7 @@ const HTTP: ResultView = {
   policy: "reference",
   content: {
     kind: "concept",
+    accept: [],
     image: null,
     body: "| Code | Means |\n| --- | --- |\n| 401 | Unauthorized: not signed in |\n| 403 | Forbidden: signed in, not allowed |\n| 429 | Too Many Requests |",
   },
@@ -45,6 +47,7 @@ const SPACED: ResultView = {
   policy: "memorize",
   content: {
     kind: "concept",
+    accept: [],
     image: null,
     body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
   },

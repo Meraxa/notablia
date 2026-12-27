@@ -73,6 +73,13 @@
       },
       "additionalProperties": false
     },
+    "commandLine": {
+      "description": "A command on one line. Plain text.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+    },
     "mediaSource": {
       "description": "Where the file is: an https address, or a path relative to the feed's address or its repository (MEDIA-2).",
       "type": "string",
@@ -192,7 +199,7 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "description": "What the item is: concept, vocab, quote, lesson.",
+          "description": "What the item is: concept, command, list, comparison, vocab, quote, lesson.",
           "type": "string",
           "minLength": 1
         },
@@ -221,6 +228,57 @@
           },
           "then": {
             "$ref": "#/$defs/concept"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "command"
+              },
+              "policy": {
+                "enum": ["memorize", "reference"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "list"
+              },
+              "policy": {
+                "enum": ["memorize", "reference"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/list"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "comparison"
+              },
+              "policy": {
+                "enum": ["memorize", "reference"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/comparison"
           }
         },
         {
@@ -277,7 +335,7 @@
       ]
     },
     "concept": {
-      "description": "A concept: a term and its explanation, such as a ## section of a notes page. With the policy memorize, it is learned with a flip card. With the policy reference, it is a cheat sheet that is never scheduled and only found by search; its body usually holds a table or a list.",
+      "description": "A concept: a term and its explanation, such as a ## section of a notes page. With the policy memorize, it is learned with a flip card and by naming it from its explanation. With the policy reference, it is a cheat sheet that is never scheduled and only found by search; its body usually holds a table or a list.",
       "type": "object",
       "required": ["id", "kind", "policy", "term", "body", "revision"],
       "properties": {
@@ -306,6 +364,223 @@
         "image": {
           "description": "A picture that belongs to the explanation, shown above the body. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
           "$ref": "#/$defs/image"
+        },
+        "accept": {
+          "description": "Other names that count as right when the user types the term, such as XSS for Cross-site scripting. Capitals, accents and punctuation never matter, so they need no entry.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "description": "Another name. Plain text.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "command": {
+      "description": "A command to type, such as one for git or kubectl. The user sees what it should do and types it. notablia only compares the text and never runs a command.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "task", "command", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "command"
+        },
+        "policy": {
+          "description": "The item's policy: memorize or reference.",
+          "enum": ["memorize", "reference"]
+        },
+        "task": {
+          "description": "What the command does, the front of its card, clear enough that only one command fits. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "command": {
+          "description": "The command, on one line. A name between < and >, such as <file>, stands for something the user fills in: any one word counts as right for it. Write a redirection with a space, such as sort < names.txt. Plain text.",
+          "$ref": "#/$defs/commandLine"
+        },
+        "accept": {
+          "description": "Other commands that count as right when the user types them.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/commandLine"
+          }
+        },
+        "note": {
+          "description": "Anything worth knowing about the command. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "list": {
+      "description": "Things that belong together, such as the OWASP Top 10. A list with an order is put in order, and one whose entries all have a detail is practised by matching each detail to its entry.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "title", "entries", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "list"
+        },
+        "policy": {
+          "description": "The item's policy: memorize or reference.",
+          "enum": ["memorize", "reference"]
+        },
+        "title": {
+          "description": "What the list holds, the front of its card. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "ordered": {
+          "description": "true when the order of the entries is worth knowing. It is then practised, and the entries show with their numbers.",
+          "type": "boolean"
+        },
+        "entries": {
+          "description": "The entries, in their order. No two have the same text or the same detail (FEED-18).",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 20,
+          "items": {
+            "description": "An entry of the list.",
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "text": {
+                "description": "The entry. Plain text.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "detail": {
+                "description": "What tells the entry from the others, without naming it. Give one to every entry or to none. Plain text.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        },
+        "note": {
+          "description": "Anything worth knowing about the list. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "comparison": {
+      "description": "Two or three things that are easily mixed up, such as an entity and a value object, with statements that are true for exactly one of them. The user decides for each statement which side it is true for.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "title", "sides", "statements", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "comparison"
+        },
+        "policy": {
+          "description": "The item's policy: memorize or reference.",
+          "enum": ["memorize", "reference"]
+        },
+        "title": {
+          "description": "What is compared, the front of its card. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sides": {
+          "description": "The names of the two or three things. Plain text.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "description": "A side's name.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "statements": {
+          "description": "Properties and examples, each true for exactly one side: at least two for every side (FEED-18).",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 12,
+          "items": {
+            "description": "A statement.",
+            "type": "object",
+            "required": ["text", "side"],
+            "properties": {
+              "text": {
+                "description": "The statement, true for exactly one side and without naming it. Plain text.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "side": {
+                "description": "The side it is true for, exactly as sides has it.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        },
+        "note": {
+          "description": "Anything worth knowing about the difference. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",

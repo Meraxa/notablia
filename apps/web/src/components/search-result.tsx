@@ -1,13 +1,13 @@
 import { ExternalLink } from "@/components/external-link";
-import { httpsHref, Markdown } from "@/components/markdown";
-import { Picture } from "@/components/picture";
+import { httpsHref } from "@/components/markdown";
+import { NoteContent } from "@/components/note-content";
 import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { WordContent } from "@/components/word-card";
-import type { ShownContent } from "@/kinds";
+import { isNote, type ShownContent } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
@@ -19,12 +19,12 @@ export interface StatusLine {
 }
 
 type SearchResultProps = {
-  /** A concept's term, a word, or the first words of a quote. */
+  /** A concept's term, a command's task, a word, or the first words of a quote. */
   headline: string;
   /** The source's title. */
   source: string;
   policy: "memorize" | "resurface" | "reference" | "study";
-  /** What the result shows opened: a concept's explanation, a word's translation, a quote, or a lesson's unit. */
+  /** What the result shows opened: such as a concept's explanation, a list's entries or a lesson's unit. */
   content: ShownContent;
   /** Where the item stands (SEARCH-13): one line, or one for each direction of a word. */
   status: readonly StatusLine[];
@@ -78,10 +78,7 @@ export function SearchResult({
         </>
       }
     >
-      {content.kind === "concept" && content.image && (
-        <Picture picture={picture} alt={content.image.alt} size="large" />
-      )}
-      {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
+      {isNote(content) && <NoteContent content={content} picture={picture} />}
       {content.kind === "vocab" && onPlay && (
         <PlayButton word={content.word.word} labelled onPlay={onPlay} />
       )}

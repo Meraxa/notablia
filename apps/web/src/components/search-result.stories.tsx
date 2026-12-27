@@ -8,6 +8,7 @@ export default { title: "Components / Search result" };
 
 const cheatSheet: ShownContent = {
   kind: "concept",
+  accept: [],
   image: null,
   body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |",
 };
@@ -90,6 +91,7 @@ export const OpenMemorize = () => (
     policy="memorize"
     content={{
       kind: "concept",
+      accept: [],
       image: null,
       body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
     }}
@@ -167,6 +169,7 @@ export const ConceptWithPicture = () => (
     policy="memorize"
     content={{
       kind: "concept",
+      accept: [],
       image: { sha256: "", alt: PRINT_ALT },
       body: "Hokusai's best-known print, from the series *Thirty-Six Views of Mount Fuji*.",
     }}

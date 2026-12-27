@@ -1,12 +1,24 @@
+import type { NoteShown } from "@/kinds";
 import { FlipCard } from "./flip-card";
+import { COMMAND, COMPARISON, LIST } from "./note-content.sample";
 import { PRINT_ALT, PRINT_PICTURE } from "./picture.sample";
+
+/** A concept's content, with a picture if it has a description. */
+const concept = (body: string, alt?: string): NoteShown => ({
+  kind: "concept",
+  body,
+  image: alt === undefined ? null : { sha256: "", alt },
+  accept: [],
+});
 
 export default { title: "Components / Flip card" };
 
 const card = {
   source: "How notablia works",
-  term: "Spaced repetition",
-  body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  headline: "Spaced repetition",
+  content: concept(
+    "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  ),
   url: "https://docs.notablia.dev/guide/getting-started/what-is-notablia/",
 };
 
@@ -36,10 +48,10 @@ export const Long = () => (
   <div className="flex max-w-lg">
     <FlipCard
       source="A source with a rather long title that wraps on a phone"
-      term="Content-Security-Policy frame-ancestors directive"
-      body={
-        "Says which pages may show this page in a frame:\n\n- `'none'`: no page\n- `'self'`: pages of the same origin\n\nIt replaces `X-Frame-Options`. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/frame-ancestors) for every value."
-      }
+      headline="Content-Security-Policy frame-ancestors directive"
+      content={concept(
+        "Says which pages may show this page in a frame:\n\n- `'none'`: no page\n- `'self'`: pages of the same origin\n\nIt replaces `X-Frame-Options`. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/frame-ancestors) for every value.",
+      )}
       url="https://example.com/csp"
       revealed
     />
@@ -48,21 +60,45 @@ export const Long = () => (
 
 const print = {
   source: "Hokusai",
-  term: "The Great Wave off Kanagawa",
-  body: "Hokusai's best-known print, from the series *Thirty-Six Views of Mount Fuji*.",
+  headline: "The Great Wave off Kanagawa",
+  content: concept(
+    "Hokusai's best-known print, from the series *Thirty-Six Views of Mount Fuji*.",
+    PRINT_ALT,
+  ),
   url: null,
 };
 
 /** With a picture above the explanation. */
 export const WithPicture = () => (
   <div className="flex max-w-lg">
-    <FlipCard {...print} image={{ picture: PRINT_PICTURE, alt: PRINT_ALT }} revealed />
+    <FlipCard {...print} picture={PRINT_PICTURE} revealed />
   </div>
 );
 
 /** The picture isn't on the device yet: its description (MEDIA-10). */
 export const PictureNotThere = () => (
   <div className="flex max-w-lg">
-    <FlipCard {...print} image={{ picture: null, alt: PRINT_ALT }} revealed />
+    <FlipCard {...print} picture={null} revealed />
+  </div>
+);
+
+/** A command with other forms that are right too, and a note. */
+export const Command = () => (
+  <div className="flex max-w-lg">
+    <FlipCard source="git" {...COMMAND} url={null} revealed />
+  </div>
+);
+
+/** A list in an order, each entry with its detail. */
+export const List = () => (
+  <div className="flex max-w-lg">
+    <FlipCard source="Security" {...LIST} url="https://owasp.org/Top10/" revealed />
+  </div>
+);
+
+/** A comparison: its sides next to each other. */
+export const Comparison = () => (
+  <div className="flex max-w-lg">
+    <FlipCard source="Domain-driven design" {...COMPARISON} url={null} revealed />
   </div>
 );

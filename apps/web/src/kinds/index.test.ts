@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  conceptContent,
   filesOf,
   headline,
   isMarkdownField,
   learns,
+  noteOf,
   quoteContent,
   schedules,
   searchable,
@@ -42,6 +42,34 @@ const word = {
   },
 };
 
+const command = {
+  kind: "command",
+  policy: "memorize",
+  content: {
+    task: "Undo the last commit",
+    command: "git reset --soft HEAD~1",
+    accept: ["git reset --soft HEAD^"],
+    note: "Keeps the *changes*.",
+  },
+};
+const list = {
+  kind: "list",
+  policy: "memorize",
+  content: {
+    title: "ACID",
+    entries: [{ text: "Atomicity", detail: "All or nothing" }, { text: "Consistency" }],
+  },
+};
+const comparison = {
+  kind: "comparison",
+  policy: "memorize",
+  content: {
+    title: "Entity or value object?",
+    sides: ["Entity", "Value object"],
+    statements: [{ text: "Has an identity", side: "Entity" }],
+  },
+};
+
 describe("the kinds the app learns (KIND-5)", () => {
   it("learns each kind only with its own policies", () => {
     expect(learns(concept)).toBe(true);
@@ -51,6 +79,11 @@ describe("the kinds the app learns (KIND-5)", () => {
     expect(learns({ ...quote, policy: "memorize" })).toBe(false);
     expect(learns(word)).toBe(true);
     expect(learns({ ...word, policy: "reference" })).toBe(false);
+    for (const item of [command, list, comparison]) {
+      expect(learns(item)).toBe(true);
+      expect(schedules({ ...item, policy: "reference" })).toBe(false);
+      expect(learns({ ...item, policy: "study" })).toBe(false);
+    }
     expect(learns(video)).toBe(false);
   });
 
@@ -63,8 +96,12 @@ describe("the kinds the app learns (KIND-5)", () => {
   });
 
   it("reads a kind's content only from an item of that kind", () => {
-    expect(conceptContent(concept)).toEqual({ ...concept.content, image: null });
-    expect(conceptContent(quote)).toBeNull();
+    expect(noteOf(concept)).toEqual({
+      headline: "Spaced repetition",
+      content: { kind: "concept", body: concept.content.body, image: null, accept: [] },
+    });
+    expect(noteOf(quote)).toBeNull();
+    expect(noteOf(word)).toBeNull();
     expect(quoteContent(quote)).toEqual({
       text: "Simplify, *simplify*.",
       work: { type: "book", title: "Walden", author: "Henry David Thoreau" },
@@ -118,6 +155,7 @@ describe("what each kind shows", () => {
       kind: "concept",
       body: concept.content.body,
       image: null,
+      accept: [],
     });
     expect(shownContent(quote)).toEqual({ kind: "quote", ...quoteContent(quote) });
   });
@@ -141,6 +179,52 @@ describe("what each kind shows", () => {
       text: ["thorough", "gründlich", "thoro", "A thorough read."],
     });
     expect(headline({ ...word, content: { word: "thorough" } })).toBeNull();
+  });
+
+  it("shows and searches a command, a list and a comparison (EX-3)", () => {
+    expect(noteOf(command)).toEqual({
+      headline: "Undo the last commit",
+      content: {
+        kind: "command",
+        command: "git reset --soft HEAD~1",
+        accept: ["git reset --soft HEAD^"],
+        note: "Keeps the *changes*.",
+      },
+    });
+    expect(searchable(command)?.text).toEqual([
+      "Undo the last commit",
+      "git reset --soft HEAD~1",
+      "git reset --soft HEAD^",
+      "Keeps the changes.",
+    ]);
+    expect(noteOf(list)).toEqual({
+      headline: "ACID",
+      content: {
+        kind: "list",
+        ordered: false,
+        entries: [
+          { text: "Atomicity", detail: "All or nothing" },
+          { text: "Consistency", detail: null },
+        ],
+        note: null,
+      },
+    });
+    expect(searchable(list)?.text).toEqual(["ACID", "Atomicity", "All or nothing", "Consistency"]);
+    expect(noteOf(comparison)).toEqual({
+      headline: "Entity or value object?",
+      content: { kind: "comparison", ...comparison.content, title: undefined, note: null },
+    });
+    expect(searchable(comparison)?.text).toEqual([
+      "Entity or value object?",
+      "Entity",
+      "Value object",
+      "Has an identity",
+    ]);
+  });
+
+  it("finds a concept by its other names", () => {
+    const named = { ...concept, content: { ...concept.content, accept: ["SRS"] } };
+    expect(searchable(named)?.text).toContain("SRS");
   });
 
   it("knows nothing of a kind it doesn't learn, or of broken content", () => {

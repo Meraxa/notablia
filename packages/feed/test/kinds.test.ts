@@ -76,6 +76,9 @@ describe("KIND-1, KIND-2: kinds are defined once", () => {
 
   it("names each kind's skills", () => {
     expect(kindOf("concept")?.skills).toEqual(["recall"]);
+    expect(kindOf("command")?.skills).toEqual(["recall"]);
+    expect(kindOf("list")?.skills).toEqual(["recall"]);
+    expect(kindOf("comparison")?.skills).toEqual(["recall"]);
     expect(kindOf("quote")?.skills).toEqual(["resurface"]);
     expect(kindOf("vocab")?.skills).toEqual(["understand", "produce"]);
   });

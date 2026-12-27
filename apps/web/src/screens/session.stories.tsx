@@ -6,10 +6,15 @@ export default { title: "Screens / Session" };
 
 const noop = () => {};
 const card: SessionCard = {
-  kind: "concept",
+  kind: "note",
   source: "How notablia works",
-  term: "Spaced repetition",
-  body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  headline: "Spaced repetition",
+  content: {
+    kind: "concept",
+    image: null,
+    accept: [],
+    body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
+  },
   url: "https://docs.notablia.dev/guide/getting-started/what-is-notablia/",
 };
 const intervals: Record<Rating, Interval> = {
@@ -247,10 +252,15 @@ export const LongAnswer = story({
   revealed: true,
   left: 3,
   card: {
-    kind: "concept",
+    kind: "note",
     source: "How notablia works",
-    term: "Rating",
-    body: "How well you remembered a card:\n\n- **Again**: forgot\n- **Hard**: with effort\n- **Good**: after a moment\n- **Easy**: at once\n\nSee [Answer and rate](https://docs.notablia.dev/guide/learning/answer-and-rate/) for more.",
+    headline: "Rating",
+    content: {
+      kind: "concept",
+      image: null,
+      accept: [],
+      body: "How well you remembered a card:\n\n- **Again**: forgot\n- **Hard**: with effort\n- **Good**: after a moment\n- **Easy**: at once\n\nSee [Answer and rate](https://docs.notablia.dev/guide/learning/answer-and-rate/) for more.",
+    },
     url: "https://docs.notablia.dev/guide/learning/answer-and-rate/",
   },
 });
