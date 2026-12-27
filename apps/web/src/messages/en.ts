@@ -282,6 +282,11 @@ export const en = {
     startOverFor: (headline: string) => `Start over: ${headline}`,
     /** A changed sound, which has no words of its own (UPD-8). */
     sound: { before: "The recording until now", after: "A new recording" },
+    /** A changed picture: the device has only those of accepted versions (UPD-8, MEDIA-10). */
+    image: { before: "The picture until now", after: "A new picture" },
+    /** A picture in a lesson's text, by its description, and one that has another file now. */
+    stepImage: (alt: string) => `Picture: ${alt}`,
+    newStepImage: (alt: string) => `New picture: ${alt}`,
     policy: "Policy",
     /** "To memorize → For reference" (UPD-8) */
     policyChange: (before: string, after: string) =>
@@ -303,6 +308,7 @@ export const en = {
       example: "Example",
       exampleTranslation: "Translation of the example",
       sound: "Sound",
+      image: "Picture",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -335,8 +341,15 @@ export const en = {
     /** UP-9 */
     uploaded: (at: Date) => `Uploaded by your repository on ${day(at)}.`,
     /** MEDIA-14; the word joiner keeps "Wi-Fi" on one line. */
-    sounds: (onDevice: number, total: number, rest: "arriving" | "waiting" | "noRoom") => {
-      const here = `${number(onDevice)} of ${number(total)} ${total === 1 ? "sound is" : "sounds are"} on this device.`;
+    files: (
+      onDevice: number,
+      total: number,
+      what: "sounds" | "pictures" | "both",
+      rest: "arriving" | "waiting" | "noRoom",
+    ) => {
+      const one = what === "pictures" ? "picture is" : "sound is";
+      const many = what === "both" ? "sounds and pictures are" : `${what} are`;
+      const here = `${number(onDevice)} of ${number(total)} ${total === 1 ? one : many} on this device.`;
       if (rest === "arriving") return here;
       return `${here} ${rest === "waiting" ? "The rest follow over Wi-\u2060Fi." : "There's no room for the rest."}`;
     },

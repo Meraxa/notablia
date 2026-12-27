@@ -48,7 +48,7 @@ import {
   useSyncActivity,
   useUnsavedReviews,
 } from "@/lib/use-device-data";
-import { useSourceSounds } from "@/lib/use-source-sounds";
+import { useSourceFiles } from "@/lib/use-source-files";
 import { messages } from "@/messages/en";
 import { Account } from "@/screens/account";
 import { AddSource } from "@/screens/add-source";
@@ -149,7 +149,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const request = useRef(0);
   // The source screen (SRC-20 to SRC-25): which source, a change on its way, why one failed.
   const [sourceId, setSourceId] = useState<string | null>(null);
-  const sounds = useSourceSounds(screens.screen === "source" ? sourceId : null);
+  const files = useSourceFiles(screens.screen === "source" ? sourceId : null);
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
   const [sourcesNotice, setSourcesNotice] = useState<string | null>(null);
@@ -596,7 +596,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             busy={changing || exporting || updating !== null}
             error={changeError}
             onBack={screens.back}
-            sounds={sounds}
+            files={files}
             onShowChanges={() => void openChanges(source.feedId)}
             onUpdate={() => void updateOne(source.feedId)}
             notice={updatesNotice}

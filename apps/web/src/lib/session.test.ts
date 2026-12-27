@@ -110,6 +110,7 @@ describe("SCH-9: a session's cards", () => {
     ]);
     expect(showNext(learning, start)?.item).toEqual({
       kind: "concept",
+      image: null,
       skillId: recallSkill("a", "i0"),
       revision: "sha256:a0",
       source: "First",

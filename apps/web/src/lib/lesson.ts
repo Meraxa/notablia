@@ -11,7 +11,7 @@ import {
   recordStudy,
   type Scheduler,
 } from "@notablia/scheduler";
-import { firstSkillOf, lessonContent, schedules } from "@/kinds";
+import { firstSkillOf, type ItemImage, lessonContent, schedules } from "@/kinds";
 import { type DeviceDb, deviceDb, studySkill, utcOffset } from "./db";
 import { type SessionItem, sessionItem } from "./session";
 import { rebuildCard } from "./sync";
@@ -22,7 +22,7 @@ import { rebuildCard } from "./sync";
 
 /** A step as the lesson screen shows it (CRS-7). */
 export type LessonRunStep =
-  | { kind: "text"; body: string }
+  | { kind: "text"; body: string; image: ItemImage | null }
   /** `repeat`: an exercise rated Again, shown once more at the end (CRS-8). */
   | { kind: "practice"; item: SessionItem; repeat: boolean };
 
@@ -84,7 +84,7 @@ export async function openLesson(
   if (!source || !row || !content) return null;
   const byId = new Map(rows.map((candidate) => [candidate.itemId, candidate]));
   const steps = content.steps.flatMap((step): LessonRunStep[] => {
-    if (step.type === "text") return [{ kind: "text", body: step.body }];
+    if (step.type === "text") return [{ kind: "text", body: step.body, image: step.image }];
     const target = byId.get(step.item);
     const skill = target && schedules(target) ? firstSkillOf(target) : undefined;
     const item = target && skill ? sessionItem(target, skill, source.title) : null;

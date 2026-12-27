@@ -204,7 +204,7 @@ export interface RemovedSourceRow {
   feedId: string;
 }
 
-/** A sound that is on the device; its file is in Cache Storage (MEDIA-10, `media-files.ts`). */
+/** A sound or a picture that is on the device; its file is in Cache Storage (MEDIA-10, `media-files.ts`). */
 export interface MediaRow {
   sha256: string;
 }

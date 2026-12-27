@@ -13,12 +13,21 @@ import { Button } from "@/components/ui/button";
 import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 
 /** A card to recall: a concept's term, or one side of a word (VOC-8). */
 export type SessionCard =
-  | { kind: "concept"; source: string; term: string; body: string; url: string | null }
+  | {
+      kind: "concept";
+      source: string;
+      term: string;
+      body: string;
+      /** The explanation's picture, or its description while it isn't on the device (MEDIA-10). */
+      image?: { picture: LoadedPicture | null; alt: string } | null;
+      url: string | null;
+    }
   | {
       kind: "word";
       source: string;
@@ -27,6 +36,8 @@ export type SessionCard =
       url: string | null;
       /** Plays the word; null while it has no sound on the device (VOC-17). */
       onPlay?: (() => void) | null;
+      /** The word's picture (VOC-29); null while it has none on the device. */
+      picture?: LoadedPicture | null;
       /** The word is heard, not shown, until the card is turned over (VOC-18). */
       listening?: boolean;
       /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
@@ -70,6 +81,8 @@ export type SessionShown =
       onContinue: () => void;
       /** Plays the word; null while it has no sound on the device (VOC-17). */
       onPlay?: (() => void) | null;
+      /** The word's picture (VOC-29); null while it has none on the device. */
+      picture?: LoadedPicture | null;
     }
   | ({ kind: "speak" } & Omit<
       SpeakCardProps,
@@ -197,6 +210,7 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
           onGiveUp={shown.onGiveUp}
           onContinue={shown.onContinue}
           onPlay={shown.onPlay}
+          picture={shown.picture}
           fieldRef={field}
           continueRef={next}
         />

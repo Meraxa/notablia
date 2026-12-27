@@ -1,5 +1,6 @@
 import { ExternalLink } from "@/components/external-link";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { Picture } from "@/components/picture";
 import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { WordContent } from "@/components/word-card";
 import type { ShownContent } from "@/kinds";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
 /** Where an item, or one direction of a word, stands. */
@@ -32,6 +34,8 @@ type SearchResultProps = {
   onOpenLesson?: (() => void) | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** The opened item's picture; undefined while it is read, null while it isn't on the device. */
+  picture?: LoadedPicture | null | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -51,6 +55,7 @@ export function SearchResult({
   url,
   onOpenLesson = null,
   onPlay = null,
+  picture,
   open,
   onOpenChange,
 }: SearchResultProps) {
@@ -73,11 +78,14 @@ export function SearchResult({
         </>
       }
     >
+      {content.kind === "concept" && content.image && (
+        <Picture picture={picture} alt={content.image.alt} size="large" />
+      )}
       {content.kind === "concept" && <Markdown>{content.body}</Markdown>}
       {content.kind === "vocab" && onPlay && (
         <PlayButton word={content.word.word} labelled onPlay={onPlay} />
       )}
-      {content.kind === "vocab" && <WordContent word={content.word} />}
+      {content.kind === "vocab" && <WordContent word={content.word} picture={picture} />}
       {content.kind === "quote" && (
         <QuoteContent text={content.text} work={content.work} note={content.note} />
       )}

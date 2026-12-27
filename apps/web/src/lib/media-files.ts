@@ -1,4 +1,4 @@
-// The sounds' files on the device, in the browser's Cache Storage and not in the
+// The sounds and pictures on the device, in the browser's Cache Storage and not in the
 // database: when files fill the disk, the browser refuses the next one here,
 // but in IndexedDB it may drop the whole database, answers included
 // (docs/architecture/media.md, "On the device"). The database's `media` table
@@ -7,10 +7,10 @@
 const CACHE = "notablia-media";
 const PATH = "/media/";
 
-/** A sound of an accepted version, once for all items that use it (MEDIA-10). */
+/** A sound or a picture of an accepted version, once for all items that use it (MEDIA-10). */
 export interface MediaFile {
   sha256: string;
-  /** Such as `audio/mpeg`. */
+  /** Such as `audio/mpeg` or `image/webp`. */
   type: string;
   bytes: ArrayBuffer;
 }

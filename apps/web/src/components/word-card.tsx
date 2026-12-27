@@ -5,9 +5,11 @@ import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
+import { Picture } from "@/components/picture";
 import { PlayButton } from "@/components/play-button";
 import { Text } from "@/components/text";
 import type { VocabContent } from "@/kinds";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
 /** How a typed or spoken answer went (VOC-11, VOC-23). */
@@ -31,6 +33,8 @@ export type WordCardProps = {
   promptId?: string | undefined;
   /** Plays the word's sound; null while it has none on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** The word's picture, which shows with its translation; null while it has none on the device (VOC-29). */
+  picture?: LoadedPicture | null;
   /** A listening card: until it is turned over, only **Play** stands for the word (VOC-18). */
   listening?: boolean;
   /** The word was to be said, but the browser couldn't recognize speech (VOC-22). */
@@ -63,10 +67,17 @@ function WordDetails({ word }: { word: VocabContent }) {
   );
 }
 
-/** A word's content under its headline, in a search result and the changes view. */
-export function WordContent({ word }: { word: VocabContent }) {
+/** A word's content under its headline, in a search result, with its picture, and the changes view. */
+export function WordContent({
+  word,
+  picture = null,
+}: {
+  word: VocabContent;
+  picture?: LoadedPicture | null | undefined;
+}) {
   return (
     <>
+      <Picture picture={picture} alt="" size="word" />
       <p
         lang={word.translationLanguage}
         className="font-content leading-relaxed text-foreground wrap-anywhere"
@@ -101,7 +112,8 @@ function Outcome({ right, typed }: WordOutcome) {
  * direction and the side to recall from; turned over, the other side, the
  * example, the note and **Open in source** (VOC-8). The word itself, on either
  * side, has **Play** next to it (VOC-17); a listening card shows only **Play**
- * until it is turned over (VOC-18). Screen readers announce
+ * until it is turned over (VOC-18). The word's picture stands above its
+ * translation, on whichever side that is (VOC-29). Screen readers announce
  * the word and the answer as they appear.
  */
 export function WordFace({
@@ -114,11 +126,15 @@ export function WordFace({
   heard = null,
   promptId,
   onPlay = null,
+  picture = null,
+  smallPicture = false,
   listening = false,
 }: Omit<WordCardProps, "speechFailed" | "notice"> & {
   outcome?: WordOutcome | null;
   /** What was heard instead of the word, which the user then rates (VOC-24). */
   heard?: string | null;
+  /** Leaves room for a phone's keyboard below the picture (VOC-30). */
+  smallPicture?: boolean;
 }) {
   const href = url ? httpsHref(url) : null;
   const sides = [
@@ -128,6 +144,7 @@ export function WordFace({
   const [front, back] = direction === "understand" ? sides : [sides[1], sides[0]];
   const hidden = listening && !revealed;
   const play = onPlay && <PlayButton word={word.word} onPlay={onPlay} />;
+  const shown = <Picture picture={picture} alt="" size={smallPicture ? "small" : "word"} />;
   return (
     <div aria-live="polite" className="grid gap-3">
       <div className="flex items-end justify-between gap-2">
@@ -141,6 +158,7 @@ export function WordFace({
               {messages.word.direction(direction, word)}
             </Text>
           </div>
+          {direction === "produce" && shown}
           {hidden ? (
             <Heading level={1} hidden>
               {messages.word.listen}
@@ -158,6 +176,7 @@ export function WordFace({
         <div className="grid gap-3 border-t border-line pt-3">
           {outcome && <Outcome {...outcome} />}
           {heard !== null && <Text tone="muted">{messages.word.heard(heard)}</Text>}
+          {direction === "understand" && shown}
           <div className="flex items-center justify-between gap-2">
             <p
               lang={back.lang}

@@ -20,8 +20,9 @@ export function contentSecurityPolicy(connect: ReadonlyArray<string | undefined>
     // page from scrolling, so inline styles are allowed. They can't reach
     // other hosts: images and fonts come only from the app itself.
     "style-src": ["'self'", "'unsafe-inline'"],
-    // data: lets Vite inline small assets; it loads nothing from elsewhere.
-    "img-src": ["'self'", "data:"],
+    // data: lets Vite inline small assets, and blob: shows the items' pictures from
+    // the device (MEDIA-12); neither loads anything from elsewhere.
+    "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'", "data:"],
     // The words' sounds, from the device's own database (MEDIA-12).
     "media-src": ["blob:"],

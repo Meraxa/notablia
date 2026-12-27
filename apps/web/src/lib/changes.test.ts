@@ -67,10 +67,10 @@ describe("UPD-8 to UPD-10: describing what an update changes", () => {
 
   it("lists new and removed items with their headlines and content", () => {
     expect(changes.added).toEqual([
-      { itemId: "new", headline: "new", content: { kind: "concept", body: "Fresh" } },
+      { itemId: "new", headline: "new", content: { kind: "concept", body: "Fresh", image: null } },
     ]);
     expect(changes.removed).toEqual([
-      { itemId: "gone", headline: "gone", content: { kind: "concept", body: "Away" } },
+      { itemId: "gone", headline: "gone", content: { kind: "concept", body: "Away", image: null } },
     ]);
     expect(changes).toMatchObject({ feedId: "f", fromVersionId: "v1", toVersionId: "v2" });
   });
@@ -183,6 +183,55 @@ describe("UPD-8: a word's sound", () => {
         { big: false, fields: [{ field: "sound", before, after }] },
       ]);
     }
+  });
+});
+
+describe("UPD-8: a changed picture", () => {
+  const image = (letter: string, alt: string) => ({ src: "x", sha256: letter.repeat(64), alt });
+  const item = (kind: string, content: Record<string, unknown>): ItemRow => ({
+    ...concept("a", "About it."),
+    revision: `sha256:${JSON.stringify(content)}`,
+    kind,
+    policy: kind === "lesson" ? "study" : "memorize",
+    content,
+  });
+  const fields = (from: ItemRow, to: ItemRow) =>
+    describeChanges("f", "v1", "v2", [from], [to], new Set()).changed[0]?.fields;
+  const print = (image?: object) =>
+    item("concept", { term: "Print", body: "A copy.", ...(image ? { image } : {}) });
+
+  it("is named without its file, since the device has only accepted ones", () => {
+    const { before, after } = messages.changes.image;
+    const named = (text: string) => ({ text, markdown: false, described: true });
+    expect(fields(print(), print(image("a", "A wave.")))).toEqual([
+      { field: "image", before: null, after: named(after) },
+    ]);
+    expect(fields(print(image("a", "A wave.")), print(image("b", "A wave.")))).toEqual([
+      { field: "image", before: named(before), after: named(after) },
+    ]);
+  });
+
+  it("shows its description when only that changed", () => {
+    expect(fields(print(image("a", "A wave.")), print(image("a", "A *huge* wave.")))).toEqual([
+      {
+        field: "image",
+        before: { text: "A wave.", markdown: false },
+        after: { text: "A *huge* wave.", markdown: false },
+      },
+    ]);
+  });
+
+  it("shows in a lesson's text by its description, and says when it is another one", () => {
+    const lesson = (image?: object) =>
+      item("lesson", { title: "Prints", steps: [{ type: "text", body: "Look.", image }] });
+    const [change] = fields(lesson(image("a", "A wave.")), lesson(image("b", "A wave."))) ?? [];
+    expect(change?.before?.text).toBe("*Picture: A wave\\.*\n\nLook.");
+    expect(change?.after?.text).toBe("*New picture: A wave\\.*\n\nLook.");
+    const [odd] = fields(lesson(), lesson(image("a", " A *big*\n\nwave "))) ?? [];
+    expect(odd?.after?.text).toBe("*New picture: A \\*big\\* wave*\n\nLook.");
+    const [added] = fields(lesson(), lesson(image("a", "A wave."))) ?? [];
+    expect(added?.before?.text).toBe("Look.");
+    expect(added?.after?.text).toContain("New picture");
   });
 });
 

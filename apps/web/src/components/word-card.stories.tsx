@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { VocabContent } from "@/kinds";
 import { Card } from "./card";
+import { WORD_PICTURE } from "./picture.sample";
 import { WordCard, WordContent } from "./word-card";
 
 export default { title: "Components / Word card" };
@@ -15,6 +16,7 @@ const word: VocabContent = {
   exampleTranslation: "Er hat den Entwurf **gründlich** gelesen.",
   note: "Say it like *THUH-ruh*. Not to be confused with “through”.",
   sound: null,
+  image: null,
 };
 const source = "English vocabulary";
 const url = "https://example.com/words/thorough";
@@ -65,6 +67,7 @@ export const Sentence = () => (
         exampleTranslation: null,
         note: null,
         sound: null,
+        image: null,
       }}
       url={null}
       revealed
@@ -122,6 +125,44 @@ export const Listening = () => (
       revealed={false}
       listening
       onPlay={noop}
+    />
+  </Frame>
+);
+
+const game: VocabContent = {
+  ...word,
+  word: "board game",
+  translation: "Brettspiel",
+  example: "Do you know this **board game**?",
+  exampleTranslation: "Kennst du dieses **Brettspiel**?",
+  note: null,
+};
+
+/** From German, the picture comes with the question (VOC-29). */
+export const WithPicture = () => (
+  <Frame>
+    <WordCard
+      source={source}
+      direction="produce"
+      word={game}
+      url={null}
+      revealed={false}
+      picture={WORD_PICTURE}
+    />
+  </Frame>
+);
+
+/** From English, only with the answer, above the translation. */
+export const WithPictureAnswer = () => (
+  <Frame>
+    <WordCard
+      source={source}
+      direction="understand"
+      word={game}
+      url={null}
+      revealed
+      onPlay={noop}
+      picture={WORD_PICTURE}
     />
   </Frame>
 );

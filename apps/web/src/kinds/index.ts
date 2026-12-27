@@ -4,8 +4,15 @@ import { kindOf } from "@notablia/feed/kinds";
 import { firstDirection } from "@notablia/scheduler";
 import { type ItemRow, skillId } from "@/lib/db";
 import { type ConceptContent, type ConceptShown, concept } from "./concept";
+import type { ItemImage, UsedFiles } from "./files";
 import type { AppKind } from "./kind";
-import { type LessonContent, type LessonShown, type LessonStep, lesson } from "./lesson";
+import {
+  type LessonContent,
+  type LessonShown,
+  type LessonStep,
+  type LessonText,
+  lesson,
+} from "./lesson";
 import { type QuoteContent, type QuoteShown, quote } from "./quote";
 import { type VocabContent, type VocabShown, vocab } from "./vocab";
 
@@ -13,7 +20,16 @@ import { type VocabContent, type VocabShown, vocab } from "./vocab";
 // docs/architecture/item-kinds.md, "The kind definition" and "Rules". Adding
 // a kind adds its folder and one entry in KINDS.
 
-export type { ConceptContent, LessonContent, LessonStep, QuoteContent, VocabContent };
+export type {
+  ConceptContent,
+  ItemImage,
+  LessonContent,
+  LessonStep,
+  LessonText,
+  QuoteContent,
+  UsedFiles,
+  VocabContent,
+};
 
 /** What an item shows under its headline, as on its card: in Search and the changes view. */
 export type ShownContent = ConceptShown | QuoteShown | LessonShown | VocabShown;
@@ -85,6 +101,14 @@ function read(item: Pick<ItemRow, "kind" | "content">) {
   const kind = KINDS.get(item.kind);
   const content = kind?.read(item.content) ?? null;
   return kind && content !== null ? { kind, content } : null;
+}
+
+const NO_FILES: UsedFiles = { sounds: [], pictures: [] };
+
+/** The files the item uses (MEDIA-10); none for a kind the app doesn't know or broken content. */
+export function filesOf(item: Pick<ItemRow, "kind" | "content">): UsedFiles {
+  const found = read(item);
+  return found?.kind.files?.(found.content) ?? NO_FILES;
 }
 
 /** The item's line in Search and the changes view, such as a concept's term; null if it can't be read. */

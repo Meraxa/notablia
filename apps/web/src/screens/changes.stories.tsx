@@ -17,6 +17,7 @@ const changes: SourceChanges = {
       headline: "Learning day",
       content: {
         kind: "concept",
+        image: null,
         body: "notablia's day starts at **4:00**, not at midnight, so a late session still counts for the day you lived through.",
       },
     },
@@ -35,7 +36,11 @@ const changes: SourceChanges = {
     {
       itemId: "r",
       headline: "Retrievability",
-      content: { kind: "concept", body: "The probability of recalling an item at a given moment." },
+      content: {
+        kind: "concept",
+        image: null,
+        body: "The probability of recalling an item at a given moment.",
+      },
       fields: [
         {
           field: "body",
@@ -85,7 +90,7 @@ const changes: SourceChanges = {
     {
       itemId: "d",
       headline: "Difficulty",
-      content: { kind: "concept", body: "How hard a card is for you, from 1 to 10." },
+      content: { kind: "concept", image: null, body: "How hard a card is for you, from 1 to 10." },
     },
   ],
 };

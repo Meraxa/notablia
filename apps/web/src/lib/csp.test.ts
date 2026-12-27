@@ -31,9 +31,9 @@ describe("APP-9: the Content Security Policy", () => {
     ]);
   });
 
-  it("loads images and fonts only from the app", () => {
+  it("loads images and fonts only from the app, and pictures from the device (MEDIA-12)", () => {
     const policy = parse(contentSecurityPolicy([BACKEND]));
-    expect(policy.get("img-src")).toEqual(["'self'", "data:"]);
+    expect(policy.get("img-src")).toEqual(["'self'", "data:", "blob:"]);
     expect(policy.get("font-src")).toEqual(["'self'", "data:"]);
   });
 

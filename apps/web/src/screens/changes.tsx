@@ -6,13 +6,19 @@ import { Heading } from "@/components/heading";
 import { List } from "@/components/list";
 import { Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
+import { Picture } from "@/components/picture";
 import { QuoteContent } from "@/components/quote-card";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { WordContent } from "@/components/word-card";
 import type { ShownContent } from "@/kinds";
-import type { ChangedEntry, ChangeEntry, SourceChanges } from "@/lib/changes";
+import {
+  type ChangedEntry,
+  type ChangeEntry,
+  lessonMarkdown,
+  type SourceChanges,
+} from "@/lib/changes";
 import { messages } from "@/messages/en";
 
 export type ChangesState =
@@ -41,10 +47,18 @@ type ChangesProps = {
 
 function Content({ content }: { content: ShownContent | null }) {
   if (!content) return null;
-  if (content.kind === "concept") return <Markdown>{content.body}</Markdown>;
+  if (content.kind === "concept") {
+    return (
+      <>
+        {/* The device has only the pictures of accepted versions (MEDIA-10): its description stands in. */}
+        {content.image && <Picture picture={null} alt={content.image.alt} size="large" />}
+        <Markdown>{content.body}</Markdown>
+      </>
+    );
+  }
   if (content.kind === "vocab") return <WordContent word={content.word} />;
   // A lesson's text steps, one after another (CRS-7).
-  if (content.kind === "lesson") return <Markdown>{content.texts.join("\n\n")}</Markdown>;
+  if (content.kind === "lesson") return <Markdown>{lessonMarkdown(content.texts)}</Markdown>;
   return <QuoteContent text={content.text} work={content.work} note={content.note} />;
 }
 

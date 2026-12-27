@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
 /** What is going on, or what came of the last try (VOC-21, VOC-24, VOC-25, VOC-12). */
@@ -47,6 +48,8 @@ export type SpeakCardProps = {
   onContinue: () => void;
   /** Plays the word once the card is turned over; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** The word's picture (VOC-29); null while it has none on the device. */
+  picture?: LoadedPicture | null;
   /** The button that takes focus in each state: **Speak**, **Stop**, **Good** and **Continue**. */
   speakRef: RefObject<HTMLButtonElement | null>;
   stopRef: RefObject<HTMLButtonElement | null>;
@@ -146,6 +149,7 @@ export function SpeakCard(props: SpeakCardProps) {
           heard={heard}
           promptId={`${id}-prompt`}
           onPlay={props.onPlay ?? null}
+          picture={props.picture ?? null}
         />
         {!revealed && (
           <div id={`${id}-ask`} className="grid gap-3">

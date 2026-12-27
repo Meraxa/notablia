@@ -8,7 +8,7 @@ import {
   hasNoRoom,
   type MediaAnswer,
   readMediaAnswer,
-  sourceSounds,
+  sourceFiles,
 } from "./media";
 import { deleteFiles, readFile, storedFiles } from "./media-files";
 
@@ -180,6 +180,87 @@ describe("MEDIA-14: which sounds come first", () => {
   });
 });
 
+describe("MEDIA-14: pictures and lessons", () => {
+  const picture = (n: number) => `c${n.toString(16)}`.padStart(64, "0");
+  const image = (n: number) => ({ src: "x", sha256: picture(n), alt: "A picture." });
+
+  /** A course of `lessons`, each with a picture in its text and a concept with one. */
+  async function addCourse(lessons: number) {
+    await addList("c", 0, new Date("2026-12-03T00:00:00Z"));
+    const row = { feedId: "c", revision: "sha256:c", url: null };
+    await deviceDb().items.bulkPut(
+      Array.from({ length: lessons }, (_, n) => [
+        {
+          ...row,
+          itemId: `lesson-${n}`,
+          position: 2 * n,
+          kind: "lesson",
+          policy: "study",
+          content: {
+            title: `Lesson ${n}`,
+            steps: [
+              { type: "text", body: "Look.", image: image(2 * n) },
+              { type: "practice", item: `print-${n}` },
+            ],
+          },
+        },
+        {
+          ...row,
+          itemId: `print-${n}`,
+          position: 2 * n + 1,
+          kind: "concept",
+          policy: "memorize",
+          content: { term: `Print ${n}`, body: "A copy.", image: image(2 * n + 1) },
+        },
+      ]).flat(),
+    );
+  }
+
+  it("loads a course's next lesson with what it practises, and nothing of later ones, on a mobile connection", async () => {
+    await addList("a", 200);
+    await addCourse(3);
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, mobile);
+    expect(asked[0]?.slice(0, 2)).toEqual([picture(0), picture(1)]);
+    expect(asked.flat()).toHaveLength(102);
+    expect(asked.flat()).not.toContain(picture(2));
+
+    // Once the first lesson is finished, the second one is next.
+    await deviceDb().studyEvents.add({
+      id: "00000000-0000-7000-8000-000000000001",
+      skillId: skillId("c", "lesson-0", "study"),
+      revision: "sha256:c",
+      studiedAt: now,
+      utcOffset: 0,
+      unsaved: 1,
+    });
+    await downloadMedia(deviceDb(), clock, load, mobile);
+    expect(await stored()).toEqual(expect.arrayContaining([picture(2), picture(3)]));
+    expect(await stored()).not.toContain(picture(4));
+  });
+
+  it("loads and counts a word's picture with its sound, and deletes both with the word", async () => {
+    await addList("a", 2);
+    await deviceDb()
+      .items.filter(({ itemId }) => itemId === "w0")
+      .modify((item) => {
+        item.content = { ...item.content, image: { src: "x", sha256: picture(9) } };
+      });
+    expect(await sourceFiles("a")).toEqual({
+      sounds: [hash("a", 0), hash("a", 1)],
+      pictures: [picture(9)],
+    });
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked).toEqual([[hash("a", 0), picture(9), hash("a", 1)]]);
+    await deviceDb()
+      .items.filter(({ itemId }) => itemId === "w0")
+      .delete();
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(await stored()).toEqual([hash("a", 1)]);
+  });
+});
+
 describe("MEDIA-10: the device's sounds", () => {
   it("ask again for what didn't fit, once for what is missing, and never for what is here", async () => {
     await addList("a", 5);
@@ -204,12 +285,12 @@ describe("MEDIA-10: the device's sounds", () => {
 
   it("aren't asked for or counted for a feed with an address, whose files notablia doesn't have (UP-6)", async () => {
     await addList("a", 1);
-    expect(await sourceSounds("a")).toEqual([hash("a", 0)]);
+    expect(await sourceFiles("a")).toEqual({ sounds: [hash("a", 0)], pictures: [] });
     await deviceDb().sources.update("a", { url: "https://example.com/learn.json", origin: null });
     const { load, asked } = server();
     await downloadMedia(deviceDb(), clock, load, free);
     expect(asked).toEqual([]);
-    expect(await sourceSounds("a")).toEqual([]);
+    expect(await sourceFiles("a")).toEqual({ sounds: [], pictures: [] });
   });
 
   it("don't come back after a sign-out during a download (ACC-10)", async () => {

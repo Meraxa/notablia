@@ -433,7 +433,7 @@ async function forgetRemovedSources(db: DeviceDb): Promise<void> {
 /**
  * Reads the subscriptions and downloads what is missing, one read at a time:
  * at start, when the app becomes visible again, back online, after an update
- * check and after the user changed a source (DEV-5). The items' sounds follow
+ * check and after the user changed a source (DEV-5). The items' files follow
  * in the background, without holding anything up (MEDIA-10).
  */
 export const syncSources = oneAtATime(async () => {

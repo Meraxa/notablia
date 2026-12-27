@@ -1,4 +1,5 @@
 import { type ComponentProps, useRef } from "react";
+import { WORD_PICTURE } from "./picture.sample";
 import { TypeCard } from "./type-card";
 
 export default { title: "Components / Type card" };
@@ -22,6 +23,7 @@ function Story(props: Partial<ComponentProps<typeof TypeCard>>) {
           exampleTranslation: "Jeder macht mal einen Fehler.",
           note: null,
           sound: null,
+          image: null,
         }}
         url={null}
         other={null}
@@ -65,6 +67,17 @@ export const RightWithSound = () => (
   <Story
     outcome={{ right: true, typed: "mistake", comesBack: { amount: 6, unit: "d" } }}
     onPlay={noop}
+  />
+);
+
+/** With a small picture, above a phone's keyboard (VOC-30). */
+export const WithPicture = () => <Story picture={WORD_PICTURE} />;
+
+/** Once the answer is checked, the picture has its full size (VOC-30). */
+export const RightWithPicture = () => (
+  <Story
+    outcome={{ right: true, typed: "mistake", comesBack: { amount: 6, unit: "d" } }}
+    picture={WORD_PICTURE}
   />
 );
 

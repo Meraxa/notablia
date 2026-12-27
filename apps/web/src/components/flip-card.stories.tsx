@@ -1,4 +1,5 @@
 import { FlipCard } from "./flip-card";
+import { PRINT_ALT, PRINT_PICTURE } from "./picture.sample";
 
 export default { title: "Components / Flip card" };
 
@@ -42,5 +43,26 @@ export const Long = () => (
       url="https://example.com/csp"
       revealed
     />
+  </div>
+);
+
+const print = {
+  source: "Hokusai",
+  term: "The Great Wave off Kanagawa",
+  body: "Hokusai's best-known print, from the series *Thirty-Six Views of Mount Fuji*.",
+  url: null,
+};
+
+/** With a picture above the explanation. */
+export const WithPicture = () => (
+  <div className="flex max-w-lg">
+    <FlipCard {...print} image={{ picture: PRINT_PICTURE, alt: PRINT_ALT }} revealed />
+  </div>
+);
+
+/** The picture isn't on the device yet: its description (MEDIA-10). */
+export const PictureNotThere = () => (
+  <div className="flex max-w-lg">
+    <FlipCard {...print} image={{ picture: null, alt: PRINT_ALT }} revealed />
   </div>
 );

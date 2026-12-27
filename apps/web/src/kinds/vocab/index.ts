@@ -6,6 +6,7 @@
 // compiler needs eval, which the app's CSP forbids (APP-9).
 import type { VocabContent as FeedVocabContent } from "@notablia/feed";
 import { markdownText } from "@/lib/markdown";
+import { fileHash } from "../files";
 import type { AppKind } from "../kind";
 
 /** A word's content as the app reads it: a missing example or note is null. */
@@ -18,6 +19,8 @@ export interface VocabContent
   note: string | null;
   /** The SHA-256 of the word's sound (VOC-17), which names the file in notablia (MEDIA-5); null without one. */
   sound: string | null;
+  /** The SHA-256 of the picture of what the word means (VOC-29); null without one. */
+  image: string | null;
 }
 
 /** What a word shows under its headline: its translation, example and note. */
@@ -27,10 +30,6 @@ export interface VocabShown {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : null);
-
-function soundHash(value: unknown): string | null {
-  return text((value as { sha256?: unknown } | null | undefined)?.sha256);
-}
 
 export const vocab: AppKind<VocabContent, VocabShown> = {
   kind: "vocab",
@@ -54,9 +53,14 @@ export const vocab: AppKind<VocabContent, VocabShown> = {
       example: text(rest.example),
       exampleTranslation: text(rest.exampleTranslation),
       note: text(rest.note),
-      sound: soundHash(rest.sound),
+      sound: fileHash(rest.sound),
+      image: fileHash(rest.image),
     };
   },
+  files: ({ sound, image }) => ({
+    sounds: sound ? [sound] : [],
+    pictures: image ? [image] : [],
+  }),
   headline: (content) => content.word,
   searchable: ({ word, translation, accept, example, exampleTranslation, note }) => ({
     name: word,
