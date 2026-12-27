@@ -110,7 +110,7 @@ When reviews from several devices meet, the cards are rebuilt from the merged lo
 ## Resurfacing
 
 Quotes have the policy `resurface` ([Item kinds](./item-kinds.md)).
-There is no right or wrong: each day, a few of them come back at random, and the user's feedback makes a quote come back more or less often.
+There is no right or wrong, also when a quote comes as a question ([Quotes](./quotes.md)): each day, a few of them come back at random, and the user's feedback makes a quote come back more or less often.
 
 | ID | Rule |
 | --- | --- |
@@ -119,7 +119,7 @@ There is no right or wrong: each day, a few of them come back at random, and the
 | RES-3 | The draw is random, weighted by how long ago the quote was last seen, times its feedback factor: a quote seen 60 days ago is twice as likely as one seen 30 days ago. A quote never seen counts as seen 30 days ago. |
 | RES-4 | A quote's feedback factor starts at 1. **More often** doubles it and **Less often** halves it, within ⅛ and 4. **Fine** keeps it. |
 | RES-5 | The draw uses only the resurface events from before the learning day started (SCH-4). Each quote gets a random number computed from the account, the day and the quote, and the draw takes quotes in the order of these numbers scaled by their weights. It is the same all day, and on every device that has the same events. |
-| RES-6 | A quote is shown with **Less often**, **Fine** and **More often**; the keys 1 to 3 do the same. The choice is a resurface event: its own ID (UUIDv7), the skill, the item's revision, the feedback, when the quote was shown and when the feedback was given, and the device's offset from UTC (DEV-13). There is no undo. |
+| RES-6 | A quote is shown, after its question if it has one (QUO-7), with **Less often**, **Fine** and **More often**; the keys 1 to 3 do the same. The choice is a resurface event: its own ID (UUIDv7), the skill, the item's revision, the feedback, when the quote was shown and when the feedback was given, and the device's offset from UTC (DEV-13). There is no undo. |
 | RES-7 | A drawn quote is done for the day once it has feedback, given on this device or fetched from another one ([Sync](./sync.md)). Today's quotes are the drawn ones that aren't done. |
 | RES-8 | When **Quotes per day** changes, today's draw is made again with the new number. Quotes already done today count towards it. |
 
