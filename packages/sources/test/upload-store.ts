@@ -12,6 +12,9 @@ export const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).dig
 /** An MP3 as notablia recognizes one, by its first bytes (MEDIA-3). */
 export const mp3 = (text: string) => new Uint8Array(Buffer.from(`ID3${text}`));
 
+/** A WebP as notablia recognizes one. */
+export const webp = (text: string) => new Uint8Array(Buffer.from(`RIFF0000WEBP${text}`));
+
 export function memoryStore({
   hosted = [] as HostedSource[],
   files = [] as Array<[string, number]>,
@@ -19,6 +22,8 @@ export function memoryStore({
 } = {}) {
   const has = new Map(files);
   const uploads: VersionToStore[] = [];
+  /** Whether each of `uploads` asked for the user's review (UP-13). */
+  const reviews: boolean[] = [];
   const media: MediaFile[] = [];
   const events: string[] = [];
   const answers = { media: "stored" as Awaited<ReturnType<Store["storeMedia"]>> };
@@ -52,15 +57,22 @@ export function memoryStore({
       }
       return answers.media;
     },
-    async storeUpload(version) {
+    async storeUpload(version, review) {
       uploads.push(version);
+      reviews.push(review);
       events.push("store");
       return {
         feedId: version.feedId ?? FEED,
-        result: version.feedId ? "updated" : "added",
+        result: review
+          ? version.feedId
+            ? "waits"
+            : "waits-to-be-added"
+          : version.feedId
+            ? "updated"
+            : "added",
         changes: { added: version.items.length, changed: 0, removed: 0 },
       };
     },
   };
-  return { store, uploads, media, events, answers };
+  return { store, uploads, reviews, media, events, answers };
 }

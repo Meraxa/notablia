@@ -363,7 +363,7 @@ describe("VOC-27: the sounds", () => {
       ".DS_Store": "",
     });
     expect(items.filter((item: { sound?: unknown }) => item.sound)).toHaveLength(1);
-    expect(stdout).toContain("can't play it:\n  sounds/kitchen/pan.wav\n  sounds/pan.mp3\n");
+    expect(stdout).toContain("can't use it:\n  sounds/kitchen/pan.wav\n  sounds/pan.mp3\n");
     expect(stdout).not.toContain("DS_Store");
   });
 
@@ -375,6 +375,71 @@ describe("VOC-27: the sounds", () => {
     const big = Buffer.alloc(4 * 1024 * 1024 + 1);
     expect(refused(tables, SOURCE, { "mug.mp3": big })).toContain(
       "sounds/mug.mp3 is larger than 4 MB.",
+    );
+  });
+});
+
+describe("VOC-31: the pictures", () => {
+  const tables = { "a.csv": row("a/pan,pan,Pfanne\na/mug,mug,Becher") };
+
+  /** The repository of these tables with files in images/. */
+  function withImages(images: Sounds, sounds?: Sounds) {
+    const repo = repository(tables, SOURCE, sounds);
+    for (const [name, image] of Object.entries(images)) {
+      const at = path.join(repo.root, "images", name);
+      mkdirSync(path.dirname(at), { recursive: true });
+      writeFileSync(at, image);
+    }
+    return repo;
+  }
+
+  it("belong to the word whose ID names them, next to its sound", async () => {
+    const repo = withImages(
+      { "a/pan.webp": "pan", "a/mug.jpeg": "mug" },
+      { "a/pan.mp3": "spoken" },
+    );
+    const { stdout } = repo.run();
+    expect(stdout).toBe("learn.json: 2 words from 1 table, 1 sound, 2 pictures.\n");
+    const feed = repo.feed();
+    const sha256 = createHash("sha256").update("pan").digest("hex");
+    expect(feed.items[0].image).toEqual({ src: "images/a/pan.webp", sha256 });
+    expect(feed.items[0].sound.src).toBe("sounds/a/pan.mp3");
+    expect(feed.items[1].image.src).toBe("images/a/mug.jpeg");
+    await fillRevisions(feed);
+    expect(await checkFeed(feed)).toMatchObject({ ok: true });
+  });
+
+  it("names files of no word and in other formats, and leaves them out", () => {
+    const repo = withImages({ "a/pot.png": "no word", "a/pan.svg": "no format" });
+    expect(repo.run().stdout).toContain("can't use it:\n  images/a/pan.svg\n  images/a/pot.png\n");
+    expect(repo.feed().items[0]).not.toHaveProperty("image");
+  });
+
+  it("stop the build when a word has two, or one is empty or over 2 MB", () => {
+    const big = Buffer.alloc(2 * 1024 * 1024 + 1);
+    for (const [images, message] of [
+      [{ "a/pan.webp": "a", "a/pan.jpg": "b" }, '"a/pan" has two pictures, images/a/pan.'],
+      [{ "a/pan.webp": "" }, "images/a/pan.webp is empty."],
+      [{ "a/pan.webp": big }, "images/a/pan.webp is larger than 2 MB."],
+    ] as const) {
+      const repo = withImages(images as Sounds);
+      const { status, stderr } = repo.run();
+      expect(status).toBe(1);
+      expect(stderr).toContain(message);
+      expect(repo.built()).toBe(false);
+    }
+  });
+
+  it("says when they are large on average, and changes none", () => {
+    const large = Buffer.alloc(150_000);
+    const repo = withImages({ "a/pan.webp": large, "a/mug.webp": Buffer.alloc(90_000, 1) });
+    const { status, stdout } = repo.run();
+    expect(status).toBe(0);
+    expect(stdout).toContain("The pictures have 120 KB on average");
+    expect(stdout).toContain("/guide/authors/add-pictures/#keep-them-small");
+    expect(readFileSync(path.join(repo.root, "images/a/pan.webp")).equals(large)).toBe(true);
+    expect(withImages({ "a/pan.webp": Buffer.alloc(90_000) }).run().stdout).not.toContain(
+      "average",
     );
   });
 });

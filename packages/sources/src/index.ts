@@ -30,6 +30,7 @@ export {
 export {
   type DataApiClient,
   dataApiStore,
+  HASHES_PER_REQUEST,
   MAX_REQUEST_BYTES,
   PAGE_SIZE,
   type SelectOptions,
@@ -64,7 +65,9 @@ export {
 } from "./mcp.ts";
 export {
   checkMedia,
+  imageType,
   MAX_FILE_BYTES,
+  MAX_IMAGE_BYTES,
   MAX_MEDIA_BYTES,
   type MediaFile,
   type MediaFiles,

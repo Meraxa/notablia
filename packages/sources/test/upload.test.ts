@@ -5,8 +5,10 @@ import {
   addFile,
   createSource,
   handleRequest,
+  imageType,
   MAX_FILE_BYTES,
   MAX_HOSTED_SOURCES,
+  MAX_IMAGE_BYTES,
   MAX_MEDIA_BYTES,
   MESSAGES,
   type Store,
@@ -16,7 +18,7 @@ import {
   updateSource,
 } from "../src/index.ts";
 import { hostedSource } from "./stores.ts";
-import { FEED, memoryStore, mp3, sha, TOKEN, USER } from "./upload-store.ts";
+import { FEED, memoryStore, mp3, sha, TOKEN, USER, webp } from "./upload-store.ts";
 
 const PRODUCTION = "https://prod.backend.example";
 const PREVIEW = "https://pr-1.backend.example";
@@ -108,6 +110,30 @@ describe("MEDIA-3: recognizing a sound by its content", () => {
   });
 });
 
+describe("MEDIA-3: recognizing a picture by its content", () => {
+  const type = (text: string) => imageType(new Uint8Array(Buffer.from(text, "latin1")));
+
+  it("knows AVIF, WebP, PNG and JPEG", () => {
+    expect(type("\0\0\0\x20ftypavif\0\0\0\0")).toBe("image/avif");
+    expect(type("RIFF\x10\x20\x30\x40WEBPVP8 ")).toBe("image/webp");
+    expect(type("\x89PNG\r\n\x1a\n\0\0")).toBe("image/png");
+    expect(type("\xff\xd8\xff\xe0\0\x10JFIF")).toBe("image/jpeg");
+  });
+
+  it("refuses everything else, an SVG and a sound included", () => {
+    for (const other of [
+      "",
+      "GIF89a",
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      "\0\0\0\x20ftypheic",
+      "RIFF\x10\x20\x30\x40WAVEfmt ",
+      "ID3\x04",
+    ]) {
+      expect(type(other), JSON.stringify(other)).toBeUndefined();
+    }
+  });
+});
+
 describe("UP-5: who uploads, and to which backend", () => {
   it("needs a valid access token on every path", async () => {
     const { store } = memoryStore();
@@ -195,7 +221,7 @@ describe("UP-7: taking a file", () => {
     tooBig.set(HELLO);
     for (const [hash, bytes, status, message] of [
       [sha(BYE), HELLO, 422, UPLOAD_MESSAGES.hash],
-      [sha(html), html, 422, UPLOAD_MESSAGES.notASound],
+      [sha(html), html, 422, UPLOAD_MESSAGES.otherType],
       [sha(tooBig), tooBig, 413, UPLOAD_MESSAGES.fileTooBig],
     ] as const) {
       const answer = await send(store, "PUT", `/upload/files/${hash}`, bytes);
@@ -203,6 +229,20 @@ describe("UP-7: taking a file", () => {
     }
     expect(media).toEqual([]);
     expect((await send(store, "PUT", `/upload/files/${sha(largest)}`, largest)).status).toBe(204);
+  });
+
+  it("takes a picture up to 2 MB (MEDIA-3)", async () => {
+    const { store, media } = memoryStore();
+    const largest = new Uint8Array(MAX_IMAGE_BYTES);
+    largest.set(webp(""));
+    expect((await send(store, "PUT", `/upload/files/${sha(largest)}`, largest)).status).toBe(204);
+    expect(media[0]?.type).toBe("image/webp");
+    const tooBig = new Uint8Array(MAX_IMAGE_BYTES + 1);
+    tooBig.set(webp(""));
+    expect(await send(store, "PUT", `/upload/files/${sha(tooBig)}`, tooBig)).toMatchObject({
+      status: 413,
+      body: { error: UPLOAD_MESSAGES.imageTooBig },
+    });
   });
 
   it("says when the user's unused files are too many, or the file is being deleted", async () => {
@@ -270,7 +310,52 @@ describe("UP-8: storing the feed", () => {
     expect(uploads).toEqual([]);
   });
 
-  it("MEDIA-4: refuses more than 200 MB of files, each counted once", async () => {
+  it("MEDIA-1: finds the pictures in a lesson, and names a missing one with its path", async () => {
+    const [wave, fuji] = [webp("wave"), webp("fuji")];
+    const picture = (file: Uint8Array) => ({ src: "images/x.webp", sha256: sha(file), alt: "X." });
+    const course = gz({
+      format: 1,
+      source: { title: "Hokusai", language: "en" },
+      items: [
+        {
+          id: "lessons/wave",
+          kind: "lesson",
+          policy: "study",
+          title: "The wave",
+          steps: [
+            { type: "text", body: "One.", image: picture(wave) },
+            { type: "text", body: "Two.", image: picture(fuji) },
+            { type: "text", body: "Three.", image: picture(wave) },
+          ],
+        },
+      ],
+    });
+    const lacking = memoryStore({ files: [[sha(wave), 8]] });
+    expect((await send(lacking.store, "POST", "/upload", course)).body.error).toContain(
+      "items[0].steps[1].image: notablia doesn't have this file.",
+    );
+    const files: Array<[string, number]> = [
+      [sha(wave), 8],
+      [sha(fuji), 8],
+    ];
+    const { store, uploads } = memoryStore({ files });
+    expect((await send(store, "POST", "/upload", course)).status).toBe(200);
+    // Each file once, however often the lesson shows it.
+    expect(uploads[0]?.items[0]?.media).toEqual([sha(wave), sha(fuji)]);
+  });
+
+  it("UP-13: stores a version for the user's review only when asked to", async () => {
+    const { store, reviews } = memoryStore({ hosted: [hostedSource({ feedId: FEED })] });
+    const feed = gz(list([null]));
+    const results: string[] = [];
+    for (const query of ["?review=1", `?source=${FEED}&review=1`, "", "?review=0"]) {
+      results.push((await send(store, "POST", `/upload${query}`, feed)).body.result);
+    }
+    expect(reviews).toEqual([true, true, false, false]);
+    expect(results).toEqual(["waits-to-be-added", "waits", "added", "added"]);
+  });
+
+  it("MEDIA-4: refuses more than 300 MB of files, each counted once", async () => {
     const half = MAX_MEDIA_BYTES / 2;
     const fits = memoryStore({
       files: [

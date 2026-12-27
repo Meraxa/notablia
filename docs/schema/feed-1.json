@@ -34,7 +34,7 @@
       "pattern": "^https://\\S+$"
     },
     "media": {
-      "description": "An image or a sound (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
+      "description": "A file that needs no description: a sound, or the picture of a word (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
       "type": "object",
       "required": ["src", "sha256"],
       "properties": {
@@ -43,6 +43,29 @@
         },
         "sha256": {
           "$ref": "#/$defs/sha256"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "image": {
+      "description": "A picture (MEDIA-1): AVIF, WebP, PNG or JPEG, at most 2 MB. See https://docs.notablia.dev/architecture/media/.",
+      "type": "object",
+      "required": ["src", "sha256", "alt"],
+      "properties": {
+        "src": {
+          "$ref": "#/$defs/mediaSource"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "alt": {
+          "description": "What the picture shows, for people who can't see it. It also stands in the picture's place until that is on the device. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "patternProperties": {
@@ -280,6 +303,10 @@
           "minLength": 1,
           "maxLength": 10000
         },
+        "image": {
+          "description": "A picture that belongs to the explanation, shown above the body. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+          "$ref": "#/$defs/image"
+        },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",
           "$ref": "#/$defs/https"
@@ -368,6 +395,10 @@
         },
         "sound": {
           "description": "The word spoken. Its file comes with an upload from a private repository; leave it out of a feed that is written by hand or by an agent.",
+          "$ref": "#/$defs/media"
+        },
+        "image": {
+          "description": "A picture of what the word means, shown with the translation. It needs no alt, because the translation says the same. Its file comes with an upload, like the sound's.",
           "$ref": "#/$defs/media"
         },
         "url": {
@@ -516,6 +547,10 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 10000
+                    },
+                    "image": {
+                      "description": "A picture shown above the text. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+                      "$ref": "#/$defs/image"
                     }
                   },
                   "patternProperties": {

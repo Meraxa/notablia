@@ -53,6 +53,9 @@ export const PAGE_SIZE = 1000;
 /** A little less than the 1 MiB the Data API takes in a signed request (DATA-11). */
 export const MAX_REQUEST_BYTES = 1_000_000;
 
+/** Hashes in one request, about 340 KB; a feed's items can name more files than that (MEDIA-1). */
+export const HASHES_PER_REQUEST = 5000;
+
 /**
  * The most UTF-16 units of a part. In a request, a unit takes at most 3
  * bytes: as UTF-8, or as a quotation mark or backslash escaped once more.
@@ -154,7 +157,12 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
   }
 
   /** Sends the items as text in parts, then calls `fn` to store the version from them (DATA-11). */
-  async function storeInParts(fn: string, args: Record<string, unknown>, items: StoredItem[]) {
+  async function storeInParts(
+    fn: string,
+    args: Record<string, unknown>,
+    items: StoredItem[],
+    more: Record<string, unknown> = {},
+  ) {
     const upload = randomUUID();
     const parts = splitText(JSON.stringify(items), PART_LENGTH);
     // One after another: the Data API turns large signed requests away while
@@ -165,7 +173,10 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
         client.rpc("store_feed_part", { p_upload: upload, p_part: part, p_content: content }),
       );
     }
-    return call(fn, client.rpc(fn, { p_upload: upload, p_parts: parts.length, p_version: args }));
+    return call(
+      fn,
+      client.rpc(fn, { p_upload: upload, p_parts: parts.length, p_version: args, ...more }),
+    );
   }
 
   /** Deletes the files nobody uses any more (MEDIA-8, UP-7): claimed, deleted, then forgotten. */
@@ -396,11 +407,18 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
     },
 
     async userMedia(userId, hashes) {
-      const sizes = await call(
-        "user_media",
-        client.rpc("user_media", { p_owner: userId, p_hashes: hashes }),
-      );
-      return new Map(Object.entries(sizes as Record<string, number>));
+      const sizes = new Map<string, number>();
+      for (let at = 0; at < hashes.length; at += HASHES_PER_REQUEST) {
+        const p_hashes = hashes.slice(at, at + HASHES_PER_REQUEST);
+        const has = await call(
+          "user_media",
+          client.rpc("user_media", { p_owner: userId, p_hashes }),
+        );
+        for (const [sha256, bytes] of Object.entries(has as Record<string, number>)) {
+          sizes.set(sha256, bytes);
+        }
+      }
+      return sizes;
     },
 
     async storeMedia(userId, { sha256, type, bytes }, limit) {
@@ -425,8 +443,15 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
 
     readMedia: (sha256) => files.get(sha256),
 
-    async storeUpload(version) {
-      const stored = (await storeInParts("store_upload", versionArgs(version), version.items)) as {
+    async storeUpload(version, review) {
+      const stored = (await storeInParts(
+        "store_upload",
+        versionArgs(version),
+        version.items,
+        // An argument of its own: a backend without it refuses the call until its
+        // next deployment, instead of accepting what the user hasn't seen (UP-13).
+        review ? { p_review: true } : {},
+      )) as {
         feed_id: string;
         result: StoredUpload["result"];
         added: number;

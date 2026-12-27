@@ -7,12 +7,13 @@
 // wrong, it names the table and the row and writes nothing. Needs only Node.
 //
 // A word's sound is the file in sounds/ that is named by its ID, such as
-// sounds/kitchen/board-game.mp3. --sounds makes the missing ones with a
+// sounds/kitchen/board-game.mp3, and its picture the one in images/, such as
+// images/kitchen/board-game.webp. --sounds makes the missing ones with a
 // generated voice, through the AWS CLI and Amazon Polly, after asking; --yes
 // answers beforehand.
 //
 // The rules: https://docs.notablia.dev/architecture/vocabulary/ (VOC-13 to
-// VOC-16, VOC-27 and VOC-28)
+// VOC-16, VOC-27, VOC-28 and VOC-31)
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -46,10 +47,18 @@ const MAX_WORDS = 10_000;
 const MAX_BYTES = 5 * 1024 * 1024;
 const ID = /^[a-z0-9][a-z0-9._/-]*$/;
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
-/** The sounds notablia takes: how their files end, and how large they may be. */
-const SOUND = /^(.+)\.(?:mp3|m4a|ogg|webm)$/;
-const MAX_SOUND_BYTES = 4 * 1024 * 1024;
-const MAX_SOUNDS_BYTES = 200 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** The files a word can have: their folder, how they end, and how many MB each may have. */
+const SOUNDS = { folder: "sounds", one: "sound", ending: /^(.+)\.(?:mp3|m4a|ogg|webm)$/, maxMb: 4 };
+const IMAGES = {
+  folder: "images",
+  one: "picture",
+  ending: /^(.+)\.(?:avif|webp|png|jpe?g)$/,
+  maxMb: 2,
+};
+const MAX_FILES_MB = 300;
+/** Pictures larger than this on average are worth making smaller: every device keeps them all. */
+const LARGE_IMAGE_BYTES = 100 * 1000;
 /** Polly's voices from the most natural to the plainest, and who speaks English by default. */
 const ENGINES = ["generative", "neural", "standard"];
 const ENGLISH_VOICE = "Joanna";
@@ -284,45 +293,44 @@ function readSource() {
   return source;
 }
 
-/** The files in sounds/ by the ID of their word, and those of no word (VOC-27). */
-function findSounds(words) {
+/** The files in a folder by the ID of their word, and those of no word (VOC-27, VOC-31). */
+function findFiles(words, { folder: name, one, ending }) {
   const ids = new Set(words.map((word) => word.id));
-  const sounds = new Map();
+  const files = new Map();
   const others = [];
-  const folder = path.join(ROOT, "sounds");
+  const folder = path.join(ROOT, name);
   const entries = existsSync(folder)
     ? readdirSync(folder, { recursive: true, withFileTypes: true })
     : [];
   for (const entry of entries) {
     if (!entry.isFile() || entry.name.startsWith(".")) continue;
     const file = path.relative(folder, path.join(entry.parentPath, entry.name));
-    const name = file.split(path.sep).join("/");
-    const id = SOUND.exec(name)?.[1];
-    if (!ids.has(id)) others.push(`sounds/${name}`);
-    else if (sounds.has(id)) {
-      problems.push(`"${id}" has two sounds, ${sounds.get(id)} and sounds/${name}. Keep one.`);
-    } else sounds.set(id, `sounds/${name}`);
+    const inFolder = file.split(path.sep).join("/");
+    const src = `${name}/${inFolder}`;
+    const id = ending.exec(inFolder)?.[1];
+    if (!ids.has(id)) others.push(src);
+    else if (files.has(id)) {
+      problems.push(`"${id}" has two ${one}s, ${files.get(id)} and ${src}. Keep one.`);
+    } else files.set(id, src);
   }
-  return { sounds, others: others.sort() };
+  return { files, others: others.sort() };
 }
 
-/** The feed's sound of each word that has one, by its ID (MEDIA-1). */
-function readSounds(sounds) {
+/** The media object of each word that has such a file, by its ID (MEDIA-1); `sizes` gets their bytes. */
+function readFiles(files, { maxMb }, sizes) {
   const objects = new Map();
-  const sizes = new Map();
-  for (const [id, src] of sounds) {
+  for (const [id, src] of files) {
     const bytes = readFileSync(path.join(ROOT, src));
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     if (bytes.length === 0) problems.push(`${src} is empty.`);
-    if (bytes.length > MAX_SOUND_BYTES) problems.push(`${src} is larger than 4 MB.`);
+    if (bytes.length > maxMb * MB) problems.push(`${src} is larger than ${maxMb} MB.`);
     objects.set(id, { src, sha256 });
     sizes.set(sha256, bytes.length);
   }
-  if ([...sizes.values()].reduce((sum, size) => sum + size, 0) > MAX_SOUNDS_BYTES) {
-    problems.push("The sounds are larger than 200 MB together, the most notablia takes.");
-  }
   return objects;
 }
+
+const sum = (sizes) => [...sizes.values()].reduce((total, size) => total + size, 0);
 
 /** Ends the run with a reason that isn't in the tables. */
 function fail(message) {
@@ -458,16 +466,25 @@ findRepeats(
 if (problems.length > 0) stop();
 
 fillIds(tables);
-let { sounds, others } = findSounds(words);
+let sounds = findFiles(words, SOUNDS);
+const images = findFiles(words, IMAGES);
 if (problems.length > 0) stop();
 if (options.sounds) {
   await makeSounds(
-    words.filter((word) => !sounds.has(word.id)),
+    words.filter((word) => !sounds.files.has(word.id)),
     source,
   );
-  ({ sounds, others } = findSounds(words));
+  sounds = findFiles(words, SOUNDS);
 }
-const spoken = readSounds(sounds);
+const soundSizes = new Map();
+const imageSizes = new Map();
+const spoken = readFiles(sounds.files, SOUNDS, soundSizes);
+const pictured = readFiles(images.files, IMAGES, imageSizes);
+if (sum(soundSizes) + sum(imageSizes) > MAX_FILES_MB * MB) {
+  problems.push(
+    `The sounds and pictures are larger than ${MAX_FILES_MB} MB together, the most notablia takes.`,
+  );
+}
 if (problems.length > 0) stop();
 
 const { translationLanguage, voice: _voice, ...feedSource } = source;
@@ -484,6 +501,7 @@ const items = words.map((word) => ({
   ...(word.exampleTranslation && { exampleTranslation: word.exampleTranslation }),
   ...(word.note && { note: word.note }),
   ...(spoken.has(word.id) && { sound: spoken.get(word.id) }),
+  ...(pictured.has(word.id) && { image: pictured.get(word.id) }),
 }));
 const feed = `{"format":1,"source":${JSON.stringify(feedSource)},"items":[\n${items
   .map((item) => JSON.stringify(item))
@@ -508,15 +526,25 @@ for (const table of tables) {
 }
 writeFileSync(path.join(ROOT, "learn.json"), feed);
 
-const withSounds = spoken.size > 0 ? `, ${count(spoken.size, "sound")}` : "";
+const withFiles = [
+  ...(spoken.size > 0 ? [`, ${count(spoken.size, "sound")}`] : []),
+  ...(pictured.size > 0 ? [`, ${count(pictured.size, "picture")}`] : []),
+].join("");
 console.log(
-  `learn.json: ${count(words.length, "word")} from ${count(tables.length, "table")}${withSounds}.`,
+  `learn.json: ${count(words.length, "word")} from ${count(tables.length, "table")}${withFiles}.`,
 );
 for (const { name, newIds } of tables) {
   if (newIds.length > 0) console.log(`${name}: ${count(newIds.length, "new ID")}.`);
 }
+const average = sum(imageSizes) / imageSizes.size;
+if (average > LARGE_IMAGE_BYTES) {
+  console.log(
+    `The pictures have ${Math.round(average / 1000)} KB on average, and every device keeps them all. How to make them smaller: https://docs.notablia.dev/guide/authors/add-pictures/#keep-them-small`,
+  );
+}
+const others = [...images.others, ...sounds.others];
 if (others.length > 0) {
   const shown = others.slice(0, 10).join("\n  ");
   const more = others.length > 10 ? `\n  … and ${others.length - 10} more` : "";
-  console.log(`Left out, since no word has this ID or notablia can't play it:\n  ${shown}${more}`);
+  console.log(`Left out, since no word has this ID or notablia can't use it:\n  ${shown}${more}`);
 }

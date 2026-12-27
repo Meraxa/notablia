@@ -16,7 +16,7 @@ const PUBLISHABLE_KEY = "hpk_v1.local";
 
 type Client = ReturnType<typeof createClient>;
 type User = { client: Client; id: string; token: string };
-type Word = { id: string; word?: string; sound?: Uint8Array };
+type Word = { id: string; word?: string; sound?: Uint8Array; image?: Uint8Array };
 
 /** service_role: the local stack accepts any SigV4 signature, as the source function's role is accepted deployed. */
 const admin = createClient(BACKEND, {
@@ -31,6 +31,8 @@ let other: User;
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 /** A sound no other run has: notablia knows an MP3 by its first bytes (MEDIA-3). */
 const sound = () => new Uint8Array(Buffer.from(`ID3${randomUUID()}`));
+/** A picture no other run has. */
+const picture = () => new Uint8Array(Buffer.from(`RIFF0000WEBP${randomUUID()}`));
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 function must<T>(result: { data: T; error: { message: string } | null }): T {
@@ -71,7 +73,7 @@ function list(words: Word[]) {
   const feed = {
     format: 1,
     source: { title: "English vocabulary", language: "en" },
-    items: words.map(({ id, word = id, sound }) => ({
+    items: words.map(({ id, word = id, sound, image }) => ({
       id,
       kind: "vocab",
       policy: "memorize",
@@ -80,6 +82,7 @@ function list(words: Word[]) {
       language: "en",
       translationLanguage: "de",
       ...(sound ? { sound: { src: `sounds/${id}.mp3`, sha256: sha(sound) } } : {}),
+      ...(image ? { image: { src: `images/${id}.webp`, sha256: sha(image) } } : {}),
     })),
   };
   return new Uint8Array(gzipSync(JSON.stringify(feed)));
@@ -87,6 +90,10 @@ function list(words: Word[]) {
 
 const upload = (user: User, words: Word[], source?: string) =>
   send(user, "POST", source ? `?source=${source}` : "", list(words));
+
+/** An upload with `--review` (UP-13). */
+const uploadForReview = (user: User, words: Word[], source?: string) =>
+  send(user, "POST", `?review=1${source ? `&source=${source}` : ""}`, list(words));
 
 /** The user's own view of a source, as the app reads it. */
 async function sourceOf(user: User, feedId: string) {
@@ -98,7 +105,7 @@ async function sourceOf(user: User, feedId: string) {
       )
       .eq("feed_id", feedId),
   ) as unknown as Array<{
-    accepted_version_id: string;
+    accepted_version_id: string | null;
     auto_update: boolean;
     updated_new: number | null;
     updated_changed: number | null;
@@ -289,6 +296,92 @@ test("UP-10: an agent's source that still waits is added by an upload", async ()
     origin: "repository",
     updated_new: null,
   });
+});
+
+test("UP-13: with --review, a new source waits until the user adds it", async () => {
+  const added = await uploadForReview(owner, [{ id: "a" }]);
+  expect(added.body).toMatchObject({ result: "waits-to-be-added", added: 1 });
+  const { source } = added.body;
+  expect(await sourceOf(owner, source)).toMatchObject({
+    accepted_version_id: null,
+    auto_update: false,
+    origin: "repository",
+  });
+
+  // It keeps waiting when it is uploaded again, whether with --review or not.
+  for (const [id, again] of [
+    ["b", uploadForReview],
+    ["c", upload],
+  ] as const) {
+    const { body } = await again(owner, [{ id: "a" }, { id }], source);
+    expect(body).toMatchObject({ result: "waits-to-be-added" });
+    expect((await sourceOf(owner, source)).accepted_version_id).toBeNull();
+  }
+
+  // The user adds what they saw, as the app does.
+  const { newest_version_id } = await sourceOf(owner, source);
+  const accepted = await owner.client
+    .from("subscriptions")
+    .update({ accepted_version_id: newest_version_id })
+    .eq("feed_id", source);
+  expect(accepted.error).toBeNull();
+  // Update automatically stays off, so the next change waits too.
+  expect((await upload(owner, [{ id: "d" }], source)).body.result).toBe("waits");
+});
+
+test("UP-13: with --review, a change of a source waits, and so do later ones", async () => {
+  const { source } = (await upload(owner, [{ id: "a" }])).body;
+  const before = await sourceOf(owner, source);
+  expect(before.auto_update).toBe(true);
+  const words = [{ id: "a" }, { id: "b" }];
+  expect((await uploadForReview(owner, words, source)).body).toMatchObject({
+    result: "waits",
+    added: 1,
+  });
+  const waiting = await sourceOf(owner, source);
+  expect(waiting).toMatchObject({
+    accepted_version_id: before.accepted_version_id,
+    auto_update: false,
+  });
+  expect(waiting.newest_version_id).not.toBe(before.newest_version_id);
+  expect((await upload(owner, [{ id: "c" }], source)).body.result).toBe("waits");
+  expect((await sourceOf(owner, source)).accepted_version_id).toBe(before.accepted_version_id);
+});
+
+test("UP-13: the first upload of an agent's source accepts nothing with --review", async () => {
+  const agent = await connect(`${SOURCES}/mcp`, owner.token);
+  const { id } = await call(agent, "create_source", {
+    format: 1,
+    source: { title: "Prints", language: "en" },
+    items: [{ id: "a", kind: "concept", policy: "memorize", term: "A", body: "About A." }],
+  });
+  await agent.close();
+  // The user adds it, and the agent then uploads it with pictures.
+  const { newest_version_id: first } = await sourceOf(owner, id);
+  const { error } = await owner.client
+    .from("subscriptions")
+    .update({ accepted_version_id: first })
+    .eq("feed_id", id);
+  expect(error).toBeNull();
+  expect((await uploadForReview(owner, [{ id: "b" }], id)).body.result).toBe("waits");
+  expect(await sourceOf(owner, id)).toMatchObject({
+    accepted_version_id: first,
+    auto_update: false,
+    origin: "repository",
+  });
+});
+
+test("MEDIA-1, MEDIA-3: a word's picture is stored and used like its sound", async () => {
+  const [spoken, shown] = [sound(), picture()];
+  expect(await missing(owner, spoken, shown)).toEqual([sha(spoken), sha(shown)]);
+  await put(owner, spoken);
+  const withoutPicture = await upload(owner, [{ id: "a", sound: spoken, image: shown }]);
+  expect(withoutPicture.body.error).toContain("items[0].image: notablia doesn't have this file.");
+  expect((await put(owner, shown)).status).toBe(204);
+  expect((await upload(owner, [{ id: "a", sound: spoken, image: shown }])).status).toBe(200);
+  expect(await missing(owner, spoken, shown)).toEqual([]);
+  const rows = must(await admin.from("media").select("type").eq("sha256", sha(shown)));
+  expect(rows).toEqual([{ type: "image/webp" }]);
 });
 
 test("UP-6, UP-8: nobody uses another user's file or source", async () => {

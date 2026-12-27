@@ -74,7 +74,7 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 
 | Kind | Policies | Fields |
 | --- | --- | --- |
-| `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters) |
+| `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters), `image` (optional, see [Pictures](#pictures)) |
 | `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional), `note` (Markdown, at most 2,000, optional) |
 | `vocab` | `memorize` | `word` and `translation` (plain, at most 200 each), `language` and `translationLanguage` (their languages, such as `en` and `de`); optional: `accept` (a list of up to 10 other spellings that count as right), `example` and `exampleTranslation` (Markdown, at most 1,000 each), `note` (Markdown, at most 2,000) |
 | `lesson` | `study` | `title` (plain, at most 200), `unit` (plain, at most 100, optional), `steps` (1 to 50, see [5. A course](#5-a-course)) |
@@ -101,9 +101,23 @@ A topic often wants both: memorize items for the core ideas, and one or two refe
 
 ### Bodies
 
-- Bodies are Markdown, of which the app renders paragraphs, emphasis, inline code, code blocks, lists, block quotes, links and tables. Headings, images and HTML show as plain text, so don't use them.
+- Bodies are Markdown, of which the app renders paragraphs, emphasis, inline code, code blocks, lists, block quotes, links and tables. Headings, images and HTML show as plain text, so don't use them. A picture has a field of its own: see [Pictures](#pictures).
 - Write in your own words. Never copy a passage from a source, except in a quote.
 - Plain, short sentences, read on a phone.
+
+### Pictures
+
+A concept can have a picture with its explanation, and a text step of a lesson one above its text. Use one where it teaches something, such as the painting a lesson is about.
+
+```json
+"image": { "src": "images/great-wave.webp", "sha256": "9f2c41…", "alt": "A huge wave with claws of foam towers over three boats." }
+```
+
+- **Pictures need an upload.** A file the user adds in the app and the MCP server's tools bring none; notablia refuses them. You need a folder on the user's computer to work in: write `learn.json` there, put the pictures into `images/`, and send both with [an upload for review](#upload-what-you-wrote). Without such a folder, leave pictures out.
+- `src` is the file's path next to `learn.json`, and `sha256` its fingerprint, as `sha256sum` prints it.
+- `alt` says what the picture shows, at most 1,000 characters. People who can't see it hear it, and it stands in the picture's place until that has loaded. Don't repeat the term.
+- WebP, AVIF, JPEG or PNG, at most 2 MB. Every device keeps every picture, so make them small: about 800 pixels wide and 50 to 100 KB. With ffmpeg: `ffmpeg -i in.png -vf "scale=800:800:force_original_aspect_ratio=decrease" out.webp`.
+- Use only pictures with a license that allows it, or in the public domain, and name each work in `source.credits`.
 
 ### IDs
 
@@ -150,6 +164,7 @@ A course is a source with lessons. Each lesson teaches a few of the source's ite
 - **Titles** say what the lesson is about in a few words; the app shows "Lesson 2 of 12" next to them.
 - **A text step** (`body`, Markdown, at most 10,000 characters) is a paragraph or two, read on a phone. It explains one idea, in other words than the item's body, and names the item's term in **bold**, so the exercise right after it can be answered.
 - **A practice step** (`item`) names an item of the same file whose policy is `memorize` or `resurface`, never a lesson or a reference item. Put it right after the text that explains its item: the user recalls what they just read.
+- **A picture** (`image`, optional) shows above a text step's text: see [Pictures](#pictures).
 - **Alternate** text and practice, and end with a practice step, so a lesson doesn't end on reading.
 - **Only `text` and `practice`** exist. Don't invent other step types.
 - **Place** each lesson right before the items it practises, so the file reads in order.
@@ -227,6 +242,7 @@ words/            one CSV table per topic, such as kitchen.csv
 vocabulary.mjs    a copy of scripts/vocabulary.mjs
 upload.mjs        a copy of scripts/upload.mjs, to upload the list by itself
 sounds/           optional: a recording for each word, named by its ID
+images/           optional: a picture for each word, named by its ID
 .gitignore        with the line learn.json
 ```
 
@@ -260,11 +276,18 @@ kitchen/colour,colour,Farbe,color,"Wait, which colour was it?","Moment, welche F
 
 ### Sounds
 
-- A word's sound is a file in `sounds/` with the word's ID as its path: `sounds/kitchen/board-game.mp3` for `kitchen/board-game`. MP3, M4A, Ogg Opus and WebM Opus work, up to 4 MB each and 200 MB together.
-- The tool finds the files by itself; the tables don't mention them. Sounds reach notablia only through [an upload](#upload-by-itself), never with a file the user adds in the app: notablia refuses it.
+- A word's sound is a file in `sounds/` with the word's ID as its path: `sounds/kitchen/board-game.mp3` for `kitchen/board-game`. MP3, M4A, Ogg Opus and WebM Opus work, up to 4 MB each.
+- The tool finds the files by itself; the tables don't mention them. Sounds and pictures reach notablia only through [an upload](#upload-by-itself), never with a file the user adds in the app: notablia refuses it.
 - `node vocabulary.mjs --sounds` makes the missing ones with a generated voice, Amazon Polly, through the AWS CLI. **It costs money.** Run it without `--yes` first: it says how many sounds and characters it would make. Show that to the user, and add `--yes` only once they agree.
 - `voice` in `source.json` names the voice. English gets an American one without it; other languages need one. The most natural voices are only in some AWS regions, such as `AWS_REGION=eu-central-1`.
 - Use recordings only from where the user may take them.
+
+### Pictures of words
+
+- A word's picture is a file in `images/` with the word's ID as its path: `images/kitchen/board-game.webp`. WebP, AVIF, JPEG and PNG work, up to 2 MB each. Sounds and pictures together have at most 300 MB.
+- It shows what the word means: notablia shows it with the translation, and never next to the word alone. A picture that contains the word gives the answer away.
+- It has no description. If the translation could mean several things, say which in the translation, not only with the picture.
+- Make pictures small, about 320 pixels wide and 10 to 20 KB, before you add them. For a folder of photos, write a script with ffmpeg, and keep the originals out of the repository.
 
 ### Write a word
 
@@ -305,4 +328,20 @@ A repository on GitHub can upload its list with each push, so nobody handles fil
 3. The first upload continues the user's source with the same title, so its progress stays, or adds a new one. Ask whether they already have the list in notablia, and check that `title` in `source.json` is the same there.
 4. The workflow commits `notablia.json`, which names the source, and the IDs of new words. Pull before you change the tables again. Never edit `notablia.json` unless the user moves to another source.
 
-From the first upload on, only the repository changes the source: `update_source` refuses it, and a change in the app would be lost with the next upload.
+### Upload what you wrote
+
+The user reviews what you write before they learn it. An upload skips that, since it takes for granted that the user has seen the changes in git.
+So for a course or another source that you wrote yourself, use `--review`:
+
+1. Copy `scripts/upload.mjs` next to `learn.json`: it uploads the file next to it. Without the skill's folder, take it from <https://docs.notablia.dev/skills/notablia-feed.zip>.
+2. Run it there:
+
+   ```bash
+   NOTABLIA_TOKEN=… node upload.mjs --review
+   ```
+
+- A new source then waits on **Sources** and **Today** until the user adds it, and a change until they accept it. **Update automatically** is off from then on.
+- Let the user run the command, or have the token in their environment. The rules for the token above hold.
+- Commit `notablia.json` if the folder is a git repository, and keep it in any case: it names the source for the next upload.
+
+From the first upload on, only the repository or folder changes the source: `update_source` refuses it, and a change in the app would be lost with the next upload.

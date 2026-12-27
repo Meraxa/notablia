@@ -1,6 +1,6 @@
 // Handing the user's files to their devices, many small ones in one answer.
 // docs/architecture/media.md, "On the device" (MEDIA-9)
-import { MAX_FILE_BYTES, soundType } from "./media.ts";
+import { MAX_FILE_BYTES, mediaType } from "./media.ts";
 import type { Store } from "./store.ts";
 
 /** The most files a device asks for at once (MEDIA-9). */
@@ -62,7 +62,7 @@ export async function serveMedia(
   const parts: Uint8Array[] = [];
   for (const [index, sha256] of fitting.entries()) {
     const bytes = read[index];
-    const type = bytes ? soundType(bytes) : undefined;
+    const type = bytes ? mediaType(bytes) : undefined;
     if (!bytes || !type) {
       header.missing.push(sha256);
       continue;

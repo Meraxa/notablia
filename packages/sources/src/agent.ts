@@ -27,7 +27,7 @@ export const MESSAGES = {
   invalid: (detail: string) => `This feed has errors, so notablia can't store it. ${detail}`,
   newerFormat: "This feed uses a newer format than notablia understands yet.",
   tooBig:
-    "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items, with sounds up to 200 MB.",
+    "This feed is too big. notablia takes feeds up to 5 MB and 10,000 items, with sounds and pictures up to 300 MB.",
   order: "order must name every item once.",
   noItem: (id: string) => `remove names an item the source doesn't have: ${id}.`,
   repository: "A repository uploads this source. Change it there.",
