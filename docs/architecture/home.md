@@ -83,16 +83,19 @@ The page behind the panel shows where the user is, and closing it needs no way b
 | HOME-18 | notablia is made for the browser on a laptop or a desktop, in a window at least 1,024 pixels wide. Nothing is designed or tested for phones and tablets. |
 | HOME-19 | In a narrower window, or enlarged in the browser, cards stand below each other instead of side by side, and nothing is cut off or scrolls sideways except the row of lessons. |
 | HOME-20 | Buttons that have a key show it, such as **Start learning** with Enter and the ratings with 1 to 4. |
+| HOME-21 | A session or a lesson fills the window. At the top stand the button that leaves it, a bar of what is done, and what is left or which lesson it is. Below is one card, up to 896 pixels wide and with larger text, and right below the card its buttons. A lesson's picture stands beside its text (CRS-7). |
 
 **Why no phones (HOME-18):** each screen was built for the phone first and looked empty and lost on the laptop, where the owner learns.
 Making one of the two good comes first. What learning needs, such as the schedulers, sync and offline use, doesn't depend on the screen, so phones can come back.
+
+**Why the card is as wide as that (HOME-21):** the rest of the window stays empty on purpose, so nothing competes with the one thing to recall, and lines stay short enough to read.
 
 **Why narrow windows still work (HOME-19):** a page enlarged to 400% is as narrow as a phone's, and people who need large text rely on it (WCAG 2.2, 1.4.10).
 
 ## How the rules are checked
 
 - Unit tests of the app check the numbers per source (HOME-8), the texts with nothing left (HOME-9), the sort of a source (HOME-14), the course shown (HOME-12), what the panel does to the history and the focus (HOME-4 to HOME-6), and the first day (HOME-17).
-- Stories show the bar, the panel, each section and the page in all their states, in both themes at 1,280 pixels, and check that nothing but the row of lessons scrolls sideways at 320 pixels (HOME-19).
+- Stories show the bar, the panel, each section and the page in all their states, in both themes at 1,280 pixels, and check that nothing but the row of lessons is cut off or scrolls sideways at 1,024 and 320 pixels (HOME-19).
 - End-to-end tests go through the page against the local stack: add a source, learn, accept an update, change a setting and remove a source.
 
 ## Trade-offs

@@ -234,6 +234,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
         reading={reading}
         shown={shown}
         busy={showing.busy}
+        covered={leaving}
         unsaved={showing.unsaved}
         onLeave={() => (reading ? onLeave() : setLeaving(true))}
       />

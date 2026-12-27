@@ -1,7 +1,7 @@
-import { Card } from "@/components/card";
 import { CommandText } from "@/components/command-text";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LearningCard } from "@/components/learning-card";
 import { httpsHref, Markdown } from "@/components/markdown";
 import { NoteContent } from "@/components/note-content";
 import { Notice } from "@/components/notice";
@@ -96,8 +96,7 @@ export function NoteFace({
 
 /**
  * The flip card of an item from notes (EX-3): its headline to recall from and,
- * once turned over, its content and **Open in source**. It fills the height it
- * is given.
+ * once turned over, its content and **Open in source**.
  */
 export function FlipCard({
   notice = null,
@@ -107,9 +106,9 @@ export function FlipCard({
   notice?: string | null;
 }) {
   return (
-    <Card className="flex-1 content-start gap-3 px-5 py-6">
+    <LearningCard>
       <NoteFace {...face} />
       {notice && <Notice>{notice}</Notice>}
-    </Card>
+    </LearningCard>
   );
 }

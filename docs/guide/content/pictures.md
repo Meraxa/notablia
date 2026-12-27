@@ -33,7 +33,7 @@ The picture belongs to the explanation: it appears above it when you select **Sh
 
 ## In a lesson
 
-A text in a lesson can have a picture above it, such as the painting it is about.
+A text in a lesson can have a picture beside it, such as the painting it is about.
 
 ![A lesson filling the window: Leave lesson, Lesson 1 of 1, a print of a huge wave with a distant mountain, the lesson text and Continue](./images/lesson-picture.png)
 

@@ -44,6 +44,7 @@ function story(props: {
           onReveal: noop,
           onRate: noop,
         }}
+        done={8}
         left={props.left ?? 10}
         busy={props.rating ?? false}
         unsaved={props.unsaved ?? false}
@@ -102,6 +103,7 @@ function typeStory(
           onContinue: noop,
           ...shown,
         }}
+        done={8}
         left={4}
         busy={busy}
         unsaved={unsaved}
@@ -130,6 +132,7 @@ function listenStory(revealed: boolean, busy = false) {
           onRate: noop,
           onCantListen: noop,
         }}
+        done={8}
         left={4}
         busy={busy}
         onEnd={noop}
@@ -177,6 +180,7 @@ function speakStory(props: Partial<SessionShown & { kind: "speak" }>, unsaved = 
           onContinue: noop,
           ...props,
         }}
+        done={8}
         left={3}
         busy={false}
         unsaved={unsaved}
@@ -215,6 +219,7 @@ function quoteStory(props: { quote?: SessionQuote; busy?: boolean; unsaved?: boo
       <Session
         step={0}
         shown={{ kind: "quote", quote: props.quote ?? quote, onFeedback: noop }}
+        done={8}
         left={6}
         busy={props.busy ?? false}
         unsaved={props.unsaved ?? false}

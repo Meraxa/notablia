@@ -1,5 +1,5 @@
 import { Bot, FileUp, RefreshCw } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Card } from "@/components/card";
 import { FeedCard } from "@/components/feed-card";
 import { Heading } from "@/components/heading";
@@ -23,6 +23,7 @@ import { SOURCE_SORTS, type SourceSort } from "@/lib/library";
 import type { LoadedPicture } from "@/lib/pictures";
 import type { StartData, StartSource } from "@/lib/start";
 import type { StatisticsData } from "@/lib/statistics";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 export type HomeProps = {
@@ -138,18 +139,7 @@ function Today(props: HomeProps) {
   const nothingLeft = due + newToday + (quotes ?? 0) === 0;
   const next = course?.next ?? null;
 
-  // Enter starts learning while no control has the focus (HOME-8).
-  useEffect(() => {
-    if (nothingLeft || covered) return;
-    const onKey = (event: KeyboardEvent) => {
-      const at = event.target as HTMLElement;
-      if (event.key !== "Enter" || !(at === document.body || at.matches("h1, h2"))) return;
-      event.preventDefault();
-      onLearn();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [nothingLeft, covered, onLearn]);
+  useEnter(nothingLeft || covered ? null : onLearn);
 
   return (
     <section id="today" aria-labelledby="today-title" className="grid gap-4">

@@ -36,8 +36,8 @@ A page can describe more than its milestone's core, for example every exercise f
 | M10c | Ready for every day | rely on notablia for daily learning: it tells you when saving or syncing fails, stays fast with thousands of words, and lets you download your progress | [Download your progress](./guide/account/download-your-progress.md) | Done |
 | M11a | Pictures | see a picture with your words, in concepts and in lessons, also offline | [Pictures](./guide/content/pictures.md); [Add pictures](./guide/authors/add-pictures.md) | Done |
 | M11b | Exercises for notes | practise lists, comparisons and commands, and concepts in more ways than a flip card | [Commands](./guide/content/commands.md); [Lists and comparisons](./guide/content/lists-and-comparisons.md); [Notes and concepts](./guide/content/notes-and-concepts.md); [Write lists, comparisons and commands](./guide/authors/write-lists-comparisons-commands.md) | Done |
-| M15 | One home page | see your cards, lessons, library and progress on one page made for the laptop, and open everything else over it | [Your home page](./guide/learning/home-page.md) | Next |
-| M11c | Diagrams | recall the hidden labels of a diagram | [Diagrams](./guide/content/diagrams.md); [Draw diagrams](./guide/authors/draw-diagrams.md) | Planned |
+| M15 | One home page | see your cards, lessons, library and progress on one page made for the laptop, and open everything else over it | [Your home page](./guide/learning/home-page.md) | Done |
+| M11c | Diagrams | recall the hidden labels of a diagram | [Diagrams](./guide/content/diagrams.md); [Draw diagrams](./guide/authors/draw-diagrams.md) | Next |
 | M11d | Quotes and clips | guess the book of a quote, fill in its key phrase, and hear a podcast clip | [Book quotes](./guide/content/book-quotes.md); [Podcast quotes](./guide/content/podcast-quotes.md) | Planned |
 | M9 | Publishing notes | publish `learn.json` from the tim-gross website and learn your real notes | [The feed format](./guide/authors/feed-format.md); [How notes become learning items](./guide/authors/how-notes-become-items.md); [Publish a feed from an Astro site](./guide/authors/publish-from-astro.md); [Write book notes](./guide/authors/write-book-notes.md); [Write notes and concepts](./guide/authors/write-notes-and-concepts.md); [Write podcast notes](./guide/authors/write-podcast-notes.md) | Planned |
 | M13 | Invite-only | invite others, and let anyone export or delete their data | [Export your data and delete your account](./guide/account/export-and-delete.md); [Invite someone](./guide/account/invite-someone.md) | Planned |
@@ -49,7 +49,7 @@ Statistics follow right away: they show whether the learning works, from what th
 Rewards wait until the statistics have been in use for a while, so what earns a reward is chosen from experience ([Vision](./vision.md#open-questions), question 7).
 Vocabulary and more exercises come before publishing notes (M9): the owner's website isn't built with Astro yet, so there is no build to add the feed to.
 The technical notes come first then; whether the book and podcast quotes follow is decided with that milestone.
-M15 comes before the rest of M11: the app was built for phones first, and on the laptop its parts were hard to find. Phones are left out from then on ([Home page](./architecture/home.md#laptop-only)).
+M15 came before the rest of M11: the app was built for phones first, and on the laptop its parts were hard to find. Phones are left out since then ([Home page](./architecture/home.md#laptop-only)).
 M11 is split into parts, each useful by itself. Pictures come first, because the owner's vocabulary already has one for every word, and the quotes last, because no source of the owner's brings any yet.
 Vocabulary itself started with the words alone (M10a), because they need nothing new on the backend; uploads from a private repository, once a milestone of their own (M12), come with the sounds, which a file can't carry.
 

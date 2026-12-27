@@ -1,8 +1,8 @@
 import type { Direction } from "@notablia/scheduler";
 import { Check, X } from "lucide-react";
-import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LearningCard } from "@/components/learning-card";
 import { httpsHref, Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
 import { Picture } from "@/components/picture";
@@ -198,13 +198,12 @@ export function WordFace({
 export const noteId = (promptId: string) => `${promptId}-note`;
 
 /**
- * A word's flip card (VOC-8), built on `Card`: one side to recall the other
- * from, and once turned over both, with the example and the note. It fills
- * the height it is given.
+ * A word's flip card (VOC-8), built on `LearningCard`: one side to recall the other
+ * from, and once turned over both, with the example and the note.
  */
 export function WordCard({ speechFailed = false, notice = null, ...face }: WordCardProps) {
   return (
-    <Card className="flex-1 content-start gap-3 px-5 py-6">
+    <LearningCard>
       <WordFace {...face} />
       {speechFailed && !face.revealed && (
         <Notice id={face.promptId && noteId(face.promptId)}>
@@ -212,6 +211,6 @@ export function WordCard({ speechFailed = false, notice = null, ...face }: WordC
         </Notice>
       )}
       {notice && <Notice>{notice}</Notice>}
-    </Card>
+    </LearningCard>
   );
 }

@@ -632,6 +632,9 @@ export const en = {
       "This answer couldn't be saved on this device. Check that it has free space, and answer again.",
     endSession: "End session",
     left: (count: number) => `${number(count)} left`,
+    /** The bar of the session (HOME-21), for screen readers. */
+    cardsDone: "Cards done",
+    cards: (done: number, total: number) => `${number(done)} of ${number(total)} cards`,
     showAnswer: "Show answer",
     openInSource: "Open in source",
     quote: "Quote",

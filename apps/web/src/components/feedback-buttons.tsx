@@ -1,5 +1,6 @@
 import type { Feedback } from "@notablia/scheduler";
 import type { Ref } from "react";
+import { Key } from "@/components/key";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
 
@@ -28,11 +29,14 @@ export function FeedbackButtons({ onFeedback, disabled = false, fineRef }: Feedb
             key={feedback}
             ref={feedback === "fine" ? fineRef : undefined}
             aria-keyshortcuts={String(index + 1)}
-            className="px-1 leading-tight"
+            className="px-1 leading-tight lg:min-h-16 lg:justify-between lg:px-4"
             disabled={disabled}
             onClick={() => onFeedback(feedback)}
           >
             {m.feedback[feedback]}
+            <span className="hidden lg:inline-flex">
+              <Key>{String(index + 1)}</Key>
+            </span>
           </Button>
         ))}
       </div>

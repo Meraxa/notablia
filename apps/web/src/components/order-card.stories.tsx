@@ -14,7 +14,7 @@ function Story(props: Partial<ComponentProps<typeof OrderCard>>) {
   const choice = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex max-w-lg">
+    <div className="grid max-w-xl gap-6">
       <OrderCard
         source="Security"
         {...LIST}
