@@ -136,15 +136,24 @@ export const BIG_CHANGE_BELOW = 0.5;
 const POLICIES_WITH_CARDS: readonly string[] = ["memorize"];
 
 /**
- * The words of an item's tested fields (KIND-9), in order: lowercased, with
- * link and image targets, Markdown syntax and punctuation removed.
+ * The words of an item's tested fields (KIND-9), in order, those of a list's
+ * entries and a comparison's statements included: lowercased, with link and
+ * image targets, Markdown syntax and punctuation removed.
  */
 export function testedWords(item: VersionItem): string[] {
   const tested = kindOf(item.kind)?.tested ?? [];
-  return tested.flatMap((field) => {
-    const value = item.content[field];
-    return typeof value === "string" ? words(value) : [];
-  });
+  return tested.flatMap((field) => textsOf(item.content[field]).flatMap(words));
+}
+
+/** Every text in a field's value, in an order that doesn't depend on how it was stored. */
+function textsOf(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (typeof value !== "object" || value === null) return [];
+  const fields = value as Record<string, unknown>;
+  return Object.keys(fields)
+    .sort()
+    .flatMap((field) => textsOf(fields[field]));
 }
 
 function words(text: string): string[] {

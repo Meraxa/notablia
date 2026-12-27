@@ -7,13 +7,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Has the form of a revision, and is the revision of nothing. */
+const UNKNOWN_REVISION = `sha256:${"0".repeat(64)}`;
+
 /**
  * Fills in, in place, the revision of each item notablia learns that has none
  * (HOST-3), or with `replace` of every such item, as the revisions tool does.
  * Items it can't learn keep what they have, since they need a revision of
- * their own (FEED-6). An item whose revision can't be computed, such as one
- * without its term, is left for `checkFeed` to name. Returns how many
- * revisions it set.
+ * their own (FEED-6). An item whose revision can't be computed has a broken
+ * field: it gets a revision that is never right, so `checkFeed` names that
+ * field instead of the missing revision. Returns how many revisions it computed.
  */
 export async function fillRevisions(json: unknown, { replace = false } = {}): Promise<number> {
   if (!isObject(json) || !Array.isArray(json.items)) return 0;
@@ -30,6 +33,8 @@ export async function fillRevisions(json: unknown, { replace = false } = {}): Pr
     try {
       next = await revision(item as { kind: string });
     } catch {
+      // The revisions tool writes the file back, so there it stays as it is.
+      if (!replace) item.revision = UNKNOWN_REVISION;
       continue;
     }
     if (item.revision !== next) {

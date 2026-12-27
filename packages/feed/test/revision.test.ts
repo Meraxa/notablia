@@ -30,6 +30,9 @@ const SAMPLES: Record<string, { kind: string }> = {
     language: "en",
     translationLanguage: "de",
   } as { kind: string },
+  command: { kind: "command", task: "List files", command: "ls" } as { kind: string },
+  list: { kind: "list", title: "Title", entries: [] } as { kind: string },
+  comparison: { kind: "comparison", title: "Title", sides: [], statements: [] } as { kind: string },
 };
 
 describe("FEED-6: revisions", () => {
@@ -72,7 +75,7 @@ describe("FEED-6: revisions", () => {
   });
 
   it("refuses to fingerprint a kind notablia doesn't learn", async () => {
-    await expect(revision({ kind: "command" })).rejects.toThrow('kind "command"');
+    await expect(revision({ kind: "video" })).rejects.toThrow('kind "video"');
   });
 
   it("treats composed and decomposed characters alike (NFC)", async () => {

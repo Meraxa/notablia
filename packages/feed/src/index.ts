@@ -27,6 +27,10 @@ export {
 export { exportFeed, exportFileName, type StoredVersion } from "./export.ts";
 export { fillRevisions } from "./file.ts";
 export {
+  type CommandContent,
+  type CommandItem,
+  type ComparisonContent,
+  type ComparisonItem,
   type ConceptContent,
   type ConceptItem,
   isLearnable,
@@ -40,6 +44,9 @@ export {
   type LessonContent,
   type LessonItem,
   type LessonStep,
+  type ListContent,
+  type ListEntry,
+  type ListItem,
   type OtherStep,
   type PracticeStep,
   type QuoteContent,
@@ -47,6 +54,7 @@ export {
   type QuoteWork,
   READER,
   STEP_TYPES,
+  type Statement,
   type TextStep,
   type VocabContent,
   type VocabItem,

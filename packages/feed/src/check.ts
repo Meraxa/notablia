@@ -1,8 +1,9 @@
-// Checks a feed against format 1 (FEED-1 to FEED-7, FEED-14 to FEED-17).
+// Checks a feed against format 1 (FEED-1 to FEED-7, FEED-14 to FEED-18).
 // docs/architecture/feed-format.md
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import { isLearnable, isPracticeStep, type LearnableItem } from "./kinds/index.ts";
 import { isLicense } from "./licenses.ts";
+import { normalizeTerm } from "./normalize.ts";
 import { contentHash, revision } from "./revision.ts";
 import { feedSchema } from "./schema.ts";
 
@@ -93,6 +94,7 @@ function fieldName(pointer: string): string {
 
 const PATTERN_MESSAGES: Record<string, string> = {
   https: "must be an address that starts with https://",
+  commandLine: "must be a command on one line",
   mediaSource: "must be an address that starts with https://, or a relative path without spaces",
   sha256: "isn't a SHA-256: 64 lowercase hex digits",
   language: "isn't a language tag such as en or de",
@@ -136,6 +138,10 @@ export function describeError(error: ErrorObject): string {
         ? `The feed has more than ${limit} items.`
         : `${subject} has more than ${limit} entries.`;
     }
+    case "minItems":
+      return params.limit === 1
+        ? `${subject} is empty.`
+        : `${subject} has fewer than ${String(params.limit)} entries.`;
     case "const":
       return `${subject} must be ${JSON.stringify(params.allowedValue)}.`;
     case "enum":
@@ -199,7 +205,13 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
       const message = `items[${index}].revision doesn't match the item's content.`;
       return { ok: false, problem: { kind: "invalid", message } };
     }
-    learnable.push(item as LearnableItem);
+    const known = item as LearnableItem;
+    const problem = checkEntries(known);
+    if (problem) {
+      const message = `items[${index}].${problem}`;
+      return { ok: false, problem: { kind: "invalid", message } };
+    }
+    learnable.push(known);
   }
 
   const practice = checkPractice(feed.items, learnable, seen);
@@ -212,6 +224,54 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     skipped: feed.items.length - learnable.length,
     contentHash: await contentHash(feed),
   };
+}
+
+/** The first two texts that are the same after normalizing, as the sentence that says so. */
+function repeated(texts: readonly (readonly [field: string, text: string])[]): string | undefined {
+  const seen = new Map<string, string>();
+  for (const [field, text] of texts) {
+    const normalized = normalizeTerm(text);
+    const earlier = seen.get(normalized);
+    if (earlier !== undefined) return `${field} repeats ${earlier}, "${normalized}".`;
+    seen.set(normalized, field);
+  }
+  return undefined;
+}
+
+/** How many statements each side of a comparison has at least, so every part of it has both (EX-9). */
+const MIN_PER_SIDE = 2;
+
+/**
+ * FEED-18: a comparison's statements name only its sides, with at least two
+ * for each, and nothing that is practised by choosing or ordering is there
+ * twice. Returns the first problem's sentence, without the item's position.
+ */
+function checkEntries(item: LearnableItem): string | undefined {
+  if (item.kind === "list") {
+    return (
+      repeated(item.entries.map(({ text }, at) => [`entries[${at}].text`, text])) ??
+      repeated(
+        item.entries.flatMap(({ detail }, at) =>
+          detail === undefined ? [] : [[`entries[${at}].detail`, detail] as const],
+        ),
+      )
+    );
+  }
+  if (item.kind !== "comparison") return undefined;
+  const twice =
+    repeated(item.sides.map((side, at) => [`sides[${at}]`, side])) ??
+    repeated(item.statements.map(({ text }, at) => [`statements[${at}].text`, text]));
+  if (twice) return twice;
+  const counts = new Map(item.sides.map((side) => [side, 0]));
+  for (const [at, { side }] of item.statements.entries()) {
+    const count = counts.get(side);
+    if (count === undefined) return `statements[${at}].side names no side, "${side}".`;
+    counts.set(side, count + 1);
+  }
+  for (const [side, count] of counts) {
+    if (count < MIN_PER_SIDE) return `statements needs at least two for the side "${side}".`;
+  }
+  return undefined;
 }
 
 /** The policies an item a lesson practises may have (FEED-16). */

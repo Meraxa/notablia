@@ -1,24 +1,26 @@
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
-import { httpsHref, Markdown } from "@/components/markdown";
+import { httpsHref } from "@/components/markdown";
+import { NoteContent } from "@/components/note-content";
 import { Notice } from "@/components/notice";
-import { Picture } from "@/components/picture";
 import { Text } from "@/components/text";
+import type { NoteShown } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
 type FlipCardProps = {
-  /** The source's title, above the term. */
+  /** The source's title, above the headline. */
   source: string;
-  term: string;
-  /** The explanation, in Markdown (FEED-8). */
-  body: string;
-  /** The explanation's picture, or its description while it isn't on the device (MEDIA-10). */
-  image?: { picture: LoadedPicture | null; alt: string } | null;
+  /** What asks: a concept's term, a command's task, or the title of a list or a comparison (EX-3). */
+  headline: string;
+  /** What it adds when it is turned over, such as a concept's explanation. */
+  content: NoteShown;
+  /** A concept's picture; null while it has none on the device (MEDIA-10). */
+  picture?: LoadedPicture | null;
   /** The page the item comes from; shown only when it uses https (FEED-7). */
   url: string | null;
-  /** Whether the card is turned over and shows the explanation. */
+  /** Whether the card is turned over and shows its content. */
   revealed: boolean;
   /** The ID of the part that asks, which describes **Show answer**. */
   promptId?: string | undefined;
@@ -27,15 +29,15 @@ type FlipCardProps = {
 };
 
 /**
- * A flip card: the term to recall and, once turned over, its explanation, with
- * its picture above it if it has one, and **Open in source**. It fills the height it is given. Screen readers
- * announce a new term and the explanation as they appear.
+ * The flip card of an item from notes (EX-3): its headline to recall from and,
+ * once turned over, its content and **Open in source**. It fills the height it
+ * is given. Screen readers announce a new headline and the content as they appear.
  */
 export function FlipCard({
   source,
-  term,
-  body,
-  image = null,
+  headline,
+  content,
+  picture = null,
   url,
   revealed,
   promptId,
@@ -50,13 +52,12 @@ export function FlipCard({
             {source}
           </Text>
           <Heading level={1} variant="display">
-            {term}
+            {headline}
           </Heading>
         </div>
         {revealed && (
           <div className="grid gap-3 border-t border-line pt-3">
-            {image && <Picture {...image} size="large" />}
-            <Markdown>{body}</Markdown>
+            <NoteContent content={content} picture={picture} />
             {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
           </div>
         )}

@@ -92,6 +92,13 @@ export function feedSchema(): JsonSchema {
         patternProperties: X_FIELDS,
         additionalProperties: false,
       },
+      commandLine: {
+        description: "A command on one line. Plain text.",
+        type: "string",
+        minLength: 1,
+        maxLength: 500,
+        pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$",
+      },
       mediaSource: {
         description:
           "Where the file is: an https address, or a path relative to the feed's address or its repository (MEDIA-2).",

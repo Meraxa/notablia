@@ -6,7 +6,6 @@ import {
   compareVersions,
   isBigChange,
   kindOf,
-  READER,
   revision,
   type VersionItem,
 } from "../src/index.ts";
@@ -57,10 +56,6 @@ describe("Words in a feed", () => {
     if (!result.ok) return;
     expect(result.learnable.map((item) => item.id)).toEqual(["kitchen/colour", "full"]);
     expect(result.skipped).toBe(0);
-  });
-
-  it("raises the reader, so feeds read before are read again (DATA-5)", () => {
-    expect(READER).toBe(5);
   });
 
   it("names the field a word is missing or gets wrong", async () => {

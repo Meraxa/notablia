@@ -63,7 +63,7 @@ Every item has:
 | Field | Required | Rules |
 | --- | --- | --- |
 | `id` | yes | 1 to 128 characters from `a-z`, `0-9`, `-`, `_`, `.` and `/`, starting with a letter or digit, unique in the file. See [IDs](#ids). |
-| `kind` | yes | `concept`, `quote`, `vocab` or `lesson`. |
+| `kind` | yes | `concept`, `command`, `list`, `comparison`, `quote`, `vocab` or `lesson`. |
 | `policy` | yes | One the kind allows (see below). |
 | `url` | no, but see [6](#6-back-up-every-fact) | An `https` address of the page the item's facts come from. The app links it as **Open in source**. |
 | `revision` | – | **Leave it out.** notablia computes it when the user adds the file. |
@@ -74,7 +74,10 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 
 | Kind | Policies | Fields |
 | --- | --- | --- |
-| `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters), `image` (optional, see [Pictures](#pictures)) |
+| `concept` | `memorize`, `reference` | `term` (plain text, at most 200 characters), `body` (Markdown, at most 10,000 characters); optional: `accept` (a list of up to 10 other names that count as right, such as `XSS`), `image` (see [Pictures](#pictures)) |
+| `command` | `memorize`, `reference` | `task` (what it does; plain, at most 200), `command` (on one line, at most 500); optional: `accept` (up to 10 other commands that count as right), `note` (Markdown, at most 2,000) |
+| `list` | `memorize`, `reference` | `title` (plain, at most 200), `entries` (3 to 20, each with `text`, at most 200, and an optional `detail`, at most 300, both plain); optional: `ordered` (`true` when the order is worth knowing), `note` (Markdown, at most 2,000) |
+| `comparison` | `memorize`, `reference` | `title` (plain, at most 200), `sides` (2 or 3 names, at most 60 each), `statements` (4 to 12, each with `text`, at most 200, and the `side` it is true for; at least two for each side); optional: `note` (Markdown, at most 2,000) |
 | `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional), `note` (Markdown, at most 2,000, optional) |
 | `vocab` | `memorize` | `word` and `translation` (plain, at most 200 each), `language` and `translationLanguage` (their languages, such as `en` and `de`); optional: `accept` (a list of up to 10 other spellings that count as right), `example` and `exampleTranslation` (Markdown, at most 1,000 each), `note` (Markdown, at most 2,000) |
 | `lesson` | `study` | `title` (plain, at most 200), `unit` (plain, at most 100, optional), `steps` (1 to 50, see [5. A course](#5-a-course)) |
@@ -82,6 +85,9 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 | What it is | Kind and policy |
 | --- | --- |
 | Something to recall: a term, a rule, a fact, a definition | `concept`, `memorize`: `term` is the question side of a flip card, `body` the answer |
+| A command to type, such as one for git or kubectl | `command`, `memorize`: the user sees `task` and types the command |
+| Things in an order, or each with an explanation, such as the OWASP Top 10 | `list`, `memorize`: the user puts the entries in order, or matches each `detail` to its entry |
+| Two or three things that are easily mixed up | `comparison`, `memorize`: the user decides for each statement which side it is true for |
 | Something to look up, not learn by heart: a table, a list of options, a cheat sheet | `concept`, `reference`: `term` names the sheet, `body` usually holds a table. It never comes up in sessions; the user finds it with Search |
 | A sentence worth meeting again now and then | `quote`, `resurface` |
 | A word or phrase of another language | `vocab`, `memorize`: learned in both directions, on flip cards and by typing it. How to write one: [Write a word](#write-a-word) |
@@ -104,6 +110,16 @@ A topic often wants both: memorize items for the core ideas, and one or two refe
 - Bodies are Markdown, of which the app renders paragraphs, emphasis, inline code, code blocks, lists, block quotes, links and tables. Headings, images and HTML show as plain text, so don't use them. A picture has a field of its own: see [Pictures](#pictures).
 - Write in your own words. Never copy a passage from a source, except in a quote.
 - Plain, short sentences, read on a phone.
+
+### Commands, lists and comparisons
+
+notablia picks the exercises from the kind, so don't put a command, a list to learn or a comparison into a concept's body, where it only gets a flip card. How to write them, with examples: <https://docs.notablia.dev/guide/authors/write-lists-comparisons-commands/>
+
+- **A concept** is also asked the other way round: the user sees `body` and types `term`. notablia takes the term out of the body, so the body must still say enough to tell it from its neighbours. List abbreviations and other names in `accept`.
+- **A command:** say in `task` what it achieves, clearly enough that only one command fits, and list other ways to write it in `accept`. Put what the user fills in between `<` and `>`, such as `git restore <file>`: any name then counts as right. Write a redirection with a space, `sort < names.txt`.
+- **A list:** 3 to 10 entries are a good size. Set `ordered` only when the order means something. Give every entry a `detail` or none. A detail fits one entry only and doesn't name it. No two entries have the same text or detail.
+- **A comparison:** mix properties and examples, about as many for each side. Each statement is true for exactly one side and doesn't name it. Leave out what is true for both. Write each `side` exactly as `sides` has it, and no side or statement twice.
+- **Check commands** like facts: look them up in the tool's documentation, and never write one that deletes or overwrites something without saying so in `task` or `note`.
 
 ### Pictures
 
@@ -202,6 +218,7 @@ Before you hand over the file, check:
 - [ ] Every item has `id`, `kind` and `policy`, and the fields its kind needs; no item has `revision`.
 - [ ] IDs follow the rules and are unique; in a changed file, every existing ID is still there.
 - [ ] Every practice step names a `memorize` or `resurface` item of the file, and no item is practised twice.
+- [ ] In a comparison, every `side` is one of `sides`, and each has at least two statements. Nothing in a list or a comparison is there twice.
 - [ ] Every `url` and `homepage` starts with `https://`.
 - [ ] Texts stay within their lengths.
 

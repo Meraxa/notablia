@@ -301,7 +301,12 @@ describe("UPD-22: the pictures of new items in the changes view", () => {
               {
                 itemId: "print",
                 headline: "The Great Wave",
-                content: { kind: "concept", body: "A print by Hokusai.", image: described },
+                content: {
+                  kind: "concept",
+                  body: "A print by Hokusai.",
+                  image: described,
+                  accept: [],
+                },
               },
               {
                 itemId: "lesson",

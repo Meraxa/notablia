@@ -284,6 +284,8 @@ export const en = {
     sound: { before: "The recording until now", after: "A new recording" },
     /** A changed picture: the device has only those of accepted versions (UPD-8, MEDIA-10). */
     image: { before: "The picture until now", after: "A new picture" },
+    /** Whether a list's order matters (UPD-8). */
+    ordered: { yes: "In an order", no: "In no order" },
     /** A picture in a lesson's text, by its description, and one that has another file now. */
     stepImage: (alt: string) => `Picture: ${alt}`,
     newStepImage: (alt: string) => `New picture: ${alt}`,
@@ -309,6 +311,12 @@ export const en = {
       exampleTranslation: "Translation of the example",
       sound: "Sound",
       image: "Picture",
+      task: "What it does",
+      command: "Command",
+      ordered: "Order",
+      entries: "Entries",
+      sides: "Sides",
+      statements: "Statements",
     } as Readonly<Record<string, string>>,
   },
   // The source screen (docs/architecture/sources.md, "The source screen").
@@ -585,6 +593,13 @@ export const en = {
     // SCH-1: the FSRS grades 1 to 4.
     ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
     interval,
+  },
+  // What an item from notes shows (docs/architecture/exercises.md).
+  note: {
+    /** A concept's other names. */
+    alsoCalled: (names: readonly string[]) => `Also called: ${names.join(", ")}`,
+    /** Above a command's other forms. */
+    alsoRight: "Also right",
   },
   // A word's cards (VOC-8 to VOC-12).
   word: {

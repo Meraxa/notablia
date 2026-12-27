@@ -67,10 +67,18 @@ describe("UPD-8 to UPD-10: describing what an update changes", () => {
 
   it("lists new and removed items with their headlines and content", () => {
     expect(changes.added).toEqual([
-      { itemId: "new", headline: "new", content: { kind: "concept", body: "Fresh", image: null } },
+      {
+        itemId: "new",
+        headline: "new",
+        content: { kind: "concept", body: "Fresh", image: null, accept: [] },
+      },
     ]);
     expect(changes.removed).toEqual([
-      { itemId: "gone", headline: "gone", content: { kind: "concept", body: "Away", image: null } },
+      {
+        itemId: "gone",
+        headline: "gone",
+        content: { kind: "concept", body: "Away", image: null, accept: [] },
+      },
     ]);
     expect(changes).toMatchObject({ feedId: "f", fromVersionId: "v1", toVersionId: "v2" });
   });
@@ -147,6 +155,101 @@ describe("UPD-22: loading the changes of a source", () => {
     expect(changes?.added.map((item) => item.itemId)).toEqual(["b"]);
     expect(changes).toMatchObject({ fromVersionId: "v1", toVersionId: "v2" });
     expect(await loadChanges("missing", api)).toBeNull();
+  });
+});
+
+describe("UPD-8: lists, comparisons and commands in words", () => {
+  const item = (kind: string, revision: string, content: Record<string, unknown>): ItemRow => ({
+    ...concept("x", ""),
+    kind,
+    revision,
+    content,
+  });
+  const change = (kind: string, before: Record<string, unknown>, after: Record<string, unknown>) =>
+    describeChanges("f", "1", "2", [item(kind, "a", before)], [item(kind, "b", after)], new Set())
+      .changed[0]?.fields;
+
+  it("shows entries one below the other, and whether their order matters", () => {
+    const entries = [{ text: "One", detail: "First_one" }, { text: "Two" }];
+    expect(
+      change(
+        "list",
+        { title: "L", entries: [{ text: "One" }] },
+        { title: "L", ordered: true, entries },
+      ),
+    ).toEqual([
+      {
+        field: "ordered",
+        before: { text: "In no order", markdown: false, described: true },
+        after: { text: "In an order", markdown: false, described: true },
+      },
+      {
+        field: "entries",
+        before: { text: "- One", markdown: true },
+        after: { text: "- One: *First\\_one*\n- Two", markdown: true },
+      },
+    ]);
+  });
+
+  it("shows a comparison's statements with their sides, and a command's other forms", () => {
+    const sides = ["A", "B"];
+    expect(
+      change(
+        "comparison",
+        { title: "C", sides, statements: [{ text: "s", side: "A" }] },
+        { title: "C", sides: ["A", "D"], statements: [{ text: "s", side: "D" }] },
+      ),
+    ).toEqual([
+      {
+        field: "sides",
+        before: { text: "A, B", markdown: false },
+        after: { text: "A, D", markdown: false },
+      },
+      {
+        field: "statements",
+        before: { text: "- s: *A*", markdown: true },
+        after: { text: "- s: *D*", markdown: true },
+      },
+    ]);
+    expect(
+      change(
+        "command",
+        { task: "t", command: "ls" },
+        { task: "t", command: "ls", accept: ["ls .", "ls ./"] },
+      ),
+    ).toEqual([
+      {
+        field: "accept",
+        before: null,
+        after: { text: "ls .\nls ./", markdown: false, code: true },
+      },
+    ]);
+  });
+});
+
+describe("UPD-8: an item of a kind this app doesn't know (KIND-5)", () => {
+  it("shows its lists as they are stored", () => {
+    const later = (labels: unknown): ItemRow => ({
+      ...concept("x", ""),
+      kind: "later",
+      revision: JSON.stringify(labels),
+      content: { labels },
+    });
+    const changes = describeChanges(
+      "f",
+      "1",
+      "2",
+      [later([{ a: 1 }])],
+      [later(["b", "c"])],
+      new Set(),
+    );
+    expect(changes.changed[0]?.fields).toEqual([
+      {
+        field: "labels",
+        before: { text: '[{"a":1}]', markdown: false },
+        after: { text: "b, c", markdown: false },
+      },
+    ]);
   });
 });
 

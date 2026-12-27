@@ -137,7 +137,7 @@ describe("FEED-1: the lesson's schema", () => {
   });
 
   it("needs 1 to 50 steps", async () => {
-    expect(await invalid(await steps([]))).toBe("items[0].steps must NOT have fewer than 1 items.");
+    expect(await invalid(await steps([]))).toBe("items[0].steps is empty.");
     const many = Array.from({ length: 51 }, () => ({ type: "text", body: "…" }));
     expect(await invalid(await steps(many))).toBe("items[0].steps has more than 50 entries.");
   });

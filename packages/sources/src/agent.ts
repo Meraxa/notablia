@@ -104,7 +104,7 @@ export function describeContentError(error: ContentError): string {
 
 /**
  * Checks a feed like a file (MCP-14): its revisions filled in, then FEED-1 to
- * FEED-17, and that the user has each file it names (MEDIA-13).
+ * FEED-18, and that the user has each file it names (MEDIA-13).
  */
 async function describe(
   { userId, store }: AgentContext,

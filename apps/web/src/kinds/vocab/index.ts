@@ -8,6 +8,7 @@ import type { VocabContent as FeedVocabContent } from "@notablia/feed";
 import { markdownText } from "@/lib/markdown";
 import { fileHash } from "../files";
 import type { AppKind } from "../kind";
+import { text, texts } from "../read";
 
 /** A word's content as the app reads it: a missing example or note is null. */
 export interface VocabContent
@@ -29,8 +30,6 @@ export interface VocabShown {
   word: VocabContent;
 }
 
-const text = (value: unknown) => (typeof value === "string" ? value : null);
-
 export const vocab: AppKind<VocabContent, VocabShown> = {
   kind: "vocab",
   policies: ["memorize"],
@@ -49,7 +48,7 @@ export const vocab: AppKind<VocabContent, VocabShown> = {
       translation,
       language,
       translationLanguage,
-      accept: Array.isArray(accept) ? accept.filter((entry) => typeof entry === "string") : [],
+      accept: texts(accept),
       example: text(rest.example),
       exampleTranslation: text(rest.exampleTranslation),
       note: text(rest.note),
