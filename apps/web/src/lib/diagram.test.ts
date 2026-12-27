@@ -8,7 +8,6 @@ import {
   WIDEST_FLOW,
 } from "@/components/note-content.sample";
 import {
-  BLANK,
   CROSS_ROOM,
   LEAST_WIDTH,
   layoutDiagram,
@@ -79,8 +78,8 @@ describe("DIA-3, DIA-8, DIA-11: a long text close to the edge", () => {
       // The line's own x at the height of the text.
       const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = (drawn.path.match(/[\d.]+/g) ?? []).map(Number);
       const onLine = x1 + ((x2 - x1) * (text.y - y1)) / (y2 - y1);
-      expect(text.x).toBeLessThan(onLine - BLANK.halfWidth);
-      expect(Math.abs(text.blankX - onLine)).toBeLessThan(BLANK.halfWidth);
+      expect(text.x).toBeLessThan(onLine - 5);
+      expect(Math.abs(text.blankX - onLine)).toBeLessThan(1);
     },
   );
 });
