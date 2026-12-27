@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>notablia – one home page for the laptop (concept)</title>
+  <title>notablia – one home page for the laptop (prototype)</title>
   <link rel="stylesheet" href="../tokens.css">
   <link rel="stylesheet" href="../fonts.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="proto" id="proto">
-    <strong>Concept</strong>
+    <strong>Prototype</strong>
     <span>Mocked data. This bar isn't part of the app.</span>
   </div>
   <header class="topbar">
@@ -34,7 +34,12 @@
       </div>
     </div>
   </header>
-  <main id="page"></main>
+  <main id="page">
+    <!-- home.js fills them. -->
+    <section id="today"></section>
+    <section id="library"></section>
+    <section id="progress"></section>
+  </main>
   <dialog class="panel" id="panel" aria-labelledby="panel-title"></dialog>
   <svg hidden aria-hidden="true">
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>

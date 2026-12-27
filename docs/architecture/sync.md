@@ -8,7 +8,7 @@ tags: [architecture, sync, offline, events]
 
 # Sync
 
-A user learns offline on the phone and at the desk and continues on either where they left off.
+A user learns offline on one laptop and continues on another where they left off.
 Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15), each feedback on a quote (RES-6) and each reset of a skill (UPD-11).
 This page describes how those events reach the account and the user's other devices.
 [Learn offline and on several devices](../guide/learning/offline-and-devices.md) in the user guide describes what users see.
@@ -54,16 +54,16 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-9 | On a device that hasn't loaded the account's data yet, such as after signing in, the Today screen says "Loading your sources and progress from your account…" and shows no tab bar, until the sources (DEV-5) and all events are on the device. Then the device counts as loaded, and the Today screen shows what is due. |
-| SYNC-10 | If that first load fails, the Today screen says "Couldn't load your sources and progress" and "Check your connection and try again." with **Try again**. |
+| SYNC-9 | On a device that hasn't loaded the account's data yet, such as after signing in, the app says "Loading your sources and progress from your account…" without the bar, until the sources (DEV-5) and all events are on the device. Then the device counts as loaded, and the home page shows what is due in **Today**. |
+| SYNC-10 | If that first load fails, the app says "Couldn't load your sources and progress" and "Check your connection and try again." with **Try again**, before showing the home page. |
 
 ### What the user sees
 
 | ID | Rule |
 | --- | --- |
-| SYNC-11 | The Account screen shows one line below the email address: "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
-| SYNC-12 | Apart from SYNC-14, nothing else shows sync: no counts on the Today screen, and nothing when a card was also reviewed on another device. Signing out saves first (ACC-11). |
-| SYNC-14 | When saving has failed for more than a day, the Today screen says so above the counts: "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The day counts from the first failure after the last success, also while the app is closed. The line shows only while the last try failed, never without a connection, and goes away by itself with the next success; until then, the app reads the sources again every 5 minutes, as it saves (SYNC-8). Events set aside don't bring it up. |
+| SYNC-11 | The account menu shows one line below the email address (HOME-3): "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
+| SYNC-12 | Apart from SYNC-14, sync status stays in the account menu: it adds no counts to **Today** and says nothing when a card was also reviewed on another device. **Sign out** in the account menu saves first (ACC-11). |
+| SYNC-14 | When saving has failed for more than a day, **Today** says so above **Your cards** and the next lesson (HOME-10): "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The day counts from the first failure after the last success, also while the app is closed. The line shows only while the last try failed, never without a connection, and goes away by itself with the next success; until then, the app reads the sources again every 5 minutes, as it saves (SYNC-8). Events set aside don't bring it up. |
 
 **Why events:** two devices that learned offline can't conflict.
 Merging their logs is taking both, an event sent twice is still one event (SYNC-2), and replaying a skill's events gives every device the same card (SYNC-6).
@@ -87,9 +87,9 @@ Both reviews of a card that was reviewed on two devices count, in the order they
 Halving finds one such event among 500 in at most 18 more requests, and needs no change of the backend that older versions of the app would have to know.
 The backend's error code tells the two failures apart: PostgreSQL's class 22 stands for data it can't read.
 
-**Why SYNC-14 waits a day:** a failure of a few minutes solves itself, and the Account screen shows it.
+**Why SYNC-14 waits a day:** a failure of a few minutes solves itself, and the account menu shows it.
 After a day, the user should know that this device holds the only copy.
-Being offline is no failure: the user knows it, or can see it on the Account screen.
+Being offline is no failure: the user knows it, or can see it in the account menu.
 
 **Why SYNC-9 waits:** a first session before the history arrives would show cards as new that were learned elsewhere, and their reviews would start a second history next to the first.
 The wait happens once per device; afterwards the device starts offline (DEV-9).

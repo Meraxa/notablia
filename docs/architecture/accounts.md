@@ -17,7 +17,7 @@ Sign-in runs on Amplify's managed sign-in (Better Auth), configured in `apps/web
 1. The signed-out app shows the sign-in screen with one button, **Continue with Google**.
 2. The button calls `auth.signIn.social({ provider: "google", callbackURL })` with the app's root as `callbackURL`. The backend answers with Google's authorize URL, and the browser goes there.
 3. Google sends the browser back to the backend at `<backend URL>/auth/callback/google`. The backend creates the account on the first sign-in, starts a session and sends the browser to the app's root with a single-use code.
-4. The backend client on the app's root exchanges the code for the session. The app then shows the start screen.
+4. The backend client on the app's root exchanges the code for the session. The app then shows the home page.
 
 When the user cancels at Google, or Google or the backend reports an error, the backend sends the browser to the request's `errorCallbackURL` instead: `<app>/?sign-in-failed&error=<reason>`.
 Google reports a cancel as `access_denied` (ACC-4); every other reason counts as a failure (ACC-5).
@@ -37,7 +37,7 @@ The app sets `authMode: "token"` explicitly. Without it, the client would use th
 4. The app deletes the account's data from the device (ACC-10): every IndexedDB database, every Cache Storage cache except the service worker's app shell (`workbox-precache-*`), and every `localStorage` key that starts with `notablia.`, except the pending sign-out.
 5. The app shows the sign-in screen.
 
-`notablia.account` holds the account whose data is on the device: its ID, and its name and email address for the Account screen when the app starts without the backend ([Device data](./device-data.md), DEV-9).
+`notablia.account` holds the account whose data is on the device: its ID, name and email address. The account menu shows the address when the app starts without the backend ([Device data](./device-data.md), DEV-9).
 When a different account signs in, or the entry can't be read, the app deletes that data first (ACC-8).
 
 The client keeps the session under `notablia-auth:session` (its `storageKey` option), outside the `notablia.` prefix, so deleting another account's data at sign-in keeps the session that sign-in just created. A sign-out deletes it with the client's own sign-out.
@@ -53,7 +53,7 @@ The client keeps the session under `notablia-auth:session` (its `storageKey` opt
 | ACC-3 | The first sign-in with a Google account creates the notablia account. Every later sign-in with the same Google account signs in to that account. |
 | ACC-4 | When the user cancels at Google, the app shows the sign-in screen with the note "Sign-in was cancelled." |
 | ACC-5 | When sign-in fails for any other reason, such as an error from Google or the backend, the app shows the sign-in screen with the note "Signing in didn't work. Please try again." |
-| ACC-6 | After a successful sign-in, the app shows the Today screen. The **Account** tab opens the Account screen: "Signed in as" with the account's email address, a **Sign out** button, the user's [Settings](./settings.md), and their access tokens ([MCP server](./mcp-server.md#access-tokens), MCP-1). |
+| ACC-6 | After a successful sign-in, the app shows the home page. The account button in the bar opens the account menu (HOME-3), with the account's email address, its sync status (SYNC-11), **Install** where offered (APP-2) and **Sign out**. **Settings** opens the panel with [Settings](./settings.md) and the [progress file](./progress-file.md). **Agents and repositories** opens the panel with access tokens ([MCP server](./mcp-server.md#access-tokens), MCP-1). |
 
 ### Session
 
@@ -141,5 +141,5 @@ These settings live outside the repository, like Amplify's:
 | An allowlist checked when the account is created | The managed sign-in can't refuse new accounts from a social provider, and migrations can't add triggers to `auth."user"`. |
 | An allowlist table checked by row-level security | It works, but accounts would still be created for anyone with a Google account. Testing mode refuses them at Google, at no cost. |
 | Amplify's Managed Sign-in Page | It has Amplify's look instead of notablia's, and adds a redirect. notablia's own screen needs one button. |
-| Sessions that end after a period without use | An offline phone or a break from learning would sign the user out. |
+| Sessions that end after a period without use | A laptop without a connection or a break from learning would sign the user out. |
 | One Google OAuth client for every environment | A leaked development secret would reach production. |

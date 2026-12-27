@@ -42,10 +42,10 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The Today screen, a session, the done screen, a lesson, the course screen, Search, Statistics and Settings read and write only the local database. |
+| DEV-1 | Learning needs no connection. The learning sections of the home page, search, sessions, the done screen, lessons, the course's panel and **Settings** read and write only the local database. |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. A lesson writes its answers only when it is finished (CRS-5): closing the app in the middle of one drops them (CRS-10). |
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
-| DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
+| DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The sync line in the account menu (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
 | DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
 
@@ -62,7 +62,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-9 | When the device holds a session, the account it belongs to (`notablia.account`) and has loaded the account's data (SYNC-9), the app shows the Today screen from the local database at once, without waiting for the backend. It then checks the session, downloads (DEV-5) and syncs (SYNC-8) in the background. |
+| DEV-9 | When the device holds a session, the account it belongs to (`notablia.account`) and has loaded the account's data (SYNC-9), the app shows the home page from the local database at once, without waiting for the backend. It then checks the session, downloads (DEV-5) and syncs (SYNC-8) in the background. |
 | DEV-10 | When that background check finds that the backend no longer accepts the session, the app shows the sign-in screen (ACC-8). A check that fails for lack of a connection changes nothing. |
 | DEV-11 | Without a session or before the device has loaded the account's data, the app checks the backend first and shows the offline page when it can't reach it (APP-5). After signing in, it loads the account's data (SYNC-9). |
 
@@ -73,18 +73,18 @@ Waiting for the backend at every start would also make every start as slow as th
 
 | ID | Rule |
 | --- | --- |
-| DEV-16 | The app stays fast with 6,250 words, which make 12,500 cards, and 50,000 learning events. On a mid-range phone it keeps to the times below. |
-| DEV-17 | The Today screen and the start of a session never read the whole log of ratings. They read all ratings of the skills rated in the current learning day and of their words' other directions, and those of the first direction of each word whose second one is still to come (VOC-4). Feedback on quotes, resets and finished lessons are few, and are read whole. |
-| DEV-18 | Statistics read the whole log, but only when the screen opens, and while it is open when events arrive or a new learning day starts, not every minute. |
+| DEV-16 | The app stays fast with 6,250 words, which make 12,500 cards, and 50,000 learning events. On a slow laptop it keeps to the times below. |
+| DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read all ratings of the skills rated in the current learning day and of their words' other directions, and those of the first direction of each word whose second one is still to come (VOC-4). Feedback on quotes, resets and finished lessons are few, and are read whole. |
+| DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute. |
 | DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
 
 | What | At most |
 | --- | --- |
-| The Today screen, from opening the app | 1 second |
-| **Learn**, until the first card shows | 1 second |
+| **Today**, from opening the app | 1 second |
+| **Start learning**, until the first card shows | 1 second |
 | An answer, until the next card shows | 100 ms |
-| A letter typed in Search, until its results show | 100 ms |
-| Statistics | 2 seconds |
+| A letter typed in search, until its results show | 100 ms |
+| **Progress** | 2 seconds |
 | The first load of a device, without the time on the network | 20 seconds |
 | The progress file (PROG-1) | 5 seconds |
 
@@ -94,11 +94,11 @@ Up to 100 ms feels immediate, and up to a second doesn't interrupt a thought.
 **Why DEV-17:** reading 50,000 events out of IndexedDB takes longer than everything else Today does.
 What Today needs from them is only which skills were started or answered today, and which first direction was started first.
 
-For the same reason, a read of the subscriptions that brings nothing new writes nothing: a write would make every open screen read its data again.
+For the same reason, a read of the subscriptions that brings nothing new writes nothing: a write would make the open sections and panels read their data again.
 
 ## Events
 
-Learning progress syncs between devices ([Sync](./sync.md)), so a user can learn offline on the phone and on the desk and continue where they left off ([Vision](../vision.md#platforms-hosting-and-growth)).
+Learning progress syncs between devices ([Sync](./sync.md)), so a user can learn offline on one laptop and continue on another where they left off ([Vision](../vision.md#platforms-hosting-and-growth)).
 Everything that records learning is stored so that it can sync.
 
 | ID | Rule |
@@ -117,12 +117,12 @@ Everything that records learning is stored so that it can sync.
 - An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build that reaches the local stack sign in, add a common feed without lessons, go offline, restart the app and run a session (DEV-1, DEV-9). Another one adds a second source from outside the app during a session, and checks that the download arrives and the session goes on with its own cards (DEV-7).
 - Unit tests check that an answer the device can't store keeps the card (DEV-15), which events Today and a session read (DEV-17), and that an interrupted first load ends with the same cards as one in one go (DEV-19).
-- `pnpm --filter @notablia/web measure:speed` fills a production build with the amounts of DEV-16, slows Chromium's processor down 4 times to stand in for a phone, and prints each time next to its limit. It runs when called, not in CI, where times vary too much to decide about a pull request.
+- `pnpm --filter @notablia/web measure:speed` fills a production build with the amounts of DEV-16, slows Chromium's processor down 4 times to stand in for a slow laptop, and prints each time next to its limit. It runs when called, not in CI, where times vary too much to decide about a pull request.
 - An end-to-end test of a first run checks that the browser was asked to keep the storage (DEV-8).
 
 ## Trade-offs
 
-- **The measured times are an approximation.** Slowing the processor doesn't slow the storage, so a phone can take longer than the measurement. The owner's daily use on his phone is the real test.
+- **The measured times are an approximation.** Slowing the processor doesn't slow the storage, so a slow laptop can take longer than the measurement. The owner's daily use on a laptop is the real test.
 - **A completely full disk can cost the local data.** When other apps take the last byte, Chromium may drop the database at the next write. The app then loads the account's data again (SYNC-9), so only answers not saved to the account yet are lost. notablia's own large files, the sounds, stop before that point (MEDIA-15).
 - **Unsaved reviews live only on the device.** Reviews made offline reach the account at the next sync. Losing the device or clearing the browser's data before then loses them.
 - **A first start needs a connection.** A device that has never been signed in has nothing to show offline.

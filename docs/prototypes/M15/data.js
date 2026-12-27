@@ -1,4 +1,4 @@
-// Mocked data for the concept. Numbers add up: 12 to review, 10 new, 3 quotes.
+// Mocked data of the prototype. Numbers add up: 12 to review, 10 new, 3 quotes.
 
 const LESSONS = [
   ["A boy from Edo", "Life"],

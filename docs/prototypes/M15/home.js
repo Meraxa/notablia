@@ -1,4 +1,4 @@
-// The concept: one home page for the laptop. Today, the library and the
+// One home page for the laptop. Today, the library and the
 // progress stand on one page; everything else opens over it, so nothing is
 // ever left behind. Only sessions and lessons fill the whole window.
 

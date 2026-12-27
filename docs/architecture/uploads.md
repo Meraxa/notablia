@@ -85,7 +85,7 @@ A list of 6,000 words takes a few minutes the first time, and a few seconds afte
 
 | ID | Rule |
 | --- | --- |
-| UP-9 | A source is **from a repository** from its first upload on, also one that came from a file or an agent before; its items keep their IDs, and so their progress. Its screen says "Uploaded by your repository on 25 December.", with the day of the last upload. Like any hosted source's, its screen has **Export**, and **Remove** deletes it for good (HOST-11 to HOST-13). It has no **Update from a file**, and `update_source` answers "A repository uploads this source. Change it there." |
+| UP-9 | A source is **from a repository** from its first upload on, also one that came from a file or an agent before. Its items keep their IDs, and so their progress. Its panel says "Uploaded by your repository on 25 December.", with the day of the last upload. Like any hosted source's panel, it has **Export**, and **Remove** deletes the source for good (HOST-11 to HOST-13). It has no **Update from a file**, and `update_source` answers "A repository uploads this source. Change it there." |
 | UP-10 | A new source from an upload is added at once, without waiting for the user as an agent's does (HOST-17), unless it was uploaded with `--review` (UP-13). |
 | UP-11 | A source from a repository has **Update automatically** (UPD-17), switched on by its first upload, unless that asked for a review (UP-13). While it is on, an upload accepts its version in the same transaction, with no item started over. While it is off, the version waits as an update (UPD-7). The switch's hint says so: "What your repository uploads counts from your next session. Your progress is kept.", or "What your repository uploads waits until you accept it." |
 
@@ -113,7 +113,7 @@ Whatever breaks off in between, no source ever counts on a file that isn't there
 
 ## Trade-offs
 
-- **A token can now change what the user learns.** An agent's change waits for review, but an upload with the same token doesn't, while **Update automatically** is on. The user can switch it off, revoke the token, and see on the source's screen when it last changed.
+- **A token can change what the user learns.** An agent's change waits for review, but an upload with the same token doesn't while **Update automatically** is on. The user can switch it off and see when the source last changed in its panel, or revoke the token in **Agents and repositories**.
 - **The sounds and pictures are kept twice,** in the repository and in notablia. The repository stays complete without notablia.
 - **A token expires after a year at the latest** (MCP-2). The upload then fails in CI, which GitHub reports by email.
 
@@ -124,5 +124,5 @@ Whatever breaks off in between, no source ever counts on a file that isn't there
 | A `learn` command line program to install | A package to publish and keep up to date, for one command. A file in the repository needs nothing installed. |
 | Presigned addresses to upload straight to S3 | The function would have to check every file afterwards, and to clean up those that fail. It becomes useful with files over 4 MB. |
 | Uploading through the MCP server | Its tools carry text; thousands of sounds would go through an agent's context. |
-| GitHub's OpenID Connect instead of a token | No secret to renew, but it only works on GitHub, and needs a screen to connect a repository with an account. |
+| GitHub's OpenID Connect instead of a token | No secret to renew, but it only works on GitHub and needs a way to connect a repository with an account. |
 | Matching the source by its title each time | A corrected title would create a second source. |
