@@ -20,47 +20,18 @@ import {
   type PlacedBox,
   type PlacedText,
 } from "@/lib/diagram";
+import {
+  arrowsInWords,
+  isEmpty,
+  type LabelLook,
+  type LabelLooks,
+  NO_LOOKS,
+} from "@/lib/diagram-words";
 import { messages } from "@/messages/en";
 
-/**
- * How a label shows in the exercise: `hidden`, the place that is `marked`,
- * `found` once it shows what was right, or `missed` at the end (DIA-8 to DIA-11).
- */
-export type LabelLook = "hidden" | "marked" | "found" | "missed";
-export type LabelLooks = ReadonlyMap<string, LabelLook>;
-
-const NONE: LabelLooks = new Map();
-const isEmpty = (look: LabelLook | undefined) => look === "hidden" || look === "marked";
 /** The place the question is about, also once it shows what was right; undefined leaves the attribute out. */
 const isMarked = (look: LabelLook | undefined) =>
   look === "marked" || look === "found" || undefined;
-
-/** What a label is called in words: its text, its place while it is empty, or that it went wrong (DIA-12). */
-export function nameIn(diagram: DiagramShown, looks: LabelLooks) {
-  const m = messages.diagram;
-  return (label: string) =>
-    isEmpty(looks.get(label)) ? m.place(diagram.asked.indexOf(label) + 1) : label;
-}
-
-/** The diagram's arrows in words, for screen readers (DIA-6, DIA-12). */
-export function arrowsInWords(
-  diagram: DiagramShown,
-  looks: LabelLooks = NONE,
-): { number: number; words: string }[] {
-  const m = messages.diagram;
-  const nameOf = nameIn(diagram, looks);
-  const said = new Set<string>();
-  // "Wrong" follows the first time a label is named.
-  const name = (label: string) => {
-    if (looks.get(label) !== "missed" || said.has(label)) return nameOf(label);
-    said.add(label);
-    return m.wrong(label);
-  };
-  return diagram.arrows.map(({ number, from, to, text }) => ({
-    number,
-    words: m.arrow(name(from), name(to), text === null ? null : name(text)),
-  }));
-}
 
 let context: CanvasRenderingContext2D | null | undefined;
 
@@ -273,7 +244,13 @@ function useRoom(place: RefObject<HTMLElement | null>) {
  * place; a place that is too narrow scrolls it sideways. `looks` hides and
  * marks labels in its exercise. Screen readers get its arrows as a list.
  */
-export function Diagram({ diagram, looks = NONE }: { diagram: DiagramShown; looks?: LabelLooks }) {
+export function Diagram({
+  diagram,
+  looks = NO_LOOKS,
+}: {
+  diagram: DiagramShown;
+  looks?: LabelLooks;
+}) {
   const place = useRef<HTMLDivElement>(null);
   const room = useRoom(place);
   const layout = useMemo(() => {
@@ -295,7 +272,7 @@ export function Diagram({ diagram, looks = NONE }: { diagram: DiagramShown; look
         ref={place}
         data-scrolls-sideways
         className="overflow-x-auto rounded-sm"
-        {...(scrolls && { tabIndex: 0, role: "group", "aria-label": messages.diagram.name })}
+        {...(scrolls && { tabIndex: 0, role: "region", "aria-label": messages.diagram.name })}
       >
         {layout && <Drawing layout={layout} looks={looks} scale={room?.scale ?? 1} />}
       </div>

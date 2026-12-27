@@ -16,7 +16,13 @@ import type { LoadedPicture } from "@/lib/pictures";
 import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
-import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } from "./session";
+import {
+  RecallCard,
+  type SessionCard,
+  type SessionQuote,
+  type SessionShown,
+  showsDiagram,
+} from "./session";
 
 /**
  * A lesson's step: text to read, an exercise as a session shows it, or, in a
@@ -88,6 +94,9 @@ export function Lesson(props: LessonProps) {
   const toRead = shown.kind === "text" || shown.kind === "read" ? shown.onContinue : null;
   useEnter(covered || busy ? null : toRead);
 
+  // As in a session: the buttons below a high diagram would scroll it out of view (DIA-13).
+  const high = shown.kind === "card" && showsDiagram(shown.card);
+
   // Not on the first step of a page that didn't open from another one, such as a story.
   useEffect(() => {
     const opened = shownStep.current !== null || moveFocus;
@@ -98,8 +107,8 @@ export function Lesson(props: LessonProps) {
     if ((!opened && !again) || busy) return;
     const target =
       shown.kind === "quote" ? fine : shown.kind === "card" ? (revealed ? good : show) : next;
-    target.current?.focus();
-  }, [step, revealed, shown.kind, moveFocus, unsaved, busy]);
+    target.current?.focus({ preventScroll: high });
+  }, [step, revealed, shown.kind, high, moveFocus, unsaved, busy]);
 
   const which = [m.which(number, lessons), repeat && m.onceMore, reading && m.readingAgain]
     .filter(Boolean)

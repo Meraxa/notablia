@@ -111,6 +111,8 @@ const changeCounts = ({
     .join(", ");
 
 /** What a policy does with an item, as the changes view says it (UPD-8). */
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const policyWords: Readonly<Record<string, string>> = {
   memorize: "To memorize",
   resurface: "To resurface",
@@ -688,6 +690,13 @@ export const en = {
     /** In the drawing, the place the question is about (DIA-8). */
     marked: "?",
     wrong: (label: string) => `${label} (Wrong)`,
+    /** DIA-9 */
+    which: "What belongs in the marked place?",
+    /** The same for screen readers, with what is around the place (DIA-12). */
+    question: (place: string, around: readonly string[]) =>
+      [`What belongs in ${place}?`, ...around.map((words) => `${upperFirst(words)}.`)].join(" "),
+    onArrow: (number: number, from: string, to: string) => `Arrow ${number}, ${from} to ${to}`,
+    rightNext: (label: string, question: string) => `Right. ${label}. ${question}`,
   },
   exercise: {
     /** EX-9: which part of a longer list or comparison is asked. */

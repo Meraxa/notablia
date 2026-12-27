@@ -1,4 +1,5 @@
-import { Diagram, DiagramWith, type LabelLook } from "./diagram";
+import type { LabelLook } from "@/lib/diagram-words";
+import { Diagram, DiagramWith } from "./diagram";
 import { Markdown } from "./markdown";
 import {
   CIRCLE,

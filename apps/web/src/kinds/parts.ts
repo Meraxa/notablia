@@ -1,10 +1,11 @@
-// The parts of a list or a comparison that one exercise asks for (EX-9 to
+// The parts of a list, a comparison or a diagram that one exercise asks for (EX-9 to
 // EX-12). docs/architecture/exercises.md
 import { shuffled } from "@notablia/scheduler";
 import type { ComparisonShown } from "./comparison";
+import type { DiagramShown } from "./diagram";
 import type { ListShown } from "./list";
 
-/** The most entries of a list, and statements of a comparison, asked at once (EX-9). */
+/** The most entries of a list or labels of a diagram, and statements of a comparison, asked at once (EX-9, DIA-7). */
 const MOST_ENTRIES = 5;
 const MOST_STATEMENTS = 6;
 
@@ -13,7 +14,7 @@ export interface Asked {
   /** Which part it is, from 1, and how many there are. */
   part: number;
   parts: number;
-  /** The entries or statements of the part, by their place in the item, in its order. */
+  /** The entries, statements or labels asked for, by their place in the item, in its order. */
   places: readonly number[];
   /** The same in the order they show. */
   drawn: readonly number[];
@@ -45,17 +46,22 @@ function dealt({ sides, statements }: ComparisonShown): number[][] {
   return parts.map((places) => places.sort((a, b) => a - b));
 }
 
+function partsOf(content: ListShown | ComparisonShown | DiagramShown): number[][] {
+  if (content.kind === "comparison") return dealt(content);
+  return chunks(content.kind === "list" ? content.entries.length : content.asked.length);
+}
+
 /**
  * The part whose turn it is, and the order it shows in: drawn from `seed`,
  * and for a list to put in order never the right one (EX-10).
  */
 export function askFor(
-  content: ListShown | ComparisonShown,
-  exercise: "order" | "match",
+  content: ListShown | ComparisonShown | DiagramShown,
+  exercise: "order" | "match" | "fill",
   turn: number,
   seed: string,
 ): Asked {
-  const parts = content.kind === "list" ? chunks(content.entries.length) : dealt(content);
+  const parts = partsOf(content);
   const index = turn % parts.length;
   const places = parts[index] ?? [];
   let drawn = shuffled(seed, places);

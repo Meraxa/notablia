@@ -3,8 +3,8 @@ import { RATINGS, wayToPractise } from "@notablia/scheduler";
 import type { Upload } from "./month";
 import { dueReviews } from "./words";
 
-// The items in the guide's images of "Commands", "Notes and concepts" and
-// "Lists and comparisons", and the reviews that make each due in the exercise
+// The items in the guide's images of "Commands", "Notes and concepts",
+// "Lists and comparisons" and "Diagrams", and the reviews that make each due in the exercise
 // its image shows.
 
 const memorize = { policy: "memorize" as const };
@@ -96,10 +96,29 @@ export const COMPARISON = {
   ],
 };
 
+export const DIAGRAM = {
+  ...memorize,
+  id: "web-request",
+  kind: "diagram" as const,
+  title: "A request to a web application",
+  type: "flow" as const,
+  boxes: ["Browser", "CDN", "Reverse proxy", "App server 1", "App server 2", "Database"],
+  arrows: [
+    { from: "Browser", to: "CDN", text: "HTTPS" },
+    { from: "CDN", to: "Reverse proxy", text: "only what it doesn't have" },
+    { from: "Reverse proxy", to: "App server 1" },
+    { from: "Reverse proxy", to: "App server 2" },
+    { from: "App server 1", to: "Database" },
+    { from: "App server 2", to: "Database" },
+  ],
+  hide: ["CDN", "Reverse proxy", "Database"],
+  note: "The reverse proxy spreads the requests over the servers.",
+};
+
 export const NOTES = {
   format: 1,
   source: { title: "Technical notes", language: "en" },
-  items: [COMMAND, CONCEPT, STEPS, RISKS, COMPARISON],
+  items: [COMMAND, CONCEPT, STEPS, RISKS, COMPARISON, DIAGRAM],
 };
 
 /** Each item, the ways it comes in (EX-2, EX-4), and the one its image shows. */
@@ -109,6 +128,7 @@ const SHOWN: readonly [(typeof NOTES.items)[number], readonly [string, ...string
   [STEPS, ["flip", "order", "match"], "order"],
   [RISKS, ["flip", "order", "match"], "match"],
   [COMPARISON, ["flip", "match"], "match"],
+  [DIAGRAM, ["flip", "fill"], "fill"],
 ];
 
 /** Reviews of every item, so that each is due since yesterday in its exercise. */

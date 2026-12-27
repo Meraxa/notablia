@@ -4,15 +4,12 @@ title: Diagrams
 description: Diagrams hide their labels, and you put each one back in its place.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M11c
 ---
 
 # Diagrams
 
 A diagram shows how things work together: which part talks to which, and what comes next.
 You remember it best by filling it in yourself.
-
-You can try it in the [prototype](../../prototypes/M11c/index.html).
 
 ## Two sorts of diagrams
 
@@ -32,7 +29,12 @@ After that, notablia sometimes hides some of its labels:
 2. Select the label beside the diagram. If it is right, it moves into its place, and the next place is marked.
 3. If it isn't, the right one appears in its place. Select **Continue** to go on.
 
+![A diagram exercise in the session window: a request from Browser to Database with three empty places, one of them marked with ?, and beside it What belongs in the marked place? with CDN, Database and Reverse proxy](./images/diagram-fill.png)
+
 At the end you see the whole diagram, with your mistakes marked, and when it comes back.
+
+![The result: 1 mistake, the whole diagram with the missed label marked with a cross, its note, when it comes back and Continue](./images/diagram-result.png)
+
 notablia rates it for you: **Good** without a mistake, **Hard** with one, **Again** with more, as with [lists and comparisons](./lists-and-comparisons.md#how-it-is-rated).
 
 A diagram with more than five hidden labels is asked in parts that take turns.

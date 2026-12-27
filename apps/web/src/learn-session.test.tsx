@@ -602,6 +602,60 @@ describe("putting in order and matching (EX-9 to EX-13)", () => {
     expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
   });
 
+  it("fills a diagram's empty places, and says which one is asked (DIA-7 to DIA-12)", async () => {
+    const d = messages.diagram;
+    const labels = ["SYN", "SYN-ACK", "ACK"];
+    await openDue(idFor(["flip", "fill"], "fill"), "diagram", {
+      title: "TCP",
+      type: "sequence",
+      boxes: ["Client", "Server"],
+      arrows: [
+        { from: "Client", to: "Server", text: "SYN" },
+        { from: "Server", to: "Client", text: "SYN-ACK" },
+        { from: "Client", to: "Server", text: "ACK" },
+      ],
+      note: "It opens a connection.",
+    });
+    await screen.findByText(d.which);
+    // The question names the place by its number and its arrow; the label asked for follows from it.
+    const asked = () => {
+      const question = screen.getByRole("group").getAttribute("aria-labelledby") ?? "";
+      const place = Number(
+        /place (\d)/.exec(document.getElementById(question)?.textContent ?? "")?.[1],
+      );
+      expect(document.getElementById(question)?.textContent).toContain(`Arrow ${place}, `);
+      return labels[place - 1] as string;
+    };
+    const names = () => choices().map((button) => button.textContent);
+    expect(names()).toEqual(["ACK", "SYN", "SYN-ACK"]);
+    expect(screen.queryByText("It opens a connection.")).toBeNull();
+
+    const first = asked();
+    choose(first);
+    // Its label is placed, and the first one left has the focus (DIA-9).
+    expect(names()).toEqual(["ACK", "SYN", "SYN-ACK"].filter((label) => label !== first));
+    await focused(choices()[0] as HTMLElement);
+
+    const second = asked();
+    const third = names().find((label) => label !== second) as string;
+    choose(third);
+    expect(screen.getAllByText(e.notQuite(second)).length).toBeGreaterThan(0);
+    const goOn = screen.getByRole("button", { name: w.continue });
+    await focused(goOn);
+    // Enter goes on wherever the focus is (HOME-20), and only to the next place.
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(names()).toEqual([third]);
+    await focused(choices()[0] as HTMLElement);
+
+    choose(third);
+    await waitFor(() => expect(screen.getAllByText(e.mistakes(1)).length).toBeGreaterThan(0));
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText("It opens a connection.")).toBeDefined();
+    expect(screen.getByText(new RegExp(`: ${second} \\(Wrong\\)$`))).toBeDefined();
+    // One mistake is Hard (EX-12).
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.hard]);
+  });
+
   it("starts over when the answer can't be stored (DEV-15)", async () => {
     await openList(3);
     await screen.findByText(e.first);

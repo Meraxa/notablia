@@ -34,6 +34,7 @@ import {
 import { isCommand } from "@/kinds/command/answers";
 import type { ComparisonShown } from "@/kinds/comparison";
 import { canName, isNamed } from "@/kinds/concept/answers";
+import type { DiagramShown } from "@/kinds/diagram";
 import type { ListShown } from "@/kinds/list";
 import { type Asked, askFor } from "@/kinds/parts";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
@@ -85,14 +86,16 @@ export type Way = "flip" | "listen" | "type" | "speak";
 /**
  * How an item from notes is practised (EX-2): turned over and rated by the
  * user; its answer typed, a command or a concept's term; a list put in order;
- * or a detail or statement matched to its entry or side.
+ * a detail or statement matched to its entry or side; or a diagram's hidden
+ * labels put back into their places (DIA-7).
  */
-export type Exercise = "flip" | "type" | "order" | "match";
+export type Exercise = "flip" | "type" | "order" | "match" | "fill";
 
-/** The part of a list or a comparison that is asked for (EX-9): only a list is put in order. */
+/** The part of a list, a comparison or a diagram that is asked for (EX-9): only a list is put in order. */
 export type AskedOf =
   | { exercise: "order"; content: ListShown; part: Asked }
-  | { exercise: "match"; content: ListShown | ComparisonShown; part: Asked };
+  | { exercise: "match"; content: ListShown | ComparisonShown; part: Asked }
+  | { exercise: "fill"; content: DiagramShown; part: Asked };
 
 /** How long **Can't listen now** and **Can't speak now** last (VOC-19, VOC-22). */
 export const PAUSED_WAY_MS = 60 * 60_000;
@@ -107,7 +110,7 @@ export type Shown =
       item: SessionItem & { kind: "note" };
       intervals: Record<Rating, Interval>;
       exercise: Exercise;
-      /** What is asked of a list or a comparison; null in the other exercises. */
+      /** What is asked of a list, a comparison or a diagram; null in the other exercises. */
       asked: AskedOf | null;
     }
   | {
@@ -244,7 +247,7 @@ function exercisesFor({ headline, content }: SessionItem & { kind: "note" }): Ex
     case "comparison":
       return ["match"];
     case "diagram":
-      return [];
+      return ["fill"];
   }
 }
 
@@ -260,7 +263,7 @@ function drawExercise(
   }
   const exercises: [Exercise, ...Exercise[]] = ["flip", ...exercisesFor(item)];
   const exercise = wayToPractise(skillId, ratings, exercises);
-  const partOf = (asked: ListShown | ComparisonShown, by: "order" | "match") =>
+  const partOf = (asked: AskedOf["content"], by: AskedOf["exercise"]) =>
     askFor(asked, by, timesDrawn(skillId, ratings, exercises, by), `${skillId}\n${ratings}`);
   if (exercise === "order" && content.kind === "list") {
     return { exercise, asked: { exercise, content, part: partOf(content, exercise) } };
@@ -268,10 +271,13 @@ function drawExercise(
   if (exercise === "match" && (content.kind === "list" || content.kind === "comparison")) {
     return { exercise, asked: { exercise, content, part: partOf(content, exercise) } };
   }
+  if (exercise === "fill" && content.kind === "diagram") {
+    return { exercise, asked: { exercise, content, part: partOf(content, exercise) } };
+  }
   return { exercise, asked: null };
 }
 
-/** How notablia rates putting in order and matching: by the entries that went wrong (EX-12). */
+/** How notablia rates putting in order, matching and filling in: by the entries that went wrong (EX-12). */
 export function ratingFor(mistakes: number): Rating {
   if (mistakes === 0) return RATINGS.good;
   return mistakes === 1 ? RATINGS.hard : RATINGS.again;

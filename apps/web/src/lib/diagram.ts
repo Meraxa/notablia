@@ -58,6 +58,8 @@ const WIDEST_BOX = 210;
 const WIDEST_TEXT = 190;
 const LEAST_TEXT = 150;
 const BOX_GAP = 12;
+/** Above the first box and below the last: the marked one's border, also on half a pixel. */
+const EDGE = 2;
 /** The room inside a box, on both sides together. */
 const BOX_PADDING = 12;
 /** The width each arrow beside the boxes takes (DIA-3). */
@@ -145,7 +147,7 @@ function layoutFlow({ boxes, arrows }: DiagramShown, width: number, measure: Mea
       gaps[rowOfBox(to)]?.push({ at, end: "in", lines: null, y: 0 });
     } else gaps[rowOfBox(to)]?.push({ at, end: "down", lines, y: 0 });
   }
-  let y = 1;
+  let y = EDGE;
   for (const [row, gap] of gaps.entries()) {
     const top = y;
     if (gap.length > 0) y += 12;
@@ -203,7 +205,7 @@ function layoutFlow({ boxes, arrows }: DiagramShown, width: number, measure: Mea
     const text = placeText(out.lines, ARROW_SIZE, x, height, measure);
     return { arrow, path, text: { ...text, x: inside(x, text.halfWidth, inner) } };
   });
-  return { height: y + 1, boxes: [...placed.values()], arrows: drawn, lifelines: [] };
+  return { height: y + EDGE, boxes: [...placed.values()], arrows: drawn, lifelines: [] };
 }
 
 /** DIA-4: the sides next to each other, and their messages one below the other. */

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Diagram, type LabelLook } from "./diagram";
+import type { LabelLook } from "@/lib/diagram-words";
+import { Diagram } from "./diagram";
 import { FLOW, HANDSHAKE } from "./note-content.sample";
 
 const listed = () => {
