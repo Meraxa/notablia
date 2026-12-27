@@ -133,6 +133,7 @@ The [MCP server](./mcp-server.md) takes no files, because they would go through 
 ## Trade-offs
 
 - **Storage costs grow with media.** Each distinct file is stored once, and MEDIA-4 bounds a feed, but a user who previews many feeds with media leaves files behind for a day (DATA-7).
+- **notablia doesn't check that a field names the right sort of file.** A feed written by hand can give a word a picture as its `sound`. It is stored, and its card can't play it. The vocabulary tool can't make this mistake, because it goes by the file's folder and ending.
 - **Items with media arrive later than the rest.** On a slow connection, a new source's media-free items are learnable first.
 - **Not every browser says that a connection is mobile.** Chrome on Android does. Elsewhere, everything is downloaded unless the browser asks to save data.
 

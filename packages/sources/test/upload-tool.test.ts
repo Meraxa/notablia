@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { type HostedSource, handleRequest, TOKEN_MESSAGE, UPLOAD_MESSAGES } from "../src/index.ts";
 import { hostedSource } from "./stores.ts";
-import { FEED, memoryStore, mp3, sha, TOKEN } from "./upload-store.ts";
+import { FEED, memoryStore, mp3, sha, TOKEN, webp } from "./upload-store.ts";
 
 const TOOL = fileURLToPath(
   new URL("../../../.agents/skills/notablia-feed/scripts/upload.mjs", import.meta.url),
@@ -88,6 +88,7 @@ function repository(sounds: Sounds = {}, source?: string) {
   cleanUp.push(() => rmSync(root, { recursive: true }));
   copyFileSync(TOOL, path.join(root, "upload.mjs"));
   mkdirSync(path.join(root, "sounds"));
+  mkdirSync(path.join(root, "images"));
   for (const [id, sound] of Object.entries(sounds)) {
     writeFileSync(path.join(root, "sounds", `${id}.mp3`), sound);
   }
@@ -203,6 +204,78 @@ describe("UP-1, UP-2, UP-4: an upload", () => {
     const { url, requests } = await serve(memoryStore({ hosted: [mine()] }));
     expect((await repository({}, FEED).run(`${url}?branch=pr-1`)).status).toBe(0);
     expect(requests).toEqual([`POST /upload?branch=pr-1&source=${FEED}`]);
+  });
+});
+
+describe("MEDIA-1, UP-4: pictures", () => {
+  const picture = (file: Uint8Array, name: string) => ({
+    src: `images/${name}.webp`,
+    sha256: sha(file),
+    alt: "A picture.",
+  });
+  const course = (first: Uint8Array, second: Uint8Array) =>
+    JSON.stringify({
+      format: 1,
+      source: { title: TITLE, language: "en" },
+      items: [
+        {
+          id: "lessons/wave",
+          kind: "lesson",
+          policy: "study",
+          title: "The wave",
+          steps: [{ type: "text", body: "Look.", image: picture(first, "wave") }],
+        },
+        {
+          id: "print",
+          kind: "concept",
+          policy: "memorize",
+          term: "Print",
+          body: "A copy.",
+          image: picture(second, "print"),
+        },
+      ],
+    });
+
+  it("sends those of concepts and of a lesson's steps too", async () => {
+    const [wave, print] = [webp("wave"), webp("print")];
+    const store = memoryStore();
+    const { url } = await serve(store);
+    const repo = repository();
+    repo.write("images/wave.webp", wave);
+    repo.write("images/print.webp", print);
+    repo.write("learn.json", course(wave, print));
+    const run = await repo.run(url);
+    expect(run).toMatchObject({ status: 0, stderr: "" });
+    expect(run.stdout).toContain("Sending 2 files …\n");
+    expect(run.stdout).toContain("0 removed, 2 files uploaded.\n");
+    expect(store.media.map(({ type }) => type)).toEqual(["image/webp", "image/webp"]);
+    expect(store.uploads[0]?.items.map(({ media }) => media)).toEqual([[sha(wave)], [sha(print)]]);
+  });
+
+  it("stops at one that is missing or over 2 MB", async () => {
+    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    big.set(webp(""));
+    const repo = repository();
+    repo.write("images/print.webp", big);
+    repo.write("learn.json", course(webp("wave"), big));
+    const { url, requests } = await serve(memoryStore());
+    expect((await repo.run(url)).stderr).toBe(
+      "images/wave.webp is missing.\nimages/print.webp is larger than 2 MB, the most for a picture.\n",
+    );
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("UP-13: --review", () => {
+  it("asks for the user's review, and says what it waits for", async () => {
+    const store = memoryStore({ hosted: [mine()] });
+    const { url, requests } = await serve(store);
+    const added = await repository().run(url, ["--new", "--review"]);
+    expect(added.stdout).toContain("It waits in notablia until you add it.\n");
+    const changed = await repository({}, FEED).run(url, ["--review"]);
+    expect(changed.stdout).toContain("It waits in notablia until you accept it.\n");
+    expect(requests).toEqual(["POST /upload?review=1", `POST /upload?source=${FEED}&review=1`]);
+    expect(store.reviews).toEqual([true, true]);
   });
 });
 

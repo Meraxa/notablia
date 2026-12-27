@@ -63,12 +63,31 @@ export function feedSchema(): JsonSchema {
       },
       media: {
         description:
-          "An image or a sound (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
+          "A file that needs no description: a sound, or the picture of a word (MEDIA-1). See https://docs.notablia.dev/architecture/media/.",
         type: "object",
         required: ["src", "sha256"],
         properties: {
           src: { $ref: "#/$defs/mediaSource" },
           sha256: { $ref: "#/$defs/sha256" },
+        },
+        patternProperties: X_FIELDS,
+        additionalProperties: false,
+      },
+      image: {
+        description:
+          "A picture (MEDIA-1): AVIF, WebP, PNG or JPEG, at most 2 MB. See https://docs.notablia.dev/architecture/media/.",
+        type: "object",
+        required: ["src", "sha256", "alt"],
+        properties: {
+          src: { $ref: "#/$defs/mediaSource" },
+          sha256: { $ref: "#/$defs/sha256" },
+          alt: {
+            description:
+              "What the picture shows, for people who can't see it. It also stands in the picture's place until that is on the device. Plain text.",
+            type: "string",
+            minLength: 1,
+            maxLength: 1000,
+          },
         },
         patternProperties: X_FIELDS,
         additionalProperties: false,

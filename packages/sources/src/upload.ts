@@ -1,12 +1,18 @@
 // Uploads from private repositories: which files the user still has to send,
 // taking one, and storing the feed as a version of their source.
-// docs/architecture/uploads.md, "The function" (UP-5 to UP-11)
+// docs/architecture/uploads.md, "The function" (UP-5 to UP-11, UP-13)
 import { createHash } from "node:crypto";
 import { MAX_ITEMS } from "@notablia/feed";
 import { AGENT_WRITES_PER_HOUR, describeContentError, MESSAGES } from "./agent.ts";
 import { decompress, MAX_HOSTED_SOURCES } from "./file.ts";
 import { accessTokenHash, TOKEN_MESSAGE } from "./mcp.ts";
-import { checkMedia, MAX_FILE_BYTES, MAX_MEDIA_BYTES, soundType } from "./media.ts";
+import {
+  checkMedia,
+  MAX_FILE_BYTES,
+  MAX_IMAGE_BYTES,
+  MAX_MEDIA_BYTES,
+  mediaType,
+} from "./media.ts";
 import { describeVersion } from "./read-feed.ts";
 import type { Store } from "./store.ts";
 
@@ -24,8 +30,10 @@ export const UPLOAD_MESSAGES = {
   hashes: `Send { "files": [...] } with up to ${MAX_ITEMS.toLocaleString("en")} SHA-256 hashes.`,
   hash: "The file isn't the one its hash names.",
   fileTooBig: "The file is larger than 4 MB.",
-  notASound: "The file is no MP3, M4A, Ogg Opus or WebM Opus sound.",
-  full: "You uploaded 200 MB of files that no source uses yet. Upload the feed that uses them, or try again tomorrow.",
+  imageTooBig: "The picture is larger than 2 MB.",
+  otherType:
+    "The file is neither a sound (MP3, M4A, Ogg Opus or WebM Opus) nor a picture (AVIF, WebP, PNG or JPEG).",
+  full: "You uploaded 300 MB of files that no source uses yet. Upload the feed that uses them, or try again tomorrow.",
   busy: "notablia is deleting an unused copy of this file. Try again in a moment.",
   failed: "notablia can't be reached right now. Please try again.",
 } as const;
@@ -58,7 +66,8 @@ export async function serveUpload(request: Request, deps: UploadDeps): Promise<R
   } else if (method === "GET") {
     return listSources(userId, deps);
   } else if (method === "POST") {
-    return storeFeed(userId, await body(request), searchParams.get("source"), deps);
+    const review = searchParams.get("review") === "1";
+    return storeFeed(userId, await body(request), searchParams.get("source"), review, deps);
   }
   return refuse(405, "Method not allowed.");
 }
@@ -116,8 +125,11 @@ async function putFile(
   if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
     return refuse(422, UPLOAD_MESSAGES.hash);
   }
-  const type = soundType(bytes);
-  if (!type) return refuse(422, UPLOAD_MESSAGES.notASound);
+  const type = mediaType(bytes);
+  if (!type) return refuse(422, UPLOAD_MESSAGES.otherType);
+  if (type.startsWith("image/") && bytes.length > MAX_IMAGE_BYTES) {
+    return refuse(413, UPLOAD_MESSAGES.imageTooBig);
+  }
   switch (await store.storeMedia(userId, { sha256, type, bytes }, MAX_MEDIA_BYTES)) {
     case "stored":
       return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
@@ -128,11 +140,12 @@ async function putFile(
   }
 }
 
-/** UP-8 */
+/** UP-8; with `review`, the version waits for the user (UP-13). */
 async function storeFeed(
   userId: string,
   bytes: Uint8Array,
   source: string | null,
+  review: boolean,
   { store, log = console.error }: UploadDeps,
 ): Promise<Response> {
   if (!(await store.recordAgentWrite(userId, AGENT_WRITES_PER_HOUR))) {
@@ -154,11 +167,14 @@ async function storeFeed(
   const lacking = await checkMedia(userId, described, store);
   if (lacking) return refuse(422, describeContentError(lacking));
 
-  const { feedId, result, changes } = await store.storeUpload({
-    ...described.version,
-    owner: userId,
-    ...(source === null ? {} : { feedId: source }),
-  });
+  const { feedId, result, changes } = await store.storeUpload(
+    {
+      ...described.version,
+      owner: userId,
+      ...(source === null ? {} : { feedId: source }),
+    },
+    review,
+  );
   try {
     await store.deleteUnusedFeedData();
   } catch (error) {

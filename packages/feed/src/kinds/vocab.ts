@@ -1,6 +1,6 @@
 // The word: a word or phrase with its translation, learned in both directions.
 // docs/architecture/feed-format.md, "Word", and vocabulary.md
-import { type MediaObject, storedMedia } from "../media.ts";
+import { imageContent, type MediaObject, storedMedia, usedFiles } from "../media.ts";
 import { normalizeBody, normalizeTerm } from "../normalize.ts";
 import type { Kind } from "./kind.ts";
 
@@ -14,6 +14,7 @@ export interface VocabContent {
   exampleTranslation?: string;
   note?: string;
   sound?: MediaObject;
+  image?: MediaObject;
 }
 
 export interface VocabItem extends VocabContent {
@@ -87,8 +88,12 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
         "The word spoken. Its file comes with an upload from a private repository; leave it out of a feed that is written by hand or by an agent.",
       $ref: "#/$defs/media",
     },
+    image: {
+      description:
+        "A picture of what the word means, shown with the translation. It needs no alt, because the translation says the same. Its file comes with an upload, like the sound's.",
+      $ref: "#/$defs/media",
+    },
   },
-  media: ["sound"],
   required: ["word", "translation", "language", "translationLanguage"],
   skills: ["understand", "produce"],
   tested: ["word", "translation"],
@@ -105,7 +110,9 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     // Only when there is one, so words without a sound keep the revision they
     // had before the field existed.
     ...(item.sound ? [item.sound.sha256] : []),
+    ...imageContent(item.image),
   ],
+  files: ({ sound, image }) => usedFiles({ sound, image }),
   content: ({
     word,
     translation,
@@ -116,6 +123,7 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     exampleTranslation,
     note,
     sound,
+    image,
   }) => ({
     word,
     translation,
@@ -127,5 +135,6 @@ export const vocab: Kind<{ kind: "vocab" } & VocabContent> = {
     ...(exampleTranslation === undefined ? {} : { exampleTranslation }),
     ...(note === undefined ? {} : { note }),
     ...(sound === undefined ? {} : { sound: storedMedia(sound) }),
+    ...(image === undefined ? {} : { image: storedMedia(image) }),
   }),
 };

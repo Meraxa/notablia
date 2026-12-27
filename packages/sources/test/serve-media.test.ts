@@ -7,7 +7,7 @@ import {
   type MediaHeader,
 } from "../src/index.ts";
 import { NO_MCP } from "./stores.ts";
-import { memoryStore, mp3, sha, USER } from "./upload-store.ts";
+import { memoryStore, mp3, sha, USER, webp } from "./upload-store.ts";
 
 const BACKEND = "https://prod.backend.example";
 
@@ -63,17 +63,18 @@ async function read(response: Response) {
 }
 
 describe("MEDIA-9: files for the user's device", () => {
-  const [a, b] = [mp3("a"), mp3("bb")];
+  const [a, b, picture] = [mp3("a"), mp3("bb"), webp("a wave")];
 
   it("come together in one answer, each with its type, and name those the user doesn't have", async () => {
     const other = sha(mp3("someone else's"));
-    const { response } = await ask([a, b], [sha(b), other, sha(a), sha(b)]);
+    const { response } = await ask([a, b, picture], [sha(b), other, sha(a), sha(picture), sha(b)]);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await read(response)).toEqual({
       files: [
         { sha256: sha(b), type: "audio/mpeg", bytes: b.length, content: b },
         { sha256: sha(a), type: "audio/mpeg", bytes: a.length, content: a },
+        { sha256: sha(picture), type: "image/webp", bytes: picture.length, content: picture },
       ],
       missing: [other],
     });

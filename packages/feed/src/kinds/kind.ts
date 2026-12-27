@@ -1,6 +1,8 @@
 // What defines a kind of item (KIND-2).
 // docs/architecture/item-kinds.md, "The kind definition"
 
+import type { UsedFile } from "../media.ts";
+
 /** A JSON Schema, as plain data. */
 export type JsonSchema = { [keyword: string]: unknown };
 
@@ -18,8 +20,6 @@ export interface Kind<Item extends { kind: string } = { kind: string }> {
   readonly policies: readonly string[];
   /** The kind's content fields (KIND-1), each with a description. */
   readonly fields: Readonly<Record<string, JsonSchema>>;
-  /** The content fields that hold a media object (MEDIA-1); none when left out. */
-  readonly media?: readonly string[];
   /** The content fields every item of the kind has. */
   readonly required: readonly string[];
   /** The skills an item is learned through (KIND-7). Never renamed once released. */
@@ -34,6 +34,8 @@ export interface Kind<Item extends { kind: string } = { kind: string }> {
    * with the kind ("Revisions" in feed-format.md).
    */
   revisionContent(item: Item): unknown[];
+  /** The files an item uses (MEDIA-1); a kind without media fields leaves it out. */
+  files?(item: Item): UsedFile[];
   /** The content the backend stores: exactly the fields the revision covers (KIND-3). */
   content(item: Item): Record<string, unknown>;
 }

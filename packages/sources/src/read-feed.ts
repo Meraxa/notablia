@@ -6,8 +6,8 @@ import {
   fillRevisions,
   isLearnable,
   kindOf,
-  type MediaObject,
   READER,
+  type UsedFile,
 } from "@notablia/feed";
 import type { FetchResult, Validators } from "./fetch-feed.ts";
 import type { StoredItem, VersionToStore } from "./store.ts";
@@ -31,8 +31,8 @@ export interface DescribedVersion {
   version: VersionToStore;
   /** The learnable items by policy, such as { memorize: 13, resurface: 3 } (SRC-6). */
   policyCounts: Record<string, number>;
-  /** Each file its learnable items use, with the field that names it, such as `items[3].sound`. */
-  media: { field: string; sha256: string }[];
+  /** Each file its learnable items use, with the field that names it, such as `items[3].sound` or `items[3].steps[0].image`. */
+  media: UsedFile[];
 }
 
 export type ReadResult =
@@ -95,12 +95,10 @@ export async function describeVersion(
   const filesOf = new Map<string, string[]>();
   for (const [index, item] of feed.items.entries()) {
     if (!isLearnable(item)) continue;
-    for (const name of kindOf(item.kind)?.media ?? []) {
-      const file = (item as unknown as Record<string, MediaObject | undefined>)[name];
-      if (!file) continue;
-      media.push({ field: `items[${index}].${name}`, sha256: file.sha256 });
-      filesOf.set(item.id, [...(filesOf.get(item.id) ?? []), file.sha256]);
-    }
+    const used = kindOf(item.kind)?.files?.(item) ?? [];
+    if (used.length === 0) continue;
+    for (const { field, sha256 } of used) media.push({ field: `items[${index}].${field}`, sha256 });
+    filesOf.set(item.id, [...new Set(used.map(({ sha256 }) => sha256))]);
   }
   return {
     ok: true,

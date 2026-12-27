@@ -1,12 +1,15 @@
 // Uploads learn.json and the files it names to the notablia app.
 //
-//   NOTABLIA_TOKEN=notablia_… node upload.mjs [--source <ID> | --new]
+//   NOTABLIA_TOKEN=notablia_… node upload.mjs [--source <ID> | --new] [--review]
 //
 // It sends the learn.json next to this file to the source that notablia.json
 // names. Without notablia.json, it finds the source by its title, or adds a new
 // one, and writes notablia.json, which belongs in git. Needs only Node.
 //
-// The rules: https://docs.notablia.dev/architecture/uploads/ (UP-1 to UP-4)
+// --review is for content the user hasn't seen, such as a course an agent wrote:
+// it waits in notablia until the user adds or accepts it.
+//
+// The rules: https://docs.notablia.dev/architecture/uploads/ (UP-1 to UP-4, UP-13)
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +22,8 @@ const ROOT = import.meta.dirname;
 /** Another address reaches the local stack or a preview. */
 const ADDRESS = process.env.NOTABLIA_URL ?? "https://mcp.notablia.dev/upload";
 const TOKEN = process.env.NOTABLIA_TOKEN?.trim() ?? "";
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_SOUND_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const AT_ONCE = 4;
 const TRIES = 3;
 
@@ -48,21 +52,33 @@ function readJson(name) {
   }
 }
 
+/** The files a value of the feed names, at any depth, such as in the steps of a lesson. */
+function* namedFiles(value, field = "") {
+  if (typeof value !== "object" || value === null) return;
+  if (typeof value.src === "string" && typeof value.sha256 === "string") {
+    yield { src: value.src, sha256: value.sha256, image: field === "image" };
+    return;
+  }
+  for (const [name, inner] of Object.entries(value)) {
+    if (!name.startsWith("x-")) yield* namedFiles(inner, name);
+  }
+}
+
 /** The files the feed's items name, each once, by its hash (UP-4). */
 function readFiles(feed) {
   const files = new Map();
   const problems = [];
   for (const item of feed.items) {
-    for (const value of Object.values(item ?? {})) {
-      if (typeof value?.src !== "string" || typeof value.sha256 !== "string") continue;
-      const { src, sha256 } = value;
+    for (const { src, sha256, image } of namedFiles(item)) {
       if (files.has(sha256)) continue;
       const bytes = read(src);
       if (bytes === null) problems.push(`${src} is missing.`);
       else if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
         problems.push(`${src} isn't the file learn.json names. Build learn.json again.`);
-      } else if (bytes.length > MAX_FILE_BYTES) problems.push(`${src} is larger than 4 MB.`);
-      files.set(sha256, src);
+      } else if (image && bytes.length > MAX_IMAGE_BYTES) {
+        problems.push(`${src} is larger than 2 MB, the most for a picture.`);
+      } else if (bytes.length > MAX_SOUND_BYTES) problems.push(`${src} is larger than 4 MB.`);
+      files.set(sha256, { src, image });
     }
   }
   if (problems.length > 0) {
@@ -156,13 +172,16 @@ async function findSource(title, options) {
   );
 }
 
-/** Sends the files notablia doesn't have yet, and returns how many (UP-4). */
+/** Sends the files notablia doesn't have yet, and says what it sent, such as "12 sounds" (UP-4). */
 async function sendFiles(files) {
-  if (files.size === 0) return 0;
+  if (files.size === 0) return null;
   const { missing } = await send("POST", "/files", {
     body: JSON.stringify({ files: [...files.keys()] }),
   });
-  if (missing.length > 0) console.log(`Sending ${count(missing.length, "sound")} …`);
+  if (missing.length === 0) return null;
+  const onlySounds = missing.every((sha256) => !files.get(sha256)?.image);
+  const what = count(missing.length, onlySounds ? "sound" : "file");
+  console.log(`Sending ${what} …`);
   const queue = missing.values();
   let sent = 0;
   let stopped = false;
@@ -170,7 +189,7 @@ async function sendFiles(files) {
     Array.from({ length: AT_ONCE }, async () => {
       for (const sha256 of queue) {
         if (stopped) return;
-        const src = files.get(sha256);
+        const { src } = files.get(sha256);
         try {
           await send("PUT", `/files/${sha256}`, { body: read(src) });
         } catch (error) {
@@ -182,14 +201,18 @@ async function sendFiles(files) {
       }
     }),
   );
-  return sent;
+  return what;
 }
 
 async function upload() {
   let options;
   try {
     options = parseArgs({
-      options: { source: { type: "string" }, new: { type: "boolean" } },
+      options: {
+        source: { type: "string" },
+        new: { type: "boolean" },
+        review: { type: "boolean" },
+      },
     }).values;
   } catch (error) {
     throw new Problem(error.message);
@@ -215,21 +238,26 @@ async function upload() {
   const sent = await sendFiles(files);
   const stored = await send("POST", "", {
     body: gzipSync(JSON.stringify(feed)),
-    ...(source === null
-      ? // A new source whose answer got lost would be there twice after another try.
-        { tries: 1 }
-      : { query: { source } }),
+    query: { ...(source !== null && { source }), ...(options.review && { review: "1" }) },
+    // A new source whose answer got lost would be there twice after another try.
+    ...(source === null && { tries: 1 }),
   });
 
-  const sounds = sent > 0 ? `, ${count(sent, "sound")} uploaded` : "";
+  const uploaded = sent ? `, ${sent} uploaded` : "";
   const { added, changed, removed } = stored;
   console.log(
     stored.result === "unchanged"
-      ? `${title}: Nothing changed${sounds}.`
-      : `${title}: ${number(added)} new, ${number(changed)} changed, ${number(removed)} removed${sounds}.`,
+      ? `${title}: Nothing changed${uploaded}.`
+      : `${title}: ${number(added)} new, ${number(changed)} changed, ${number(removed)} removed${uploaded}.`,
   );
-  if (stored.result === "waits") {
-    console.log("Update automatically is off, so the changes wait for you in notablia.");
+  if (stored.result === "waits-to-be-added") {
+    console.log("It waits in notablia until you add it.");
+  } else if (stored.result === "waits") {
+    console.log(
+      options.review
+        ? "It waits in notablia until you accept it."
+        : "Update automatically is off, so the changes wait for you in notablia.",
+    );
   }
   if (!existsSync(path.join(ROOT, "notablia.json"))) {
     writeFileSync(

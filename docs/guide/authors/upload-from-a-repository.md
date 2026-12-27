@@ -100,7 +100,7 @@ A word has a sound when the folder `sounds/` holds a file with the word's ID as 
 | --- | --- |
 | `kitchen/board-game` | `sounds/kitchen/board-game.mp3` |
 
-MP3, M4A, Ogg and WebM files work, up to 4 MB each and 200 MB together.
+MP3, M4A, Ogg and WebM files work, up to 4 MB each and 300 MB together.
 
 For words without a recording, `node vocabulary.mjs --sounds` makes one with a generated voice.
 It uses Amazon Polly through the [AWS CLI](https://aws.amazon.com/cli/), so you need an AWS account; a thousand words cost less than a euro.

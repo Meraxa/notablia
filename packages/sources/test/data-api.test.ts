@@ -525,10 +525,10 @@ describe("files in the Data API store", () => {
     await expect(dataApiStore(missing, NO_FILES).deleteUnusedFeedData()).resolves.toBeUndefined();
   });
 
-  it("UP-8: stores an upload from its parts", async () => {
+  it("UP-8, UP-13: stores an upload from its parts, for review when asked to", async () => {
     const answer = { feed_id: "f", result: "updated", added: 1, changed: 2, removed: 3 };
     const { store, steps, calls } = withFiles({ store_upload: answer });
-    const stored = await store.storeUpload({
+    const version = {
       url: null,
       owner: "u1",
       feedId: "f",
@@ -545,7 +545,8 @@ describe("files in the Data API store", () => {
       skippedCount: 0,
       items: [],
       validators: { etag: null, lastModified: null },
-    });
+    };
+    const stored = await store.storeUpload(version, false);
     expect(stored).toEqual({
       feedId: "f",
       result: "updated",
@@ -556,5 +557,9 @@ describe("files in the Data API store", () => {
       p_parts: 1,
       p_version: { p_owner: "u1", p_feed_id: "f", p_title: "Words" },
     });
+    // A backend that doesn't know p_review yet takes every other upload.
+    expect(calls[1]?.args).not.toHaveProperty("p_review");
+    await store.storeUpload(version, true);
+    expect(calls[3]?.args).toMatchObject({ p_review: true, p_version: { p_owner: "u1" } });
   });
 });

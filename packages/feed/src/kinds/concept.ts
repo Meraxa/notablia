@@ -1,12 +1,14 @@
 // The concept: a term and its explanation, learned with a flip card, or a
 // cheat sheet that is only looked up (policy reference).
 // docs/architecture/feed-format.md, "Concept"
+import { type ImageObject, imageContent, storedImage, usedFiles } from "../media.ts";
 import { normalizeBody, normalizeTerm } from "../normalize.ts";
 import type { Kind } from "./kind.ts";
 
 export interface ConceptContent {
   term: string;
   body: string;
+  image?: ImageObject;
 }
 
 export interface ConceptItem extends ConceptContent {
@@ -37,10 +39,25 @@ export const concept: Kind<{ kind: "concept" } & ConceptContent> = {
       minLength: 1,
       maxLength: 10000,
     },
+    image: {
+      description:
+        "A picture that belongs to the explanation, shown above the body. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+      $ref: "#/$defs/image",
+    },
   },
   required: ["term", "body"],
   skills: ["recall"],
   tested: ["term", "body"],
-  revisionContent: (item) => [item.kind, normalizeTerm(item.term), normalizeBody(item.body)],
-  content: ({ term, body }) => ({ term, body }),
+  revisionContent: (item) => [
+    item.kind,
+    normalizeTerm(item.term),
+    normalizeBody(item.body),
+    ...imageContent(item.image),
+  ],
+  files: ({ image }) => usedFiles({ image }),
+  content: ({ term, body, image }) => ({
+    term,
+    body,
+    ...(image === undefined ? {} : { image: storedImage(image) }),
+  }),
 };

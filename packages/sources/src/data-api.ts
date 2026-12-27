@@ -154,7 +154,12 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
   }
 
   /** Sends the items as text in parts, then calls `fn` to store the version from them (DATA-11). */
-  async function storeInParts(fn: string, args: Record<string, unknown>, items: StoredItem[]) {
+  async function storeInParts(
+    fn: string,
+    args: Record<string, unknown>,
+    items: StoredItem[],
+    more: Record<string, unknown> = {},
+  ) {
     const upload = randomUUID();
     const parts = splitText(JSON.stringify(items), PART_LENGTH);
     // One after another: the Data API turns large signed requests away while
@@ -165,7 +170,10 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
         client.rpc("store_feed_part", { p_upload: upload, p_part: part, p_content: content }),
       );
     }
-    return call(fn, client.rpc(fn, { p_upload: upload, p_parts: parts.length, p_version: args }));
+    return call(
+      fn,
+      client.rpc(fn, { p_upload: upload, p_parts: parts.length, p_version: args, ...more }),
+    );
   }
 
   /** Deletes the files nobody uses any more (MEDIA-8, UP-7): claimed, deleted, then forgotten. */
@@ -425,8 +433,15 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
 
     readMedia: (sha256) => files.get(sha256),
 
-    async storeUpload(version) {
-      const stored = (await storeInParts("store_upload", versionArgs(version), version.items)) as {
+    async storeUpload(version, review) {
+      const stored = (await storeInParts(
+        "store_upload",
+        versionArgs(version),
+        version.items,
+        // An argument of its own: a backend without it refuses the call until its
+        // next deployment, instead of accepting what the user hasn't seen (UP-13).
+        review ? { p_review: true } : {},
+      )) as {
         feed_id: string;
         result: StoredUpload["result"];
         added: number;

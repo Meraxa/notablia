@@ -64,7 +64,9 @@ export {
 } from "./mcp.ts";
 export {
   checkMedia,
+  imageType,
   MAX_FILE_BYTES,
+  MAX_IMAGE_BYTES,
   MAX_MEDIA_BYTES,
   type MediaFile,
   type MediaFiles,

@@ -90,8 +90,11 @@ export interface UpdateCounts {
 /** What an upload did (UP-8, UP-10, UP-11), with its changes from the source's newest version until then. */
 export interface StoredUpload {
   feedId: string;
-  /** `waits` for the user's review, while Update automatically is off. */
-  result: "added" | "updated" | "waits" | "unchanged";
+  /**
+   * `waits` for the user's review, while Update automatically is off;
+   * `waits-to-be-added` for a source the user hasn't added yet (UP-13).
+   */
+  result: "added" | "updated" | "waits" | "waits-to-be-added" | "unchanged";
   changes: UpdateCounts;
 }
 
@@ -157,5 +160,5 @@ export interface Store {
   /** A stored file's bytes, without asking whose it is: check `userMedia` first. */
   readMedia(sha256: string): Promise<Uint8Array>;
   /** Stores a repository's feed as a new source of `owner`, or as a version of `feedId` (UP-8). */
-  storeUpload(version: VersionToStore & { owner: string }): Promise<StoredUpload>;
+  storeUpload(version: VersionToStore & { owner: string }, review: boolean): Promise<StoredUpload>;
 }
