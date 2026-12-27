@@ -41,13 +41,16 @@ setup_app() {
 }
 
 setup_git() {
-  step "Git connection: $PRODUCTION_BRANCH -> production, other branches -> preview"
+  step "Git connection: $PRODUCTION_BRANCH -> production, pull requests -> preview"
   if amp app get --app "$APP" --output json | grep -q "$REPO_URL"; then
     echo "connected"
   else
     # The first connection asks you to install the Amplify GitHub App in a browser.
     amp app edit --app "$APP" --git "$REPO_URL" --git-branch "$PRODUCTION_BRANCH"
   fi
+  # With both triggers, each push to a pull request is built twice, and builds
+  # use up the plan's monthly compute.
+  amp env edit --app "$APP" --env preview --deploy-on-push disable --deploy-on-pull-request enable
 }
 
 setup_backend() {
