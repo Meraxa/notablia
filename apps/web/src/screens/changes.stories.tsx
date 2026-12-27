@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Navigation } from "@/components/navigation";
 import type { SourceChanges } from "@/lib/changes";
 import { Changes, type ChangesState } from "./changes";
+import { InPanel } from "./in-panel.sample";
 
 export default { title: "Screens / Changes" };
 
@@ -115,7 +115,7 @@ function Story({
 }) {
   const [startOver, setStartOver] = useState<ReadonlySet<string>>(new Set(["r"]));
   return (
-    <Navigation current="today" onSelect={noop} sourcesMarked>
+    <InPanel>
       <Changes
         title="How notablia works"
         state={state}
@@ -132,7 +132,7 @@ function Story({
         onBack={noop}
         onUpdate={noop}
       />
-    </Navigation>
+    </InPanel>
   );
 }
 

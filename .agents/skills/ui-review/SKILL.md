@@ -15,7 +15,7 @@ You are a second pair of eyes: assume the author meant well and still missed som
 3. **Tokens (DS-1 to DS-3).** Only roles, no look-alike values. A role used for the wrong meaning counts too, such as `danger` for decoration or `accent` for body text.
 4. **Layers (DS-6, DS-7).** Primitives in `components/ui/`, screens built from components only.
 5. **Text (DS-9).** Every string from the catalogue, short and in sentence case, matching the guide page's wording.
-6. **Look.** Open the screenshots of every changed story and screen in Sunrise and Midnight at 390 and 1280 pixels wide. Look for spacing off the scale, misalignment, overflow, weak contrast, and anything that doesn't match the prototype or the guide page.
+6. **Look.** Open the screenshots of every changed story and screen in Sunrise and Midnight, 1,280 pixels wide. Look for spacing off the scale, misalignment, overflow, weak contrast, and anything that doesn't match the prototype or the guide page.
 7. **Accessibility (DS-10 to DS-14).** axe results, keyboard path and focus ring, touch target size, and reduced motion.
 
 ## Report

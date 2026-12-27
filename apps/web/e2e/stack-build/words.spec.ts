@@ -2,6 +2,7 @@
 // (docs/architecture/vocabulary.md, "How the rules are checked").
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { openAccountMenu, startLearning } from "../home";
 import {
   BEHIND,
   DAY,
@@ -44,8 +45,7 @@ test.beforeAll(async () => {
 test.afterAll(() => removeSource(FEED));
 
 /** Opens a session from Today. */
-const learn = (page: Page) =>
-  page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+const learn = (page: Page) => startLearning(page).click();
 
 const continueButton = (page: Page) => page.getByRole("button", { name: w.continue, exact: true });
 
@@ -63,7 +63,9 @@ async function expectCard(page: Page, front: string, direction: string, way: "fl
 /** Turns a flip card over, finds `back` on it and rates it with `key`. */
 async function flip(page: Page, back: string, key: "1" | "4") {
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${messages.session.ratings[3]}`) }),
+  ).toBeFocused();
   await expect(page.getByText(back, { exact: true })).toBeVisible();
   await page.keyboard.press(key);
 }
@@ -78,8 +80,8 @@ async function type(page: Page, answer: string) {
 /** The day is done: nothing is left on Today, not even the words' other directions. */
 async function expectDone(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: messages.done.title })).toBeVisible();
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
-  await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
+  await expect(page.getByText(messages.home.done)).toBeVisible();
 }
 
 test("VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11: words come in one direction a day, and are typed right and wrong, offline", async ({
@@ -102,7 +104,7 @@ test("VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11: words come in one direction a day,
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+  await expect(page.getByText(messages.home.done)).toBeVisible();
 
   // VOC-4: the next day, the second directions, in the order the first ones were learned.
   await setBehind(page, 5 * MINUTE);
@@ -138,7 +140,7 @@ test("VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11: words come in one direction a day,
 
   // SYNC-1: back online, every rating reaches the account.
   await context.setOffline(false);
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountMenu(page);
   await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
   expect(await storedRatings(userId, FEED)).toEqual([
     ["board-game/understand", 4],

@@ -11,11 +11,11 @@ type SessionFailedProps = {
 
 /**
  * A session or a lesson that couldn't be read from the device, with **Back**
- * to the screen it was opened from.
+ * to where it was opened.
  */
 export function SessionFailed({ onBack, lesson = false }: SessionFailedProps) {
   return (
-    <Screen title={lesson ? messages.lessons.title : messages.today.learn} onBack={onBack}>
+    <Screen title={lesson ? messages.lessons.title : messages.home.sections.today} onBack={onBack}>
       <Card>
         <Notice>{lesson ? messages.lesson.failed : messages.session.failed}</Notice>
       </Card>

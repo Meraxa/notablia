@@ -16,7 +16,8 @@ type AddSourceProps = {
   url: string;
   onUrlChange: (url: string) => void;
   onCheck: () => void;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   /** A preview is being loaded. */
   checking: boolean;
   /** Why the last check failed (SRC-12 to SRC-19); the field keeps what was entered. */

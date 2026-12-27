@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { ShownContent } from "@/kinds";
 import { Card } from "./card";
 import { PRINT_ALT, PRINT_PICTURE, WORD_PICTURE } from "./picture.sample";
@@ -36,30 +35,21 @@ const quote: ShownContent = {
   note: "Letter 2. A few sources read well beat many skimmed.",
 };
 
-function Story(
-  props: Omit<Parameters<typeof SearchResult>[0], "open" | "onOpenChange"> & { start: boolean },
-) {
-  const { start, ...result } = props;
-  const [open, setOpen] = useState(start);
+const url = "https://docs.notablia.dev/guide/content/reference-items/";
+
+function Story(props: Parameters<typeof SearchResult>[0]) {
   return (
     <div className="max-w-md">
       <Card>
-        <ul>
-          <li className="group/item">
-            <SearchResult {...result} open={open} onOpenChange={setOpen} />
-          </li>
-        </ul>
+        <SearchResult {...props} />
       </Card>
     </div>
   );
 }
 
-const url = "https://docs.notablia.dev/guide/content/reference-items/";
-
 /** A reference item, closed. */
 export const Closed = () => (
   <Story
-    start={false}
     headline="git: undo things"
     source="Security notes"
     policy="reference"
@@ -72,7 +62,6 @@ export const Closed = () => (
 /** A reference item, opened: its table, status and Open in source. */
 export const OpenReference = () => (
   <Story
-    start
     headline="git: undo things"
     source="Security notes"
     policy="reference"
@@ -85,7 +74,6 @@ export const OpenReference = () => (
 /** An item to memorize, opened, with when it comes back. */
 export const OpenMemorize = () => (
   <Story
-    start
     headline="Spaced repetition"
     source="How notablia works"
     policy="memorize"
@@ -103,7 +91,6 @@ export const OpenMemorize = () => (
 /** A word, opened, with where each direction stands (SEARCH-13). */
 export const OpenWord = () => (
   <Story
-    start
     headline="thorough"
     source="English vocabulary"
     policy="memorize"
@@ -119,7 +106,6 @@ export const OpenWord = () => (
 /** A word with a sound on the device, opened: Play (VOC-17). */
 export const OpenWordWithSound = () => (
   <Story
-    start
     headline="thorough"
     source="English vocabulary"
     policy="memorize"
@@ -136,7 +122,6 @@ export const OpenWordWithSound = () => (
 /** A quote, opened, with a long headline cut short. */
 export const OpenQuote = () => (
   <Story
-    start
     headline={quote.kind === "quote" ? quote.text : ""}
     source="How notablia works"
     policy="resurface"
@@ -149,7 +134,6 @@ export const OpenQuote = () => (
 /** A word with its picture above the translation (VOC-29). */
 export const WordWithPicture = () => (
   <Story
-    start
     headline="thorough"
     source="English vocabulary"
     policy="memorize"
@@ -163,7 +147,6 @@ export const WordWithPicture = () => (
 /** A concept with its picture above the explanation. */
 export const ConceptWithPicture = () => (
   <Story
-    start
     headline="The Great Wave off Kanagawa"
     source="Hokusai"
     policy="memorize"

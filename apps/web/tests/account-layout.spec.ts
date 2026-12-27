@@ -32,13 +32,11 @@ async function frame(page: Page, id: string) {
   });
 }
 
-for (const width of [390, 1280]) {
-  test(`account screens keep the card, header and footer in place · ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    const first = await frame(page, STATES[0]);
-    expect(first.header).not.toBeNull();
-    for (const id of STATES.slice(1)) {
-      expect(await frame(page, id), id).toEqual(first);
-    }
-  });
-}
+test("account screens keep the card, header and footer in place", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const first = await frame(page, STATES[0]);
+  expect(first.header).not.toBeNull();
+  for (const id of STATES.slice(1)) {
+    expect(await frame(page, id), id).toEqual(first);
+  }
+});

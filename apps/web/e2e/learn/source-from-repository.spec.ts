@@ -1,6 +1,6 @@
 // A vocabulary list that starts as a file and is then uploaded by its private
 // repository, on the local stack (docs/architecture/uploads.md, UP-3, UP-9,
-// UP-11). Its user is its own, so Today and Sources show only this list.
+// UP-11). Its user is its own, so Today and Library show only this list.
 
 import { createHash, randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -8,6 +8,17 @@ import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { signIn } from "../client";
+import {
+  closePanel,
+  librarySource,
+  missingMedia,
+  nextReviewPrefix,
+  openAdd,
+  openSource,
+  ratingButton,
+  searchField,
+  searchResult,
+} from "../home";
 
 type BackendModule = typeof import("../../src/lib/backend");
 
@@ -32,7 +43,7 @@ const word = (id: string, english: string, german: string, extra = {}) => ({
 const THOROUGH = word("thorough", "thorough", "gründlich");
 const list = (...items: object[]) => ({ format: 1, source: { title, language: "en" }, items });
 
-/** A new access token for the signed-in user, as the Account screen creates it. */
+/** A new access token for the signed-in user, as the Agents and repositories panel creates it. */
 function createToken(page: Page) {
   return page.evaluate(async () => {
     const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
@@ -54,8 +65,7 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
   await page.reload();
 
   // The list as a file, with one word learned.
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await page.getByRole("button", { name: messages.sources.addSource, exact: true }).click();
+  await openAdd(page);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: messages.addSource.chooseFile, exact: true }).click();
   await (await chooser).setFiles({
@@ -64,10 +74,9 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
     buffer: Buffer.from(JSON.stringify(list(THOROUGH))),
   });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await page.getByRole("button", { name: messages.nav.today }).click();
-  await page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+  await page.getByRole("button", { name: messages.home.startLearning, exact: true }).click();
   await page.getByRole("button", { name: messages.session.showAnswer }).click();
-  await page.getByRole("button", { name: /^Easy/ }).click();
+  await ratingButton(page, 4).click();
   await expect(page.getByRole("heading", { name: messages.done.title })).toBeVisible();
 
   const token = await createToken(page);
@@ -92,11 +101,12 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
 
   // The device follows at its next start, without asking.
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.sources, exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
-  await expect(page.getByText(/^Uploaded by your repository on /)).toBeVisible();
+  await openSource(page, title);
+  await expect(page.getByText(m.uploaded(new Date()))).toBeVisible();
   await expect(page.getByText(messages.preview.items(2, { memorize: 2 }))).toBeVisible();
-  await expect(page.getByText(/^Updated .*: 1 new\.$/)).toBeVisible();
+  await expect(
+    page.getByText(m.lastUpdate(new Date(), { added: 1, changed: 0, removed: 0 })),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: m.updateFromFile })).toHaveCount(0);
   const auto = page.getByRole("switch", { name: m.autoUpdate });
   await expect(auto).toBeChecked();
@@ -104,14 +114,15 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
   await expectAccessible(page);
 
   // The word learned before keeps its progress.
-  await page.getByRole("button", { name: messages.nav.search }).click();
-  await page.getByRole("searchbox").or(page.getByRole("textbox")).first().fill("thorough");
-  await page.getByRole("button", { name: /^thorough/ }).click();
-  await expect(page.getByText(/: Next review in /)).toHaveCount(1);
+  await closePanel(page);
+  await searchField(page).fill("thorough");
+  await searchResult(page, "thorough").click();
+  await expect(page.getByRole("article").getByText(nextReviewPrefix, { exact: false })).toHaveCount(
+    1,
+  );
 
   // Switched off, an upload waits for the user, who sees the new recording.
-  await page.getByRole("button", { name: messages.nav.sources, exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+  await openSource(page, title);
   await auto.click();
   await expect(auto).not.toBeChecked();
   await expect(page.getByText(m.autoUpdateUploads.off)).toBeVisible();
@@ -122,8 +133,8 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
     changed: 1,
   });
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.sourcesMarked }).click();
-  await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+  await expect(librarySource(page, title)).toContainText(messages.library.update);
+  await openSource(page, title);
   await page.getByRole("button", { name: messages.updates.showChanges }).click();
   await page.getByRole("button", { name: /^board game/ }).click();
   await expect(page.getByText(messages.changes.sound.after)).toBeVisible();
@@ -143,5 +154,5 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
       }, sha256),
     )
     .toEqual({ type: "audio/mpeg", bytes: [...recording] });
-  await expect(page.getByText(/on this device/)).toHaveCount(0);
+  await expect(missingMedia(page)).toHaveCount(0);
 });

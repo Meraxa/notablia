@@ -3,7 +3,7 @@
 // first lesson finished, updated with a newer file through the changes view,
 // exported and compared with its version, then removed, after which a second
 // device finds it gone with its progress. Its user is its own, so Today and
-// Sources show only this course.
+// Library show only this course.
 
 import { readFile } from "node:fs/promises";
 import { checkFeed, fillRevisions } from "@notablia/feed";
@@ -11,6 +11,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { accountEvents, signIn } from "../client";
+import { openAdd, openSource, ratingButton } from "../home";
 
 type BackendModule = typeof import("../../src/lib/backend");
 type DbModule = typeof import("../../src/lib/db");
@@ -126,22 +127,20 @@ test("HOST-2, HOST-7, HOST-11, HOST-13, HOST-14: a course from a file is learned
   await page.reload();
 
   // Added from a file: its preview shows the file's name (HOST-2).
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await page.getByRole("button", { name: messages.sources.addSource, exact: true }).click();
+  await openAdd(page);
   await choose(page, messages.addSource.chooseFile, false);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("hokusai.json", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 
   // Its first lesson, finished from Today (CRS-14).
-  await page.getByRole("button", { name: messages.nav.today }).click();
-  await expect(page.getByText(m.which(1, 2), { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.home.nextLesson(1, 2), { exact: true })).toBeVisible();
   await page.getByRole("button", { name: messages.lessons.start }).click();
   await page.getByRole("button", { name: m.continue }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edo" })).toBeVisible();
   await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+  await expect(ratingButton(page, 3)).toBeFocused();
   await page.keyboard.press("3");
   await expect(page.getByRole("heading", { name: m.finished })).toBeVisible();
   await page.getByRole("button", { name: m.done }).click();
@@ -157,11 +156,9 @@ test("HOST-2, HOST-7, HOST-11, HOST-13, HOST-14: a course from a file is learned
     .poll(() => onDevice(other.page, feedId), { timeout: 15_000 })
     .toEqual({ source: true, items: 4, cards: 1, reviews: 1, studied: 1 });
 
-  // The source's screen says where it came from, and has no Update automatically (HOST-6).
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.getByText(/^Added from a file on /)).toBeVisible();
+  // The source's panel says where it came from, and has no Update automatically (HOST-6).
+  await openSource(page, title);
+  await expect(page.getByText(messages.source.addedFromFile(new Date()))).toBeVisible();
   await expect(page.getByRole("switch", { name: messages.source.autoUpdate })).toHaveCount(0);
   await expectAccessible(page);
 

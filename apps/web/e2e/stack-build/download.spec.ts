@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { testUser } from "../client";
 import { conceptFeed, deleteFeeds, SCIENCE, type ServedFeed, serveFeed } from "../feeds";
+import { homeSection, librarySource, openAdd, startLearning } from "../home";
 import { learnAll } from "../learn";
 import { signInBuild, sourcesOnDevice } from "./sign-in";
 
@@ -52,11 +53,11 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   page,
 }) => {
   await signInBuild(context, page, "E2E_DOWNLOAD");
-  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await openAdd(page);
   await page.getByLabel(messages.addSource.feedAddress).fill(first.url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await startLearning(page).click();
   await expect(page.getByText(messages.session.left(2))).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("3");
@@ -72,8 +73,11 @@ test("DEV-7: a source that arrives during a session doesn't change it", async ({
   await expect(page.getByText(messages.done.wentThrough(4))).toBeVisible();
 
   // The next session has the new feed's items, within the day's limit (SCH-7).
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY - 2), { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SCIENCE.title)).toBeVisible();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
+  await expect(
+    homeSection(page, "today").getByText(
+      messages.home.whatTheyAre(0, NEW_ITEMS_PER_DAY - 2, SCIENCE.policies.resurface ?? 0),
+    ),
+  ).toBeVisible();
+  await expect(librarySource(page, SCIENCE.title)).toBeVisible();
 });

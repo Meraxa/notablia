@@ -84,8 +84,8 @@ Look through its changes in git before you commit them, because an agent can get
    It checks every table, fills in missing IDs and writes `learn.json`.
    If something is wrong, it names the table and the row and writes nothing.
 2. Commit the tables. `learn.json` doesn't belong in git, because the tool can always build it again.
-3. The first time, add the file in notablia: on **Sources**, select **Add a source**, then **Choose a file** ([Add a source from a file](../sources/add-from-a-file.md)).
-4. After a change, open the list on **Sources** and select **Update from a file**.
+3. The first time, select **Add** at the top of the home page, then **Choose a file** ([Add a source from a file](../sources/add-from-a-file.md)).
+4. After a change, open the list's card in **Library** and select **Update from a file**.
    notablia shows which words are new, changed or removed before you accept them.
 
 Or let the repository upload the list by itself (see [Upload a source from a private repository](./upload-from-a-repository.md)).

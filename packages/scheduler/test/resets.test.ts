@@ -140,8 +140,14 @@ describe("UPD-11, SCH-7: an item started over counts as new when it is first rat
         now: later(morning, MIN),
         timeZone: TZ,
         newPerDay: 1,
-      }).newToday;
-    expect(counts([])).toBe(1);
-    expect(counts([started])).toBe(0);
+      });
+    expect(counts([])).toEqual({ due: 0, newToday: 1, quotes: 0, skills: ["feed/c/recall"] });
+    expect(counts([started])).toEqual({
+      due: 0,
+      newToday: 0,
+      quotes: 0,
+      skills: [],
+      nextAt: at("2026-12-13T03:00:00Z"),
+    });
   });
 });

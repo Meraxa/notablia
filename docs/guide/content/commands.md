@@ -16,7 +16,7 @@ So notablia has you type it.
 The first time, a command comes as a flip card: what it does, then the command.
 After that, you type it:
 
-![A command card: "Undo the last commit, but keep its changes staged", a field "Type the command", I don't know and Check](./images/command-type.png)
+![The session window with a card asking how to undo the last commit but keep its changes staged, with Type the command, I don't know and Check](./images/command-type.png)
 
 1. Read what the command should do, such as "Undo the last commit, but keep its changes staged".
 2. Type it and select **Check**, or press Enter. If you can't think of it, select **I don't know**.
@@ -33,7 +33,7 @@ After that, you type it:
 | Another command that your source accepts | The same |
 | Other capitals, such as `-D` for `-d` | Different, because they mean something else |
 
-![A command card: "Undo the last commit, but keep its changes staged", the typed command "git reset HEAD~1" above the right one, "Is it the same? Rate yourself." and the four ratings](./images/command-differs.png)
+![The session card with the typed command git reset HEAD~1 above the correct command, a prompt to compare them and the four ratings](./images/command-differs.png)
 
 notablia only compares the text. It never runs a command.
 

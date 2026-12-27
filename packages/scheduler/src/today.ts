@@ -1,11 +1,11 @@
 // What the start screen shows (SCH-8), and when the next review comes, as the
 // start and done screens say it (SCH-8, SCH-13).
-import { addDays, dayStart, learningDay } from "./days.ts";
+import { addDays, dayStart, dueCheck, learningDay } from "./days.ts";
 import type { ResetEvent, ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
 import { NEW_ITEMS_PER_DAY, type NewItem, planDay } from "./new-items.ts";
 import type { Card } from "./scheduler.ts";
-import { dueCount, nextDueAt } from "./session.ts";
+import { nextDueAt } from "./session.ts";
 
 const DAY = 24 * 60 * 60_000;
 
@@ -16,6 +16,8 @@ export interface Today {
   newToday: number;
   /** Today's quotes left (RES-7). */
   quotes: number;
+  /** The due cards and today's new items behind the counts, by skill. */
+  skills: string[];
   /** With nothing left today: when there is something to learn again; undefined without anything. */
   nextAt?: Date;
 }
@@ -43,9 +45,11 @@ export function today(input: {
   const { cards, newItems, events, resets = [], now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY, quotesLeft: quotes = 0, quoteCount = 0 } = input;
   const plan = planDay({ cards, newItems, events, resets, now, timeZone, newPerDay });
-  const due = dueCount(plan.cards, now, timeZone);
+  const dueCards = plan.cards.filter(dueCheck(now, timeZone)).map((card) => card.cardId);
+  const due = dueCards.length;
   const newToday = plan.newItems.length;
-  if (due + newToday + quotes > 0) return { due, newToday, quotes };
+  const skills = [...dueCards, ...plan.newItems];
+  if (due + newToday + quotes > 0) return { due, newToday, quotes, skills };
   const tomorrow = dayStart(addDays(learningDay(now, timeZone), 1), timeZone);
   const candidates = [nextDueAt(plan.cards, timeZone)];
   if (plan.cards.length < cards.length) {
@@ -60,7 +64,7 @@ export function today(input: {
   const nextAt = candidates
     .filter((at): at is Date => at !== undefined)
     .sort((a, b) => a.getTime() - b.getTime())[0];
-  return nextAt ? { due, newToday, quotes, nextAt } : { due, newToday, quotes };
+  return nextAt ? { due, newToday, quotes, skills, nextAt } : { due, newToday, quotes, skills };
 }
 
 /** When the next review comes, in the words of SCH-13: later today, tomorrow, or in some days. */

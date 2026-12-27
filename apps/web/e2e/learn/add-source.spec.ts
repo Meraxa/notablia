@@ -8,6 +8,7 @@ import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { signIn } from "../client";
 import { conceptFeed, deleteFeeds, type ServedFeed, serveFeed } from "../feeds";
+import { librarySource, openAdd } from "../home";
 
 const run = randomUUID();
 const title = `By URL ${run}`;
@@ -33,16 +34,12 @@ test.afterAll(async () => {
   await deleteFeeds([feed.url, broken.url, page404.url]);
 });
 
-/** Opens Add a source from the Sources tab, which may or may not list sources already. */
+/** Opens the Add panel from the bar, with or without sources already. */
 async function openAddSource(page: Page) {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await page.getByRole("button", { name: messages.sources.addSource, exact: true }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: messages.addSource.title }),
-  ).toBeVisible();
+  await openAdd(page);
 }
 
 const field = (page: Page) => page.getByLabel(messages.addSource.feedAddress);
@@ -50,7 +47,9 @@ const check = (page: Page) => page.getByRole("button", { name: messages.addSourc
 
 test.describe
   .serial("a feed added by URL", () => {
-    test("SRC-6, SRC-9: is previewed, added and listed with its items", async ({ page }) => {
+    test("SRC-6, SRC-9, HOME-4, HOME-13: is previewed, added and listed with its items", async ({
+      page,
+    }) => {
       await openAddSource(page);
       await field(page).fill(feed.url);
       await check(page).click();
@@ -58,8 +57,9 @@ test.describe
       await expect(page.getByText(messages.preview.items(3, { memorize: 3 }))).toBeVisible();
       await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 
-      const row = page.getByRole("listitem").filter({ hasText: title });
-      await expect(row).toContainText(messages.sources.items(3));
+      await expect(librarySource(page, title)).toContainText(
+        messages.library.detail(null, { known: 0, all: 3 }, 3),
+      );
     });
 
     test("SRC-8: can't be added again, and Back returns to the address", async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe
       ).toHaveCount(0);
       await expectAccessible(page);
 
-      await page.getByRole("button", { name: messages.preview.back }).last().click();
+      await page.getByRole("button", { name: messages.nav.back }).first().click();
       await expect(field(page)).toHaveValue(feed.url);
     });
   });

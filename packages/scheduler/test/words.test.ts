@@ -200,6 +200,7 @@ describe("VOC-3: only one direction of a word a day", () => {
       due: 0,
       newToday: 0,
       quotes: 0,
+      skills: [],
       nextAt: at("2026-12-08T03:00:00Z"),
     });
   });

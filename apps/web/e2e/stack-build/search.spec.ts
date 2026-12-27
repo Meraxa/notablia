@@ -1,7 +1,7 @@
 // Searching offline in a production build (docs/architecture/search.md, "How
 // the rules are checked"): the sample feed's reference items are found,
 // opened and remembered on the device, without the backend.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import {
   deleteFeeds,
@@ -11,6 +11,7 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { searchField, searchResult } from "../home";
 import { signInBuild } from "./sign-in";
 
 const CHEAT_SHEET = "The four ratings at a glance";
@@ -25,9 +26,6 @@ test.afterAll(async () => {
   await deleteFeeds([sample.url]);
 });
 
-const result = (page: Page, name: string) =>
-  page.getByRole("button", { name: new RegExp(`^${name}`) });
-
 test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline and is recently opened after a restart", async ({
   context,
   page,
@@ -37,28 +35,32 @@ test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline a
   await openCommonFeed(page, SAMPLE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   // Back on Today once its items are on the device: the course card (CRS-14).
-  await expect(page.getByText(messages.lesson.which(1, SAMPLE.policies.study ?? 0))).toBeVisible();
+  await expect(
+    page.getByText(messages.home.nextLesson(1, SAMPLE.policies.study ?? 0)),
+  ).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
 
   // A first visit: the hint and the reference items (SEARCH-8).
-  await page.getByRole("button", { name: messages.nav.search }).click();
+  await searchField(page).click();
   await expect(page.getByText(messages.search.hint)).toBeVisible();
-  await expect(result(page, CHEAT_SHEET)).toBeVisible();
+  await expect(searchResult(page, CHEAT_SHEET)).toBeVisible();
 
   // Every word a prefix (SEARCH-2); the cheat sheet opens in place with its table (SEARCH-11).
-  await page.getByLabel(messages.search.field).fill("ratings glan");
+  await searchField(page).fill("ratings glan");
   await expect(page.getByText(messages.search.count(1))).toBeVisible();
-  await result(page, CHEAT_SHEET).click();
-  await expect(result(page, CHEAT_SHEET)).toHaveAttribute("aria-expanded", "true");
+  await searchResult(page, CHEAT_SHEET).click();
+  await expect(searchResult(page, CHEAT_SHEET)).toBeChecked();
   await expect(page.getByRole("cell", { name: "You forgot" })).toBeVisible();
   await expect(page.getByText(messages.search.status.reference)).toBeVisible();
 
   // Started again, still offline: it is under Recently opened (SEARCH-12, DEV-1).
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.search }).click();
+  await searchField(page).click();
   await expect(page.getByRole("heading", { name: messages.search.recent })).toBeVisible();
-  await expect(result(page, CHEAT_SHEET)).toBeVisible();
+  await expect(searchResult(page, CHEAT_SHEET)).toBeVisible();
   // The only result: the history holds just the one item opened.
-  await expect(page.locator("[aria-expanded]")).toHaveCount(1);
+  await expect(
+    page.getByRole("radiogroup", { name: messages.search.choose }).getByRole("radio"),
+  ).toHaveCount(1);
 });

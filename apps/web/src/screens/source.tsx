@@ -29,7 +29,8 @@ type SourceScreenProps = {
   busy: boolean;
   /** Why the last change failed. */
   error: string | null;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
   files?: SourceFiles | null;
   /** Opens the changes view of the source's update (UPD-22). */

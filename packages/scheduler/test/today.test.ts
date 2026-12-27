@@ -28,7 +28,12 @@ describe("SCH-8: the start screen's counts", () => {
   it("counts due cards and today's new items", () => {
     const due = rated("a/recall", at("2026-11-01T10:00:00Z"), [RATINGS.good]);
     const result = today({ cards: [due], newItems: newItems(12), events: [], now, timeZone: TZ });
-    expect(result).toEqual({ due: 1, newToday: 10, quotes: 0 });
+    expect(result).toEqual({
+      due: 1,
+      newToday: 10,
+      quotes: 0,
+      skills: ["a/recall", ...newItems(10).map(({ skillId }) => skillId)],
+    });
   });
 
   it("counts only the new items left after today's introductions (SCH-7)", () => {
@@ -40,12 +45,13 @@ describe("SCH-8: the start screen's counts", () => {
       timeZone: TZ,
     });
     expect(result.newToday).toBe(3);
+    expect(result.skills).toEqual(newItems(3).map(({ skillId }) => skillId));
   });
 
   it("with nothing left today, gives the earliest due card", () => {
     const card = rated("a/recall", now, [RATINGS.again]); // back in a minute
     const result = today({ cards: [card], newItems: [], events: [], now, timeZone: TZ });
-    expect(result).toEqual({ due: 0, newToday: 0, quotes: 0, nextAt: card.dueAt });
+    expect(result).toEqual({ due: 0, newToday: 0, quotes: 0, skills: [], nextAt: card.dueAt });
   });
 
   it("with new items left for later days, gives tomorrow's 4:00 if no card is due earlier", () => {
@@ -56,7 +62,13 @@ describe("SCH-8: the start screen's counts", () => {
       now,
       timeZone: TZ,
     });
-    expect(result).toEqual({ due: 0, newToday: 0, quotes: 0, nextAt: at("2026-12-07T03:00:00Z") });
+    expect(result).toEqual({
+      due: 0,
+      newToday: 0,
+      quotes: 0,
+      skills: [],
+      nextAt: at("2026-12-07T03:00:00Z"),
+    });
   });
 
   it("gives no next time with nothing to learn at all", () => {
@@ -64,6 +76,7 @@ describe("SCH-8: the start screen's counts", () => {
       due: 0,
       newToday: 0,
       quotes: 0,
+      skills: [],
     });
   });
 
@@ -77,6 +90,7 @@ describe("SCH-8: the start screen's counts", () => {
       newPerDay: 4,
     });
     expect(result.newToday).toBe(4);
+    expect(result.skills).toEqual(newItems(4).map(({ skillId }) => skillId));
     const none = today({
       cards: [],
       newItems: newItems(12),
@@ -86,7 +100,7 @@ describe("SCH-8: the start screen's counts", () => {
       newPerDay: 0,
     });
     // With no new items a day, none will come tomorrow either.
-    expect(none).toEqual({ due: 0, newToday: 0, quotes: 0 });
+    expect(none).toEqual({ due: 0, newToday: 0, quotes: 0, skills: [] });
   });
 
   it("counts today's quotes, and with only quotes for later days gives tomorrow's 4:00", () => {
@@ -95,11 +109,13 @@ describe("SCH-8: the start screen's counts", () => {
       due: 0,
       newToday: 0,
       quotes: 2,
+      skills: [],
     });
     expect(today({ ...base, quotesLeft: 0, quoteCount: 5 })).toEqual({
       due: 0,
       newToday: 0,
       quotes: 0,
+      skills: [],
       nextAt: at("2026-12-07T03:00:00Z"),
     });
   });

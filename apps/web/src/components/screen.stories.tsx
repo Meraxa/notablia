@@ -6,29 +6,20 @@ export default { title: "Components / Screen" };
 
 const noop = () => {};
 
-/** The Today screen's header: the wordmark. */
-export const Today = () => (
-  <Screen wordmark>
+/** What the panel shows: its name and its cards. In the panel, it also has Close (UI / Panel). */
+export const Default = () => (
+  <Screen title="Settings">
     <Card>
-      <Text>The Today screen's content.</Text>
+      <Text>The content.</Text>
     </Card>
   </Screen>
 );
 
-/** A destination's header: its name. */
-export const Destination = () => (
-  <Screen title="Sources">
-    <Card>
-      <Text>The screen's content.</Text>
-    </Card>
-  </Screen>
-);
-
-/** A screen opened from a destination: Back and the screen's name. */
+/** Opened from another content of the panel: Back before the name (HOME-4). */
 export const WithBack = () => (
-  <Screen title="Add a source" onBack={noop}>
+  <Screen title="Changes in Technical notes" onBack={noop}>
     <Card>
-      <Text>The screen's content.</Text>
+      <Text>The content.</Text>
     </Card>
   </Screen>
 );

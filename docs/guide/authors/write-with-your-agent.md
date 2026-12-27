@@ -46,7 +46,7 @@ A source without lessons, such as commands to memorize or a cheat sheet to look 
 
 ## Add the file
 
-Save the file on your device, then add it in notablia: on **Sources**, select **Add a source**, then **Choose a file** below the feed address ([Add a source from a file](../sources/add-from-a-file.md)).
+Save the file on your laptop. In notablia, select **Add** at the top, then **Choose a file** below the feed address ([Add a source from a file](../sources/add-from-a-file.md)).
 
 Read the preview before you select **Add**.
 It shows what the source holds, by learning policy, and the works it is based on.
@@ -57,9 +57,9 @@ An agent can get facts wrong: if something looks off, ask the agent about it bef
 Your agent doesn't remember the course, but notablia does.
 To change it, start from notablia's copy:
 
-1. On the course's screen in notablia, select **Export**.
+1. Open the course's card in **Library** and select **Export**.
 2. Give the file to your agent with what to change, for example "Add a lesson on Hokusai's last years in Obuse to this course."
-3. Save the file the agent gives back, and select **Update from a file** on the course's screen.
+3. Save the file the agent gives back, and select **Update from a file** in the course's panel.
 4. notablia shows what changed, item by item, before you accept it.
 
 The skill keeps the ID of every item it finds in the file, so your progress stays.
@@ -70,7 +70,7 @@ Always start from a file you just exported, not from an old copy: it holds the v
 notablia shows where each item comes from, so you can check a fact when it matters:
 
 - **Open in source** leads to the page the agent checked an item against.
-- **Based on**, in the preview and on the source's screen, lists the works the source is based on, with their authors and licenses.
+- **Based on**, in the preview and in the source's panel, lists the works the source is based on, with their authors and licenses.
 - The preview says who wrote the source, such as "by Claude".
 
 If an item is wrong, ask your agent to fix it, and update the source with the new file.

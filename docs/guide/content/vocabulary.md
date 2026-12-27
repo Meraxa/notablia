@@ -46,7 +46,7 @@ A flip card works as for any other item: recall the other side, select **Show an
 Turned over, it also shows an example sentence and a note, if the list has them.
 A word can also have a picture, which shows with its translation: see [Pictures](./pictures.md).
 
-![A session with the card "thorough", from English to German, turned over: "gründlich", an example sentence in both languages and a note, above Again, Hard, Good and Easy](./images/word-flip.png)
+![A vocabulary card turned over in the session window: thorough, its translation gründlich, a bilingual example, a note and the four ratings](./images/word-flip.png)
 
 ### Type the word
 
@@ -56,9 +56,9 @@ A word can also have a picture, which shows with its translation: see [Pictures]
    It shows the word, and what you typed if it was wrong.
 4. Select **Continue**, or press Enter again.
 
-![A session with the card "Brettspiel", from German to English, a text field "Type it in English", and the buttons I don't know and Check](./images/word-type.png)
+![A vocabulary card in the session window: Brettspiel, a Type it in English field, I don't know and Check](./images/word-type.png)
 
-![The same card after a wrong answer: "Not quite", what was typed, the word "board game" with its example sentence, when it comes back, and Continue](./images/word-wrong.png)
+![The Brettspiel card after a wrong answer: Not quite, the typed answer, the translation board game, an example, the review interval and Continue](./images/word-wrong.png)
 
 What counts as right:
 
@@ -76,7 +76,7 @@ If your finger slipped, the word simply comes back in a few minutes.
 **When several words fit:** "Fehler" can be "mistake" or "fault".
 If you type the one that wasn't asked for, notablia says that it is right too, tells you the first letter of the word it wants, and lets you try again.
 
-![The card "Fehler" after typing "fault": a message says that it is right too, but another word is asked here, which starts with m](./images/word-other.png)
+![The Fehler card after typing fault: feedback accepts it as another right answer and gives m as the first letter of the word asked for](./images/word-other.png)
 
 You never have to type whole sentences and long phrases, because there are too many right ways to write them.
 
@@ -95,9 +95,9 @@ It then stays away for about two months.
 [Search](./reference-items.md) finds a word by the word itself, its translation, its example sentence and its note.
 An opened word shows when each direction comes back, such as "English to German: Next review in 8 days".
 
-![Search with the opened word "thorough": its translation, example sentence and note, and one line for each direction](./images/word-search.png)
+![Search below the field on the home page: thorough selected in the results, with its translation, example sentence, note and review status for each direction beside the list](./images/word-search.png)
 
-[Statistics](../learning/statistics.md) counts a word as **known** once it is known in both directions.
+[Progress](../learning/statistics.md) counts a word as **known** once it is known in both directions.
 
 ## Where the words come from
 

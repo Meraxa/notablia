@@ -2,7 +2,9 @@ import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
   dayStart,
+  type ItemStates,
   introducedToday,
+  itemStates,
   learningDay,
   type NewItem,
   type NextReview,
@@ -25,11 +27,12 @@ import {
   type SourceRow,
   type WaitingSourceRow,
 } from "./db";
+import { countBySource, type SourceSort, sortOf } from "./library";
 import { readSettings } from "./settings";
 
-// What the Today and Sources screens show, read from the local database (SCH-8, SRC-9, DEV-9).
+// What Today, Lessons and Library show, read from the local database (SCH-8, HOME-13, DEV-9).
 
-/** A source as the Sources screen and the source screen show it (SRC-20 to SRC-25). */
+/** A source as its card in the library and its panel show it (HOME-13, SRC-20 to SRC-25). */
 export interface StartSource {
   feedId: string;
   /** The accepted version, which Export saves (HOST-11). */
@@ -64,14 +67,23 @@ export interface StartSource {
   update: PendingUpdate | null;
   /** A course's finished and all lessons (CRS-18); null for a source without lessons. */
   lessons: { finished: number; total: number } | null;
+  /** What it mostly is (HOME-14). */
+  sort: SourceSort;
+  /** Its memorize items by how far they are (STAT-11); null without any. */
+  states: ItemStates | null;
+  /** How many of today's cards and quotes come from it (HOME-8). */
+  today: number;
 }
 
-/** The sources as the screens show them, with their items counted by policy. */
+/** The sources as the home page shows them, with their items counted by policy, kind and state. */
 export function startSources(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   now: Date,
   courses: readonly DeviceCourse[] = [],
+  cards: readonly Card[] = [],
+  /** The skills of today's cards and quotes. */
+  waiting: Iterable<string> = [],
 ): StartSource[] {
   const lessons = new Map(
     courses.map((course) => [
@@ -80,11 +92,24 @@ export function startSources(
     ]),
   );
   const counts = new Map<string, Record<string, number>>();
+  const kinds = new Map<string, Record<string, number>>();
+  // Each memorize item's skills: an item counts once (STAT-10).
+  const memorized = new Map<string, string[][]>();
+  const add = (to: Map<string, Record<string, number>>, feedId: string, name: string) => {
+    const own = to.get(feedId) ?? {};
+    own[name] = (own[name] ?? 0) + 1;
+    to.set(feedId, own);
+  };
   for (const item of items) {
-    const own = counts.get(item.feedId) ?? {};
-    own[item.policy] = (own[item.policy] ?? 0) + 1;
-    counts.set(item.feedId, own);
+    add(counts, item.feedId, item.policy);
+    add(kinds, item.feedId, item.kind);
+    if (!schedules(item) || item.policy !== "memorize") continue;
+    const own = memorized.get(item.feedId);
+    if (own) own.push(skillsOf(item));
+    else memorized.set(item.feedId, [skillsOf(item)]);
   }
+  const cardOf = new Map(cards.map((card) => [card.cardId, card]));
+  const today = countBySource(waiting);
   return sources.map((source) => ({
     feedId: source.feedId,
     versionId: source.versionId,
@@ -107,6 +132,11 @@ export function startSources(
     failure: source.failure,
     update: source.update,
     lessons: lessons.get(source.feedId) ?? null,
+    sort: sortOf(kinds.get(source.feedId) ?? {}),
+    states: memorized.has(source.feedId)
+      ? itemStates(memorized.get(source.feedId) ?? [], cardOf)
+      : null,
+    today: today.get(source.feedId) ?? 0,
   }));
 }
 
@@ -131,6 +161,8 @@ export interface StartData {
   course: DeviceCourse | null;
   /** Today's new items are used up (SCH-7, CRS-15). */
   newUsedUp: boolean;
+  /** A card or a quote was answered today, so nothing left means done (HOME-9). */
+  answeredToday: boolean;
 }
 
 /** The device's time zone: learning days start at 4:00 in it (SCH-4). */
@@ -259,7 +291,7 @@ export async function readStart(
     now,
     timeZone,
     perDay: settings["quotes-per-day"],
-  }).left.length;
+  }).left;
   const counts = today({
     cards: scheduledCards(active, items, cards),
     newItems,
@@ -268,12 +300,13 @@ export async function readStart(
     now,
     timeZone,
     newPerDay: settings["new-per-day"],
-    quotesLeft: left,
+    quotesLeft: left.length,
     quoteCount: quotes.length,
   });
   const courses = coursesOf(sources, items, studies, now);
+  const start = dayStart(learningDay(now, timeZone), timeZone);
   return {
-    sources: startSources(sources, items, now, courses),
+    sources: startSources(sources, items, now, courses, cards, [...counts.skills, ...left]),
     due: counts.due,
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,
@@ -286,5 +319,8 @@ export async function readStart(
     courses,
     course: todayCourse(sources, items, studies, now),
     newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],
+    answeredToday:
+      events.some((event) => event.ratedAt >= start) ||
+      feedback.some((event) => event.givenAt >= start),
   };
 }

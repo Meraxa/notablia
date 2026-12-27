@@ -20,7 +20,7 @@ This works for a [vocabulary list](./build-a-vocabulary-list.md), and for any ot
 
 ## Let GitHub upload it
 
-1. In notablia, open **Account** and select **Create a token** under **Access tokens** ([Add content with an agent](./add-content-with-an-agent.md)).
+1. In notablia, select the button with your initial at the top right, then **Agents and repositories**. Under **Access tokens**, select **Create a token** ([Add content with an agent](./add-content-with-an-agent.md)).
    Choose **1 year**, and copy the token.
 2. Save the token as a secret of the repository: on GitHub, open **Settings**, **Secrets and variables**, **Actions**, select **New repository secret**, name it `NOTABLIA_TOKEN` and paste the token.
    With a terminal, copy the command under **GitHub** below your new token instead, and run it in the repository.
@@ -121,10 +121,10 @@ Pictures work the same way: see [Add pictures](./add-pictures.md).
 
 ## What you see in notablia
 
-The source's screen says "Uploaded by your repository on 26 December."
+Open the source's card in **Library**. Its panel says "Uploaded by your repository on 26 December."
 **Update automatically** is on, so a change counts from your next session, and your progress stays with every word.
 
-![The screen of the source "English vocabulary": uploaded by your repository on 26 December, 6 items to memorize, Update automatically switched on, and the buttons Export, Pause and Remove](./images/source-repository.png)
+![The English vocabulary panel over the home page: its upload date and item count, Update automatically switched on, and Export, Pause and Remove](./images/source-repository.png)
 
 To look at changes before they count, switch **Update automatically** off.
 Each upload then waits under **Updates** ([Keep your content up to date](../sources/content-updates.md)).

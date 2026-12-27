@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-// Moving between the signed-in screens. Each screen opened from another adds
-// a browser history entry, so the browser's and the phone's back button do
-// what the header's Back does (docs/architecture/design-system.md).
+// Moving between what opens over the home page. Each one adds a browser history
+// entry, so the browser's back button does what **Back** does (HOME-5).
 
 /**
  * A stack of screens that starts at `home`. `open` adds a screen, `back`
@@ -48,5 +47,5 @@ export function useScreens<T>(home: T) {
     if (stack.length > 1) history.go(-(stack.length - 1));
   }, [stack]);
 
-  return { screen: stack.at(-1) as T, moved, open, back, home: toHome };
+  return { screen: stack.at(-1) as T, depth: stack.length - 1, moved, open, back, home: toHome };
 }

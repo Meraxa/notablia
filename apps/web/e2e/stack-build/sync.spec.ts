@@ -16,6 +16,7 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { accountPopover, openAccountMenu, startLearning } from "../home";
 import {
   cardsOnDevice,
   device,
@@ -44,53 +45,55 @@ test("SYNC-1 to SYNC-9: two devices learn offline and end up the same, and a new
   context: desk,
   page: deskPage,
 }) => {
-  // The desk adds a common feed; the phone signs in and loads it (SYNC-9).
+  // The desk adds a common feed; the other device signs in and loads it (SYNC-9).
   await previewAs(desk, SCIENCE.url, science);
   await signInBuild(desk, deskPage, USER);
   await openCommonFeed(deskPage, SCIENCE);
   await deskPage.getByRole("button", { name: messages.preview.add, exact: true }).click();
   // Back on Today once its items are on the device (SRC-9, DEV-5).
-  await expect(deskPage.getByRole("button", { name: messages.today.learn })).toBeVisible({
+  await expect(startLearning(deskPage)).toBeVisible({
     timeout: 15_000,
   });
   const fresh = await today(deskPage);
   await readyOffline(deskPage);
 
-  const phone = await device(browser);
-  const phonePage = await phone.newPage();
-  await signInBuild(phone, phonePage, USER);
-  await expect(phonePage.getByRole("button", { name: messages.today.learn })).toBeVisible({
+  const other = await device(browser);
+  const otherPage = await other.newPage();
+  await signInBuild(other, otherPage, USER);
+  await expect(startLearning(otherPage)).toBeVisible({
     timeout: 15_000,
   });
-  expect(await today(phonePage)).toBe(fresh);
-  await readyOffline(phonePage);
+  expect(await today(otherPage)).toBe(fresh);
+  await readyOffline(otherPage);
 
   // Both learn offline, partly the same new cards, with different ratings.
   await desk.setOffline(true);
-  await phone.setOffline(true);
+  await other.setOffline(true);
   await learnSome(deskPage, 3, "3");
-  await learnSome(phonePage, 5, "2");
+  await learnSome(otherPage, 5, "2");
   expect(await eventsOnDevice(deskPage)).toBe(3);
-  expect(await eventsOnDevice(phonePage)).toBe(5);
+  expect(await eventsOnDevice(otherPage)).toBe(5);
 
   // Back online, each uploads its own (SYNC-1, SYNC-11).
   await desk.setOffline(false);
-  await phone.setOffline(false);
-  for (const page of [deskPage, phonePage]) {
-    await page.getByRole("button", { name: messages.nav.account }).click();
-    await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
+  await other.setOffline(false);
+  for (const page of [deskPage, otherPage]) {
+    await openAccountMenu(page);
+    await expect(accountPopover(page).getByText(messages.sync.saved)).toBeVisible({
+      timeout: 15_000,
+    });
   }
 
   // At the next start, each fetches the other's and rebuilds its cards from
   // both (SYNC-5, SYNC-6, SYNC-8): the same cards, counts and quotes done.
-  for (const page of [deskPage, phonePage]) {
+  for (const page of [deskPage, otherPage]) {
     await page.reload();
     await expect.poll(() => eventsOnDevice(page), { timeout: 15_000 }).toBe(8);
   }
-  expect(await cardsOnDevice(phonePage)).toEqual(await cardsOnDevice(deskPage));
+  expect(await cardsOnDevice(otherPage)).toEqual(await cardsOnDevice(deskPage));
   const merged = await today(deskPage);
   expect(merged).not.toBe(fresh);
-  expect(await today(phonePage)).toBe(merged);
+  expect(await today(otherPage)).toBe(merged);
 
   // A third device waits for the history before it shows Today (SYNC-9).
   const laptop = await device(browser);
@@ -110,13 +113,13 @@ test("SYNC-1 to SYNC-9: two devices learn offline and end up the same, and a new
   await expect(laptopPage.getByText(messages.firstLoad.loading)).toBeVisible();
   await expect(laptopPage.getByRole("navigation")).toHaveCount(0);
   release();
-  await expect(laptopPage.getByRole("button", { name: messages.today.learn })).toBeVisible({
+  await expect(startLearning(laptopPage)).toBeVisible({
     timeout: 15_000,
   });
   expect(await today(laptopPage)).toBe(merged);
   expect(await cardsOnDevice(laptopPage)).toEqual(await cardsOnDevice(deskPage));
 
-  await Promise.all([phone.close(), laptop.close()]);
+  await Promise.all([other.close(), laptop.close()]);
 });
 
 /** Gives an answer in the build's local database another revision. */
@@ -162,7 +165,7 @@ test("SYNC-13, SYNC-11: an answer the account can't read holds back no other, an
   await signInBuild(context, page, "E2E_UNREADABLE");
   await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
+  await expect(startLearning(page)).toBeVisible({
     timeout: 15_000,
   });
   await readyOffline(page);
@@ -182,14 +185,18 @@ test("SYNC-13, SYNC-11: an answer the account can't read holds back no other, an
   await setRevision(page, broken.store, broken.id, "sha256:broken");
 
   await context.setOffline(false);
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await expect(page.getByText(messages.sync.setAside(1))).toBeVisible({ timeout: 15_000 });
+  await openAccountMenu(page);
+  await expect(accountPopover(page).getByText(messages.sync.setAside(1))).toBeVisible({
+    timeout: 15_000,
+  });
   expect(await onAccount()).toEqual([first.id, last.id]);
 
   // A later start sends it again: here with the answer repaired, as a later version might.
   await setRevision(page, broken.store, broken.id, broken.revision);
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
+  await openAccountMenu(page);
+  await expect(accountPopover(page).getByText(messages.sync.saved)).toBeVisible({
+    timeout: 15_000,
+  });
   expect(await onAccount()).toEqual([first.id, broken.id, last.id]);
 });

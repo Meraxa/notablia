@@ -20,13 +20,12 @@ The picture shows what the word means, so it comes together with the translation
 | English to German | The English word, no picture | The translation with the picture |
 | German to English | The German word with the picture | The same, with the English word |
 
-![The card "Brettspiel", from German to English: a picture of a board game above the word, and Show answer](./images/word-picture.png)
+![A session card in the window: a picture of a board game above Brettspiel, German to English, with Show answer](./images/word-picture.png)
 
-When you type a word, the picture is smaller, so that the keyboard doesn't cover the text field.
+When you type a word, the card shows a smaller picture.
 A word you listen to shows its picture with the answer.
 
-Opened in **Search**, a word shows its picture too.
-A word without a picture looks as it always did.
+A word shows its picture beside the list of search results too.
 
 ## In a concept
 
@@ -36,13 +35,13 @@ The picture belongs to the explanation: it appears above it when you select **Sh
 
 A text in a lesson can have a picture above it, such as the painting it is about.
 
-![A lesson: Leave lesson, Lesson 1 of 1, a print of a huge wave with a mountain in the distance, a text about it, and Continue](./images/lesson-picture.png)
+![A lesson filling the window: Leave lesson, Lesson 1 of 1, a print of a huge wave with a distant mountain, the lesson text and Continue](./images/lesson-picture.png)
 
 ## On your device
 
 notablia keeps the pictures on your device, like the sounds, so they show offline.
 It first loads those you need soon, and the rest over Wi-Fi.
-The source's screen says how far it is: "1,240 of 12,030 sounds and pictures are on this device. The rest follow over Wi-Fi."
+Open the source's card in **Library** to see how far the download has got, for example "1,240 of 12,030 sounds and pictures are on this device. The rest follow over Wi-Fi."
 
 Until a picture is there, a word comes without it.
 A concept or a lesson shows a description of the picture instead.

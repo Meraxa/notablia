@@ -14,22 +14,22 @@ You add one with two taps, without typing an address.
 
 ## Add a feed from notablia
 
-1. On the **Sources** tab, select **Add a source**.
-   Before your first source, **Today** offers **Add a source** too.
+1. Select **Add** at the top of the home page.
+   Before your first source, you can also select **Add** beside a feed on the home page to go straight to its preview.
 2. Below the feed address and **From a file**, **Feeds from notablia** lists each feed with what it is about and how many items it holds.
    A feed you already have says "Added":
 
-   ![Feeds from notablia below the feed address and From a file: How notablia works, marked Added, and Learning science basics, 26 items, each with what it is about](./images/catalog.png)
+   ![The Add something to learn panel, scrolled to Feeds from notablia, with How notablia works marked Added and Learning science basics available](./images/catalog.png)
 
 3. Select a feed.
    notablia loads it and shows its preview: its title, what it is about, its items by [learning policy](../content/learning-policies.md), its license, and the works it is based on:
 
-   ![The preview of Learning science basics by notablia: what it is about, 26 items: 23 to memorize, 1 to resurface, 2 for reference, License: CC-BY-4.0, and Based on with four works, each with its authors and license, then the buttons Back and Add](./images/preview-common.png)
+   ![The Learning science basics preview in the panel, with its description, item counts, license and Based on credits, and Back and Add](./images/preview-common.png)
 
 4. If it is the feed you want, select **Add**.
-   Otherwise select **Back** and pick another one.
+   Otherwise select **Back** and pick another one. If you opened the preview from the home page, select **Close** instead.
 
-You are back on the screen you started from, and the feed appears on **Sources**.
+The panel closes and the feed appears in **Library**.
 From here on it is a source like any other: its items join your sessions, and you can pause or remove it ([Pause or remove a source](./pause-or-remove.md)).
 
 Adding a feed needs a connection.
@@ -42,7 +42,7 @@ Their updates reach you like those of any other source, as described in [Keep yo
 
 ## Licenses and credits
 
-Each common feed states its license, such as `CC-BY-4.0`, in its preview and on its source screen, with a link to the license's text.
+Each common feed states its license, such as `CC-BY-4.0`, in its preview and in its source panel, with a link to the license's text.
 A feed based on someone else's work, for example a list published by OWASP, names that work under **Based on**, with its author, its license and a link to it.
 Any other source can state its license and credits in the same way ([The feed format](../authors/feed-format.md)).
 

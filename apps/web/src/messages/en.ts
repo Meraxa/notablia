@@ -51,6 +51,10 @@ const nextReviewLine = (next: NextReview) => {
 /** The same as a sentence (SCH-8, SCH-13). */
 const nextReview = (next: NextReview) => `${nextReviewLine(next)}.`;
 
+/** "3 of 12 lessons", "Course finished" (CRS-18). */
+const lessonsDone = (finished: number, total: number) =>
+  finished === total ? "Course finished" : `${finished} of ${total} lessons`;
+
 const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 
 /** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
@@ -140,15 +144,8 @@ export const en = {
     install: "Install",
   },
   nav: {
-    main: "Main",
-    today: "Today",
-    search: "Search",
-    sources: "Sources",
-    statistics: "Statistics",
-    /** The Sources destination while a source has an update (UPD-18). */
-    sourcesMarked: "Sources, updates available",
     back: "Back",
-    account: "Account",
+    close: "Close",
     opensInNewTab: "(opens in a new tab)",
   },
   offline: {
@@ -163,7 +160,6 @@ export const en = {
     failed: "Signing in didn't work. Please try again.",
   },
   signedIn: {
-    signedInAs: "Signed in as",
     signOut: "Sign out",
     // ACC-11: signing out saves what hasn't reached the account first.
     saving: "Saving your progress…",
@@ -202,18 +198,6 @@ export const en = {
       } only on this device. notablia keeps trying while it's open.`,
     sourcesFail: (since: Date) =>
       `Your sources haven't been updated since ${day(since)}. notablia keeps trying while it's open.`,
-    empty: "Nothing to learn yet",
-    emptyBody: "Add a source to get something to learn. notablia's own feeds are a good start.",
-    // CF-7: one way in, to Add a source and its catalog.
-    addSource: "Add a source",
-    toLearn: "To learn today",
-    toReview: "to review",
-    new: "new",
-    quotes: (count: number) => (count === 1 ? "quote" : "quotes"),
-    learn: "Learn",
-    nothingNow: "Nothing to learn right now.",
-    /** Nothing left in sessions, but a lesson is (CRS-16). */
-    noCards: "No cards left for today.",
     /** CRS-15 */
     newUsedUp: "Today's new items are used up. Another lesson adds more to your reviews.",
     nextReview,
@@ -229,19 +213,83 @@ export const en = {
     review: "Review",
     later: "Later",
   },
+  // docs/architecture/home.md
+  home: {
+    onThisPage: "On this page",
+    sections: { today: "Today", library: "Library", progress: "Progress" },
+    add: "Add",
+    /** "Sunday, 27 December" */
+    date: (date: Date) =>
+      date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
+    // HOME-8
+    yourCards: "Your cards",
+    cards: (count: number) => `${cards(count)} for today`,
+    /** "12 to review, 10 new and 3 quotes", without the parts that are zero. */
+    whatTheyAre: (due: number, newToday: number, quotes: number) => {
+      const parts = [
+        ...(due > 0 ? [`${number(due)} to review`] : []),
+        ...(newToday > 0 ? [`${number(newToday)} new`] : []),
+        ...(quotes > 0 ? [quotes === 1 ? "1 quote" : `${number(quotes)} quotes`] : []),
+      ];
+      return new Intl.ListFormat("en-GB").format(parts);
+    },
+    startLearning: "Start learning",
+    // HOME-9
+    done: "Done for today",
+    nothingNow: "Nothing to learn right now",
+    /** "Next lesson · 3 of 12" (CRS-14) */
+    nextLesson: (lesson: number, lessons: number) => `Next lesson · ${lesson} of ${lessons}`,
+    // HOME-11, HOME-12
+    lessons: "Lessons",
+    course: "Course",
+    earlier: "Earlier lessons",
+    later: "Later lessons",
+    // HOME-17
+    firstDay: "What do you want to learn?",
+    firstDayBody: "Start with a short course, or bring your own.",
+    bringYourOwn: "Or bring your own",
+    agent: "Ask your agent",
+    agentBody: "Claude or another agent writes a course on any topic, straight into notablia.",
+    agentAction: "Connect an agent",
+    fileOrAddress: "Add a file or an address",
+    fileOrAddressBody:
+      "A learn.json file that an agent wrote for you, or the address of a website that publishes one.",
+    fileOrAddressAction: "Choose",
+  },
+  // HOME-13 to HOME-15
+  library: {
+    sort: "Sort",
+    all: "All",
+    sorts: { course: "Course", vocabulary: "Vocabulary", notes: "Notes", quotes: "Quotes" },
+    filters: { course: "Courses", vocabulary: "Vocabulary", notes: "Notes", quotes: "Quotes" },
+    /** "3 of 12 lessons · 412 of 1,240 known", or the number of items without any to memorize. */
+    detail: (
+      lessons: { finished: number; total: number } | null,
+      states: { known: number; all: number } | null,
+      itemCount: number,
+    ) =>
+      [
+        ...(lessons ? [lessonsDone(lessons.finished, lessons.total)] : []),
+        states ? `${number(states.known)} of ${number(states.all)} known` : items(itemCount),
+      ].join(" · "),
+    today: (count: number) => `${number(count)} today`,
+    update: "Update",
+    paused: "Paused",
+    add: "Add something to learn",
+    addHint: "A ready-made course, a file, an address or your agent",
+  },
+  // HOME-20: the names of keys.
+  keys: { enter: "Enter", space: "Space" },
+  // HOME-3
+  accountMenu: {
+    name: "Account and settings",
+    agents: "Agents and repositories",
+    help: "Help",
+  },
   sources: {
-    yourSources: "Your sources",
-    empty: "You have no sources yet.",
     items,
-    addSource: "Add a source",
-    /** A row's detail: "48 items · Paused", "19 items · Update available" (SRC-20, UPD-18). */
-    detail: (count: number, paused: boolean, update = false) =>
-      [items(count), ...(update ? ["Update available"] : []), ...(paused ? ["Paused"] : [])].join(
-        " · ",
-      ),
     /** A course's line under its title (CRS-18). */
-    lessons: (finished: number, total: number) =>
-      finished === total ? "Course finished" : `${finished} of ${total} lessons`,
+    lessons: lessonsDone,
     removed: (title: string) => `${title} was removed.`,
     /** HOST-18 */
     newFromAgent: "New from your agent",
@@ -261,7 +309,7 @@ export const en = {
     updating: "Updating…",
     upToDate: (title: string) => `${title} is up to date.`,
     allUpToDate: "Everything is up to date.",
-    backToToday: "Back to Today",
+    backToHome: "Back to the home page",
     offline: "You're offline. Updating needs a connection.",
     failed: "notablia can't be reached right now. Please try again.",
   },
@@ -397,7 +445,8 @@ export const en = {
   },
   settings: {
     title: "Settings",
-    // SET-1: the settings, in the order the Account screen lists them.
+    learning: "Learning",
+    // SET-1: the settings, in the order they are listed.
     "new-per-day": {
       label: "New items per day",
       hint: "New items you can start each day",
@@ -502,7 +551,7 @@ export const en = {
     copied: "Copied",
   },
   addSource: {
-    title: "Add a source",
+    title: "Add something to learn",
     feedAddress: "Feed address",
     hint: "The address of a learn.json file, starting with https://",
     placeholder: "https://example.com/learn.json",
@@ -679,7 +728,7 @@ export const en = {
       count === 1 ? "1 more is waiting today." : `${count} more are waiting today.`,
     nextReview,
     keepGoing: "Keep going",
-    backToToday: "Back to Today",
+    backToHome: "Back to the home page",
   },
   // A course's Lessons card on its source screen (CRS-17, CRS-19).
   lessons: {
@@ -691,7 +740,7 @@ export const en = {
     continue: "Continue",
     /** "3. Sessions and ratings" */
     row: (number: number, title: string) => `${number}. ${title}`,
-    states: { finished: "Finished", updated: "Updated", next: "Next", locked: "Locked" },
+    states: { finished: "Finished", updated: "Updated", next: "Next", locked: "Later" },
   },
   // The lesson screen (CRS-7 to CRS-11).
   lesson: {
@@ -725,7 +774,9 @@ export const en = {
     done: "Done",
   },
   search: {
-    field: "Search your items",
+    field: "Search everything you learn",
+    /** For screen readers: the results as a choice. */
+    choose: "Results",
     // SEARCH-4: the filter's name for screen readers, and its choices.
     filter: "Policy",
     filters: {
@@ -772,8 +823,6 @@ export const en = {
   },
   // The Statistics screen (docs/architecture/statistics.md).
   statistics: {
-    /** STAT-2 */
-    empty: "Nothing to show yet. Your statistics start with your first session.",
     // STAT-6
     remembered: "Remembered",
     /** "91%" */
@@ -783,12 +832,12 @@ export const en = {
     notEnough: (needed: number, soFar: number) =>
       `Not enough reviews yet. Your share shows after ${needed} cards have come back, ${soFar} so far.`,
     // STAT-7
-    history: "History",
+    history: "Last 30 days",
     historyTotal: (count: number, days: number) =>
-      `${cards(count)} on ${days} of the last 30 days.`,
+      `${cards(count)} on ${days === 1 ? "1 day" : `${days} days`}.`,
     historyEmpty: "No cards in the last 30 days.",
     // STAT-9
-    forecast: "Forecast",
+    forecast: "Coming up",
     forecastTotal: (tomorrow: number, week: number) =>
       `${cards(tomorrow)} tomorrow, ${week} in the next 7 days.`,
     forecastHint: "New items, and cards you forget, come on top.",
@@ -800,7 +849,7 @@ export const en = {
     /** "24 December: 21 cards", for screen readers. */
     dayCount: (isoDay: string, count: number) => `${learningDay(isoDay)}: ${cards(count)}`,
     // STAT-11
-    bySource: "By source",
+    everything: "Everything you learn",
     known: (count: number) => `${number(count)} known`,
     learning: (count: number) => `${number(count)} learning`,
     notStarted: (count: number) => `${number(count)} not started`,
@@ -809,7 +858,6 @@ export const en = {
     cameBack: "came back",
     more: "more often",
     less: "less often",
-    lastDays: "In the last 30 days",
   },
   signOutWarning: {
     title: "Sign out?",

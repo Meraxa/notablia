@@ -18,19 +18,19 @@ The entries stand below each other in a mixed order.
 Select the one that comes first, then the next, and so on.
 If something else comes before it, notablia says so, and you try again.
 
-![The steps of a gRPC call: two entries have their place, a notice says "Not yet. Something else comes before it.", and two entries are left to choose from](./images/list-order.png)
+![An ordering exercise in the session window: two gRPC steps in place, two to choose from, and the notice Not yet. Something else comes before it.](./images/list-order.png)
 
 ## Match details to their entries
 
 In a list whose entries have an explanation, such as the OWASP Top 10, notablia shows one explanation at a time, and you select what it belongs to.
 
-![The OWASP Top 10: one explanation, "Which one is this?" and five entries to choose from](./images/list-match.png)
+![A matching exercise in the session window: an OWASP Top 10 explanation, Which one is this? and five choices](./images/list-match.png)
 
 ## Compare two things
 
 A comparison works the same way: you see a statement, such as "Two with the same attributes are still different", and select the side it is true for, **Entity** or **Value object**.
 
-![Entity or value object: a statement, "Which one is this true for?" and the two sides](./images/comparison.png)
+![A comparison card in the session window: a statement, Which one is this true for? and the choices Entity and Value object](./images/comparison.png)
 
 ## How it is rated
 
@@ -43,7 +43,7 @@ notablia rates it for you:
 | One | **Hard** |
 | More | **Again** |
 
-![The steps of a gRPC call after the exercise: 1 mistake, the entries in their order with the missed one marked, when it comes back, and Continue](./images/list-result.png)
+![The ordering exercise result: 1 mistake, the gRPC steps in order with the missed one marked, the time until the next review and Continue](./images/list-result.png)
 
 ## Long lists
 

@@ -1,4 +1,4 @@
-// A first run on the local stack: the empty Today screen, a common feed from
+// A first run on the local stack: the first-day home page, a common feed from
 // the catalog, a whole first day of learning with its quote and Keep going,
 // and the done screen (scheduling.md, "How the rules are checked"). The feed
 // is Learning science basics, which has no lessons, so its items are new from
@@ -10,6 +10,7 @@ import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { accountEventCount, signIn } from "../client";
 import {
+  catalogFeed,
   deleteFeeds,
   openCommonFeed,
   previewAs,
@@ -17,6 +18,15 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import {
+  closePanel,
+  homeSection,
+  librarySource,
+  openAccountMenu,
+  openAdd,
+  signOutItem,
+  startLearning,
+} from "../home";
 import { learnAll } from "../learn";
 
 // Today's quotes: the feed has fewer than QUOTES_PER_DAY (RES-1).
@@ -32,7 +42,7 @@ test.afterAll(async () => {
   await deleteFeeds([science.url]);
 });
 
-test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds a common feed and learns it", async ({
+test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8, HOME-8, HOME-9, HOME-13, HOME-17: a first run adds a common feed and learns it", async ({
   page,
 }) => {
   // Counts the requests to keep the app's storage (DEV-8).
@@ -48,11 +58,11 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds a common fee
   expect(await signIn(page, "E2E_FIRST_RUN")).toBeNull();
   await page.reload();
 
-  await expect(page.getByRole("heading", { name: messages.today.empty })).toBeVisible();
+  await expect(page.getByRole("heading", { name: messages.home.firstDay })).toBeVisible();
   await expectAccessible(page);
   await openCommonFeed(page, SCIENCE);
 
-  // SRC-6: the preview, loaded on its own screen.
+  // SRC-6: the preview panel.
   await expect(page.getByRole("heading", { name: SCIENCE.title })).toBeVisible();
   await expect(
     page.getByText(messages.preview.items(SCIENCE.items.length, SCIENCE.policies)),
@@ -62,28 +72,32 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds a common fee
 
   // Back on Today once its items are on the device (SRC-9, DEV-5), with
   // today's new items and quotes (SCH-8).
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
-  await expect(page.getByText(messages.today.quotes(QUOTES))).toBeVisible();
+  const today = homeSection(page, "today");
+  await expect(startLearning(page)).toBeVisible();
+  await expect(today.getByText(messages.home.cards(NEW_ITEMS_PER_DAY + QUOTES))).toBeVisible();
+  await expect(
+    today.getByText(messages.home.whatTheyAre(0, NEW_ITEMS_PER_DAY, QUOTES)),
+  ).toBeVisible();
   await expectAccessible(page);
   expect(await page.evaluate(() => sessionStorage.getItem("persist-asked"))).toBe("yes");
 
-  // The Sources tab lists it with its items.
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: SCIENCE.title })).toContainText(
-    messages.sources.items(SCIENCE.items.length),
+  // The Library card lists the source and how many items are known.
+  await expect(librarySource(page, SCIENCE.title)).toContainText(
+    messages.library.detail(
+      null,
+      { known: 0, all: SCIENCE.policies.memorize ?? 0 },
+      SCIENCE.items.length,
+    ),
   );
   await expectAccessible(page);
 
   // CF-4: the catalog on Add a source marks it "Added".
-  await page.getByRole("button", { name: messages.sources.addSource }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${SCIENCE.title}`) })).toContainText(
-    messages.addSource.added,
-  );
+  await openAdd(page);
+  await expect(catalogFeed(page, SCIENCE)).toContainText(messages.addSource.added);
   await expectAccessible(page);
-  await page.getByRole("button", { name: messages.nav.today }).click();
+  await closePanel(page);
 
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await startLearning(page).click();
   // Today's new items and quotes, fewer than the session's size (SCH-12).
   await expect(page.getByText(messages.session.left(NEW_ITEMS_PER_DAY + QUOTES))).toBeVisible();
   await page.keyboard.press("Space");
@@ -101,15 +115,15 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8: a first run adds a common fee
   await expect(page.getByText(messages.done.nextReview({ when: "tomorrow" }))).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
-  await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
+  await expect(today.getByText(messages.home.done)).toBeVisible();
 
   // SYNC-1, SYNC-8: the ratings and the feedback reach the account, once
   // each, so signing out asks nothing (ACC-11).
   const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES;
   await expect.poll(() => accountEventCount(page), { timeout: 15_000 }).toBe(answers);
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await page.getByRole("button", { name: messages.signedIn.signOut }).click();
+  await openAccountMenu(page);
+  await signOutItem(page).click();
   await expect(
     page.getByRole("button", { name: messages.signIn.continueWithGoogle }),
   ).toBeVisible();

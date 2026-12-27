@@ -21,10 +21,10 @@ After that, notablia picks one of the ways at random.
 
 ## Hear a word
 
-A word with a sound has a **Play** button next to it on every card that shows the word, and below it when you open it in **Search**.
+A word with a sound has a **Play** button next to it on each card that shows the word. The button also appears below the word in search results.
 Select it as often as you like.
 
-![The card "thorough" turned over, with a loudspeaker button next to the word, its translation "gründlich", an example sentence and a note](./images/word-play.png)
+![A session card turned over: thorough with a speaker button, the translation gründlich, an example sentence and a note](./images/word-play.png)
 
 ## Listen to a word
 
@@ -32,7 +32,7 @@ Select it as often as you like.
 2. Recall what it means, and select **Show answer**.
 3. Rate yourself with **Again**, **Hard**, **Good** or **Easy**, as on any flip card.
 
-![A card from English to German that shows only the button Play, above Show answer and Can't listen now](./images/word-listen.png)
+![A listening card in the session window: English to German, with Play above Show answer and Can't listen now](./images/word-listen.png)
 
 ## Say a word
 
@@ -40,13 +40,13 @@ Select it as often as you like.
    The first time, your browser asks whether notablia may use the microphone.
 2. notablia shows what it heard:
    - **It is the word:** the answer is right, and notablia rates it **Good**.
-   - **It is something else:** try once more. If notablia doesn't recognize it then either, the card shows the word, and you rate yourself. So a phone that mishears you never costs you progress.
+   - **It is something else:** try once more. If the browser still doesn't recognize it, the card shows the word and you rate yourself.
    - **It heard nothing:** that doesn't count. Select **Speak** again.
 3. Select **Continue**.
 
-![The card "Brettspiel" with "Say it in English" and a note on who turns your voice into text, above I don't know, Speak and Can't speak now](./images/word-speak.png)
+![A speaking card in the session window: Brettspiel, Say it in English, a note about voice recognition, and I don't know, Speak and Can't speak now](./images/word-speak.png)
 
-![The same card after a try: "notablia heard: bored game. Try once more."](./images/word-misheard.png)
+![The speaking card after one try, with the feedback notablia heard: bored game. Try once more.](./images/word-misheard.png)
 
 If you can't think of the word, select **I don't know**, which counts as **Again**.
 
@@ -75,8 +75,8 @@ notablia also uses another way by itself when:
 
 notablia keeps the sounds on your device, so they play offline.
 It first loads those of the words that come up next, and the rest after that.
-A list of 6,000 words has about 150 MB of sounds, so on a mobile connection it only loads the ones you need soon, and waits with the rest for Wi-Fi.
-The source's screen shows how far it is, such as "180 of 6,096 sounds are on this device. The rest follow over Wi-Fi."
+A list of 6,000 words has about 150 MB of sounds. On a limited connection, notablia loads the ones you need soon and waits for Wi-Fi to load the rest.
+Open the source's card in **Library** to see how far the download has got, for example "180 of 6,096 sounds are on this device. The rest follow over Wi-Fi."
 If your device is full, it says "There's no room for the rest.", and those words come without their sound.
 
 ## Where the sounds come from

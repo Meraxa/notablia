@@ -214,9 +214,11 @@ describe("STAT-8, STAT-10: words in the statistics", () => {
       await deviceDb().cards.update(skill, { dueAt: tomorrow });
     }
     const statistics = await readStatistics(now, TZ);
-    expect(statistics?.sources).toEqual([
-      { feedId: FEED, title: "Words", known: 1, learning: 1, notStarted: 1 },
-    ]);
+    expect((await start(now)).sources[0]?.states).toEqual({
+      known: 1,
+      learning: 1,
+      notStarted: 1,
+    });
     expect(statistics?.forecast[0]).toEqual({ day: "2026-12-29", count: 2 });
   });
 });

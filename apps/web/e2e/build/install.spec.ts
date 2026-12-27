@@ -65,6 +65,7 @@ test("APP-1, APP-3: Chrome installs the app, which opens in its own window witho
   const context = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     baseURL: test.info().project.use.baseURL,
+    viewport: test.info().project.use.viewport,
   });
   try {
     await backendIs(context, "up");

@@ -7,7 +7,6 @@ import {
   signOut,
   type User,
 } from "@/lib/auth";
-import { cn } from "@/lib/cn";
 import { claimDeviceFor, hasStoredSession, storedAccount } from "@/lib/device-data";
 import { useInstall } from "@/lib/install";
 import { checkBackend, type Unreachable } from "@/lib/reachability";
@@ -150,15 +149,19 @@ export default function App({ initialFailure = null }: AppProps) {
     if (failure) setState({ kind: "signedOut", failure, busy: false });
   }
 
+  if (state.kind === "signedIn") {
+    return (
+      <SignedInApp
+        user={state.user}
+        onInstall={install}
+        onSignOut={() => {
+          void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
+        }}
+      />
+    );
+  }
   return (
-    <main
-      className={cn(
-        "grid min-h-dvh px-4",
-        // The account card sits in the middle. A signed-in page fills the
-        // height, so a session's card can grow; screens start at the top.
-        state.kind === "signedIn" ? "pb-8" : "content-center py-12",
-      )}
-    >
+    <main className="grid min-h-dvh content-center px-4 py-12">
       {state.kind === "checking" && <Checking />}
       {state.kind === "offline" && <Offline reason={state.reason} onTryAgain={start} />}
       {state.kind === "signedOut" && (
@@ -167,15 +170,6 @@ export default function App({ initialFailure = null }: AppProps) {
           busy={state.busy}
           onContinue={continueWithGoogle}
           onInstall={install}
-        />
-      )}
-      {state.kind === "signedIn" && (
-        <SignedInApp
-          user={state.user}
-          onInstall={install}
-          onSignOut={() => {
-            void signOut().then(() => setState({ kind: "signedOut", failure: null, busy: false }));
-          }}
         />
       )}
     </main>

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../src/messages/en";
 import { expectAccessible } from "./accessible";
 import { signIn } from "./client";
+import { accountPopover, openAccountMenu, signOutItem } from "./home";
 
 /**
  * Replaces Google with a stub that sends the browser straight back to the
@@ -49,19 +50,20 @@ test("ACC-5: an error at Google comes back to sign-in with a note", async ({ pag
   await expect(page.getByRole("status")).toHaveText(messages.signIn.failed);
 });
 
-test("ACC-6: a signed-in device shows the start screen, and its Account button the email address", async ({
+test("ACC-6, HOME-3: a signed-in device shows home, and its account menu shows the email address", async ({
   page,
 }) => {
   await page.goto("/");
   expect(await signIn(page)).toBeNull();
   await page.reload();
-  const account = page.getByRole("button", { name: messages.nav.account });
+  const account = page.getByRole("button", { name: messages.accountMenu.name });
   await expect(account).toBeVisible();
   await expectAccessible(page);
 
-  await account.click();
-  await expect(page.getByText(messages.signedIn.signedInAs)).toBeVisible();
-  await expect(page.getByText(process.env.E2E_EMAIL ?? "")).toBeVisible();
-  await expect(page.getByRole("button", { name: messages.signedIn.signOut })).toBeVisible();
+  await openAccountMenu(page);
+  await expect(
+    accountPopover(page).getByText(process.env.E2E_EMAIL ?? "", { exact: true }),
+  ).toBeVisible();
+  await expect(signOutItem(page)).toBeVisible();
   await expectAccessible(page);
 });

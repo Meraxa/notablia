@@ -16,6 +16,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { testUser } from "../client";
+import { openSource, ratingButton, searchField, searchResult, startLearning } from "../home";
 import { signInBuild } from "./sign-in";
 
 const SOURCES = "http://localhost:3002";
@@ -183,28 +184,26 @@ test("VOC-17 to VOC-19, VOC-29, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard an
   await upload(await recordTone(page), await drawPicture(page));
   await signInBuild(context, page, "E2E_SOUNDS");
 
-  // MEDIA-15: the source's screen says so. With the next start, there is room.
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await page.getByRole("button", { name: /^English vocabulary/ }).click();
+  // MEDIA-15: the source's panel says so. With the next start, there is room.
+  await openSource(page, "English vocabulary");
   await expect(page.getByText(messages.source.files(0, 2, "both", "noRoom"))).toBeVisible();
   await page.evaluate(() => localStorage.setItem("has-room", "yes"));
   await page.reload();
 
   // Search says that the sound is there, and the app then needs no connection.
-  await page.getByRole("button", { name: messages.nav.search }).click();
-  await page.getByRole("searchbox").fill(WORD);
-  await page.getByRole("button", { name: new RegExp(`^${WORD}`) }).click();
+  await searchField(page).fill(WORD);
+  await searchResult(page, WORD).click();
   const play = page.getByRole("button", { name: messages.word.playWord(WORD) });
   await expect(play).toBeVisible();
-  const picture = page.locator("img");
-  await expect(picture).toBeVisible();
+  await expect(page.locator("article img")).toBeVisible();
+  const picture = page.locator("main img");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
 
   // VOC-18: the word plays by itself, and nothing on the card gives it away.
   const w = messages.word;
-  const learn = () => page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+  const learn = () => startLearning(page).click();
   const show = page.getByRole("button", { name: messages.session.showAnswer });
   const asked = page.getByRole("heading", { level: 1, name: WORD });
   await learn();
@@ -223,7 +222,7 @@ test("VOC-17 to VOC-19, VOC-29, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard an
   await expect(picture).toHaveJSProperty("naturalWidth", 320);
   await expect(picture).toHaveAttribute("src", /^blob:/);
   expect(await picture.boundingBox()).toMatchObject({ width: 256, height: 192 });
-  const good = page.getByRole("button", { name: /^Good/ });
+  const good = ratingButton(page, 3);
   await expect(good).toBeFocused();
   expect(await played()).toHaveLength(1);
   await play.click();

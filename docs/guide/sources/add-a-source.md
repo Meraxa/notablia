@@ -15,11 +15,10 @@ A file that your agent wrote needs no address: you add the file itself ([Add a s
 
 ## Add a source
 
-1. On the **Sources** tab, select **Add a source**.
-   Before your first source, **Today** offers the same as **Add a source by URL**.
+1. Select **Add** at the top of the home page.
 2. Enter the feed's address in **Feed address**, for example `https://example.com/learn.json`:
 
-   ![The Add a source screen: the Feed address field with its hint and an address, the Check button, and below them From a file and Feeds from notablia](./images/add-source.png)
+   ![The Add something to learn panel: Feed address filled in, with Check and the From a file and Feeds from notablia sections below](./images/add-source.png)
 
    Below it, **From a file** adds a file that your agent wrote ([Add a source from a file](./add-from-a-file.md)), and **Feeds from notablia** lists notablia's own feeds, which you add without typing an address.
 
@@ -27,13 +26,13 @@ A file that your agent wrote needs no address: you add the file itself ([Add a s
    notablia loads the feed and shows its title, its author, what it is about and how many items it holds, by [learning policy](../content/learning-policies.md), such as "23 items: 4 lessons, 13 to memorize, 3 to resurface, 3 for reference.".
    If the feed states its license or the works it is based on, the preview shows them too, as in [Add a common feed](./add-a-common-feed.md):
 
-   ![The preview of a feed: its address, Notes on security by Sam Example, 3 items: 3 to memorize, a link to its homepage, and the buttons Back and Add](./images/preview.png)
+   ![The Notes on security preview in the panel, with its feed address, author, three items to memorize, homepage link, Back and Add](./images/preview.png)
 
 4. If it is the feed you want, select **Add**.
    Otherwise select **Back** and correct the address.
 
-You are back on **Sources**, and the new source appears in the list.
-Its reference items never come up in sessions; you find them with **Search** (see [Reference items](../content/reference-items.md)).
+The panel closes and the new source appears in **Library**.
+Its reference items never come up in sessions. Find them in the search field at the top (see [Reference items](../content/reference-items.md)).
 Its items to memorize join your sessions in the order the author wrote them, at most 10 new items a day over all your sources, or as many as **New items per day** says in [Settings](../account/settings.md).
 If you have several sources with new items, they take turns.
 

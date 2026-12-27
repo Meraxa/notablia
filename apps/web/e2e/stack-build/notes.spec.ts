@@ -2,6 +2,7 @@
 // second one offline (docs/architecture/exercises.md, "How the rules are checked").
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { openAccountMenu, startLearning } from "../home";
 import {
   BEHIND,
   DAY,
@@ -99,17 +100,17 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
     match: page.getByText(e.trueFor, { exact: true }),
   };
   const any = Object.values(exercises).reduce((all, one) => all.or(one), done);
-  await button(page, messages.today.learn).click();
+  await startLearning(page).click();
   for (let step = 0; step < 20; step++) {
     await expect(any).toBeVisible();
     if (await done.isVisible()) return seen;
     if (await exercises.flip.isVisible()) {
       seen.push("flip");
       await page.keyboard.press("Space");
-      await expect(button(page, /^Good/)).toBeFocused();
+      await expect(button(page, new RegExp(`^${messages.session.ratings[3]}`))).toBeFocused();
       await page.keyboard.press("3");
       // The next card can be a flip card too.
-      await expect(button(page, /^Good/)).toHaveCount(0);
+      await expect(button(page, new RegExp(`^${messages.session.ratings[3]}`))).toHaveCount(0);
     } else if (await exercises.command.isVisible()) {
       seen.push("command");
       await type(page, n.typeTheCommand, slips ? "git reset --soft @~1" : `$ ${COMMAND}`);
@@ -117,7 +118,7 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
         // EX-8: it may be right too, so the user compares and rates.
         await expect(page.getByText(n.sameOrNot)).toBeVisible();
         await expect(page.getByText(COMMAND, { exact: true })).toBeVisible();
-        await expect(button(page, /^Good/)).toBeFocused();
+        await expect(button(page, new RegExp(`^${messages.session.ratings[3]}`))).toBeFocused();
         await page.keyboard.press("4");
       } else {
         await goOn(page);
@@ -168,7 +169,7 @@ test("EX-1 to EX-12: commands, concepts, lists and comparisons come as flip card
   expect(first.slice(0, 4)).toEqual(["flip", "flip", "flip", "flip"]);
   expect(first.slice(4).sort()).toEqual(["command", "match", "name", "order"]);
 
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await setBehind(page, 5 * MINUTE);
@@ -177,9 +178,9 @@ test("EX-1 to EX-12: commands, concepts, lists and comparisons come as flip card
   expect(second.sort()).toEqual(["command", "flip", "match", "order"]);
 
   // SYNC-1: back online, every rating reaches the account, one card per item (EX-1).
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
   await context.setOffline(false);
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountMenu(page);
   await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
   const ratings: Record<string, number[]> = {};
   for (const [skill, rating] of await storedRatings(userId, FEED)) {
