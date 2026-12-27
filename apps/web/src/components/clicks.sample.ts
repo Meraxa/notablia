@@ -21,6 +21,9 @@ export function useClicks(names: readonly string[]): {
         buttons.find((button) => button.textContent === name)?.click();
         await new Promise(requestAnimationFrame);
       }
+      // Colors that still change round differently from run to run.
+      const changes = ref.current?.getAnimations({ subtree: true }) ?? [];
+      await Promise.allSettled(changes.map((change) => change.finished));
       setDone(true);
     })();
   }, [names]);
