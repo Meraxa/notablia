@@ -4,7 +4,6 @@ title: Download your progress
 description: Save a copy of everything you've learned as a file.
 status: draft
 tags: [guide, account]
-x-notablia-planned: M10c
 ---
 
 # Download your progress
@@ -20,7 +19,7 @@ You can also keep a copy of your own, as a file.
 Your browser saves a file named after the day, such as `notablia-progress-2026-12-26.json`.
 It works offline too, and holds the answers that haven't reached your account yet.
 
-You can see it in the [account prototype](../../prototypes/M10c/account.html).
+![The Account screen, scrolled down: under Your progress, "Save a copy of everything you've learned as a file." and the button Download your progress](./images/download-your-progress.png)
 
 ## What is in it
 

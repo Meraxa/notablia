@@ -34,8 +34,8 @@ import {
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
 // remove a source", "Add content with an agent", "Statistics", "Vocabulary",
-// "Listen to words and say them" and "Upload a source from a private
-// repository". The test users sign in through the backend client (ACC-14); the
+// "Listen to words and say them", "Upload a source from a private repository"
+// and "Download your progress". The test users sign in through the backend client (ACC-14); the
 // feeds are served here, picked as files, uploaded, or written through the MCP
 // server.
 
@@ -710,7 +710,10 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
   expect([...left], "every way shown").toEqual([]);
 });
 
-test("a new device and the status line", async ({ context, page }) => {
+test("a new device, the status line, the progress file and what can't be saved", async ({
+  context,
+  page,
+}) => {
   // The first start waits for the account's history (SYNC-9): it is held back
   // here until the shot is taken.
   let release = () => {};
@@ -765,6 +768,45 @@ test("a new device and the status line", async ({ context, page }) => {
   await context.setOffline(true);
   await expect(page.getByText(messages.sync.offline(3))).toBeVisible();
   await shoot(page, "account-sync", { folder: "learning", area: "screen" });
+
+  // "Download your progress": its card, further down.
+  await page
+    .getByRole("button", { name: messages.progress.download })
+    .evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await shoot(page, "download-your-progress", { folder: "account", area: "screen" });
+
+  // "When something can't be saved": since the day before yesterday (SYNC-14).
+  await page.evaluate(async () => {
+    const url = "/src/lib/db.ts"; // a URL on the dev server, loaded in the page
+    const { deviceDb } = (await import(url)) as typeof import("../../src/lib/db");
+    const since = new Date(Date.now() - 2 * 24 * 60 * 60_000);
+    await deviceDb().failures.put({ what: "saving", since });
+  });
+  await context.setOffline(false);
+  await page.getByRole("button", { name: messages.nav.today }).click();
+  await expect(page.getByText(/hasn't been saved to your account since/)).toBeVisible();
+  await shoot(page, "today-not-saved", { folder: "learning", area: "screen" });
+
+  // An answer the device can't store (DEV-15).
+  await page.getByRole("button", { name: messages.today.learn }).click();
+  await expect(show.or(fine)).toBeVisible();
+  while (await fine.isVisible()) {
+    const quote = (await page.locator("blockquote").textContent()) ?? "";
+    await page.keyboard.press("2");
+    await expect(page.locator("blockquote").filter({ hasText: quote })).toHaveCount(0);
+    await expect(show.or(fine)).toBeVisible();
+  }
+  await page.keyboard.press("Space");
+  const good = page.getByRole("button", { name: /^Good/ });
+  await expect(good).toBeFocused();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException("The device is full", "QuotaExceededError");
+    };
+  });
+  await page.keyboard.press("3");
+  await expect(page.getByText(messages.session.unsaved)).toBeVisible();
+  await shoot(page, "answer-not-saved", { folder: "learning", area: "screen" });
 });
 
 test("content updates, pausing and removing", async ({ page }) => {
