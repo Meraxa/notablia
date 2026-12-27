@@ -277,7 +277,7 @@ A feed with lessons is a course, and its lessons come in the order of its items 
 | `steps` | yes | 1 to 50 steps, shown one at a time. Each has a `type`. |
 | `steps[].type` | yes | `text` or `practice`. Later milestones add more (FEED-17). |
 | `steps[].body` | for `text` | The text of a text step. Markdown, at most 10,000 characters, rendered like a concept's `body` (FEED-8). |
-| `steps[].image` | no | For `text`: a picture above the text, a media object with `alt` ([Media](./media.md#the-media-object)). |
+| `steps[].image` | no | For `text`: a picture beside the text, a media object with `alt` ([Media](./media.md#the-media-object)). |
 | `steps[].item` | for `practice` | The ID of the item the step practises, an item of the same feed (FEED-16). |
 
 Policies: `study`.

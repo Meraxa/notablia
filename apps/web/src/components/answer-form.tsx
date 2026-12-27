@@ -1,6 +1,8 @@
 import type { Interval } from "@notablia/scheduler";
 import { type ReactNode, type RefObject, useId, useState } from "react";
-import { Card } from "@/components/card";
+import { Key } from "@/components/key";
+import { LearningCard } from "@/components/learning-card";
+import { MainButton } from "@/components/main-button";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
@@ -24,15 +26,14 @@ export function Answered({
           {messages.word.comesBack(comesBack)}
         </Text>
       </div>
-      <Button
+      <MainButton
         ref={continueRef}
-        variant="primary"
-        className="w-full"
+        shortcut={messages.keys.enter}
         aria-describedby={id}
         onClick={onContinue}
       >
         {messages.word.continue}
-      </Button>
+      </MainButton>
     </div>
   );
 }
@@ -62,10 +63,9 @@ type AnswerFormProps = {
 };
 
 /**
- * A card with an answer to type (VOC-9, EX-5), built on `Card`: a text field
+ * A card with an answer to type (VOC-9, EX-5), built on `LearningCard`: a text field
  * with **I don't know** and **Check**, which the Enter key does too, and then
  * what `answered` holds. The field keeps the keyboard from giving the answer.
- * It fills the height it is given.
  */
 export function AnswerForm({
   children,
@@ -100,7 +100,7 @@ export function AnswerForm({
         }
       }}
     >
-      <Card className="flex-1 content-start gap-4 px-5 py-6">
+      <LearningCard>
         {children}
         {!answered && (
           <TextField
@@ -119,9 +119,9 @@ export function AnswerForm({
           />
         )}
         {note?.(tries)}
-      </Card>
+      </LearningCard>
       {answered ?? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 lg:mx-auto lg:w-full lg:max-w-md">
           <Button
             aria-disabled={busy || undefined}
             onClick={() => {
@@ -137,6 +137,7 @@ export function AnswerForm({
             aria-disabled={busy || undefined}
           >
             {m.check}
+            <Key>{messages.keys.enter}</Key>
           </Button>
         </div>
       )}

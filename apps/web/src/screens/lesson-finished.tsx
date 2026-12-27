@@ -1,8 +1,10 @@
 import { useRef } from "react";
 import { Heading } from "@/components/heading";
+import { Key } from "@/components/key";
 import { useFocusOnOpen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 type LessonFinishedProps = {
@@ -31,6 +33,7 @@ export function LessonFinished({ end, course, joined, onNext, onDone }: LessonFi
   const m = messages.lesson;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
+  useEnter(onNext && end === "lesson" ? onNext : onDone);
   const title =
     end === "read" ? m.endOfLesson : end === "course" ? m.courseFinished(course) : m.finished;
   return (
@@ -47,10 +50,12 @@ export function LessonFinished({ end, course, joined, onNext, onDone }: LessonFi
         {onNext && end === "lesson" && (
           <Button variant="primary" onClick={onNext}>
             {m.nextLesson}
+            <Key>{messages.keys.enter}</Key>
           </Button>
         )}
         <Button variant={onNext && end === "lesson" ? "secondary" : "primary"} onClick={onDone}>
           {m.done}
+          {!(onNext && end === "lesson") && <Key>{messages.keys.enter}</Key>}
         </Button>
       </div>
     </div>

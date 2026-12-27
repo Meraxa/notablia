@@ -2,9 +2,9 @@ import type { Interval } from "@notablia/scheduler";
 import { Check, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Answered } from "@/components/answer-form";
-import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LearningCard } from "@/components/learning-card";
 import { httpsHref } from "@/components/markdown";
 import { Entries, Sides } from "@/components/note-content";
 import { Notice } from "@/components/notice";
@@ -90,7 +90,7 @@ function Result({
 }
 
 /**
- * What `OrderCard` and `MatchCard` share, built on `Card`: the source, the
+ * What `OrderCard` and `MatchCard` share, built on `LearningCard`: the source, the
  * title and which part is asked (EX-9), then the questions, and at the end how
  * it went, when the card comes back and **Continue** (EX-12). `status` is what
  * screen readers hear after each answer (EX-13).
@@ -121,7 +121,7 @@ export function AskedCard({
   const part = partOf(content, asked);
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <Card className="flex-1 content-start gap-3 px-5 py-6">
+      <LearningCard>
         <div id={headerId} className="grid gap-3">
           <Text tone="muted" size="sm">
             {source}
@@ -147,7 +147,7 @@ export function AskedCard({
         <p role="status" className="sr-only">
           {outcome ? messages.exercise.mistakes(outcome.mistakes.size) : status}
         </p>
-      </Card>
+      </LearningCard>
       {outcome ? (
         <Answered comesBack={outcome.comesBack} onContinue={onContinue} continueRef={continueRef} />
       ) : (

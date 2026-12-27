@@ -1,7 +1,7 @@
 import { BookOpen, Mic } from "lucide-react";
-import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
+import { LearningCard } from "@/components/learning-card";
 import { httpsHref, Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
 import { Text } from "@/components/text";
@@ -61,7 +61,7 @@ export function QuoteContent({ text, work, note }: QuoteContentProps) {
 }
 
 /**
- * A quote to read again (RES-6), built on `Card`: the source, the quote in the
+ * A quote to read again (RES-6), built on `LearningCard`: the source, the quote in the
  * content serif, the book or podcast it comes from, the author's note and
  * **Open in source**. It fills the height it is given.
  */
@@ -69,7 +69,7 @@ export function QuoteCard({ source, text, work, note, url, notice = null }: Quot
   const m = messages.session;
   const href = url ? httpsHref(url) : null;
   return (
-    <Card className="flex-1 content-start gap-3 px-5 py-6">
+    <LearningCard>
       <div aria-live="polite" className="grid gap-4">
         <Text tone="muted" size="sm">
           {source}
@@ -81,6 +81,6 @@ export function QuoteCard({ source, text, work, note, url, notice = null }: Quot
         {href && <ExternalLink href={href}>{m.openInSource}</ExternalLink>}
       </div>
       {notice && <Notice>{notice}</Notice>}
-    </Card>
+    </LearningCard>
   );
 }

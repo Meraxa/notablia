@@ -81,6 +81,16 @@
   transition-duration: var(--duration-fast);
 }
 
+/* One step up the type scale, for what is learned (HOME-21). */
+@utility text-larger {
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+
+  font-size: 1.125rem;
+}
+
 @utility duration-normal {
   transition-duration: var(--duration-normal);
 }

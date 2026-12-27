@@ -2,8 +2,8 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { AskedCard, type AskedCardProps } from "@/components/asked-card";
 import { Choices } from "@/components/choices";
+import { MainButton } from "@/components/main-button";
 import { Text } from "@/components/text";
-import { Button } from "@/components/ui/button";
 import type { ComparisonShown } from "@/kinds/comparison";
 import type { ListShown } from "@/kinds/list";
 import { messages } from "@/messages/en";
@@ -81,15 +81,14 @@ export function MatchCard(props: AskedCardProps<ListShown | ComparisonShown>) {
       status={status}
       actions={
         paused && (
-          <Button
+          <MainButton
             ref={goOn}
-            variant="primary"
-            className="w-full"
+            shortcut={messages.keys.enter}
             aria-disabled={busy || undefined}
             onClick={goOnAfterMistake}
           >
             {messages.word.continue}
-          </Button>
+          </MainButton>
         )
       }
     >
