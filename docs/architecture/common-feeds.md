@@ -33,10 +33,10 @@ A new URL would be a new feed, and every subscriber would lose the old one's upd
 | ID | Rule |
 | --- | --- |
 | CF-3 | The app's build reads every `docs/feeds/*/learn.json` and bundles the catalog: each feed's URL, title, description and number of items, ordered by title. A feed that breaks CF-1 or CF-2 fails the build. |
-| CF-4 | The Add a source screen shows "Feeds from notablia" below the feed address, with "Free to add, written for anyone who wants to learn these topics." Each feed is a row with its title, its description and, at its end, its number of items, such as "19 items", or "Added" when the user subscribes to its URL (SRC-7). |
-| CF-5 | Selecting a feed in the catalog opens its preview at once, without the feed address, as if its address had been checked. **Back** returns to Add a source. A feed the user already has shows "You already have this source." (SRC-8). |
-| CF-6 | Without a connection, the catalog still shows, and its rows can't be selected. The screen's offline note (SRC-11) covers them. |
-| CF-7 | Without a source, the Today screen says "Nothing to learn yet" and "Add a source to get something to learn. notablia's own feeds are a good start." with **Add a source**. The Sources screen offers **Add a source** too. Both open Add a source. |
+| CF-4 | The panel **Add something to learn** shows "Feeds from notablia" below the feed address, with "Free to add, written for anyone who wants to learn these topics." Each feed is a row with its title, its description and, at its end, its number of items, such as "19 items", or "Added" when the user subscribes to its URL (SRC-7). |
+| CF-5 | Selecting a feed in the catalog opens its preview at once, without the feed address, as if its address had been checked. **Back** returns to **Add something to learn**. A feed the user already has shows "You already have this source." (SRC-8). |
+| CF-6 | Without a connection, the catalog still shows, and its rows can't be selected. The panel's offline note (SRC-11) covers them. |
+| CF-7 | Without a source, the home page asks "What do you want to learn?" and lists notablia's feeds with **Add** to open each feed's preview (HOME-17). It also offers ways to add something from an agent, a file or an address. The **Add** button in the bar and the **Add something to learn** card in **Library** open the same panel (HOME-15). |
 
 **Why the catalog is built into the app:** the common feeds and the app live in one repository, and the same merge to `main` deploys both.
 Reading the feeds at build time needs no request at runtime, works offline, and needs no new address in the page's `connect-src` ([App shell](./app-shell.md)).
@@ -69,7 +69,7 @@ A cited source makes the owner's review quicker, and **Open in source** lets lea
 
 - A test in `apps/docs` checks every common feed with `@notablia/feed`, including its revisions, its slug, its author, description and license (CF-1, CF-2), and that the docs site publishes it unchanged at `/feeds/<slug>/learn.json` (DOCS-7).
 - Unit tests of the catalog's build read a folder of test feeds, and check the order and that a broken feed fails (CF-3).
-- Unit tests and stories of the app show Add a source with the catalog, a feed the user has, and the offline state, and the empty Today and Sources screens (CF-4, CF-6, CF-7).
+- Unit tests and stories show the catalog in **Add something to learn**, a feed the user has, the offline state, and the home page without a source (CF-4, CF-6, CF-7).
 - An end-to-end test adds a common feed from the catalog and finds it marked "Added" afterwards (CF-4, CF-5). Like every end-to-end test, it serves the feeds itself ([Tooling](../development/tooling.md)).
 
 ## Trade-offs

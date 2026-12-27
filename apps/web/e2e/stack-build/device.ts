@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
+import { homeSection, ratingButton, startLearning } from "../home";
 
 // A production build as a device of an account: what its local database holds,
 // and learning on it.
@@ -47,15 +48,19 @@ export async function cardsOnDevice(page: Page) {
 export async function readyOffline(page: Page) {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  await expect(startLearning(page)).toBeVisible();
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 }
 
 /** What Today shows: the counts to review, new and quotes. */
 export async function today(page: Page): Promise<string> {
-  await page.getByRole("button", { name: messages.nav.today }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  return (await page.getByRole("main").locator("section").first().textContent()) ?? "";
+  await expect(startLearning(page)).toBeVisible();
+  const cards = homeSection(page, "today")
+    .locator("section")
+    .filter({
+      has: page.getByText(messages.home.yourCards, { exact: true }),
+    });
+  return (await cards.textContent()) ?? "";
 }
 
 /**
@@ -64,7 +69,7 @@ export async function today(page: Page): Promise<string> {
  */
 export async function learnSome(page: Page, steps: number, key: "1" | "2" | "3" | "4") {
   const m = messages.session;
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await startLearning(page).click();
   const show = page.getByRole("button", { name: m.showAnswer });
   const fine = page.getByRole("button", { name: m.feedback.fine });
   for (let step = 0; step < steps; step++) {
@@ -76,11 +81,11 @@ export async function learnSome(page: Page, steps: number, key: "1" | "2" | "3" 
       continue;
     }
     await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await expect(ratingButton(page, 3)).toBeFocused();
     await page.keyboard.press(key);
   }
   // The last answer is kept once the next card or quote shows.
   await expect(show.or(fine)).toBeVisible();
   await page.getByRole("button", { name: m.endSession }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  await expect(startLearning(page)).toBeVisible();
 }

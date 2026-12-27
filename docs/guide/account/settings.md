@@ -8,9 +8,10 @@ tags: [guide, account]
 
 # Settings
 
-Your settings are on the **Account** tab, below your account.
-They belong to your account, so your phone and your desk learn the same way.
-Below them, **Your progress** saves a copy of what you've learned ([Download your progress](./download-your-progress.md)), and **Access tokens** lists the tokens that let coding agents write sources into notablia ([Add content with an agent](../authors/add-content-with-an-agent.md#create-an-access-token)).
+Select the button with your initial at the top right, then **Settings**.
+Your settings belong to your account, so they apply on every device where you sign in.
+Below them, **Your progress** lets you [download a copy of what you've learned](./download-your-progress.md).
+For **Access tokens**, select **Agents and repositories** from the account menu ([Add content with an agent](../authors/add-content-with-an-agent.md#create-an-access-token)).
 
 | Setting | What it does | Values | Default |
 | --- | --- | --- | --- |
@@ -18,7 +19,7 @@ Below them, **Your progress** saves a copy of what you've learned ([Download you
 | **Quotes per day** | How many quotes come back each day (see [Resurfacing quotes](../content/resurfacing-quotes.md)) | 0 to 10 | 3 |
 | **Cards per session** | How many cards a session has before it offers **Keep going** (see [Run a session](../learning/run-a-session.md)) | 5 to 100 | 20 |
 
-![The Account screen: Signed in as and the email address, whether your progress is saved, Sign out, and the Settings New items per day 10, Quotes per day 3 and Cards per session 20, each with − and +, then the top of Your progress](./images/settings.png)
+![The Settings panel over the home page: New items per day, Quotes per day and Cards per session, each with minus and plus buttons, followed by Your progress](./images/settings.png)
 
 ## Change a setting
 

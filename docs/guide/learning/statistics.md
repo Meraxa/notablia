@@ -8,13 +8,13 @@ tags: [guide, learning]
 
 # Statistics
 
-The **Statistics** tab shows how your learning is going.
+**Progress** on your home page shows how your learning is going.
 It counts everything you've learned so far, on all your devices, and works offline.
 Reviews you made offline on another device join once that device is back online ([Learn offline and on several devices](./offline-and-devices.md)).
 
-Before your first session, it says "Nothing to show yet.".
+**Progress** appears after your first rating or feedback on a quote.
 
-![The Statistics tab after a few weeks: Remembered with 92%, 35 of 38 cards; History with 98 cards on 23 of the last 30 days as bars, one per day; and the start of Forecast](./images/statistics.png)
+![Progress on the home page after a few weeks: Remembered, Last 30 days and Coming up side by side](./images/statistics.png)
 
 ## Remembered
 
@@ -29,24 +29,24 @@ notablia aims for about 90%, and plans each card's next review for the moment yo
 
 The share appears once 20 cards have come back.
 
-## History
+## Last 30 days
 
 The cards you went through on each of the last 30 days, with the total and the number of days you learned.
 Each time a card came up counts, and so do quotes and the exercises in lessons.
 A day starts at 4:00, so a session after midnight still counts for the evening before.
 
-## Forecast
+## Coming up
 
 The cards that come due on each of the next 14 days, starting tomorrow.
-What is due today is on [Today](./today-screen.md).
+**Your cards** counts what is due today (see [your home page](./home-page.md#today)).
 
 It counts the cards you've already started, each one once.
 New items come on top, and so do cards you forget, because they come back sooner.
 Paused sources are left out until you resume them.
 
-## By source
+## Everything you learn
 
-How far you are with the items you memorize in each source:
+Under **Remembered**, a bar shows how far you are with the items you memorize across all your sources. Each source's card in **Library** shows its own bar.
 
 | Count | Means |
 | --- | --- |
@@ -54,16 +54,16 @@ How far you are with the items you memorize in each source:
 | **Learning** | You've started the item, and it still comes back more often |
 | **Not started** | A new item, or one that waits for its lesson |
 
-![Further down on the Statistics tab: Forecast with 1 card tomorrow and 8 in the next 7 days as bars; By source with How notablia works, 12 known and 1 learning, and Learning science basics, 9 known, 9 learning and 5 not started, each with a divided bar; and Quotes, of which 13 came back, 3 more often and 3 less often](./images/statistics-sources.png)
+![The Library cards for How notablia works and Learning science basics, with a progress bar and a count of known items on each card](./images/statistics-sources.png)
 
 A word counts as one item, and is known once it is known in both directions ([Vocabulary](../content/vocabulary.md)).
 A known item that you forget goes back to learning.
 Quotes and reference items aren't counted, because there is nothing to recall.
-How many lessons of a course you've finished is on the course's own screen (see [Work through a course](./courses.md)).
+For a course, its card in **Library** also shows how many lessons you've finished (see [Work through a course](./courses.md)).
 
 ## Quotes
 
-How many quotes came back in the last 30 days, and how often you asked for one **More often** or **Less often** (see [Resurfacing quotes](../content/resurfacing-quotes.md)).
+Under **Last 30 days**, **Quotes** shows how many came back and how often you asked for one **More often** or **Less often** (see [Resurfacing quotes](../content/resurfacing-quotes.md)).
 
 ## When you remove a source
 

@@ -28,7 +28,7 @@ export const INSTRUCTIONS =
 
 /** MCP-10 */
 export const TOKEN_MESSAGE =
-  "Your notablia access token is missing, expired or revoked. Create a new one on the Account screen.";
+  "Your notablia access token is missing, expired or revoked. Create a new one in Agents and repositories.";
 
 /** SRC-19, for a tool that failed on notablia's side. */
 const FAILED = "notablia can't be reached right now. Please try again.";

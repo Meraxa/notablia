@@ -1,7 +1,7 @@
 ---
 type: How-to
 title: Reference items
-description: Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.
+description: Look up reference items and anything else you learn from the search field on your home page, even offline.
 status: draft
 tags: [guide, content, search]
 ---
@@ -10,24 +10,22 @@ tags: [guide, content, search]
 
 Some notes aren't for memorizing, but you still want them close at hand: the git commands for undoing things, the HTTP status codes, a table of shortcuts.
 In notablia they are **reference items**.
-They never come up in a session, and you find them with **Search** when you need them.
+They never come up in a session. Find them in the search field at the top of the home page.
 
 Search finds every item in your sources: reference items, the items you memorize and your quotes.
 It runs on your device, so it works offline too.
 
-![Search before anything was opened: the field Search your items, the filter All, Lessons, Cards, Quotes and Reference, the hint, and the reference items of the sample feed from A to Z](./images/search.png)
+![The home page with search open below Search everything you learn, the policy filters and the sample feed's reference items in the list](./images/search.png)
 
 ## Look something up
 
-1. Select the **Search** tab.
-2. Type a few words into **Search your items**, such as `git undo`.
-   The results update as you type.
-   Each result shows its source and what it is: a lesson, a card, a quote or a reference item.
-3. Select a result to open it in place.
-   It shows the whole item, where it comes from, and **Open in source**.
-   Select it again to close it. Opening another result closes the one that was open.
+1. Select **Search everything you learn** at the top of the home page, or press `/`.
+2. Type a few words, such as `git undo`.
+   The results open below the field and update as you type. Each result shows its source and what it is: a lesson, a card, a quote or a reference item.
+3. Select a result to read it beside the list. You can also use the arrow keys to choose a result and press Enter to move to its content.
+   Press Escape or click outside the results to close them.
 
-![Search for "ratings glance": 1 item, The four ratings at a glance opened in place with its table of ratings, keys and when to choose them, For reference, never in sessions, and Open in source](./images/search-result.png)
+![Search for ratings glance below the field on the home page: the result on the left and The four ratings at a glance with its table and Open in source on the right](./images/search-result.png)
 
 ### What a search finds
 
@@ -95,16 +93,16 @@ The status line depends on what the item is:
 | A word | One line for each direction, such as "English to German: Next review in 8 days" ([Vocabulary](./vocabulary.md)) |
 | A quote | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
 | A reference item | "For reference, never in sessions" |
-| A lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Locked" in place of "Finished" |
+| A lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Later" in place of "Finished" |
 
 An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
 
-Opening an item in Search changes nothing about when it comes back.
+Looking up an item changes nothing about when it comes back.
 
 ## When nothing matches
 
-Search says "Nothing matches your search." and suggests fewer words or another filter.
-Without any source, it says "Add a source to search its items." with **Add a source**.
+Search says "Nothing matches your search. Try fewer words or another filter."
+Without any source, it says "Add a source to search its items." with **Add something to learn**.
 
 ## Make an item a reference item
 
@@ -113,4 +111,4 @@ In a feed, a concept gets the policy `reference` (see [the feed format](../autho
 A concept's explanation can hold a table, which suits a cheat sheet.
 When you write your own notes, you choose the policy per page or per item, as described in [Write notes and concepts](../authors/write-notes-and-concepts.md).
 
-The sample feed has a few reference items, such as **The four ratings at a glance**, so you can try Search right after adding it.
+The sample feed has a few reference items, such as **The four ratings at a glance**, so you can try the search field right after adding it.

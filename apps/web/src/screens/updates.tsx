@@ -16,15 +16,16 @@ type UpdatesProps = {
   updating: string | null;
   /** A note about what just happened: a source that is up to date, or a failure (UPD-21). */
   notice: string | null;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   onShowChanges: (feedId: string) => void;
   onUpdate: (feedId: string) => void;
   onUpdateAll: () => void;
-  onBackToToday: () => void;
+  onClose: () => void;
 };
 
 /**
- * The Updates screen, opened with **Review** on Today (UPD-21): each source
+ * The updates in the panel, opened with **Review** in Today (UPD-21): each source
  * with an update, what it brings, its big changes, **Show changes** and
  * **Update**, and **Update all** with two or more. With none left, it says
  * everything is up to date.
@@ -38,7 +39,7 @@ export function Updates({
   onShowChanges,
   onUpdate,
   onUpdateAll,
-  onBackToToday,
+  onClose,
 }: UpdatesProps) {
   const m = messages.updates;
   const busy = updating !== null;
@@ -95,8 +96,8 @@ export function Updates({
       {sources.length === 0 && (
         <Card>
           <Text>{m.allUpToDate}</Text>
-          <Button className="w-full" onClick={onBackToToday}>
-            {m.backToToday}
+          <Button className="w-full" onClick={onClose}>
+            {m.backToHome}
           </Button>
         </Card>
       )}

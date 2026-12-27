@@ -29,19 +29,19 @@ Lessons are where a course teaches, and they will gain more ways to do it over t
 
 ## Start or continue a course
 
-When you have a course, **Today** shows it below the Learn card: its title, "Lesson 3 of 12", the next lesson's title, and **Continue**, or **Start** for a course you haven't begun.
-It shows the course you worked on last; your other courses are on the **Sources** tab.
+**Today** shows the next lesson of the course you worked on last beside **Your cards**.
+The card shows the course and lesson titles, a number such as "Next lesson · 3 of 12", and **Continue**, or **Start** if you haven't begun the course.
 
-![Today with the course How notablia works below the Learn card: Lesson 1 of 4, Why things come back and the Start button](./images/today.png)
+![The home page with Next lesson · 1 of 4, Why things come back, the course How notablia works and Start beside Your cards](./images/home.png)
 
-To pick another course, open it on **Sources**: its screen starts with its lessons (see [Your courses](#your-courses)).
+To pick another course, choose its title under **Lessons** or open its card in **Library** (see [Your courses](#your-courses)).
 
 ## Work through a lesson
 
 A lesson fills the screen.
 At the top you see **Leave lesson**, which lesson it is, and a bar that shows how far you are.
 
-![A lesson: Leave lesson at the top left, Lesson 1 of 4 with a bar of six steps, two of them done, a text about retrieval practice, and Continue below](./images/lesson.png)
+![A lesson filling the window: Leave lesson, Lesson 1 of 4, a bar with two of six steps done, a reading step about retrieval practice and Continue](./images/lesson.png)
 
 1. **Read** each text step, then select **Continue**.
 2. **Answer** each exercise as you would in a session: for a term, recall what it means, select **Show answer**, and rate yourself ([Answer exercises and rate yourself](./answer-and-rate.md)). A quote asks whether you want it more or less often.
@@ -50,7 +50,7 @@ At the top you see **Leave lesson**, which lesson it is, and a bar that shows ho
 After the last step, the lesson is finished.
 notablia says how many items join your reviews, and offers **Next lesson** and **Done**.
 
-![The end of a lesson: Lesson finished, 3 items join your reviews, and the buttons Next lesson and Done](./images/lesson-finished.png)
+![The lesson window at the end: Lesson finished, 3 items join your reviews, and Next lesson and Done](./images/lesson-finished.png)
 
 ### What a finished lesson does
 
@@ -59,7 +59,7 @@ Your answers in the lesson are their first review.
 From then on, they come back in your sessions on their own schedule, starting a few minutes later.
 
 Items you learn in a lesson count towards your **New items per day** ([Settings](../account/settings.md)).
-You can always start another lesson, but once today's new items are used up, **Today** reminds you that each lesson adds more to your reviews.
+You can start another lesson even when today's new items are used up. The next lesson card reminds you that another lesson adds more to your reviews.
 
 ### Leave a lesson
 
@@ -70,22 +70,23 @@ Lessons are short, so you lose a few minutes at most.
 
 ## Your courses
 
-A course's screen, opened from **Sources**, starts with its lessons: how many you have finished, **Continue** for the next one, and every lesson in order, grouped by unit:
+**Lessons** on the home page shows a course's lessons in a row. Use **Earlier lessons** and **Later lessons** to move along it.
+You can also open a course's card in **Library**. Its panel starts with the number of lessons you have finished, **Continue** for the next one, and every lesson in order, grouped by unit:
 
 | A lesson that is… | Shows | You can |
 | --- | --- | --- |
 | Finished | "Finished" | Read it again |
 | Changed since you finished it | "Updated" | Read it again to see what changed |
 | Next | "Next" | Start it |
-| After the next one | "Locked" | Nothing yet: finish the lessons before it first |
+| After the next one | "Later" | Nothing yet: finish the lessons before it first |
 
-![The screen of How notablia works: Lessons, 1 of 4 lessons finished and Continue, then 1. Why things come back Finished, 2. How a card comes back Next, and lessons 3 and 4 Locked](./images/course.png)
+![The How notablia works panel: Lessons, 1 of 4 lessons finished and Continue, with the first lesson Finished, the second Next and the others Later](./images/course.png)
 
-On the **Sources** tab, each course says how far you are, such as "3 of 12 lessons", or "Course finished".
+The course's card in **Library** says how far you are, such as "3 of 12 lessons" or "Course finished".
 
 ### Read a lesson again
 
-Open a finished lesson from its course or from Search.
+Open a finished lesson from **Lessons**, the course's panel or the search field at the top.
 You step through it as before, but each exercise shows its answer at once, and nothing you do changes your reviews.
 
 When a course's author fixes a lesson you finished, the lesson stays finished and shows "Updated" until you read it again.

@@ -62,9 +62,9 @@ Rating it **Again** would punish a right answer. For words, the list itself know
 
 **Why the quotation marks matter (EX-6):** a shell replaces `$1` between double ones and not between single ones, so `awk "{print $1}"` is another command than `awk '{print $1}'`.
 
-**Why parts (EX-9):** ten entries to sort don't fit on a phone, and one slip among ten would say little.
+**Why parts (EX-9):** ten entries to sort are too much at once, and one slip among ten would say little.
 
-**Why only the part (EX-12):** a list of ten with its details is longer than a phone, and the result would scroll out of sight.
+**Why only the part (EX-12):** a list of ten with its details is higher than the window, and the result would scroll out of sight.
 The flip card and Search show all of it.
 
 **Why one mistake is Hard (EX-12):** most of it was there.

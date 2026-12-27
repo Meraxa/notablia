@@ -23,7 +23,7 @@ If a rule seems wrong for a case, stop and ask the owner. Only an exception the 
 7. **Check it yourself before you hand it over:**
    - `pnpm check` and `pnpm test` pass.
    - `pnpm --filter @notablia/web test:stories` passes: screenshots, axe, keyboard, touch targets and reduced motion for every story (needs Docker). For an intended visual change, run `test:stories:update` and review every changed file in `apps/web/tests/__screenshots__/` with `git diff --stat`.
-   - Open the screenshots of the affected stories in Sunrise and Midnight, at 390 and 1280 pixels wide. Make sure they show the component, not an empty or loading page, and check spacing, alignment, contrast and text overflow.
+   - Open the screenshots of the affected stories in Sunrise and Midnight, 1,280 pixels wide. Make sure they show the component, not an empty or loading page, and check spacing, alignment, contrast and text overflow.
    - A dialog or menu renders in a portal: check that its Midnight screenshot is really dark.
 8. **Describe visual changes** in the pull request: which components look different, and why (DS-16). Update screenshot baselines only for changes you meant to make.
 9. **Ask for a review** with the `ui-review` skill before the pull request is marked ready.

@@ -17,7 +17,11 @@ export default defineConfig({
   // surface and background differ by less than that, so a card could change
   // size without failing the check.
   expect: { toHaveScreenshot: { maxDiffPixels: 0, threshold: 0 } },
-  use: { baseURL: "http://localhost:61000", ...devices["Desktop Chrome"] },
+  use: {
+    baseURL: "http://localhost:61000",
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1280, height: 800 },
+  },
   webServer: {
     command: "node_modules/.bin/ladle preview --outDir dist-ladle --port 61000",
     url: "http://localhost:61000",

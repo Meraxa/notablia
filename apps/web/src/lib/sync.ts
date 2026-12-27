@@ -409,7 +409,7 @@ export async function markLoaded(db: DeviceDb = deviceDb()): Promise<void> {
 // the next session before the last one's screen is gone.
 let sessions = 0;
 
-/** What the Account screen shows of sync (SYNC-11). */
+/** What the account menu shows of sync (SYNC-11). */
 export interface SyncActivity {
   /** A sync is uploading or fetching. */
   running: boolean;
@@ -464,7 +464,7 @@ const runOnce = oneAtATime(() => syncEvents());
 export function syncEventsNow(): Promise<void> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return Promise.resolve();
   return runOnce().catch(() => {
-    // The next trigger tries again; the Account screen shows the failure (SYNC-11).
+    // The next trigger tries again; the account menu shows the failure (SYNC-11).
   });
 }
 
@@ -546,7 +546,7 @@ export async function saveBeforeSignOut(
   return (await unsavedReviewCount(db)) === 0;
 }
 
-/** The Account screen's line on where this device's progress stands (SYNC-11). */
+/** The account menu's line on where this device's progress stands (SYNC-11). */
 export type SyncLine =
   { kind: "saved" } | { kind: "saving" | "offline" | "failed" | "setAside"; count: number };
 

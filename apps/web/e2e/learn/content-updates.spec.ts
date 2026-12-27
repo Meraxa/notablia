@@ -12,6 +12,16 @@ import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { signIn } from "../client";
 import { deleteFeeds } from "../feeds";
+import {
+  closePanel,
+  librarySource,
+  nextReviewPrefix,
+  openAdd,
+  openSource,
+  ratingButton,
+  searchField,
+  searchResult,
+} from "../home";
 
 const admin = createClient("http://localhost:3001", {
   awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
@@ -98,37 +108,34 @@ async function open(page: Page) {
 
 /** An item's status line in Search (SEARCH-13). */
 async function statusOf(page: Page, term: string) {
-  await page.getByRole("button", { name: messages.nav.search }).click();
-  await page.getByLabel(messages.search.field).fill(term);
-  await page.getByRole("button", { name: new RegExp(`^${term}`) }).click();
-  const status = page.getByText(
-    new RegExp(`^(${messages.search.status.new}|${messages.search.status.due}|Next review)`),
-  );
+  await searchField(page).fill(term);
+  await searchResult(page, term).click();
+  const status = page
+    .getByRole("article")
+    .getByText(
+      new RegExp(
+        `^(${messages.search.status.new}|${messages.search.status.due}|${nextReviewPrefix})`,
+      ),
+    );
   await expect(status).toBeVisible();
   const text = (await status.textContent()) ?? "";
   // The query stays (SEARCH-15); the next lookup replaces it.
-  await page.getByLabel(messages.search.field).fill("");
+  await searchField(page).fill("");
   return text;
-}
-
-async function openSource(page: Page) {
-  await page.getByRole("button", { name: /^Sources/ }).click();
-  await page.getByRole("button", { name: new RegExp(title) }).click();
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
 
 test("a source is added and two of its items are learned", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: messages.today.addSource }).click();
+  await openAdd(page);
   await page.getByLabel(messages.addSource.feedAddress).fill(url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await page.getByRole("button", { name: messages.home.startLearning }).click();
   // New items come in feed order: Alpha, then Beta (SCH-6).
   for (const term of ["Alpha", "Beta"]) {
     await expect(page.getByRole("heading", { name: term })).toBeVisible();
     await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+    await expect(ratingButton(page, 3)).toBeFocused();
     await page.keyboard.press("3");
   }
   await page.getByRole("button", { name: messages.session.endSession }).click();
@@ -136,16 +143,16 @@ test("a source is added and two of its items are learned", async ({ page }) => {
   expect(await statusOf(page, "Beta")).not.toBe(messages.search.status.new);
 });
 
-test("UPD-15, UPD-16, UPD-19, UPD-22: an update is reviewed, a big change starts over, and a removed item keeps its progress", async ({
+test("UPD-15, UPD-16, UPD-19, UPD-22, HOME-4, HOME-13: an update is reviewed, a big change starts over, and a removed item keeps its progress", async ({
   page,
 }) => {
   await publish([ALPHA_REWRITTEN, GAMMA_FIXED, DELTA]);
   await makeDue();
   await open(page);
 
-  // Today names the source; Sources is marked (UPD-18, UPD-19).
+  // Today names the source; its Library card is marked (HOME-13, UPD-18, UPD-19).
   await expect(page.getByText(messages.today.updates([title]))).toBeVisible();
-  await expect(page.getByRole("button", { name: messages.nav.sourcesMarked })).toBeVisible();
+  await expect(librarySource(page, title)).toContainText(messages.library.update);
   await page.getByRole("button", { name: messages.today.review }).click();
   await expect(page.getByText(messages.updates.big(1))).toBeVisible();
   await page.getByRole("button", { name: messages.updates.showChanges }).click();
@@ -169,14 +176,15 @@ test("UPD-15, UPD-16, UPD-19, UPD-22: an update is reviewed, a big change starts
   await expect(page.getByText(messages.updates.upToDate(title))).toBeVisible();
   await expect(page.getByText(messages.updates.allUpToDate)).toBeVisible();
 
+  await closePanel(page);
+
   // Alpha is new again, Delta arrived, and Beta left Search (UPD-11, UPD-16).
   await expect.poll(() => statusOf(page, "Alpha")).toBe(messages.search.status.new);
   expect(await statusOf(page, "Delta")).toBe(messages.search.status.new);
-  await page.getByRole("button", { name: messages.nav.search }).click();
   // Words of Beta's explanation only: Alpha's new one mentions "beta".
-  await page.getByLabel(messages.search.field).fill("second letter");
+  await searchField(page).fill("second letter");
   await expect(page.getByText(messages.search.nothing)).toBeVisible();
-  await page.getByLabel(messages.search.field).fill("");
+  await searchField(page).fill("");
 
   // The reset reaches the account, like a rating (SYNC-1).
   await expect
@@ -195,7 +203,7 @@ test("UPD-17, UPD-16: a source that updates automatically gets the next version,
   page,
 }) => {
   await open(page);
-  await openSource(page);
+  await openSource(page, title);
   await page.getByRole("switch", { name: messages.source.autoUpdate }).click();
   await expect(page.getByRole("switch", { name: messages.source.autoUpdate })).toHaveAttribute(
     "aria-checked",
@@ -205,9 +213,12 @@ test("UPD-17, UPD-16: a source that updates automatically gets the next version,
   await publish([ALPHA_REWRITTEN, BETA, GAMMA_FIXED, DELTA, EPSILON]);
   await makeDue();
   await open(page);
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  await openSource(page);
-  await expect(page.getByText(/^Updated .*: 2 new\.$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.home.startLearning })).toBeVisible();
+  await openSource(page, title);
+  await expect(
+    page.getByText(messages.source.lastUpdate(new Date(), { added: 2, changed: 0, removed: 0 })),
+  ).toBeVisible();
+  await closePanel(page);
   await expect(page.getByText(messages.today.updates([title]))).toHaveCount(0);
   // Beta came back with the same ID: its progress is back (UPD-16).
   expect(await statusOf(page, "Beta")).not.toBe(messages.search.status.new);
@@ -217,36 +228,36 @@ test("SRC-20 to SRC-22, SRC-26: a paused source leaves Today until it resumes", 
   page,
 }) => {
   await open(page);
-  await openSource(page);
+  await openSource(page, title);
   await page.getByRole("button", { name: messages.source.pause }).click();
   await page.getByRole("button", { name: messages.source.pauseDialog.indefinitely }).click();
   await expect(page.getByText(messages.source.pausedUntil(new Date(), true))).toBeVisible();
 
-  await page.getByRole("button", { name: messages.nav.today }).click();
+  await closePanel(page);
   await expect(page.getByText(messages.today.allPaused)).toBeVisible();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: messages.home.startLearning })).toHaveCount(0);
 
-  await openSource(page);
+  await openSource(page, title);
   await page.getByRole("button", { name: messages.source.resume }).click();
-  await page.getByRole("button", { name: messages.nav.today }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
+  await closePanel(page);
+  await expect(page.getByRole("button", { name: messages.home.startLearning })).toBeVisible();
 });
 
 test("SRC-23, SRC-24: a removed source added again has its progress back", async ({ page }) => {
   await open(page);
-  await openSource(page);
+  await openSource(page, title);
   await page.getByRole("button", { name: messages.source.remove }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: messages.source.removeDialog.confirm })
     .click();
   await expect(page.getByText(messages.sources.removed(title))).toBeVisible();
-  await expect(page.getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(librarySource(page, title)).toHaveCount(0);
 
-  await page.getByRole("button", { name: messages.sources.addSource, exact: true }).click();
+  await openAdd(page);
   await page.getByLabel(messages.addSource.feedAddress).fill(url);
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await expect(librarySource(page, title)).toBeVisible();
   expect(await statusOf(page, "Beta")).not.toBe(messages.search.status.new);
 });

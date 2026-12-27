@@ -14,6 +14,7 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { homeSection, librarySource, sectionLink, startLearning } from "../home";
 import { learnAll } from "../learn";
 import { signInBuild } from "./sign-in";
 
@@ -31,19 +32,21 @@ test.afterAll(async () => {
   await deleteFeeds([science.url]);
 });
 
-/** A card of the Statistics screen, by its heading. */
+/** A card in Progress, by its heading. */
 const card = (page: Page, title: string) =>
-  page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  homeSection(page, "progress")
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
 /** The numbers of a chart's days, as screen readers get them (STAT-14). */
 async function days(page: Page, title: string): Promise<number[]> {
   const names = await card(page, title).getByRole("listitem").allTextContents();
-  return names.map((name) => Number(/: (\d+) cards?$/.exec(name)?.[1]));
+  return names.map((name) => Number(name.split(": ")[1]?.split(" ")[0]?.replaceAll(",", "")));
 }
 
 const sum = (counts: readonly number[]) => counts.reduce((total, count) => total + count, 0);
 
-test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12: a day of learning shows up in the statistics, also offline", async ({
+test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12, HOME-1, HOME-16: a day of learning shows up in the statistics, also offline", async ({
   context,
   page,
 }) => {
@@ -51,26 +54,29 @@ test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12: a day of learning shows 
   await signInBuild(context, page, "E2E_STATISTICS");
   await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
+  await expect(
+    homeSection(page, "today").getByText(messages.home.whatTheyAre(0, NEW_ITEMS_PER_DAY, QUOTES)),
+  ).toBeVisible();
 
   // STAT-2: a source alone is nothing to show yet.
-  await page.getByRole("button", { name: messages.nav.statistics }).click();
-  await expect(page.getByText(m.empty)).toBeVisible();
-  await page.getByRole("button", { name: messages.nav.today }).click();
+  await expect(sectionLink(page, "progress")).toHaveCount(0);
+  await expect(homeSection(page, "progress")).toHaveCount(0);
 
   // The first card is rated Easy and comes back in weeks; the others are
   // rated Good twice and come back within days (SCH-2).
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await startLearning(page).click();
   await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: /^Good/ })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${messages.session.ratings[3]}`) }),
+  ).toBeFocused();
   await page.keyboard.press("4");
   const learned = await learnAll(page);
   const good = NEW_ITEMS_PER_DAY - 1;
   expect(learned.cards).toBe(2 * good);
   expect(learned.quotes).toBe(QUOTES);
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
-  await page.getByRole("button", { name: messages.nav.statistics }).click();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
+  await sectionLink(page, "progress").click();
 
   const expectTheDay = async () => {
     // STAT-6: nothing came back on a later day yet.
@@ -93,15 +99,18 @@ test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12: a day of learning shows 
     );
 
     // STAT-10: Easy makes an item known, the feed's other items wait.
-    await expect(card(page, m.bySource)).toContainText(SCIENCE.title);
-    await expect(card(page, m.bySource).getByRole("listitem")).toHaveText([
+    const all = SCIENCE.policies.memorize ?? 0;
+    await expect(librarySource(page, SCIENCE.title)).toContainText(
+      messages.library.detail(null, { known: 1, learning: good, all }, SCIENCE.items.length),
+    );
+    await expect(card(page, m.remembered).getByRole("listitem")).toHaveText([
       m.known(1),
       m.learning(good),
-      m.notStarted((SCIENCE.policies.memorize ?? 0) - NEW_ITEMS_PER_DAY),
+      m.notStarted(all - NEW_ITEMS_PER_DAY),
     ]);
 
     // STAT-12
-    await expect(card(page, m.quotes)).toContainText(`${QUOTES} ${m.cameBack}`);
+    await expect(card(page, m.history)).toContainText(`${QUOTES} ${m.cameBack}`);
   };
   await expectTheDay();
   await expectAccessible(page);
@@ -110,6 +119,6 @@ test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12: a day of learning shows 
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole("button", { name: messages.nav.statistics }).click();
+  await sectionLink(page, "progress").click();
   await expectTheDay();
 });

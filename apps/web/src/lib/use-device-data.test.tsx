@@ -11,14 +11,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("DEV-18: statistics are read when they open, with new events and on a new day, not every minute", async () => {
+it("DEV-18: statistics are read after home starts, with new events and on a new day, not every minute", async () => {
   vi.useFakeTimers({
     toFake: ["Date", "setInterval", "clearInterval"],
     // 3:50 local time, 10 minutes before a new learning day (SCH-4).
     now: new Date(2026, 11, 6, 3, 50),
   });
   const read = vi.spyOn(statistics, "readStatistics");
-  const { result } = renderHook(() => useStatistics());
+  const { result, rerender } = renderHook((started) => useStatistics(started), {
+    initialProps: false,
+  });
+  expect(result.current).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+  rerender(true);
   await vi.waitFor(() => expect(result.current).toBeNull());
   const opened = read.mock.calls.length;
 

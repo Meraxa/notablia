@@ -1,8 +1,8 @@
-import { Navigation } from "@/components/navigation";
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
+import { InPanel } from "./in-panel.sample";
 import { SourceScreen } from "./source";
 
 export default { title: "Screens / Source" };
@@ -32,6 +32,9 @@ const sample: StartSource = {
   failure: null,
   update: null,
   lessons: null,
+  sort: "notes",
+  states: null,
+  today: 0,
 };
 
 function story(
@@ -47,7 +50,7 @@ function story(
   } = {},
 ) {
   return () => (
-    <Navigation current="sources" onSelect={noop}>
+    <InPanel>
       <SourceScreen
         source={{ ...sample, ...source }}
         now={now}
@@ -69,7 +72,7 @@ function story(
         exportError={extra.exportError ?? null}
         files={extra.files ?? null}
       />
-    </Navigation>
+    </InPanel>
   );
 }
 
@@ -153,6 +156,7 @@ function course(paused: boolean): DeviceCourse {
     number: index + 1,
     title,
     unit,
+    picture: null,
     state:
       index < 2 ? ("finished" as const) : index === 2 ? ("next" as const) : ("locked" as const),
   }));

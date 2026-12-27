@@ -1,12 +1,14 @@
 import type { Direction, Feedback, Interval, Rating } from "@notablia/scheduler";
-import { X } from "lucide-react";
 import { type RefObject, useContext, useEffect, useId, useRef } from "react";
 import { AnswerCard, type AnswerCardProps } from "@/components/answer-card";
 import type { AskedCardProps } from "@/components/asked-card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { FlipCard } from "@/components/flip-card";
+import { LearnFrame } from "@/components/learn-frame";
+import { MainButton } from "@/components/main-button";
 import { MatchCard } from "@/components/match-card";
 import { OrderCard } from "@/components/order-card";
+import { ProgressBar } from "@/components/progress-bar";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
@@ -139,6 +141,8 @@ type SessionProps = {
   /** Counts the cards shown so far; a new step is a new card, even the same one again. */
   step: number;
   shown: SessionShown;
+  /** Cards answered in this session, those that came back included (SCH-17). */
+  done: number;
   /** Cards left in this session (SCH-12). */
   left: number;
   /** A rating or feedback is being stored. */
@@ -160,7 +164,7 @@ type SessionProps = {
  * or to the first choice, and to **Continue** once it is checked, to **Speak** and **Stop** for a word
  * to say, and to **Fine** for a quote.
  */
-export function Session({ step, shown, left, busy, unsaved = false, onEnd }: SessionProps) {
+export function Session({ step, shown, done, left, busy, unsaved = false, onEnd }: SessionProps) {
   const m = messages.session;
   const notice = unsaved ? m.unsaved : null;
   const show = useRef<HTMLButtonElement>(null);
@@ -205,15 +209,19 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
   useAnswerKeys(shown, busy, show);
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-      <header className="flex min-h-14 items-center justify-between gap-2">
-        <Button variant="icon" aria-label={m.endSession} onClick={onEnd}>
-          <X aria-hidden="true" className="size-6" />
-        </Button>
-        <div aria-live="polite">
-          <Text tone="muted">{m.left(left)}</Text>
-        </div>
-      </header>
+    <LearnFrame
+      leave={m.endSession}
+      onLeave={onEnd}
+      progress={
+        <ProgressBar
+          done={done}
+          total={done + left}
+          label={m.cardsDone}
+          valueText={m.cards(done, done + left)}
+        />
+      }
+      state={<Text tone="muted">{m.left(left)}</Text>}
+    >
       {shown.kind === "quote" && (
         <>
           <QuoteCard {...shown.quote} notice={notice} />
@@ -300,10 +308,9 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
             />
           ) : (
             <div className="grid gap-2">
-              <Button
+              <MainButton
                 ref={show}
-                variant="primary"
-                className="w-full"
+                shortcut={messages.keys.space}
                 aria-describedby={
                   shown.card.kind === "word" && shown.card.speechFailed
                     ? `${promptId} ${noteId(promptId)}`
@@ -312,11 +319,11 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
                 onClick={shown.onReveal}
               >
                 {m.showAnswer}
-              </Button>
+              </MainButton>
               {shown.onCantListen && (
                 <Button
                   variant="quiet"
-                  className="w-full"
+                  className="lg:mx-auto"
                   aria-disabled={busy || undefined}
                   onClick={shown.onCantListen}
                 >
@@ -327,6 +334,6 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
           )}
         </>
       )}
-    </div>
+    </LearnFrame>
   );
 }

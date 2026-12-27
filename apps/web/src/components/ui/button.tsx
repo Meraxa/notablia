@@ -15,8 +15,10 @@ export const buttonVariants = cva(
         icon: "size-11 border-transparent bg-transparent px-0 text-foreground hover:bg-accent-soft",
         // A way out that shouldn't draw the eye, such as "Can't listen now" below a card's main action.
         quiet: "border-transparent bg-transparent text-muted hover:bg-accent-soft",
-        // A whole row of a list that opens something, such as a source on the Sources screen.
+        // A whole row of a list that opens something, such as a common feed's preview.
         row: "-mx-2 w-full justify-start border-transparent bg-transparent px-2 py-2 text-left font-normal text-foreground hover:bg-accent-soft",
+        // A whole card that opens something, such as a source in the library or a lesson.
+        card: "h-full w-full flex-col items-stretch justify-start rounded-lg border-line bg-surface p-5 text-left font-normal text-foreground transition-shadow hover:shadow-md",
         // Google's sign-in button (Google's branding guidelines): pill, Google Sans Medium, Google's colors.
         google:
           "gap-3 rounded-full border-google-border bg-google-surface px-3 font-google text-sm font-medium text-google-text hover:shadow-sm",
@@ -34,8 +36,8 @@ export type ButtonProps = ComponentProps<"button"> &
 
 /**
  * A button: `primary` for the one main action of a screen, `secondary` for
- * everything else, `quiet` for a way out below them, `icon` for an icon without text, `row` for a list row that
- * opens something (`ListRowButton`), `google` only for the Google sign-in button.
+ * everything else, `quiet` for a way out below them, `icon` for an icon without text, `row` for a list row and `card` for a whole card that
+ * open something (`ListRowButton`, `SourceCard`, `LessonPath`), `google` only for the Google sign-in button.
  */
 export function Button({ className, variant, asChild = false, type, ...props }: ButtonProps) {
   if (asChild) {

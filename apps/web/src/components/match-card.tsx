@@ -2,10 +2,11 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { AskedCard, type AskedCardProps } from "@/components/asked-card";
 import { Choices } from "@/components/choices";
+import { MainButton } from "@/components/main-button";
 import { Text } from "@/components/text";
-import { Button } from "@/components/ui/button";
 import type { ComparisonShown } from "@/kinds/comparison";
 import type { ListShown } from "@/kinds/list";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 /**
@@ -47,6 +48,9 @@ export function MatchCard(props: AskedCardProps<ListShown | ComparisonShown>) {
     wasPaused.current = paused;
   }, [paused, choiceRef, continueRef]);
 
+  // Before the session's own Enter, which would go on without showing how it went (EX-12).
+  useEnter(paused && !busy ? goOnAfterMistake : null);
+
   function choose(choice: string) {
     const place = asked.drawn[at];
     if (busy || outcome || paused || place === undefined) return;
@@ -81,15 +85,14 @@ export function MatchCard(props: AskedCardProps<ListShown | ComparisonShown>) {
       status={status}
       actions={
         paused && (
-          <Button
+          <MainButton
             ref={goOn}
-            variant="primary"
-            className="w-full"
+            shortcut={messages.keys.enter}
             aria-disabled={busy || undefined}
             onClick={goOnAfterMistake}
           >
             {messages.word.continue}
-          </Button>
+          </MainButton>
         )
       }
     >

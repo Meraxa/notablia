@@ -9,7 +9,7 @@ x-notablia-planned: M11c
 
 # Draw diagrams
 
-You don't draw anything: you describe the boxes and the arrows between them, and notablia draws the diagram for each screen.
+You don't draw anything: you describe the boxes and the arrows between them, and notablia draws the diagram.
 
 ## Let your agent do it
 
@@ -42,9 +42,9 @@ With notablia's [skill or MCP server](./write-with-your-agent.md), it knows the 
 ```
 
 - Each box stands below the ones that lead to it. An arrow back to an earlier box makes a circle.
-- Keep it small: at most 3 boxes next to each other, 6 rows, and 3 arrows that go back or skip a row. Split a bigger diagram into two.
+- Keep it small: at most 4 boxes next to each other, 8 rows, and 3 arrows that go back or skip a row. Split a bigger diagram into two.
 - Name the box where it starts first.
-- Keep the names short, two or three words, and long words out of rows with three boxes.
+- Keep the names short, two or three words, and long words out of rows with three or four boxes.
 
 ## An exchange
 
@@ -65,7 +65,7 @@ With notablia's [skill or MCP server](./write-with-your-agent.md), it knows the 
 ```
 
 - `boxes` are the two to four sides.
-- `arrows` stand in the order they happen, at most 8, and each has a text.
+- `arrows` stand in the order they happen, at most 12, and each has a text.
 
 ## Choose what it hides
 

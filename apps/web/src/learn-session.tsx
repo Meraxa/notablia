@@ -89,6 +89,7 @@ type Showing = Progress & {
   learning: Learning;
   shown: Shown;
   step: number;
+  done: number;
   left: number;
   shownAt: Date;
   /** The item's picture, read before the card shows, so nothing on it moves (MEDIA-16). */
@@ -128,6 +129,7 @@ async function advance(
     learning,
     shown: await inUsableWay(learning, shown, now),
     step,
+    done: learning.session.shown,
     left: cardsLeft(learning.session, now),
     // The time to answer starts once the card can show.
     picture: await pictures.load(pictureOf(shown.item)),
@@ -454,6 +456,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     <Session
       step={showing.step}
       shown={shown}
+      done={showing.done}
       left={showing.left}
       busy={showing.busy}
       unsaved={showing.unsaved}

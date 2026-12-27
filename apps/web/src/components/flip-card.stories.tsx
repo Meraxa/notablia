@@ -24,28 +24,28 @@ const card = {
 
 /** The term to recall. */
 export const Front = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard {...card} revealed={false} />
   </div>
 );
 
 /** Turned over: the explanation and Open in source. */
 export const Answer = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard {...card} revealed />
   </div>
 );
 
 /** An item without a page of its own. */
 export const WithoutSource = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard {...card} url={null} revealed />
   </div>
 );
 
 /** A long term and a long explanation. */
 export const Long = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard
       source="A source with a rather long title that wraps on a phone"
       headline="Content-Security-Policy frame-ancestors directive"
@@ -70,35 +70,35 @@ const print = {
 
 /** With a picture above the explanation. */
 export const WithPicture = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard {...print} picture={PRINT_PICTURE} revealed />
   </div>
 );
 
 /** The picture isn't on the device yet: its description (MEDIA-10). */
 export const PictureNotThere = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard {...print} picture={null} revealed />
   </div>
 );
 
 /** A command with other forms that are right too, and a note. */
 export const Command = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard source="git" {...COMMAND} url={null} revealed />
   </div>
 );
 
 /** A list in an order, each entry with its detail. */
 export const List = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard source="Security" {...LIST} url="https://owasp.org/Top10/" revealed />
   </div>
 );
 
 /** A comparison: its sides next to each other. */
 export const Comparison = () => (
-  <div className="flex max-w-lg">
+  <div className="grid max-w-xl gap-6">
     <FlipCard source="Domain-driven design" {...COMPARISON} url={null} revealed />
   </div>
 );

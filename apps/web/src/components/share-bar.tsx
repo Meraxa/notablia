@@ -24,8 +24,15 @@ type Part = {
  * learning and not started (STAT-11): each part in words with a marker in its
  * color, and below them a bar with the parts in the same order, so the color
  * never says something alone (STAT-14). Screen readers read the words.
+ * `barOnly` leaves the words out where the numbers stand beside it.
  */
-export function ShareBar({ parts }: { parts: readonly [Part, Part, Part] }) {
+export function ShareBar({
+  parts,
+  barOnly = false,
+}: {
+  parts: readonly [Part, Part, Part];
+  barOnly?: boolean;
+}) {
   const shown = parts.flatMap(({ value }, index) =>
     value > 0 ? [{ value, className: COLORS[index].part }] : [],
   );
@@ -43,17 +50,19 @@ export function ShareBar({ parts }: { parts: readonly [Part, Part, Part] }) {
   });
   return (
     <div className="grid gap-2">
-      <ul className="flex flex-wrap gap-x-4 text-sm text-muted">
-        {parts.map(({ text }, index) => (
-          <li key={COLORS[index].part} className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={cn("size-2.5 rounded-full", COLORS[index].marker)}
-            />
-            {text}
-          </li>
-        ))}
-      </ul>
+      {!barOnly && (
+        <ul className="flex flex-wrap gap-x-4 text-sm text-muted">
+          {parts.map(({ text }, index) => (
+            <li key={COLORS[index].part} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={cn("size-2.5 rounded-full", COLORS[index].marker)}
+              />
+              {text}
+            </li>
+          ))}
+        </ul>
+      )}
       <svg
         aria-hidden="true"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}

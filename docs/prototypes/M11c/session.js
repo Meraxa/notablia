@@ -70,19 +70,56 @@ const CARDS = {
   wide: {
     name: "the widest flow",
     source: "Technical notes",
-    title: "What an event sets off",
+    title: "What an order sets off",
     type: "flow",
-    boxes: ["Order placed", "Message queue", "Payment", "Warehouse", "Shipping", "Archive"],
+    boxes: [
+      "Order placed",
+      "Message queue",
+      "Payment",
+      "Warehouse",
+      "Newsletter",
+      "Archive",
+      "Shipping",
+    ],
     arrows: [
       { from: "Order placed", to: "Message queue", text: "event" },
       { from: "Message queue", to: "Payment", text: "charge" },
       { from: "Message queue", to: "Warehouse", text: "pack" },
+      { from: "Message queue", to: "Newsletter", text: "thank" },
+      { from: "Message queue", to: "Archive", text: "every event" },
       { from: "Payment", to: "Shipping", text: "paid" },
       { from: "Warehouse", to: "Shipping", text: "packed" },
       { from: "Payment", to: "Message queue", text: "try again" },
-      { from: "Message queue", to: "Archive", text: "every event" },
     ],
-    hide: ["Message queue", "Payment", "Warehouse", "Shipping"],
+    hide: ["Message queue", "Payment", "Warehouse", "Newsletter", "Archive"],
+    start: [3, 1, 0, 4, 2],
+  },
+  tall: {
+    name: "the highest flow",
+    source: "Technical notes",
+    title: "From a commit to production",
+    type: "flow",
+    boxes: [
+      "Commit",
+      "Pull request",
+      "Checks",
+      "Review",
+      "Merge",
+      "Build",
+      "Preview",
+      "Production",
+    ],
+    arrows: [
+      { from: "Commit", to: "Pull request", text: "push" },
+      { from: "Pull request", to: "Checks", text: "starts" },
+      { from: "Checks", to: "Review", text: "all pass" },
+      { from: "Review", to: "Merge", text: "approved" },
+      { from: "Review", to: "Commit", text: "changes asked for" },
+      { from: "Merge", to: "Build", text: "on main" },
+      { from: "Build", to: "Preview", text: "deploys" },
+      { from: "Preview", to: "Production", text: "looks right" },
+    ],
+    hide: ["Checks", "Review", "Build", "Preview"],
     start: [3, 1, 0, 2],
   },
   flip: {
@@ -121,6 +158,18 @@ const say = (text) => {
   $("status").textContent = text;
 };
 
+const key = (name) => element("kbd", name, { "aria-hidden": "true" });
+
+/** The drawing, and beside it what `side` holds (DIA-13). */
+function beside(holder, side) {
+  holder.className = "drawing";
+  const both = element("div", "", { class: "beside" });
+  const right = element("div", "", { class: "stack side" });
+  right.append(...side);
+  both.append(holder, right);
+  return both;
+}
+
 function turnOver(...parts) {
   $("back").hidden = false;
   $("back").replaceChildren(...parts);
@@ -128,29 +177,30 @@ function turnOver(...parts) {
 
 function continueWith(comesBack) {
   const line = element("p", `Comes back in ${comesBack}.`, { class: "muted small centered" });
-  const go = button("Continue", next, "primary wide");
+  const go = button("Continue", next, "primary main");
+  go.append(key("Enter"));
   $("actions").replaceChildren(line, go);
-  go.focus();
+  go.focus({ preventScroll: true });
 }
 
 function askForRating() {
   const ratings = element("div", "", { class: "ratings" });
-  for (const [name, interval] of [
+  for (const [index, [name, interval]] of [
     ["Again", "1 min"],
     ["Hard", "2 d"],
     ["Good", "4 d"],
     ["Easy", "9 d"],
-  ]) {
+  ].entries()) {
     const rate = button(`${name} `, next);
-    rate.append(element("small", interval));
+    rate.append(element("small", interval), key(String(index + 1)));
     ratings.append(rate);
   }
   $("actions").replaceChildren(ratings);
-  ratings.children[2].focus();
+  ratings.children[2].focus({ preventScroll: true });
 }
 
 /** The diagram with its note, and what went wrong marked (DIA-11). */
-function whole(card, look) {
+function whole(card, look, ...said) {
   const holder = element("div", "", { id: "whole" });
   const note = element("p", card.note ?? "", { class: "content" });
   const named = new Set();
@@ -160,7 +210,7 @@ function whole(card, look) {
     return `${text} (Wrong)`;
   };
   return {
-    parts: card.note ? [holder, note] : [holder],
+    parts: [beside(holder, [...said, ...(card.note ? [note] : [])])],
     draw: () => window.drawDiagram(holder, card, look, nameOf),
   };
 }
@@ -171,8 +221,8 @@ function finish(card) {
   const words = count === 0 ? "No mistakes" : count === 1 ? "1 mistake" : `${count} mistakes`;
   const outcome = element("p", words, { class: `outcome ${count === 0 ? "right" : "wrong"}` });
   $("ask").replaceChildren();
-  const { parts, draw } = whole(card, (text) => (mistakes.has(text) ? "missed" : ""));
-  turnOver(outcome, ...parts);
+  const { parts, draw } = whole(card, (text) => (mistakes.has(text) ? "missed" : ""), outcome);
+  turnOver(...parts);
   draw();
   continueWith(count === 0 ? "4 days" : count === 1 ? "2 days" : "1 minute");
 }
@@ -212,7 +262,7 @@ function filling(card, wrong = "") {
     id: "question",
   });
   const choices = element("div", "", {
-    class: "choices chips",
+    class: "choices",
     role: "group",
     "aria-labelledby": "question",
   });
@@ -237,13 +287,18 @@ function filling(card, wrong = "") {
     choices.append(choice);
   }
   const status = element("p", `Not quite: ${right}`, { class: "outcome wrong" });
-  const panel = element("div", "", { class: "stack panel" });
-  panel.append(question, spoken, choices, ...(wrong ? [status] : []));
+  const go = button("Continue", goOn, "primary");
+  go.append(key("Enter"));
   $("ask").replaceChildren(
-    ...(card.part ? [element("p", card.part, { class: "muted small" })] : []),
-    holder,
-    panel,
+    beside(holder, [
+      ...(card.part ? [element("p", card.part, { class: "muted small" })] : []),
+      question,
+      spoken,
+      choices,
+      ...(wrong ? [status, go] : []),
+    ]),
   );
+  $("actions").replaceChildren();
   window.drawDiagram(
     holder,
     card,
@@ -251,13 +306,7 @@ function filling(card, wrong = "") {
     wrong ? (text) => (text === right ? right : nameIn(card)(text)) : nameIn(card),
   );
   holder.querySelector(".current, .found")?.scrollIntoView({ block: "nearest" });
-  if (!wrong) {
-    $("actions").replaceChildren();
-    return choices.firstChild.focus({ preventScroll: true });
-  }
-  const go = button("Continue", goOn, "primary wide");
-  $("actions").replaceChildren(go);
-  go.focus({ preventScroll: true });
+  (wrong ? go : choices.firstChild).focus({ preventScroll: true });
 }
 
 function show(card) {
@@ -268,17 +317,25 @@ function show(card) {
   const shown = CARDS[card];
   $("source").textContent = shown.source;
   $("direction").textContent = "";
-  $("left").textContent = `${ORDER.length - ORDER.indexOf(card)} left`;
+  const at = ORDER.indexOf(card);
+  $("left").textContent = `${ORDER.length - at} left`;
+  $("bar").replaceChildren(
+    ...ORDER.map((_, index) => element("i", "", index < at ? { class: "done" } : {})),
+  );
   $("front").replaceChildren(title(shown.title), element("div", "", { class: "stack", id: "ask" }));
   $("back").hidden = true;
   if (shown.way !== "flip") return filling(shown);
   const reveal = () => {
     const { parts, draw } = whole(shown);
-    turnOver(...parts, element("a", "Open in source", { class: "small", href: "index.html" }));
+    parts[0].lastChild.append(
+      element("a", "Open in source", { class: "small", href: "index.html" }),
+    );
+    turnOver(...parts);
     draw();
     askForRating();
   };
-  const go = button("Show answer", reveal, "primary wide");
+  const go = button("Show answer", reveal, "primary main");
+  go.append(key("Space"));
   $("actions").replaceChildren(go);
   go.focus();
 }

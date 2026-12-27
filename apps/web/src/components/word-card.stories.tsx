@@ -23,7 +23,7 @@ const url = "https://example.com/words/thorough";
 const noop = () => {};
 
 const Frame = ({ children }: { children: ReactNode }) => (
-  <div className="flex max-w-lg">{children}</div>
+  <div className="grid max-w-xl gap-6">{children}</div>
 );
 
 /** The word, to recall its translation. */

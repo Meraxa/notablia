@@ -21,7 +21,7 @@ You can try it in the [prototype](../../prototypes/M11c/index.html).
 | Flow | Boxes from top to bottom, with arrows between them | How a request reaches a web application |
 | Exchange | Two to four sides, and what they send each other in turn | The TCP handshake between client and server |
 
-notablia draws every diagram for your screen, so you can read it on a phone without zooming.
+notablia draws every diagram itself, in the colors of your theme and small enough to see as a whole.
 
 ## Fill in the labels
 
@@ -29,7 +29,7 @@ The first time, a diagram comes as a flip card: its title, then all of it.
 After that, notablia sometimes hides some of its labels:
 
 1. One of the empty places is marked with "?". Think of what belongs there.
-2. Select the label below the diagram. If it is right, it moves into its place, and the next place is marked.
+2. Select the label beside the diagram. If it is right, it moves into its place, and the next place is marked.
 3. If it isn't, the right one appears in its place. Select **Continue** to go on.
 
 At the end you see the whole diagram, with your mistakes marked, and when it comes back.

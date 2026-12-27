@@ -1,0 +1,48 @@
+import type { DayCount } from "@notablia/scheduler";
+import type { ProgressData } from "@/lib/statistics";
+
+// Sample statistics for the stories and tests of **Progress**, as of 23 December 2026.
+
+const DAY = 24 * 60 * 60_000;
+
+function days(first: string, counts: readonly number[]): DayCount[] {
+  return counts.map((count, index) => ({
+    day: new Date(Date.parse(first) + index * DAY).toISOString().slice(0, 10),
+    count,
+  }));
+}
+
+const none = (length: number) => new Array<number>(length).fill(0);
+
+/** After a few months of learning. */
+export const months: ProgressData = {
+  recalls: { total: 212, remembered: 193 },
+  history: days(
+    "2026-11-24",
+    [
+      22, 31, 0, 18, 27, 35, 29, 24, 40, 33, 0, 21, 26, 30, 38, 44, 29, 31, 0, 36, 52, 41, 33, 28,
+      0, 37, 34, 29, 31, 34,
+    ],
+  ),
+  forecast: days("2026-12-24", [21, 18, 24, 11, 30, 16, 21, 14, 19, 12, 22, 9, 17, 15]),
+  quotes: { cameBack: 74, more: 9, less: 5 },
+};
+
+/** The first three days with one course. */
+export const firstDays: ProgressData = {
+  recalls: { total: 7, remembered: 6 },
+  history: days("2026-11-24", [...none(27), 12, 18, 16]),
+  forecast: days("2026-12-24", [6, 3, 0, 4, 2, 0, 0, 1, 0, 0, 3, 0, 0, 0]),
+  quotes: null,
+};
+
+/** Every source is paused. */
+export const nothingDue: ProgressData = { ...months, forecast: days("2026-12-24", none(14)) };
+
+/** No card in the last 30 days: what is due waits on Today. */
+export const returning: ProgressData = {
+  ...nothingDue,
+  recalls: { total: 0, remembered: 0 },
+  history: days("2026-11-24", none(30)),
+  quotes: null,
+};

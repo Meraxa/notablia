@@ -1,9 +1,11 @@
 import type { NextReview } from "@notablia/scheduler";
 import { useRef } from "react";
 import { Heading } from "@/components/heading";
+import { Key } from "@/components/key";
 import { useFocusOnOpen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 type DoneProps = {
@@ -23,12 +25,13 @@ type DoneProps = {
 /**
  * The end of a session (SCH-13): how many cards it showed and either how many
  * more are waiting today, with **Keep going**, or that the day is done and
- * when the next review is. Both offer **Back to Today**.
+ * when the next review is. Both offer **Back to the home page**.
  */
 export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
   const m = messages.done;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
+  useEnter(waiting === null ? onBack : onKeepGoing);
   return (
     <div
       ref={page}
@@ -42,7 +45,8 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
         <>
           {next && <Text tone="muted">{m.nextReview(next)}</Text>}
           <Button variant="primary" className="mt-2" onClick={onBack}>
-            {m.backToToday}
+            {m.backToHome}
+            <Key>{messages.keys.enter}</Key>
           </Button>
         </>
       ) : (
@@ -51,8 +55,9 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
           <div className="mt-2 flex flex-wrap justify-center gap-2">
             <Button variant="primary" onClick={onKeepGoing}>
               {m.keepGoing}
+              <Key>{messages.keys.enter}</Key>
             </Button>
-            <Button onClick={onBack}>{m.backToToday}</Button>
+            <Button onClick={onBack}>{m.backToHome}</Button>
           </div>
         </>
       )}

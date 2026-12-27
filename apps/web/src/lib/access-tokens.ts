@@ -8,7 +8,7 @@ export type TokenDays = "30" | "90" | "365";
 
 export const TOKEN_DAYS: readonly TokenDays[] = ["30", "90", "365"];
 
-/** "How to connect an agent" on the Account screen and Your new token (MCP-1, MCP-3). */
+/** "How to connect an agent" in Agents and repositories and Your new token (MCP-1, MCP-3). */
 export const CONNECT_AN_AGENT =
   "https://docs.notablia.dev/guide/authors/add-content-with-an-agent/";
 /** How a repository uploads, for its setup (MCP-3). */
@@ -68,7 +68,7 @@ export async function revokeAccessToken(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** The tokens on the Account screen: read each time it opens (MCP-8). */
+/** The tokens in Agents and repositories: read each time the panel opens (MCP-8). */
 export type TokensState =
   | { kind: "loading" }
   | { kind: "offline" }

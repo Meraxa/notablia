@@ -46,7 +46,7 @@ It has a title, an optional unit, and its steps:
 }
 ```
 
-- A **text step** holds Markdown, like a concept's body. Keep each one short: a paragraph or two that a learner reads on a phone.
+- A **text step** holds Markdown, like a concept's body. Keep each one to a paragraph or two.
 - A **practice step** names an item of the same feed. The learner answers it as in a session, and that answer is the item's first review.
 - Put each practice step right after the text that explains its item, so the learner recalls what they have just read.
 - The lesson's place in the feed is its place in the course. Its items can be anywhere in the feed, but keeping them next to their lesson makes the feed easier to read.

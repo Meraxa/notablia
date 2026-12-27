@@ -14,7 +14,7 @@ type ProgressCardProps = {
 };
 
 /**
- * The card on the Account screen that saves the user's progress as a file
+ * The Your progress card in Settings that saves the user's progress as a file
  * (PROG-1). While the file is made, the button is busy, not disabled, so it
  * keeps the focus (DS-12).
  */

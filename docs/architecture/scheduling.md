@@ -11,7 +11,7 @@ tags: [architecture, scheduling, fsrs, sessions]
 notablia schedules memorize items with FSRS, a spaced-repetition algorithm that predicts when you are about to forget something.
 Quotes don't have to be recalled: they resurface now and then, drawn at random each day.
 Scheduling runs on the device, so learning works offline ([Technology stack](./stack.md)).
-[Your first session](../guide/getting-started/your-first-session.md), [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md), [The Today screen](../guide/learning/today-screen.md), [Run a session](../guide/learning/run-a-session.md) and [Resurfacing quotes](../guide/content/resurfacing-quotes.md) describe what users see.
+[Your first session](../guide/getting-started/your-first-session.md), [Answer exercises and rate yourself](../guide/learning/answer-and-rate.md), [Today on your home page](../guide/learning/home-page.md#today), [Run a session](../guide/learning/run-a-session.md) and [Resurfacing quotes](../guide/content/resurfacing-quotes.md) describe what users see.
 
 The schedulers live in the package `@notablia/scheduler` (`packages/scheduler/`), plain TypeScript around [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs), with no AWS code and no browser APIs.
 
@@ -78,15 +78,15 @@ In the order they were added, every source added after it would wait for months.
 
 | ID | Rule |
 | --- | --- |
-| SCH-8 | The Today screen shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Nothing to learn right now." and when the next card is due, and has no **Learn** button. With a course, the Today screen also shows a course card (CRS-14 to CRS-16). |
-| SCH-9 | **Learn** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
+| SCH-8 | **Your cards** in **Today** shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Done for today" if the user has answered that day, or "Nothing to learn right now" otherwise, and when the next card is due. There is no **Start learning** button (HOME-9). When a lesson is next, its card stands beside **Your cards** (CRS-14 to CRS-16). |
+| SCH-9 | **Start learning** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
 | SCH-17 | Every card the session shows counts towards its size: a card that comes back in its learning steps counts each time, and so does a quote. |
 | SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. Of a word's two directions, only one comes up on a day (VOC-3). |
 | SCH-11 | When only learning or relearning cards are left and none is due yet, the session shows the one due soonest if it is due within 20 minutes. Otherwise the session is done. |
 | SCH-12 | The session shows how many cards are left: the cards still to come before the session reaches its size, or fewer when less is left to learn today. |
-| SCH-13 | When the session is done, the app shows how many cards the user went through. If nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"), with **Back to Today**. If the session reached its size and more is left, it says how much is left ("12 more are waiting today."), with **Keep going** and **Back to Today**. |
+| SCH-13 | When the session is done, the app shows how many cards the user went through. If nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"), with **Back to the home page**. If the session reached its size and more is left, it says how much is left ("12 more are waiting today."), with **Keep going** and **Back to the home page**. |
 | SCH-18 | **Keep going** starts a new session under the same rules, of the same size. |
-| SCH-14 | **End session** returns to the Today screen at any time. Every rating and every quote's feedback made so far is kept. |
+| SCH-14 | **End session** returns to the home page at any time. Every rating and every quote's feedback made so far is kept. |
 
 **Why SCH-10:** reviews and new items take turns, so a session that ends early still has some of each.
 Quotes come between them as a pause from recalling, and never push a due card out of a session: a session that reaches its size before the quotes are through leaves them for the next one.
@@ -135,7 +135,7 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 ## How the rules are checked
 
 - Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state, also after a reset event (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
-- Unit tests of the app check the Today screen's counts (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
+- Unit tests of the app check the counts in **Your cards** (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
 - End-to-end tests run a whole first session with a common feed without lessons, Learning science basics, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**. The sample feed is a course, so its items wait for its lessons (CRS-4).
 
 ## Trade-offs

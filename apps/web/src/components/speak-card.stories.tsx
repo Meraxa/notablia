@@ -9,7 +9,7 @@ const noop = () => {};
 function Story(props: Partial<ComponentProps<typeof SpeakCard>>) {
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex max-w-lg">
+    <div className="grid max-w-xl gap-6">
       <SpeakCard
         source="English vocabulary"
         word={{

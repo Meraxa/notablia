@@ -53,7 +53,7 @@ Later milestones add kinds, policies and fields to format 1 without changing wha
 | `source.author` | no | Who writes the source. At most 100 characters. |
 | `source.homepage` | no | An `https` address where people can read the source. |
 | `source.language` | yes | The language of the items, as a BCP 47 tag such as `en` or `de`. For a source of words, the language the user learns. |
-| `source.description` | no | What the source is about, in one sentence, shown in the preview, on the source screen and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
+| `source.description` | no | What the source is about, in one sentence, shown in the preview, in the source's panel and in the catalog of [common feeds](./common-feeds.md). Plain text, at most 200 characters. |
 | `source.license` | no | The license of the source's content, such as `CC-BY-4.0` (FEED-14). |
 | `source.credits` | no | The works the source is based on, at most 20 (FEED-15). Each has a `title` (required), an `author`, an `https` `url` and a `license`, the texts plain and at most 200 characters. |
 | `items[].id` | yes | The item's stable ID, unique within the feed. |
@@ -312,7 +312,7 @@ A feed with lessons is a course, and its lessons come in the order of its items 
 | `steps` | yes | 1 to 50 steps, shown one at a time. Each has a `type`. |
 | `steps[].type` | yes | `text` or `practice`. Later milestones add more (FEED-17). |
 | `steps[].body` | for `text` | The text of a text step. Markdown, at most 10,000 characters, rendered like a concept's `body` (FEED-8). |
-| `steps[].image` | no | For `text`: a picture above the text, a media object with `alt` ([Media](./media.md#the-media-object)). |
+| `steps[].image` | no | For `text`: a picture beside the text, a media object with `alt` ([Media](./media.md#the-media-object)). |
 | `steps[].item` | for `practice` | The ID of the item the step practises, an item of the same feed (FEED-16). |
 
 Policies: `study`.
@@ -342,7 +342,7 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 | FEED-17 | A step whose `type` notablia doesn't know yet is part of the lesson and its revision, but the app leaves it out of the lesson until it knows the type (KIND-5). Only its `type` is checked. A new step type is an addition to format 1 (KIND-6). |
 | FEED-18 | A comparison's statements name only its `sides`, and each side has at least two. No two of its sides or statements, and no two entries of a list, have the same text, and no two entries the same detail, compared after normalizing. |
 | FEED-19 | A diagram's arrows and its `hide` name only what is in the diagram, compared after normalizing. Every box has an arrow, and in a `flow` no two arrows lead from the same box to the same other one. No two boxes have the same name, and no two entries of `hide` are the same. The exercise asks for at least 3 labels, and each stands only once in the diagram. A `sequence` in which two arrows have the same text therefore needs `hide`. |
-| FEED-20 | A diagram fits on a phone. A `sequence` has at most 4 boxes and 8 arrows. A `flow` has at most 6 rows with at most 3 boxes each, and at most 3 arrows that go back or skip a row (DIA-2). The error says what is too much, such as "items[3]: 4 boxes stand next to each other (Payment, Warehouse, Newsletter, Archive). At most 3 fit on a phone." |
+| FEED-20 | A diagram fits on a card. A `sequence` has at most 4 boxes and 12 arrows. A `flow` has at most 8 rows with at most 4 boxes each, and at most 3 arrows that go back or skip a row (DIA-2). The error says what is too much, such as "items[3]: 5 boxes stand next to each other (Payment, Warehouse, Newsletter, Archive, Invoice). At most 4 fit on a card." |
 | FEED-21 | In a `flow`, each label the exercise asks for can be told from the others by what shows. Two places look the same when they have the same arrows: in the same directions, with the same texts, from and to places that look the same, where all texts asked for count as equal. A feed with two such places is refused, and the error names them: "items[3]: nobody can tell where App server 1 and App server 2 belong. Leave them out of hide, or give their arrows texts." In a `sequence`, the order tells the places apart. |
 
 **Why FEED-21:** two servers behind a proxy, or three boxes in a circle without texts, could stand in any order.
@@ -350,7 +350,7 @@ Asking for them would rate a right idea as a mistake.
 
 **Why license fields:** a source based on someone else's work must credit it and state its own license.
 The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
-With the fields in the feed, the credit travels with it: the app shows both in the preview and on the source screen ([Sources](./sources.md)).
+With the fields in the feed, the credit travels with it: the app shows both in the preview and in the [source's panel](./sources.md#the-source-panel).
 
 ### Markdown in a body
 

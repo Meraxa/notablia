@@ -1,8 +1,9 @@
-import { X } from "lucide-react";
 import { useContext, useEffect, useId, useRef } from "react";
-import { Card } from "@/components/card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { Heading } from "@/components/heading";
+import { LearnFrame } from "@/components/learn-frame";
+import { LearningCard } from "@/components/learning-card";
+import { MainButton } from "@/components/main-button";
 import { Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
 import { Picture } from "@/components/picture";
@@ -11,8 +12,8 @@ import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
 import { Text } from "@/components/text";
-import { Button } from "@/components/ui/button";
 import type { LoadedPicture } from "@/lib/pictures";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } from "./session";
@@ -26,7 +27,7 @@ export type LessonShown =
   | {
       kind: "text";
       body: string;
-      /** The picture above the text, or its description while it isn't on the device (MEDIA-10). */
+      /** The picture beside the text, or its description while it isn't on the device (MEDIA-10). */
       image?: { picture: LoadedPicture | null; alt: string } | null;
       onContinue: () => void;
     }
@@ -54,6 +55,8 @@ type LessonProps = {
   reading: boolean;
   shown: LessonShown;
   busy: boolean;
+  /** Something stands over the page, such as the question before leaving, so its keys are off. */
+  covered?: boolean;
   /** The lesson couldn't be stored: its last step says so and is done again (DEV-15). */
   unsaved?: boolean;
   onLeave: () => void;
@@ -68,7 +71,7 @@ type LessonProps = {
 export function Lesson(props: LessonProps) {
   const { title, step, number, lessons, done, steps, repeat, reading, shown, busy, onLeave } =
     props;
-  const { unsaved = false } = props;
+  const { unsaved = false, covered = false } = props;
   const m = messages.lesson;
   const notice = unsaved ? m.unsaved : null;
   const next = useRef<HTMLButtonElement>(null);
@@ -81,7 +84,9 @@ export function Lesson(props: LessonProps) {
   const wasBusy = useRef(busy);
   const revealed = shown.kind === "card" && shown.revealed;
   const answered = shown.kind === "card" || shown.kind === "quote" ? shown : null;
-  useAnswerKeys(answered, busy, show);
+  useAnswerKeys(covered ? null : answered, busy, show);
+  const toRead = shown.kind === "text" || shown.kind === "read" ? shown.onContinue : null;
+  useEnter(covered || busy ? null : toRead);
 
   // Not on the first step of a page that didn't open from another one, such as a story.
   useEffect(() => {
@@ -101,40 +106,41 @@ export function Lesson(props: LessonProps) {
     .join(" · ");
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-      <header className="flex min-h-14 items-center gap-3">
-        <Button variant="icon" aria-label={m.leave} onClick={onLeave}>
-          <X aria-hidden="true" className="size-6" />
-        </Button>
-        <div className="grid flex-1 gap-1.5">
-          <div aria-live="polite">
-            <Text tone="muted" size="sm">
-              {which}
-            </Text>
-          </div>
-          <ProgressBar
-            done={done}
-            total={steps}
-            label={m.stepsDone}
-            valueText={m.steps(done, steps)}
-          />
-        </div>
-      </header>
+    <LearnFrame
+      leave={m.leave}
+      onLeave={onLeave}
+      progress={
+        <ProgressBar
+          done={done}
+          total={steps}
+          label={m.stepsDone}
+          valueText={m.steps(done, steps)}
+        />
+      }
+      state={<Text tone="muted">{which}</Text>}
+    >
       {shown.kind === "text" && (
         <>
-          <Card className="flex-1 content-start gap-3 px-5 py-6">
+          <LearningCard>
             <Heading level={1} hidden>
               {title}
             </Heading>
-            <div aria-live="polite" className="grid gap-3">
+            <div
+              aria-live="polite"
+              className={
+                shown.image
+                  ? "grid items-start gap-3 lg:grid-cols-2 lg:gap-10"
+                  : "mx-auto w-full max-w-lg"
+              }
+            >
               {shown.image && <Picture {...shown.image} size="large" />}
               <Markdown>{shown.body}</Markdown>
             </div>
             {notice && <Notice>{notice}</Notice>}
-          </Card>
-          <Button ref={next} variant="primary" className="w-full" onClick={shown.onContinue}>
+          </LearningCard>
+          <MainButton ref={next} shortcut={messages.keys.enter} onClick={shown.onContinue}>
             {m.continue}
-          </Button>
+          </MainButton>
         </>
       )}
       {shown.kind === "read" && (
@@ -144,9 +150,9 @@ export function Lesson(props: LessonProps) {
           ) : (
             <QuoteCard {...shown.content.quote} notice={notice} />
           )}
-          <Button ref={next} variant="primary" className="w-full" onClick={shown.onContinue}>
+          <MainButton ref={next} shortcut={messages.keys.enter} onClick={shown.onContinue}>
             {m.continue}
-          </Button>
+          </MainButton>
         </>
       )}
       {shown.kind === "quote" && (
@@ -171,18 +177,17 @@ export function Lesson(props: LessonProps) {
               goodRef={good}
             />
           ) : (
-            <Button
+            <MainButton
               ref={show}
-              variant="primary"
-              className="w-full"
+              shortcut={messages.keys.space}
               aria-describedby={promptId}
               onClick={shown.onReveal}
             >
               {messages.session.showAnswer}
-            </Button>
+            </MainButton>
           )}
         </>
       )}
-    </div>
+    </LearnFrame>
   );
 }

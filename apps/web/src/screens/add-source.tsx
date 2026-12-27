@@ -16,7 +16,8 @@ type AddSourceProps = {
   url: string;
   onUrlChange: (url: string) => void;
   onCheck: () => void;
-  onBack: () => void;
+  /** **Back** to what it opened from in the panel (HOME-4); undefined when it opened from the page. */
+  onBack: (() => void) | undefined;
   /** A preview is being loaded. */
   checking: boolean;
   /** Why the last check failed (SRC-12 to SRC-19); the field keeps what was entered. */
@@ -41,7 +42,7 @@ type AddSourceProps = {
 const WRITE_WITH_YOUR_AGENT = "https://docs.notablia.dev/guide/authors/write-with-your-agent/";
 
 /**
- * The Add a source screen: a feed address and Check, which opens the preview,
+ * The Add something to learn panel: a feed address and Check, which opens the preview,
  * then **From a file** with Choose a file (HOST-1), and the feeds from
  * notablia, each opening its preview (CF-4 to CF-6).
  */

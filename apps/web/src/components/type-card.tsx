@@ -41,7 +41,7 @@ type TypeCardProps = {
 /**
  * A word to type from its translation (VOC-9 to VOC-12), built on
  * `AnswerForm`: the translation, the field, then the word, how the answer
- * went, when it comes back and **Continue**. It fills the height it is given.
+ * went, when it comes back and **Continue**.
  */
 export function TypeCard({
   source,

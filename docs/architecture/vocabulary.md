@@ -86,7 +86,7 @@ A word's sound is a file its source brings along ([Media](./media.md)).
 
 **Why the user rates a listening card:** the answer is the translation, which has many right wordings, as with typing it.
 
-**Why no sound by itself on other cards (VOC-17):** the owner learns in places where a phone that starts to speak is unwelcome.
+**Why no sound by itself on other cards (VOC-17):** the owner learns in places where unexpected sound is unwelcome.
 
 ## Pictures
 
@@ -95,7 +95,7 @@ A word's picture shows what it means, like its translation does.
 | ID | Rule |
 | --- | --- |
 | VOC-29 | A word with a picture on the device shows it wherever its translation is shown, above it: before the card is turned over from German to English, and after that from English to German. An opened search result shows it too. Without the translation, such as on the front of a card from English to German or on a listening card, there is no picture. Screen readers skip it, because the translation next to it says the same. |
-| VOC-30 | On a typing card, the picture is smaller (MEDIA-16), so that the translation and the text field stay in sight above a phone's keyboard, whose Enter key checks the answer (VOC-9). Once the answer is checked, it has its full size. |
+| VOC-30 | On a typing card, the picture is smaller (MEDIA-16) so everything fits without scrolling. Enter checks the answer (VOC-9). Once the answer is checked, the picture has its full size. |
 
 **Why with the translation (VOC-29):** next to the English word, the picture would give its meaning away.
 Next to the German one, it ties the English word to a thing instead of to another word.
@@ -110,7 +110,7 @@ The browser turns speech into text (`SpeechRecognition`), and notablia compares 
 | ID | Rule |
 | --- | --- |
 | VOC-20 | A word can be spoken when it has at most 8 words and contains no `/`, no `…` and no `...`. Text in parentheses doesn't count. |
-| VOC-21 | A speaking card shows the source's title, the direction, the translation, "Say it in English" and **Speak**, **I don't know** and **Can't speak now**. **Speak** starts the recognition in the word's language, `en-US` for plain `en`, with up to 5 alternatives, and says "Listening…" until the browser stops or **Stop** is selected. For half a second after that, the card ignores taps and keys, because other buttons then stand where **Stop** was. Until notablia has heard the user once on the device, the card says "Your browser turns your voice into text. Chrome sends it to Google for that. notablia only gets the text." |
+| VOC-21 | A speaking card shows the source's title, the direction, the translation, "Say it in English" and **Speak**, **I don't know** and **Can't speak now**. **Speak** starts the recognition in the word's language, `en-US` for plain `en`, with up to 5 alternatives, and says "Listening…" until the browser stops or **Stop** is selected. For half a second after that, the card ignores clicks and keys, because other buttons then stand where **Stop** was. Until notablia has heard the user once on the device, the card says "Your browser turns your voice into text. Chrome sends it to Google for that. notablia only gets the text." |
 | VOC-22 | Speaking is drawn only on a device whose browser has speech recognition, with a connection, and unless the user refused the microphone. When the recognition fails for another reason than silence, or doesn't start within 8 seconds although the microphone is allowed, the card says "Speech recognition isn't available right now." and changes to another way. As after **Can't speak now**, this device then draws no speaking for an hour. |
 | VOC-23 | An answer is right when one of the alternatives is, compared as in VOC-10. It is rated **Good** and shown as in VOC-11. Another right word is treated as in VOC-12. |
 | VOC-24 | When notablia hears something else, the card says "notablia heard: bored game. Try once more." and nothing is rated. The second time, it turns over with what was heard, the word and the four ratings, and the user rates. **I don't know** is rated **Again**. |
@@ -180,7 +180,7 @@ The repository uploads the built file with its sounds and pictures by itself ([U
 - Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
 - Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
 - Unit tests of the app check on which side of each card the picture shows (VOC-29, VOC-30), the draw with and without a sound, a connection, speech recognition and the hour of a pause (VOC-6, VOC-19, VOC-22), and a speaking card with a simulated recognition: right, misheard once and twice, silence, another right word and a refused microphone (VOC-21 to VOC-25). Unit tests of the tool check the files of `sounds/` and `images/`, and the words sent to Polly, with a stand-in for the AWS CLI (VOC-27, VOC-28, VOC-31).
-- The owner tries speaking on an Android phone once, because no test can speak.
+- The owner tries speaking once in a browser on a laptop, because the tests simulate speech recognition.
 - An end-to-end test learns two words over two days in a production build, the second day offline: each comes in its first direction only, on the next day in the second one, and a word is typed wrong, comes back after the app was closed, and is typed right. Back online, every rating reaches the account (VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11). Its source has a fixed ID, so the drawn directions and ways are the same in every run.
 
 ## Trade-offs

@@ -1,5 +1,6 @@
 import { type Interval, RATINGS, type Rating } from "@notablia/scheduler";
 import type { Ref } from "react";
+import { Key } from "@/components/key";
 import { Button } from "@/components/ui/button";
 import { messages } from "@/messages/en";
 
@@ -29,14 +30,19 @@ export function RatingButtons({
           key={rating}
           ref={rating === RATINGS.good ? goodRef : undefined}
           aria-keyshortcuts={String(rating)}
-          className="flex-col gap-0 px-1 py-2 leading-tight"
+          className="px-1 py-2 leading-tight lg:min-h-16 lg:justify-between lg:px-4"
           disabled={disabled}
           onClick={() => onRate(rating)}
         >
-          {messages.session.ratings[rating]}
-          {/* Screen readers read "Good 10 min"; the column hides the space. */}{" "}
-          <span className="text-xs font-normal text-muted">
-            {messages.session.interval(intervals[rating])}
+          <span className="grid lg:text-left">
+            {messages.session.ratings[rating]}
+            {/* Screen readers read "Good 10 min"; the grid hides the space. */}{" "}
+            <span className="text-xs font-normal text-muted">
+              {messages.session.interval(intervals[rating])}
+            </span>
+          </span>
+          <span className="hidden lg:inline-flex">
+            <Key>{String(rating)}</Key>
           </span>
         </Button>
       ))}

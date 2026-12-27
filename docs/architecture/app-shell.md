@@ -20,7 +20,7 @@ A service worker caches it, so the app opens without a connection.
 | ID | Rule |
 | --- | --- |
 | APP-1 | The app meets the install criteria of Chrome and Edge: a web app manifest with name, `start_url` `/`, `display` `standalone`, and PNG icons of 192 and 512 pixels, one of them maskable, plus a service worker that controls the page. |
-| APP-2 | Where the browser offers installation through the `beforeinstallprompt` event, the sign-in screen and the Account screen show an **Install** button. It opens the browser's install dialog. |
+| APP-2 | Where the browser offers installation through the `beforeinstallprompt` event, the sign-in screen and the account menu (HOME-3) offer **Install**. It opens the browser's install dialog. |
 | APP-3 | The Install button is hidden when the browser doesn't offer installation, when the app already runs installed (`display-mode: standalone`), and after the user installs it. The app never opens the install dialog by itself. |
 
 ### Offline
@@ -28,7 +28,7 @@ A service worker caches it, so the app opens without a connection.
 | ID | Rule |
 | --- | --- |
 | APP-4 | The service worker caches the app shell, so the app starts without a connection. |
-| APP-5 | When the app has no local data to start from (DEV-11) and can't reach the backend at start, it shows the offline page instead of the sign-in screen or the start screen. Without a connection the page says "You're offline. notablia needs a connection to set up this device."; with a connection it says "notablia can't be reached right now." Both have a **Try again** button. |
+| APP-5 | When the app has no local data to start from (DEV-11) and can't reach the backend at start, it shows the offline page instead of the sign-in screen or the home page. Without a connection the page says "You're offline. notablia needs a connection to set up this device."; with a connection it says "notablia can't be reached right now." Both have a **Try again** button. |
 | APP-6 | The offline page goes away by itself: when the browser reports that it is back online, the app checks the backend again and shows the screen it would have shown at start. |
 
 A device that holds the signed-in account's data starts from it without asking the backend, so the offline page doesn't appear there ([Device data](./device-data.md), DEV-9).
@@ -72,7 +72,7 @@ Media from feeds pass through notablia's storage and are shown from the device, 
 - The Content Security Policy (APP-9) is a `<meta http-equiv="Content-Security-Policy">` tag right after the charset in `index.html`, because Amplify Hosting sets no HTTP headers for a static site. `contentSecurityPolicy()` in `apps/web/src/lib/csp.ts` writes it, and a plugin in `apps/web/vite.config.ts` adds it to production builds with the build's backend and source function addresses (`AMPLIFY_BACKEND_URL` and `VITE_SOURCES_URL`, the same values the app uses) as the hosts the page may connect to. The dev server has no policy: React's fast refresh runs an inline script.
 - The policy allows inline styles: Radix's dialogs add a `<style>` element while they are open, to keep the page from scrolling. Such styles can't reach other hosts, since images and fonts load only from the app.
 - The icons are PNG files in `apps/web/public/`, generated from `icon.svg` with `pnpm --filter @notablia/web icons` (`@vite-pwa/assets-generator`, configured in `apps/web/pwa-assets.config.ts`). The maskable icon fills its square with the icon's orange and keeps the letter inside the safe zone.
-- The Install button sits at the end of the account card's body on the sign-in screen, and below **Sign out** on the Account screen. Both have room for it, so its appearance a moment after loading moves nothing.
+- **Install** sits at the end of the account card on the sign-in screen, with room for it so its appearance moves nothing. In the account menu it sits below **Agents and repositories** (HOME-3).
 
 ## How the rules are checked
 
@@ -81,11 +81,11 @@ Media from feeds pass through notablia's storage and are shown from the device, 
 - Unit tests check that an error in a screen and a local database that can't be opened show the page of APP-10, and an end-to-end test against the production build opens the app with a database that fails.
 - A unit test checks the policy's directives (APP-9), and an end-to-end test against the production build checks that the app starts under it without violations, that an injected script doesn't run and that a request to another host is refused.
 - The install test uses Chrome's automation interface (`PWA.install`, `PWA.launch`) in the full Chromium with a profile of its own. It sends no `appinstalled` event, so the unit tests check that the button goes away after an install.
-- The owner installs the app once on Android Chrome after each change to the manifest. The end-to-end tests can't reach Android Chrome; desktop Chrome they cover.
+- The owner installs the app once in Chrome on a laptop after each change to the manifest.
 
 ## Trade-offs
 
-- **No install button on iPhone, iPad or Safari.** These browsers have no `beforeinstallprompt` event, and the guide covers only Android Chrome and desktop Chrome and Edge.
+- **The browser decides whether to offer Install.** Chrome and Edge on a laptop can offer it. Safari has no `beforeinstallprompt` event, so the app shows no button there.
 - **Updates wait for a restart.** An installed app that stays open for days keeps running the old version.
 - **A policy in a `<meta>` tag can't do everything a header can.** It can't forbid framing (`frame-ancestors`) or report violations, and it covers only what loads after it.
 

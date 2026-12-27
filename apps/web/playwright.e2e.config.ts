@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests, in two projects:
+// End-to-end tests, in three projects:
 // - "stack" runs against the local stack: `aws amplifygen3 local run` starts
 //   the backend in Docker and the app's dev server on :5173
 //   (docs/development/environments.md). A stack that is already running is
@@ -25,23 +25,25 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // HOME-18: all projects use the same laptop-sized window.
+  use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
   projects: [
     {
       name: "stack",
       testIgnore: [BUILD_TESTS, STACK_BUILD_TESTS, GUIDE, SPEED],
-      use: { baseURL: "http://localhost:5173", ...devices["Desktop Chrome"] },
+      use: { baseURL: "http://localhost:5173" },
     },
     {
       name: "build",
       testMatch: BUILD_TESTS,
       testIgnore: GUIDE,
-      use: { baseURL: "http://localhost:4173", ...devices["Desktop Chrome"] },
+      use: { baseURL: "http://localhost:4173" },
     },
     {
       name: "stack-build",
       testMatch: STACK_BUILD_TESTS,
       testIgnore: GUIDE,
-      use: { baseURL: "http://localhost:4174", ...devices["Desktop Chrome"] },
+      use: { baseURL: "http://localhost:4174" },
     },
   ],
   webServer: [

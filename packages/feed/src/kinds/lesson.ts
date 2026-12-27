@@ -6,7 +6,7 @@ import { type ImageObject, isMediaObject, storedMedia, usedFiles } from "../medi
 import { normalizeBody, normalizeTerm } from "../normalize.ts";
 import type { Kind } from "./kind.ts";
 
-/** A step of text to read, with a picture above it if it has one. */
+/** A step of text to read, with a picture beside it if it has one. */
 export interface TextStep {
   type: "text";
   body: string;
@@ -158,7 +158,7 @@ export const lesson: Kind<{ kind: "lesson" } & LessonContent> = {
             {
               image: {
                 description:
-                  "A picture shown above the text. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+                  "A picture shown beside the text. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
                 $ref: "#/$defs/image",
               },
             },

@@ -344,5 +344,8 @@ function inWords(diagram, nameOf) {
 /** The diagram as wide as `holder`. `lookOf` says how a label looks: "", "hidden", "hidden current", "found" or "missed". */
 window.drawDiagram = (holder, diagram, lookOf = () => "", nameOf = (text) => text) => {
   const draw = diagram.type === "flow" ? drawFlow : drawSequence;
-  holder.replaceChildren(draw(diagram, holder.clientWidth, lookOf), inWords(diagram, nameOf));
+  // DIA-1: in a narrower place, the drawing scrolls sideways instead of getting unreadable.
+  const width = Math.max(holder.clientWidth, 352);
+  if (width > holder.clientWidth) holder.tabIndex = 0;
+  holder.replaceChildren(draw(diagram, width, lookOf), inWords(diagram, nameOf));
 };

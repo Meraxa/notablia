@@ -23,7 +23,7 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 1. Open [notablia.dev](https://notablia.dev).
    You see the sign-in screen:
 
-   ![The sign-in screen: notablia, its tagline, the Continue with Google button and the note that notablia is invite-only](./images/sign-in.png)
+   ![The sign-in page in a laptop browser, with Continue with Google and the note that notablia is invite-only](./images/sign-in.png)
 
 2. Select **Continue with Google**.
 3. Choose your Google account, or sign in to it.
@@ -32,13 +32,13 @@ If yours isn't invited, Google shows "Access blocked" when you try.
 5. Google tells you that it shares your name, email address and profile picture with notablia.
    Select **Continue**.
 
-You are back in notablia, on the [Today screen](../learning/today-screen.md).
+You are back in notablia, on [your home page](../learning/home-page.md).
 As you have no sources yet, it offers to add one (see [Add your first source](./add-your-first-source.md)).
 
 Your account now exists.
-The **Account** tab opens the Account screen, which shows the email address you are signed in with and your [Settings](../account/settings.md):
+Select the button with your initial at the top right. Its menu shows the email address you are signed in with and whether your progress is saved. Select **Settings** to open [your settings](../account/settings.md).
 
-![The Account screen: Signed in as and the email address, the line "All your progress is saved to your account.", the Sign out button, the Settings with New items per day, Quotes per day and Cards per session, the top of Your progress, and the tab bar](./images/account.png)
+![The account menu over the home page: your email address and save status, followed by Settings, Agents and repositories, Help and Sign out](./images/account.png)
 
 Signing in again later works the same way and opens the same account.
 
@@ -52,7 +52,7 @@ Only a device that hasn't opened notablia for a year is signed out.
 
 ## Sign out
 
-Select **Sign out** on the Account screen.
+Select the button with your initial at the top right, then **Sign out**.
 
 - Only this device is signed out. Your other devices stay signed in.
 - notablia removes your data from this device, so nothing of yours stays on a shared device. Your account keeps it, and signing in again brings it back.
@@ -60,7 +60,7 @@ Select **Sign out** on the Account screen.
 
 ## Next steps
 
-- [Install the app](./install-the-app.md) so notablia opens like an app on your phone or desktop.
+- [Install the app](./install-the-app.md) so notablia opens in its own window on your laptop or desktop.
 - [Add your first source](./add-your-first-source.md) to get something to learn.
 
 How sign-in works inside is described in [Accounts](../../architecture/accounts.md).

@@ -16,7 +16,7 @@ That's what notablia does with quotes: it brings back a few each day, at random,
 
 - **A few each day.** notablia picks 3 of your quotes each day, or as many as **Quotes per day** says in [Settings](../account/settings.md).
 - **At random, but fair.** The longer you haven't seen a quote, the more likely it is to come back. A quote you saw in the last week doesn't come back yet.
-- **The same all day.** Today's quotes are picked once, when the day starts at 4:00. **Today** counts the ones you haven't seen yet.
+- **The same all day.** notablia picks the day's quotes once, when the day starts at 4:00. **Your cards** counts the ones you haven't seen yet.
 
 Quotes come in your sessions, between the other cards (see [Run a session](../learning/run-a-session.md)).
 
@@ -40,7 +40,7 @@ Below it are three choices:
 The keys 1, 2 and 3 do the same.
 Your choice is final, and the quote is done for today.
 
-![A quote card in a session: the quote with a line beside it, the book and its author, the author's note, Open in source, and the buttons Less often, Fine and More often under the question How often should this quote come back?](./images/quote.png)
+![A quote card in the session window: the quote, book title, author and note, Open in source, and Less often, Fine and More often](./images/quote.png)
 
 ## Where quotes come from
 

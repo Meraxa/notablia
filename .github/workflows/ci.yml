@@ -54,7 +54,7 @@ jobs:
             "https://raw.githubusercontent.com/open-knowledge-format/open-knowledge-format/$OKF_REF/skills/okf-generate/scripts/validate.py"
           python3 -I "$RUNNER_TEMP/okf-validate.py" docs --strict
 
-  # Every Ladle story in both themes at 390 and 1280 px: screenshots, axe and
+  # Every Ladle story in both themes at 1280 px: screenshots, axe and
   # keyboard checks (DS-10, DS-12, DS-13, DS-16). The image must match the
   # pinned @playwright/test version, and locally `pnpm test:stories` uses it too.
   # The stories in three shards side by side: each one is a few hundred

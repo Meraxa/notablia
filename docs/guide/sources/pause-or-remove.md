@@ -14,8 +14,7 @@ Either way, your progress is kept.
 
 ## Open a source
 
-On the **Sources** tab, select a source.
-Its screen shows:
+Select the source's card in **Library**. Its panel shows:
 
 - its author, its homepage and the address of its feed
 - how many items it has, by [learning policy](../content/learning-policies.md)
@@ -23,24 +22,26 @@ Its screen shows:
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-![The screen of Notes on security: by Sam Example, its homepage example.com, its feed address and "4 items: 4 to memorize.", then "Updated 23 December: 1 new, 2 changed.", Update automatically switched off, Pause and Remove](./images/source.png)
+![The Notes on security panel over the home page: author, homepage, feed address, item and update counts, Update automatically, Pause and Remove](./images/source.png)
+
+Select **Close**, press Escape or click beside the panel to close it.
 
 ## Pause a source
 
-1. On the source's screen, select **Pause**.
+1. In the source's panel, select **Pause**.
 2. Choose how long: **For a week**, **For a month** or **Until I resume**.
 
-![Pause Notes on security? Its items leave your sessions until the pause ends. Your progress waits. With For a week, For a month, Until I resume and Cancel](./images/pause.png)
+![The Pause Notes on security? dialog over the source panel, with For a week, For a month, Until I resume and Cancel](./images/pause.png)
 
 While a source is paused:
 
-- its items don't come up in your sessions, and Today doesn't count them
+- its items don't come up in your sessions, and **Your cards** doesn't count them
 - it starts no new items, and its quotes aren't drawn
-- **Search** still finds its items
+- search still finds its items
 - notablia still checks it for updates
 
 The pause ends on its own after a week or a month, even offline, or when you select **Resume**.
-The source's screen says "Paused until 19 December", or "Paused until you resume".
+The source's card in **Library** says **Paused**. Its panel says "Paused until 19 December" or "Paused until you resume".
 
 ### When the pause ends
 
@@ -48,15 +49,15 @@ Your cards keep their schedule during a pause: they don't wait for you.
 Cards that fell due while the source was paused are due when it resumes, and come back with your usual sessions.
 After a long pause you may find more reviews than usual for a few days.
 
-When all your sources are paused, Today says "Nothing to learn right now." and "All your sources are paused."
+When all your sources are paused, **Your cards** says "All your sources are paused."
 
 ## Remove a source
 
-1. On the source's screen, select **Remove**.
+1. In the source's panel, select **Remove**.
 2. notablia asks "Remove How notablia works?". Select **Remove**.
 
-The source's items leave your sessions, Today and Search, on all your devices.
-You are back on **Sources**, which says "How notablia works was removed."
+The source's items leave your sessions, **Your cards** and search results on all your devices.
+The panel closes and **Library** says "How notablia works was removed."
 
 ### Your progress is kept
 
@@ -70,7 +71,7 @@ To delete your progress for good, delete your account ([Export your data and del
 ## Offline and on several devices
 
 Pausing, resuming and removing need a connection.
-Offline, the source's screen says "You're offline. Changing a source needs a connection."
+Offline, the source's panel says "You're offline. Changing a source needs a connection."
 
 What you change reaches your other devices the next time they are online.
 A session that is running there keeps its cards.

@@ -15,6 +15,7 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import { closePanel, openAccountPanel, startLearning } from "../home";
 import { cardsOnDevice, device, eventsOnDevice, learnSome, readyOffline, today } from "./device";
 import { signInBuild } from "./sign-in";
 
@@ -33,7 +34,7 @@ test.afterAll(async () => {
 async function addScience(page: Page) {
   await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible({
+  await expect(startLearning(page)).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -50,7 +51,7 @@ test("PROG-2, PROG-4: a file made offline brings the progress back in another ac
   await context.setOffline(true);
   await learnSome(page, 4, "3");
 
-  await page.getByRole("button", { name: messages.nav.account }).click();
+  await openAccountPanel(page, "settings");
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: messages.progress.download }).click();
   const download = await downloading;
@@ -80,6 +81,7 @@ test("PROG-2, PROG-4: a file made offline brings the progress back in another ac
   await otherPage.reload();
   await expect.poll(() => eventsOnDevice(otherPage), { timeout: 15_000 }).toBe(4);
   expect(await cardsOnDevice(otherPage)).toEqual(await cardsOnDevice(page));
+  await closePanel(page);
   expect(await today(otherPage)).toBe(await today(page));
   await other.close();
 });

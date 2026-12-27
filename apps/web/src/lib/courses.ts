@@ -23,6 +23,8 @@ export interface DeviceLesson {
   title: string;
   unit: string | null;
   state: LessonState;
+  /** The hash of its first picture, for the next lesson's card (CRS-14); null without one. */
+  picture: string | null;
 }
 
 /** A source with lessons (CRS-1). */
@@ -93,6 +95,9 @@ function build(
       title: content.title,
       unit: content.unit,
       state: states[index] ?? "locked",
+      picture:
+        content.steps.flatMap((step) => (step.type === "text" && step.image) || [])[0]?.sha256 ??
+        null,
     }));
     const course = {
       feedId: source.feedId,
@@ -118,7 +123,7 @@ export function coursesOf(
 }
 
 /**
- * The course the Today screen shows (CRS-14): of the courses with a next
+ * The course shown beside Your cards in Today (CRS-14): of the courses with a next
  * lesson and not paused, the one studied last, or the one added last.
  */
 export function todayCourse(

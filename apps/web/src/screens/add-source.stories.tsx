@@ -1,7 +1,7 @@
-import { Navigation } from "@/components/navigation";
 import type { CatalogFeed } from "@/lib/catalog";
 import { messages } from "@/messages/en";
 import { AddSource } from "./add-source";
+import { InPanel } from "./in-panel.sample";
 
 export default { title: "Screens / Add a source" };
 
@@ -75,13 +75,13 @@ export const Offline = () => <AddSource {...base} url="" offline />;
 
 /** A common feed the user already has says "Added" (CF-4). As in the app, in the navigation. */
 export const CatalogWithAdded = () => (
-  <Navigation current="sources" onSelect={noop}>
+  <InPanel>
     <AddSource
       {...base}
       url=""
       subscribed={new Set(["https://docs.notablia.dev/feeds/how-notablia-works/learn.json"])}
     />
-  </Navigation>
+  </InPanel>
 );
 
 /** Without common feeds, the screen has only the feed address. */

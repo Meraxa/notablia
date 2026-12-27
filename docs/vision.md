@@ -23,7 +23,7 @@ Today they come back through Anki, and that doesn't fit:
 - **One schedule for everything.** Anki treats every note as something to memorize. Book insights don't need recalling on a deadline; they need to come back now and then.
 - **The notes are shaped around Anki.** Books and podcasts live in YAML, and cards need hand-inserted GUIDs and HTML-comment directives. Most technical notes never became cards because the overhead was too high.
 - **One kind of exercise.** Everything is a front/back card, while different content calls for picking, typing, listening or ordering.
-- **It doesn't fit the day.** Learning happens on the phone on the way to work, at the desk and in the evening, a few minutes at a time.
+- **It doesn't fit the day.** Learning happens in between, at the desk and in the evening, a few minutes at a time.
 
 Learning something new has the same problem one step earlier.
 A painting in a museum, a tool at work or a period of history catches your interest, and an agent such as Claude can research it in minutes.
@@ -47,7 +47,7 @@ This project also serves as hands-on practice in agentic software development, i
 4. **Any topic becomes a course.** The user asks their agent for a topic, the agent researches it and writes a course: short lessons in order, each teaching a few items that then join spaced repetition. The user reviews the course before it reaches their sessions. notablia keeps the course, the progress and the schedule; the agent does the writing.
 5. **Learning becomes a habit.** Progress through each course and statistics show how far the user has come. Later, a daily streak, a daily goal, points and badges give a reason to come back every day.
 6. **Room for new kinds of content.** New kinds of items, exercises, images and sounds are added without reworking what exists ([Item kinds](./architecture/item-kinds.md), [Media](./architecture/media.md)).
-7. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
+7. **Learning works everywhere.** It runs in the browser, on the laptop first, with phones possible later. It works offline and syncs progress across devices.
 8. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
 9. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
 10. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
@@ -74,7 +74,7 @@ This project also serves as hands-on practice in agentic software development, i
 notablia is for people who learn with an agent: whatever their agent or their git repository prepares, notablia teaches and brings back.
 People who keep their notes as Markdown in git are one part of them; others never touch a repository and get their courses from Claude on their phone.
 
-The app is used in four situations: on the phone while commuting, for a few minutes at the desk, in the evening, and on the spot, when something catches the user's interest and they ask their agent for a course.
+The app is used in three situations: for a few minutes at the desk, in the evening, and on the spot, when something catches the user's interest and they ask their agent for a course.
 So it works offline first, sessions and lessons are short, and progress follows the user across devices.
 
 **Why agents:** an agent can research and write learning material on any topic, so the material no longer has to come from the user's own notes.
@@ -96,7 +96,7 @@ flowchart TD
     common["notablia repo: common feeds"] -->|"add from the catalog"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
-    server <-->|"content and review events"| app["notablia app: web, Android"]
+    server <-->|"content and review events"| app["notablia app: web"]
 ```
 
 Five principles hold the picture together:
@@ -136,7 +136,7 @@ Five principles hold the picture together:
 
 | Policy | Purpose | Scheduling | Typical content |
 | --- | --- | --- | --- |
-| Study | Must be worked through once, in order | The next lesson of each course waits on the Today screen; a finished lesson is only looked up | Lessons |
+| Study | Must be worked through once, in order | The next lesson waits on the home page; a finished lesson can be read again | Lessons |
 | Memorize | Must be recalled | Spaced repetition with FSRS | Definitions, OWASP Top 10, commands, vocabulary |
 | Resurface | Should come back now and then | A few random items per day, weighted by time since last seen and "more/less often" feedback; no right or wrong | Book and podcast quotes |
 | Reference | Look something up | Never scheduled, only searchable | Cheat sheets |
@@ -177,8 +177,8 @@ A course teaches a topic the way a language app teaches a language: in short les
 - **A lesson takes a few minutes.** It is text, with practice of the course's items along the way. The exercises come from each item's kind, as everywhere else. A text can show a picture.
 - **Sessions are simple, lessons are flexible.** A session is predictable: each item comes back as its kind's card, on its schedule. Its exercise varies, such as typing a word or putting a list in order ([Exercises](./architecture/exercises.md)). A lesson is where teaching happens, and it grows more immersive over time, like a Babbel lesson: new kinds of steps, such as multiple choice with an explanation for each answer, filling a gap, matching, ordering or short scenarios, are added to lessons one at a time, without changing sessions.
 - **Lessons open the door to spaced repetition.** An item a lesson practises isn't a new item until the lesson is finished, and the answer in the lesson is its first rating. Items no lesson practises come as new items, as they do today.
-- **Lessons are separate from sessions.** The Today screen offers the next lesson ("Continue Hokusai · Lesson 3 of 12") next to **Learn**. Sessions then review what the lessons taught.
-- **Progress is visible.** Each course shows how many lessons are done, and [Statistics](./architecture/statistics.md) shows how much of it the user knows. Rewards come later, to keep the habit going.
+- **Lessons are separate from sessions.** In **Today**, the next lesson's card sits beside **Your cards**. It shows the lesson's place ("Next lesson · 3 of 12") and a **Continue** or **Start** button. Sessions then review what the lessons taught.
+- **Progress is visible.** A course's card in **Library** shows how many lessons are done and how many items the user knows. [Progress](./architecture/statistics.md) shows how learning is going across their sources. Rewards come later, to keep the habit going.
 - **The user reviews before learning.** A course arrives like any other source or update, with a preview of what it holds and what it is based on. Its items link to the pages the agent checked them against, and the course credits the works it used ([Feed format](./architecture/feed-format.md)). What the agent couldn't check, it leaves out and says so. A link on each item lets the user check a fact when it comes up, which reading the whole course before learning it couldn't do ([Hosted sources](./architecture/hosted-sources.md#the-notablia-feed-skill)).
 
 ## Content sources
@@ -226,7 +226,7 @@ A course teaches a topic the way a language app teaches a language: in short les
 - Private notes repositories build their feed with the same integration, and their CI uploads it with the same small script as a vocabulary list.
 - Hosted sources hold content that has no repository. A hosted source is stored like every other feed, so it can be exported as `learn.json`, for example to give it to an agent to change, or to move it into a repository later.
 - Any agent, Claude on the phone included, writes a `learn.json` file with notablia's public `notablia-feed` skill. The user adds the file in the app, and it becomes a hosted source; a newer file becomes a pending update, and removing it deletes it with its progress, since it has no address to come back by ([Hosted sources](./architecture/hosted-sources.md)).
-- Coding agents also create hosted sources and add, change and remove their items through notablia's [MCP server](./architecture/mcp-server.md), which offers the writing guidance, the feed schema and every kind's description. They connect with an access token from the Account screen. A new source waits for the user to add it, and each change becomes a pending update that the user accepts in the app, like a change to any other source. A source with pictures, which can't go through the server, is uploaded from a folder and waits the same way.
+- Coding agents also create hosted sources and add, change and remove their items through notablia's [MCP server](./architecture/mcp-server.md), which offers the writing guidance, the feed schema and every kind's description. They connect with an access token from **Agents and repositories**, under the button with the user's initial. A new source waits for the user to add it, and each change becomes a pending update that the user accepts in the app, like a change to any other source. A source with pictures, which can't go through the server, is uploaded from a folder and waits the same way.
 - Future adapters: Obsidian vaults, plain Markdown folders, and an Anki import that helps other users get started.
 
 ## Authoring: you type, agents wire
@@ -264,8 +264,8 @@ flowchart TD
 - **Detecting updates:** when the app opens, the backend checks the user's feeds by their ETag, each feed at most once an hour for all its users, and the source's CI can notify it at once. An upload from a repository, a change through the MCP server, or a file added in the app counts as a new version right away.
 - **Where the comparison runs:** in shared code that the backend, the app and a source's build all use, against each user's accepted copy. Accepting an update on one device switches all of the user's devices.
 - **Showing updates:**
-  - A line on the Today screen names the sources with updates, with **Review** and **Later**. It never interrupts a session or stands in front of **Learn**.
-  - The Updates screen lists each source with counts of new, changed and removed items, and shows each change with its text before and now.
+  - A line in **Today** announces updates with **Review** and **Later**. It never interrupts a session or gets in the way of **Start learning**.
+  - The **Updates** panel lists sources with counts of new, changed and removed items. **Show changes** opens the changes for a source, with the text **Before** and **Now**.
   - It flags big changes, where the part being tested was mostly rewritten, and starts them over unless the user keeps their progress.
   - Each source can instead be set to update automatically, keeping all progress.
 - **Pausing and removing:** a source can be paused for a week, a month or until the user resumes it. Removing a source keeps its progress, so adding it again brings it back; a source from a file has no address to come back by, so removing it deletes it with its progress.
@@ -279,7 +279,7 @@ flowchart TD
 
 ## Platforms, hosting and growth
 
-- **Platforms:** the app is an installable web app (PWA) for browsers on the desktop and on Android, and works offline first. iPhones are left out for now: nothing is built or tested for them. A Capacitor wrapper adds app-store builds and native features later.
+- **Platforms:** the app is an installable web app (PWA) for browsers on laptops and desktops, and works offline first. Phones and tablets are left out for now: nothing is designed or tested for them ([Home page](./architecture/home.md#laptop-only)). They can come back once the app is good on the laptop, later also with app-store builds in a Capacitor wrapper.
 - **Domain:** the app lives at `notablia.dev`, and the docs at `docs.notablia.dev` on GitHub Pages.
 - **Backend and hosting:** both run on AWS Amplify Gen 3 in the Ireland region, eu-west-1 (see [Technology stack](./architecture/stack.md)):
   - Amplify Hosting serves the app as a static single-page app.

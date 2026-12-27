@@ -1,11 +1,11 @@
 import { ExternalLink } from "@/components/external-link";
+import { Heading } from "@/components/heading";
 import { httpsHref } from "@/components/markdown";
 import { NoteContent } from "@/components/note-content";
 import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/disclosure";
 import { WordContent } from "@/components/word-card";
 import { isNote, type ShownContent } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
@@ -24,7 +24,7 @@ type SearchResultProps = {
   /** The source's title. */
   source: string;
   policy: "memorize" | "resurface" | "reference" | "study";
-  /** What the result shows opened: such as a concept's explanation, a list's entries or a lesson's unit. */
+  /** What the result shows, such as a concept's explanation, a list's entries or a lesson's unit. */
   content: ShownContent;
   /** Where the item stands (SEARCH-13): one line, or one for each direction of a word. */
   status: readonly StatusLine[];
@@ -34,17 +34,15 @@ type SearchResultProps = {
   onOpenLesson?: (() => void) | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
-  /** The opened item's picture; undefined while it is read, null while it isn't on the device. */
+  /** The item's picture; undefined while it is read, null while it isn't on the device. */
   picture?: LoadedPicture | null | undefined;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
 };
 
 /**
- * A search result (SEARCH-11), built on `Disclosure`: its headline, source and
- * policy, and, opened in place, its content as on its card, its status and
- * **Open in source**. A lesson shows its unit and status instead of its steps,
- * with **Open lesson** where it can be opened.
+ * The chosen search result (SEARCH-11), beside the list: its headline, source
+ * and policy, its content as on its card, its status and **Open in source**.
+ * A lesson shows its unit and status instead of its steps, with **Open
+ * lesson** where it can be opened.
  */
 export function SearchResult({
   headline,
@@ -56,28 +54,23 @@ export function SearchResult({
   onOpenLesson = null,
   onPlay = null,
   picture,
-  open,
-  onOpenChange,
 }: SearchResultProps) {
   const href = url ? httpsHref(url) : null;
   return (
-    <Disclosure
-      open={open}
-      onOpenChange={onOpenChange}
-      summary={
-        <>
-          <span
-            lang={content.kind === "vocab" ? content.word.language : undefined}
-            className="truncate font-content font-semibold text-foreground"
-          >
-            {headline}
-          </span>
-          <span className="truncate text-sm text-muted">
-            {messages.search.detail(source, policy)}
-          </span>
-        </>
-      }
-    >
+    <article className="grid content-start gap-4">
+      <div className="grid gap-1">
+        <Text tone="muted" size="sm">
+          {messages.search.detail(source, policy)}
+        </Text>
+        <Heading
+          level={3}
+          variant="title"
+          id="search-result"
+          lang={content.kind === "vocab" ? content.word.language : undefined}
+        >
+          {headline}
+        </Heading>
+      </div>
       {isNote(content) && <NoteContent content={content} picture={picture} />}
       {content.kind === "vocab" && onPlay && (
         <PlayButton word={content.word.word} labelled onPlay={onPlay} />
@@ -96,6 +89,6 @@ export function SearchResult({
       </div>
       {onOpenLesson && <Button onClick={onOpenLesson}>{messages.search.openLesson}</Button>}
       {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
-    </Disclosure>
+    </article>
   );
 }

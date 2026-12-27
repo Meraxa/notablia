@@ -12,6 +12,14 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
+import {
+  accountPopover,
+  homeSection,
+  librarySource,
+  openAccountMenu,
+  signOutItem,
+  startLearning,
+} from "../home";
 import { learnAll } from "../learn";
 import { signInBuild } from "./sign-in";
 
@@ -36,42 +44,45 @@ test("DEV-1, DEV-9, ACC-11: after adding a common feed, the app starts and learn
   await signInBuild(context, page, "E2E_OFFLINE");
   await openCommonFeed(page, SCIENCE);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  const today = homeSection(page, "today");
+  const counts = today.getByText(messages.home.whatTheyAre(0, NEW_ITEMS_PER_DAY, QUOTES));
   // Back on Today once its items are on the device (SRC-9, DEV-5).
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
+  await expect(counts).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
 
   await context.setOffline(true);
   await page.reload();
-  // DEV-9: Today and Sources come from the device, without the backend.
-  await expect(page.getByText(String(NEW_ITEMS_PER_DAY), { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: messages.nav.sources }).click();
-  await expect(page.getByText(SCIENCE.title)).toBeVisible();
-  await page.getByRole("button", { name: messages.nav.today }).click();
+  // DEV-9: Today and Library come from the device, without the backend.
+  await expect(counts).toBeVisible();
+  await expect(librarySource(page, SCIENCE.title)).toBeVisible();
 
   // DEV-1: a whole day of sessions, quotes and the done screen, offline.
-  await page.getByRole("button", { name: messages.today.learn }).click();
+  await startLearning(page).click();
   const learned = await learnAll(page);
   expect(learned.cards).toBe(2 * NEW_ITEMS_PER_DAY);
   expect(learned.quotes).toBe(QUOTES);
-  await page.getByRole("button", { name: messages.done.backToToday }).click();
-  await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+  await page.getByRole("button", { name: messages.done.backToHome }).click();
+  await expect(today.getByText(messages.home.done)).toBeVisible();
 
   // The ratings and feedback were kept: started again, still offline, nothing is left for today.
   await page.reload();
-  await expect(page.getByText(messages.today.nothingNow)).toBeVisible();
+  await expect(today.getByText(messages.home.done)).toBeVisible();
 
   // SYNC-11, ACC-11: offline, they wait on the device, and signing out warns.
   const answers = 2 * NEW_ITEMS_PER_DAY + QUOTES;
-  await page.getByRole("button", { name: messages.nav.account }).click();
-  await expect(page.getByText(messages.sync.offline(answers))).toBeVisible();
-  await page.getByRole("button", { name: messages.signedIn.signOut }).click();
+  await openAccountMenu(page);
+  await expect(accountPopover(page).getByText(messages.sync.offline(answers))).toBeVisible();
+  await signOutItem(page).click();
   await expect(page.getByRole("alertdialog")).toContainText(messages.signOutWarning.body(answers));
   await page.getByRole("button", { name: messages.dialog.cancel }).click();
 
   // SYNC-1, SYNC-8: back online, they reach the account, and signing out asks nothing.
   await context.setOffline(false);
-  await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: messages.signedIn.signOut }).click();
+  await openAccountMenu(page);
+  await expect(accountPopover(page).getByText(messages.sync.saved)).toBeVisible({
+    timeout: 15_000,
+  });
+  await signOutItem(page).click();
   await expect(
     page.getByRole("button", { name: messages.signIn.continueWithGoogle }),
   ).toBeVisible();

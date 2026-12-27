@@ -13,10 +13,10 @@ export function AlertDialogContent({
 }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Overlay className="fixed inset-0 bg-overlay" />
+      <AlertDialogPrimitive.Overlay className="fixed inset-0 z-30 bg-overlay" />
       <AlertDialogPrimitive.Content
         className={cn(
-          "fixed inset-x-4 top-1/2 mx-auto grid max-w-sm -translate-y-1/2 gap-4 rounded-lg border border-line bg-surface-raised p-6 text-foreground shadow-md",
+          "fixed z-30 inset-x-4 top-1/2 mx-auto grid max-w-sm -translate-y-1/2 gap-4 rounded-lg border border-line bg-surface-raised p-6 text-foreground shadow-md",
           className,
         )}
         {...props}

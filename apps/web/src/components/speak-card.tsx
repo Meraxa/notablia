@@ -2,7 +2,9 @@ import type { Interval, Rating } from "@notablia/scheduler";
 import { Mic } from "lucide-react";
 import { type RefObject, useId } from "react";
 import { Answered } from "@/components/answer-form";
-import { Card } from "@/components/card";
+import { Key } from "@/components/key";
+import { LearningCard } from "@/components/learning-card";
+import { MainButton } from "@/components/main-button";
 import { Notice } from "@/components/notice";
 import { RatingButtons } from "@/components/rating-buttons";
 import { Text } from "@/components/text";
@@ -11,6 +13,7 @@ import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
+import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
 /** What is going on, or what came of the last try (VOC-21, VOC-24, VOC-25, VOC-12). */
@@ -65,11 +68,10 @@ function statusText(status: SpeakStatus): string {
 }
 
 /**
- * A word to say from its translation (VOC-21 to VOC-25), built on `Card`:
+ * A word to say from its translation (VOC-21 to VOC-25), built on `LearningCard`:
  * **I don't know**, **Speak** and **Can't speak now**, and **Stop** while the
  * browser listens. Then the word with "Right", when it comes back and
  * **Continue**; or, misheard twice, with what was heard and the four ratings.
- * It fills the height it is given.
  */
 export function SpeakCard(props: SpeakCardProps) {
   const { source, word, url, status, heard, outcome, notice = null, busy } = props;
@@ -80,8 +82,11 @@ export function SpeakCard(props: SpeakCardProps) {
     if (!busy) act();
   };
 
+  const listening = status?.kind === "listening";
+  useEnter(busy || revealed ? null : listening ? props.onStop : props.onSpeak);
+
   let actions = (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-2 gap-2 lg:mx-auto lg:w-full lg:max-w-md">
       <Button aria-disabled={busy || undefined} onClick={unlessBusy(props.onGiveUp)}>
         {m.dontKnow}
       </Button>
@@ -94,6 +99,7 @@ export function SpeakCard(props: SpeakCardProps) {
       >
         <Mic aria-hidden="true" className="size-5" />
         {m.speak}
+        <Key>{messages.keys.enter}</Key>
       </Button>
       <Button
         variant="quiet"
@@ -122,23 +128,22 @@ export function SpeakCard(props: SpeakCardProps) {
         goodRef={props.goodRef}
       />
     );
-  } else if (status?.kind === "listening") {
+  } else if (listening) {
     actions = (
-      <Button
+      <MainButton
         ref={props.stopRef}
-        variant="primary"
-        className="w-full"
+        shortcut={messages.keys.enter}
         aria-disabled={busy || undefined}
         onClick={unlessBusy(props.onStop)}
       >
         {m.stop}
-      </Button>
+      </MainButton>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <Card className="flex-1 content-start gap-4 px-5 py-6">
+    <>
+      <LearningCard>
         <WordFace
           source={source}
           direction="produce"
@@ -163,8 +168,8 @@ export function SpeakCard(props: SpeakCardProps) {
         )}
         {!revealed && !notice && status && <Notice>{statusText(status)}</Notice>}
         {notice && <Notice>{notice}</Notice>}
-      </Card>
+      </LearningCard>
       {actions}
-    </div>
+    </>
   );
 }

@@ -21,7 +21,7 @@ function Story(props: Partial<ComponentProps<typeof MatchCard>>) {
   const choice = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex max-w-lg">
+    <div className="grid max-w-xl gap-6">
       <MatchCard
         source="Security"
         {...LIST}

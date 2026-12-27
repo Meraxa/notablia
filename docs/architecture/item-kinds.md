@@ -91,7 +91,7 @@ The app adds what only the app needs, in one folder per kind under `apps/web/src
 | KIND-5 | The app learns an item only if it knows the item's kind and policy. Items the backend stores but the running app doesn't know yet, because the app hasn't updated, stay on the device and are left out of sessions until it has. |
 | KIND-6 | A new kind, a new policy, or a new optional field of a kind is an addition to format 1. Removing a field, making an optional field required, or changing what a field means needs a new format (FEED-4). |
 | KIND-7 | A skill's ID is `<feed ID>/<item ID>/<skill>`, with the skill's name from the kind. A skill name never changes once a kind is released, since progress belongs to it ([Scheduling](./scheduling.md#skills-and-cards)). |
-| KIND-8 | An item is scheduled by the policy of the version the user accepted. When a new version changes an item's policy, its skills' cards and events stay: an item that becomes `reference` leaves sessions and the Today screen's counts, and one that becomes `memorize` again goes on from its card as it was. |
+| KIND-8 | An item is scheduled by the policy of the version the user accepted. When a new version changes an item's policy, its skills' cards and events stay: an item that becomes `reference` leaves sessions and the counts in **Your cards**, and one that becomes `memorize` again goes on from its card as it was. |
 | KIND-9 | The fields a content update compares are the kind's content fields, in the order the kind defines them. The kind names its tested fields among them: for a concept, `term` and `body`. A kind with a skill has at least one tested field. |
 
 **Why KIND-2:** with one definition, the backend, the app, the source tooling and agents can't disagree about what a kind holds.
@@ -117,7 +117,7 @@ The [MCP server](./mcp-server.md) offers every kind from its module (`get_writin
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check that the feed schema, the published schema and the kind modules agree (KIND-2), and that a new kind, policy or optional field leaves existing feeds valid (KIND-6).
-- Unit tests of the app check that items of an unknown kind stay on the device and are left out of sessions (KIND-5), and that an item whose policy changes keeps its card and leaves or rejoins sessions and the Today screen's counts (KIND-8).
+- Unit tests of the app check that items of an unknown kind stay on the device and are left out of sessions (KIND-5), and that an item whose policy changes keeps its card and leaves or rejoins sessions and the counts in **Your cards** (KIND-8).
 
 ## Not chosen
 

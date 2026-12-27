@@ -27,7 +27,10 @@ type PreviewProps = {
   /** Why adding or discarding failed. */
   error: string | null;
   onAdd: () => void;
+  /** Leaves the preview: back to what it opened from in the panel, or to the page. */
   onBack: () => void;
+  /** It opened from another content of the panel, so its header has **Back** (HOME-4). */
+  opened: boolean;
   /**
    * For a new source from an agent (HOST-20, HOST-21): **Discard**, which
    * asks first, stands where **Back** would.
@@ -51,6 +54,7 @@ export function Preview({
   error,
   onAdd,
   onBack,
+  opened,
   onDiscard,
   discarding = false,
   offline = false,
@@ -62,7 +66,10 @@ export function Preview({
   const host = homepageHost(preview?.homepage ?? null);
   const busy = adding || discarding;
   return (
-    <Screen title={onDiscard ? m.newFromAgent : messages.addSource.title} onBack={onBack}>
+    <Screen
+      title={onDiscard ? m.newFromAgent : messages.addSource.title}
+      onBack={opened ? onBack : undefined}
+    >
       <Card>
         {/* Screen readers announce the feed or the problem once the check is done. */}
         <div aria-live="polite" className="grid gap-4">
@@ -101,7 +108,7 @@ export function Preview({
             </Button>
           ) : (
             <Button className="flex-1" onClick={onBack}>
-              {m.back}
+              {opened ? m.back : messages.nav.close}
             </Button>
           )}
           {preview && !preview.alreadySubscribed && (

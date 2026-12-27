@@ -261,48 +261,6 @@ dialog .actions {
 }
 
 /* Navigation: a tab bar at the bottom of a phone, a rail on the left from md (48rem). */
-.app {
-  flex: 1;
-  padding-bottom: 4.5rem;
-}
-.tabs {
-  position: fixed;
-  inset: auto 0 0 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  padding: 0.25rem;
-}
-.tabs a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-  min-height: 3.5rem;
-  color: var(--text-muted);
-  text-decoration: none;
-  font-size: var(--text-xs);
-  border-radius: var(--radius-md);
-}
-.tabs svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0.125rem 0.75rem;
-  border-radius: var(--radius-full);
-}
-.tabs a[aria-current="page"] {
-  color: var(--accent);
-  font-weight: var(--font-weight-semibold);
-}
-.tabs a[aria-current="page"] svg {
-  background: var(--accent-soft);
-}
-.tabs a:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: -3px;
-}
 @media (min-width: 48rem) {
   .app {
     padding-bottom: 0;
@@ -345,7 +303,7 @@ dialog .actions {
   flex-direction: column;
 }
 .session .card {
-  flex: 1;
+  min-height: 24rem;
 }
 :where(.term) {
   margin: 0;
@@ -578,24 +536,80 @@ input.code {
   stroke: var(--success);
   stroke-width: 2.5;
 }
-.chips {
+
+/* A session on the laptop (docs/architecture/home.md, HOME-21) */
+.page.session {
+  max-width: 58rem;
+}
+.learn-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1rem 0;
 }
-.chips button {
+.learn-bar .button {
   width: auto;
 }
-/* DIA-13: the question and the buttons stay in view while the diagram scrolls. */
-@media (min-height: 30rem) {
-  .panel {
+.learn-progress {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+.learn-progress i {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.learn-progress .done {
+  background: var(--accent);
+}
+kbd {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: 400 var(--text-xs, 0.75rem) var(--font-code);
+}
+#actions {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+#actions .main {
+  width: 16rem;
+}
+#actions .ratings {
+  width: 100%;
+}
+
+/* DIA-13: the question stands beside the diagram and stays in view while a high one scrolls. */
+.drawing {
+  min-width: 0;
+  overflow-x: auto;
+}
+.side button {
+  gap: 0.5rem;
+}
+@media (min-width: 64rem) {
+  .session .card {
+    padding: 2.5rem 3rem;
+  }
+  .beside {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 2.5rem;
+    align-items: start;
+  }
+  .side {
     position: sticky;
-    bottom: 0;
-    padding: 0.5rem 0;
-    background: var(--surface);
+    top: 1.5rem;
   }
 }
-.diagram .current,
-.diagram .found {
-  scroll-margin-bottom: 14rem;
-  scroll-margin-top: 1rem;
+@media not (min-width: 64rem) {
+  .side {
+    margin-top: 1rem;
+  }
 }

@@ -1,4 +1,4 @@
-/** A number to notice with what it counts, such as "12 to review" on the start screen (SCH-8). */
+/** A number with what it counts, such as "12 came back" for quotes in Progress (STAT-12). */
 export function Stat({ value, label }: { value: number; label: string }) {
   return (
     <p className="grid">
