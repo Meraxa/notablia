@@ -4,7 +4,6 @@ title: Write lists, comparisons and commands
 description: Turn notes with lists, tables and commands into items that get the right exercises, with your agent or by hand.
 status: draft
 tags: [guide, authors]
-x-notablia-planned: M11b
 ---
 
 # Write lists, comparisons and commands

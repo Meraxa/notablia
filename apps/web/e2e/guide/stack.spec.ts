@@ -16,6 +16,7 @@ import {
   serveFeed,
 } from "../feeds";
 import { saveEvents, weeksOfLearning } from "./month";
+import { COMMAND, COMPARISON, CONCEPT, NOTES, noteReviews, RISKS, STEPS } from "./notes";
 import { offerInstall, shoot } from "./shoot";
 import {
   HEARD_AND_SAID,
@@ -36,10 +37,11 @@ import {
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
 // remove a source", "Add content with an agent", "Statistics", "Vocabulary",
-// "Listen to words and say them", "Pictures", "Upload a source from a private
-// repository" and "Download your progress". The test users sign in through the backend client (ACC-14); the
-// feeds are served here, picked as files, uploaded, or written through the MCP
-// server.
+// "Listen to words and say them", "Pictures", "Commands", "Notes and concepts",
+// "Lists and comparisons", "Upload a source from a private repository" and
+// "Download your progress". The test users sign in through the backend client
+// (ACC-14); the feeds are served here, picked as files, uploaded, or written
+// through the MCP server.
 
 const EXAMPLE_URL = "https://example.com/learn.json";
 const LOCAL_MCP_URL = "http://localhost:3002/mcp";
@@ -558,29 +560,34 @@ test("statistics after a few weeks", async ({ page }) => {
   await shoot(page, "statistics-sources", { folder: "learning", area: "screen" });
 });
 
-test("words on flip cards, typed and in Search", async ({ page }) => {
-  const w = messages.word;
-  const fromEnglish = w.direction("understand", { language: "en", translationLanguage: "de" });
-  await page.goto("/");
-  expect(await signIn(page, "E2E_WORDS")).toBeNull();
-  await page.reload();
+/** Adds a feed as the user's first source, picked as a file, and resolves to the source's ID. */
+async function addFromFile(page: Page, feed: object): Promise<string> {
   await page.getByRole("button", { name: messages.today.addSource }).click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: messages.addSource.chooseFile, exact: true }).click();
   await (await chooser).setFiles({
     name: "learn.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(VOCABULARY)),
+    buffer: Buffer.from(JSON.stringify(feed)),
   });
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
   await expect(page.getByRole("button", { name: messages.today.learn })).toBeVisible();
-  const feedId = await page.evaluate(async () => {
+  return page.evaluate(async () => {
     const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
     const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
     const { data, error } = await backend().from("subscriptions").select("feed_id").single();
     if (error) throw new Error(error.message);
     return (data as { feed_id: string }).feed_id;
   });
+}
+
+test("words on flip cards, typed and in Search", async ({ page }) => {
+  const w = messages.word;
+  const fromEnglish = w.direction("understand", { language: "en", translationLanguage: "de" });
+  await page.goto("/");
+  expect(await signIn(page, "E2E_WORDS")).toBeNull();
+  await page.reload();
+  const feedId = await addFromFile(page, VOCABULARY);
   await saveEvents(page, await wordReviews(feedId, READ_AND_TYPED));
   await page.reload();
   await expect(page.getByText(/^3 /).first()).toBeVisible({ timeout: 15_000 });
@@ -740,6 +747,82 @@ test("pictures with a word and in a lesson", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Brettspiel" })).toBeVisible();
   await expect(picture).toBeVisible();
   await shoot(page, "word-picture", { folder: "content", area: "screen" });
+});
+
+test("a command, a concept, lists and a comparison in their exercises", async ({ page }) => {
+  const [n, e] = [messages.note, messages.exercise];
+  const content = { folder: "content", area: "screen" } as const;
+  await page.goto("/");
+  expect(await signIn(page, "E2E_NOTES")).toBeNull();
+  await page.reload();
+  const feedId = await addFromFile(page, NOTES);
+  await saveEvents(page, await noteReviews(feedId));
+  await page.reload();
+  await expect(page.getByText(/^5 /).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: messages.today.learn }).click();
+
+  const title = page.getByRole("heading", { level: 1 });
+  const field = page.getByRole("textbox");
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  const next = button(messages.word.continue);
+
+  /** Matches each text of the card to what it belongs to. */
+  async function match(pairs: readonly (readonly [text: string, right: string])[]) {
+    while (!(await next.isVisible())) {
+      const shown = (await page.getByText(/^\d of \d$/).textContent()) ?? "";
+      for (const [text, right] of pairs) {
+        if (!(await page.getByText(text, { exact: true }).isVisible())) continue;
+        await button(right).click();
+        break;
+      }
+      await expect(page.getByText(shown, { exact: true })).toBeHidden();
+    }
+  }
+
+  const cards: Record<string, () => Promise<void>> = {
+    [COMMAND.task]: async () => {
+      await field.fill("git reset HEAD~1");
+      await shoot(page, "command-type", content);
+      await field.press("Enter");
+      await expect(page.getByText(n.sameOrNot)).toBeVisible();
+      await shoot(page, "command-differs", content);
+      await button(/^Again/).click();
+    },
+    [n.nameTheConcept]: async () => {
+      await shoot(page, "concept-name", content);
+      await field.fill(CONCEPT.term);
+      await field.press("Enter");
+      await expect(page.getByText(messages.word.right, { exact: true })).toBeVisible();
+      await next.click();
+    },
+    [STEPS.title]: async () => {
+      const [first, second, third, last] = STEPS.entries.map(({ text }) => text);
+      for (const text of [first, second, last]) await button(text ?? "").click();
+      await expect(page.getByText(e.notYet)).toBeVisible();
+      await shoot(page, "list-order", content);
+      for (const text of [third, last]) await button(text ?? "").click();
+      await expect(page.getByText(e.mistakes(1)).first()).toBeVisible();
+      await shoot(page, "list-result", content);
+      await next.click();
+    },
+    [RISKS.title]: async () => {
+      await shoot(page, "list-match", content);
+      await match(RISKS.entries.map(({ text, detail }) => [detail, text]));
+      await next.click();
+    },
+    [COMPARISON.title]: async () => {
+      await shoot(page, "comparison", content);
+      await match(COMPARISON.statements.map(({ text, side }) => [text, side]));
+      await next.click();
+    },
+  };
+  const left = new Set(Object.keys(cards));
+  while (left.size > 0) {
+    await expect(next.or(button(/^Again/))).toHaveCount(0);
+    const shown = (await title.textContent()) ?? "";
+    expect(left.delete(shown), `"${shown}" comes once`).toBe(true);
+    await cards[shown]?.();
+  }
 });
 
 test("a new device, the status line, the progress file and what can't be saved", async ({

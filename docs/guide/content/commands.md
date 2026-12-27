@@ -4,7 +4,6 @@ title: Commands
 description: You see what a command should do and type it, and notablia checks what you typed.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M11b
 ---
 
 # Commands
@@ -12,12 +11,12 @@ x-notablia-planned: M11b
 Reading a command is easy, remembering it at the terminal is not.
 So notablia has you type it.
 
-You can try it in the [prototype](../../prototypes/M11b/index.html).
-
 ## Type a command
 
 The first time, a command comes as a flip card: what it does, then the command.
 After that, you type it:
+
+![A command card: "Undo the last commit, but keep its changes staged", a field "Type the command", I don't know and Check](./images/command-type.png)
 
 1. Read what the command should do, such as "Undo the last commit, but keep its changes staged".
 2. Type it and select **Check**, or press Enter. If you can't think of it, select **I don't know**.
@@ -33,6 +32,8 @@ After that, you type it:
 | `git restore notes.md` for `git restore <file>` | The same: `<file>` stands for any name |
 | Another command that your source accepts | The same |
 | Other capitals, such as `-D` for `-d` | Different, because they mean something else |
+
+![A command card: "Undo the last commit, but keep its changes staged", the typed command "git reset HEAD~1" above the right one, "Is it the same? Rate yourself." and the four ratings](./images/command-differs.png)
 
 notablia only compares the text. It never runs a command.
 
