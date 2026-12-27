@@ -99,6 +99,7 @@ The first deployment into an account and region needs a one-time `cdk bootstrap`
 NOTABLIA_ALERT_EMAIL=<address> AWS_PROFILE=notablia pnpm exec cdk deploy NotabliaBudget NotabliaAlarms
 ```
 
+`NotabliaAlarms` reads the source function's name from an output of `NotabliaSources`, so that stack must be deployed from `main` first.
 The first deployment of `NotabliaAlarms` sends an email with a link that confirms the address. No alarm arrives before that.
 
 The app finds the source function through `VITE_SOURCES_URL`, which Vite builds into the app.

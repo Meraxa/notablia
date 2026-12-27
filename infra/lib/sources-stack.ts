@@ -7,6 +7,9 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
+/** The output with the source function's name, which NotabliaAlarms reads. */
+export const FUNCTION_NAME_OUTPUT = "SourceFunctionName";
+
 export interface SourcesStackProps extends StackProps {
   /** Name of the Amplify Gen 3 app whose backends the function writes to. */
   readonly amplifyApp: string;
@@ -109,6 +112,10 @@ export class SourcesStack extends Stack {
     new CfnOutput(this, "SourcesUrl", {
       value: this.functionUrl.url,
       description: "VITE_SOURCES_URL for the app (scripts/setup-amplify.sh sources)",
+    });
+    new CfnOutput(this, FUNCTION_NAME_OUTPUT, {
+      value: fn.functionName,
+      description: "The function NotabliaAlarms watches",
     });
   }
 }
