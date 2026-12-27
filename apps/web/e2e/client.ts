@@ -31,7 +31,9 @@ export type TestUser =
   | "E2E_UPLOADS_OTHER"
   | "E2E_REPOSITORY"
   | "E2E_SOUNDS"
-  | "E2E_UNREADABLE";
+  | "E2E_UNREADABLE"
+  | "E2E_PROGRESS"
+  | "E2E_PROGRESS_OTHER";
 
 export function testUser(user: TestUser = "E2E") {
   const email = process.env[`${user}_EMAIL`];

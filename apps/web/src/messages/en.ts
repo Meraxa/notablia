@@ -398,6 +398,14 @@ export const en = {
     offline:
       "You're offline. Your changes are saved on this device and reach your account when you're back online.",
   },
+  // PROG-1: the copy of the user's progress as a file.
+  progress: {
+    title: "Your progress",
+    intro: "Save a copy of everything you've learned as a file.",
+    download: "Download your progress",
+    preparing: "Preparing your file…",
+    failed: "The file couldn't be made. Please try again.",
+  },
   // MCP-1 to MCP-8: the tokens that let a coding agent reach the MCP server.
   accessTokens: {
     title: "Access tokens",

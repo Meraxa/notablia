@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AccessTokensCard } from "@/components/access-tokens-card";
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
+import { ProgressCard } from "@/components/progress-card";
 import { Screen } from "@/components/screen";
 import { SignOutWarning } from "@/components/sign-out-warning";
 import { Stepper } from "@/components/stepper";
@@ -28,6 +29,8 @@ type AccountProps = {
   onSettingChange: (name: SettingName, value: number) => void;
   /** Says that changes reach the account once back online (SET-4). */
   offline: boolean;
+  /** Saves the user's progress as a file; rejects when it can't be made (PROG-1). */
+  onDownloadProgress: () => Promise<void>;
   /** The access tokens, read each time the screen opens (MCP-8). */
   tokens: TokensState;
   /** What just happened to a token, such as a revoke (MCP-7). */
@@ -47,8 +50,9 @@ function syncText(line: SyncLine): string {
  * The Account screen: the account's email address, whether this device's
  * progress is saved to it (SYNC-11), and a sign-out button (ACC-6), which
  * saves unsaved reviews first and asks only when that fails (ACC-11), the
- * Install button (APP-2), the settings, saved as they change (SET-6), and
- * the access tokens for coding agents (MCP-1).
+ * Install button (APP-2), the settings, saved as they change (SET-6), the
+ * copy of the user's progress (PROG-1), and the access tokens for coding
+ * agents (MCP-1).
  */
 export function Account({
   email,
@@ -60,6 +64,7 @@ export function Account({
   settings,
   onSettingChange,
   offline,
+  onDownloadProgress,
   tokens,
   tokensNotice,
   now,
@@ -68,6 +73,7 @@ export function Account({
 }: AccountProps) {
   const [warning, setWarning] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [file, setFile] = useState<"idle" | "preparing" | "failed">("idle");
   const m = messages.settings;
 
   async function signOut() {
@@ -78,6 +84,16 @@ export function Account({
     setSaving(false);
     if (saved) onSignOut();
     else setWarning(true);
+  }
+
+  async function downloadProgress() {
+    setFile("preparing");
+    try {
+      await onDownloadProgress();
+      setFile("idle");
+    } catch {
+      setFile("failed");
+    }
   }
 
   return (
@@ -134,6 +150,11 @@ export function Account({
           </Text>
         )}
       </Card>
+      <ProgressCard
+        preparing={file === "preparing"}
+        failed={file === "failed"}
+        onDownload={() => void downloadProgress()}
+      />
       <AccessTokensCard
         state={tokens}
         now={now}

@@ -31,6 +31,7 @@ function story(props: {
         settings={props.settings ?? defaults}
         onSettingChange={noop}
         offline={props.offline ?? false}
+        onDownloadProgress={() => Promise.resolve()}
         tokens={
           props.tokens ??
           (props.offline ? { kind: "offline" } : { kind: "ready", tokens: SAMPLE_TOKENS })
