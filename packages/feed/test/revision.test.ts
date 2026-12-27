@@ -33,6 +33,9 @@ const SAMPLES: Record<string, { kind: string }> = {
   command: { kind: "command", task: "List files", command: "ls" } as { kind: string },
   list: { kind: "list", title: "Title", entries: [] } as { kind: string },
   comparison: { kind: "comparison", title: "Title", sides: [], statements: [] } as { kind: string },
+  diagram: { kind: "diagram", title: "Title", type: "flow", boxes: [], arrows: [] } as {
+    kind: string;
+  },
 };
 
 describe("FEED-6: revisions", () => {

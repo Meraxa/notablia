@@ -111,6 +111,8 @@ const changeCounts = ({
     .join(", ");
 
 /** What a policy does with an item, as the changes view says it (UPD-8). */
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const policyWords: Readonly<Record<string, string>> = {
   memorize: "To memorize",
   resurface: "To resurface",
@@ -336,6 +338,14 @@ export const en = {
     image: { before: "The picture until now", after: "A new picture" },
     /** Whether a list's order matters (UPD-8). */
     ordered: { yes: "In an order", no: "In no order" },
+    /** A diagram in words (UPD-8). */
+    diagram: {
+      types: { flow: "Flow", sequence: "Exchange" } as Readonly<Record<string, string>>,
+      arrow: (from: string, to: string, text: string | null) =>
+        `${from} → ${to}${text === null ? "" : `: ${text}`}`,
+      asksFor: (labels: readonly string[]) => labels.join(", "),
+      asksForAll: { flow: "All boxes", sequence: "All texts" } as Readonly<Record<string, string>>,
+    },
     /** A picture in a lesson's text, by its description, and one that has another file now. */
     stepImage: (alt: string) => `Picture: ${alt}`,
     newStepImage: (alt: string) => `New picture: ${alt}`,
@@ -367,6 +377,10 @@ export const en = {
       entries: "Entries",
       sides: "Sides",
       statements: "Statements",
+      type: "Type",
+      boxes: "Boxes",
+      arrows: "Arrows",
+      hide: "Asks for",
     } as Readonly<Record<string, string>>,
   },
   // The source panel (docs/architecture/sources.md, "The source panel").
@@ -664,6 +678,26 @@ export const en = {
     sameOrNot: "Is it the same? Rate yourself.",
   },
   // Putting a list in order and matching (EX-9 to EX-12).
+  // A diagram (docs/architecture/diagrams.md).
+  diagram: {
+    /** A drawing that scrolls sideways, for screen readers (DIA-1). */
+    name: "Diagram",
+    /** "Browser to CDN: HTTPS" (DIA-6) */
+    arrow: (from: string, to: string, text: string | null) =>
+      `${from} to ${to}${text === null ? "" : `: ${text}`}`,
+    /** An empty place in the list of arrows (DIA-12). */
+    place: (number: number) => `place ${number}`,
+    /** In the drawing, the place the question is about (DIA-8). */
+    marked: "?",
+    wrong: (label: string) => `${label} (Wrong)`,
+    /** DIA-9 */
+    which: "What belongs in the marked place?",
+    /** The same for screen readers, with what is around the place (DIA-12). */
+    question: (place: string, around: readonly string[]) =>
+      [`What belongs in ${place}?`, ...around.map((words) => `${upperFirst(words)}.`)].join(" "),
+    onArrow: (number: number, from: string, to: string) => `Arrow ${number}, ${from} to ${to}`,
+    rightNext: (label: string, question: string) => `Right. ${label}. ${question}`,
+  },
   exercise: {
     /** EX-9: which part of a longer list or comparison is asked. */
     places: (from: number, to: number, all: number) => `Places ${from} to ${to} of ${all}`,

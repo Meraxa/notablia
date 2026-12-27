@@ -37,7 +37,7 @@ import {
   tokenUsedToday,
 } from "../home";
 import { saveEvents, weeksOfLearning } from "./month";
-import { COMMAND, COMPARISON, CONCEPT, NOTES, noteReviews, RISKS, STEPS } from "./notes";
+import { COMMAND, COMPARISON, CONCEPT, DIAGRAM, NOTES, noteReviews, RISKS, STEPS } from "./notes";
 import { offerInstall, shoot } from "./shoot";
 import {
   HEARD_AND_SAID,
@@ -795,7 +795,9 @@ test("pictures with a word and in a lesson", async ({ page }) => {
   await shoot(page, "word-picture", { folder: "content", area: "screen" });
 });
 
-test("a command, a concept, lists and a comparison in their exercises", async ({ page }) => {
+test("a command, a concept, lists, a comparison and a diagram in their exercises", async ({
+  page,
+}) => {
   const [n, e] = [messages.note, messages.exercise];
   const content = { folder: "content", area: "screen" } as const;
   await page.goto("/");
@@ -804,7 +806,7 @@ test("a command, a concept, lists and a comparison in their exercises", async ({
   const feedId = await addFromFile(page, NOTES);
   await saveEvents(page, await noteReviews(feedId));
   await page.reload();
-  await expect(dueCards(page, 5)).toBeVisible({
+  await expect(dueCards(page, 6)).toBeVisible({
     timeout: 15_000,
   });
   await startLearning(page).click();
@@ -862,6 +864,26 @@ test("a command, a concept, lists and a comparison in their exercises", async ({
     [COMPARISON.title]: async () => {
       await shoot(page, "comparison", content);
       await match(COMPARISON.statements.map(({ text, side }) => [text, side]));
+      await next.click();
+    },
+    [DIAGRAM.title]: async () => {
+      // The question names the marked place by its number among the hidden labels (DIA-12).
+      const asked = async () => {
+        const id = (await page.getByRole("group").getAttribute("aria-labelledby")) ?? "";
+        const question = (await page.locator(`[id="${id}"]`).textContent()) ?? "";
+        return DIAGRAM.hide[Number(/place (\d)/.exec(question)?.[1]) - 1] ?? "";
+      };
+      await shoot(page, "diagram-fill", content);
+      const first = await asked();
+      await button(DIAGRAM.hide.find((label) => label !== first) ?? "").click();
+      await expect(page.getByText(e.notQuite(first)).first()).toBeVisible();
+      await next.click();
+      for (const left of [2, 1]) {
+        await expect(page.getByRole("group").getByRole("button")).toHaveCount(left);
+        await button(await asked()).click();
+      }
+      await expect(page.getByText(e.mistakes(1)).first()).toBeVisible();
+      await shoot(page, "diagram-result", content);
       await next.click();
     },
   };

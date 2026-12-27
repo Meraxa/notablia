@@ -4,6 +4,7 @@ import {
   type CommandContent,
   type ComparisonContent,
   type ConceptContent,
+  type DiagramContent,
   kindOf,
   type LessonContent,
   type ListContent,
@@ -17,6 +18,7 @@ export type RevisionInput =
   | ({ kind: "command" } & CommandContent)
   | ({ kind: "list" } & ListContent)
   | ({ kind: "comparison" } & ComparisonContent)
+  | ({ kind: "diagram" } & DiagramContent)
   | ({ kind: "vocab" } & VocabContent)
   | ({ kind: "quote" } & QuoteContent)
   | ({ kind: "lesson" } & LessonContent)

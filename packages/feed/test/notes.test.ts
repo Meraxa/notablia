@@ -93,7 +93,7 @@ describe("Commands, lists and comparisons in a feed", () => {
   });
 
   it("raise the reader, so feeds read before are read again (DATA-5)", () => {
-    expect(READER).toBe(6);
+    expect(READER).toBe(7);
   });
 
   it("name the field that is missing or wrong", async () => {

@@ -355,10 +355,10 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
         ),
       onContinue: () => void goOn(showing.learning).then(setState),
     };
-    shown =
-      asked.exercise === "order"
-        ? { kind: "order", content: asked.content, ...common }
-        : { kind: "match", content: asked.content, ...common };
+    if (asked.exercise === "order") shown = { kind: "order", content: asked.content, ...common };
+    else if (asked.exercise === "match") {
+      shown = { kind: "match", content: asked.content, ...common };
+    } else shown = { kind: "fill", content: asked.content, ...common };
   } else if ("exercise" in current && current.exercise === "type") {
     const { item, intervals } = current;
     const { source, headline, content, url } = item;

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useId } from "react";
 import { CommandText } from "@/components/command-text";
+import { DiagramWith } from "@/components/diagram";
 import { Markdown } from "@/components/markdown";
 import { Picture } from "@/components/picture";
 import { Text } from "@/components/text";
@@ -109,8 +110,8 @@ export function Sides({
 /**
  * What an item from notes shows under its headline, the same on its card, in
  * Search and in the changes view: a concept's explanation with its picture
- * above it, a command, a list's entries, or a comparison's sides next to each
- * other; then its other names or commands, and its note.
+ * above it, a command, a list's entries, a comparison's sides next to each
+ * other, or a diagram with its note beside it; then its other names or commands, and its note.
  */
 export function NoteContent({
   content,
@@ -158,6 +159,12 @@ export function NoteContent({
           <Sides sides={content.sides} statements={content.statements} />
           {content.note && <Markdown>{content.note}</Markdown>}
         </>
+      );
+    case "diagram":
+      return (
+        <DiagramWith diagram={content}>
+          {content.note && <Markdown>{content.note}</Markdown>}
+        </DiagramWith>
       );
   }
 }

@@ -4,7 +4,6 @@ title: Draw diagrams
 description: Describe a diagram as boxes and arrows, from a Mermaid diagram or from scratch, and choose the labels it hides.
 status: draft
 tags: [guide, authors]
-x-notablia-planned: M11c
 ---
 
 # Draw diagrams

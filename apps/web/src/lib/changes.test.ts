@@ -225,6 +225,37 @@ describe("UPD-8: lists, comparisons and commands in words", () => {
       },
     ]);
   });
+
+  it("shows a diagram's boxes, arrows and what it asks for, also without hide", () => {
+    const boxes = ["App", "CDN"];
+    const to = { from: "App", to: "CDN" };
+    expect(
+      change(
+        "diagram",
+        { title: "D", type: "flow", boxes, arrows: [to] },
+        { title: "D", type: "flow", boxes, arrows: [{ ...to, text: "a_b" }], hide: ["CDN"] },
+      ),
+    ).toEqual([
+      {
+        field: "arrows",
+        before: { text: "- App → CDN", markdown: true },
+        after: { text: "- App → CDN: a\\_b", markdown: true },
+      },
+      {
+        field: "hide",
+        before: { text: "All boxes", markdown: false, described: true },
+        after: { text: "CDN", markdown: false },
+      },
+    ]);
+    const of = (type: string) => ({ title: "D", type, boxes, arrows: [{ ...to, text: "x" }] });
+    expect(change("diagram", of("flow"), of("sequence"))).toEqual([
+      {
+        field: "type",
+        before: { text: "Flow", markdown: false, described: true },
+        after: { text: "Exchange", markdown: false, described: true },
+      },
+    ]);
+  });
 });
 
 describe("UPD-8: an item of a kind this app doesn't know (KIND-5)", () => {

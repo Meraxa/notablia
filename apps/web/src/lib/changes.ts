@@ -1,6 +1,6 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
-import { compareVersions, isBigChange } from "@notablia/feed/compare";
+import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
 import {
   headline,
   isMarkdownField,
@@ -10,6 +10,7 @@ import {
   skillsOf,
 } from "@/kinds";
 import { comparisonStatements } from "@/kinds/comparison";
+import { diagramArrows } from "@/kinds/diagram";
 import { fileHash, itemImage } from "@/kinds/files";
 import { listEntries } from "@/kinds/list";
 import { texts } from "@/kinds/read";
@@ -119,17 +120,43 @@ const markdownList = (rows: readonly (readonly [text: string, more: string | nul
     .map(([text, more]) => `- ${asMarkdown(text)}${more === null ? "" : `: *${asMarkdown(more)}*`}`)
     .join("\n");
 
+/** A field of a diagram in words, or null for one that is plain text (UPD-8). */
+function diagramField(field: string, value: unknown, type: string): FieldValue | null {
+  const m = messages.changes.diagram;
+  const described = { markdown: false, described: true } as const;
+  switch (field) {
+    case "type":
+      return { text: m.types[type] ?? type, ...described };
+    case "boxes":
+      return { text: markdownList(texts(value).map((box) => [box, null])), markdown: true };
+    case "arrows":
+      return {
+        text: markdownList(
+          diagramArrows(value).map(({ from, to, text }) => [m.arrow(from, to, text), null]),
+        ),
+        markdown: true,
+      };
+    case "hide":
+      // Without it, the exercise asks for all of them (DIA-7).
+      return value
+        ? { text: m.asksFor(texts(value)), markdown: false }
+        : { text: m.asksForAll[type] ?? "", ...described };
+    default:
+      return null;
+  }
+}
+
 /**
- * A field of an item of `kind` in words: text as it is, Markdown if the kind
+ * A field of an item in words: text as it is, Markdown if the kind
  * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
  * word's other spellings and a comparison's sides as a list, a list's entries
- * and a comparison's statements one below the other, a lesson's steps as the Markdown of its
+ * and a comparison's statements one below the other, a diagram's parts in words, a lesson's steps as the Markdown of its
  * text steps, each picture by its description. A sound and a picture can't be
  * put in words, so they only say which one it is, or, if only the picture's
  * description changed, show that. `other` is the field's value on the other side.
  */
 function fieldValue(
-  kind: string,
+  { kind, content }: Pick<VersionItem, "kind" | "content">,
   field: string,
   value: unknown,
   side: "before" | "after",
@@ -139,6 +166,10 @@ function fieldValue(
   if (kind === "list" && field === "ordered") {
     const words = messages.changes.ordered;
     return { text: value === true ? words.yes : words.no, markdown: false, described: true };
+  }
+  if (kind === "diagram") {
+    const words = diagramField(field, value, String(content.type));
+    if (words) return words;
   }
   if (value === undefined || value === null) return null;
   if (field === "image" && (kind === "vocab" || kind === "concept")) {
@@ -218,8 +249,8 @@ export function describeChanges(
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
           field,
-          before: fieldValue(change.before.kind, field, old, "before", next),
-          after: fieldValue(change.after.kind, field, next, "after", old),
+          before: fieldValue(change.before, field, old, "before", next),
+          after: fieldValue(change.after, field, next, "after", old),
         })),
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),

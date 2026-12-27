@@ -1,8 +1,9 @@
 import type { Direction, Feedback, Interval, Rating } from "@notablia/scheduler";
 import { type RefObject, useContext, useEffect, useId, useRef } from "react";
 import { AnswerCard, type AnswerCardProps } from "@/components/answer-card";
-import type { AskedCardProps } from "@/components/asked-card";
+import type { AskedCardProps, AskedContent } from "@/components/asked-card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
+import { FillCard } from "@/components/fill-card";
 import { FlipCard } from "@/components/flip-card";
 import { LearnFrame } from "@/components/learn-frame";
 import { MainButton } from "@/components/main-button";
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
 import type { NoteShown, VocabContent } from "@/kinds";
 import type { ComparisonShown } from "@/kinds/comparison";
+import type { DiagramShown } from "@/kinds/diagram";
 import type { ListShown } from "@/kinds/list";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
@@ -61,15 +63,15 @@ export interface SessionQuote {
   url: string | null;
 }
 
-/** A list or a comparison to answer by choosing; each `attempt` starts over (DEV-15). */
-type AskedShown<Content extends ListShown | ComparisonShown> = Omit<
+/** A list, a comparison or a diagram to answer by choosing; each `attempt` starts over (DEV-15). */
+type AskedShown<Content extends AskedContent> = Omit<
   AskedCardProps<Content>,
   "busy" | "notice" | "choiceRef" | "continueRef"
 >;
 
 /**
  * What the session shows: a card to recall and rate, an answer to type, a word
- * to say, a list to put in order or to match, or a quote to read and answer.
+ * to say, a list to put in order or to match, a diagram to fill in, or a quote to read and answer.
  */
 export type SessionShown =
   | {
@@ -108,11 +110,16 @@ export type SessionShown =
     >)
   | ({ kind: "order"; attempt: number } & AskedShown<ListShown>)
   | ({ kind: "match"; attempt: number } & AskedShown<ListShown | ComparisonShown>)
+  | ({ kind: "fill"; attempt: number } & AskedShown<DiagramShown>)
   | ({ kind: "speak" } & Omit<
       SpeakCardProps,
       "busy" | "notice" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
     >)
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
+
+/** Whether the card shows a diagram, which can be as high as the window. */
+export const showsDiagram = (card: SessionCard) =>
+  card.kind === "note" && card.content.kind === "diagram";
 
 /**
  * The flip card of an item from notes or of a word. `promptId` is the ID of the part that
@@ -184,27 +191,30 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
   if (shown.kind === "card") main = shown.revealed ? good : show;
   else if (shown.kind !== "quote" && shown.outcome) main = next;
   else if (shown.kind === "type") main = field;
-  else if (shown.kind === "order" || shown.kind === "match") main = choice;
+  else if (shown.kind === "order" || shown.kind === "match" || shown.kind === "fill") main = choice;
   else if (shown.kind === "answer") main = shown.typed === null ? field : good;
   else if (shown.kind === "speak") {
     if (shown.heard !== null) main = good;
     else main = shown.status?.kind === "listening" ? stop : speak;
   }
 
+  // The buttons below a high diagram would scroll it out of view (DIA-13).
+  const high = shown.kind === "fill" || (shown.kind === "card" && showsDiagram(shown.card));
+
   // Not on the first card of a page that didn't open from another one, such as a story.
   useEffect(() => {
     const opened = shownStep.current !== null || moveFocus;
     shownStep.current = step;
-    if (opened) main.current?.focus();
-  }, [step, main, moveFocus]);
+    if (opened) main.current?.focus({ preventScroll: high });
+  }, [step, main, high, moveFocus]);
 
   // The buttons are off while an answer is stored, which takes the focus from
   // them; when it couldn't be stored, the same card needs it back (DEV-15).
   const wasBusy = useRef(busy);
   useEffect(() => {
-    if (unsaved && wasBusy.current && !busy) main.current?.focus();
+    if (unsaved && wasBusy.current && !busy) main.current?.focus({ preventScroll: high });
     wasBusy.current = busy;
-  }, [unsaved, busy, main]);
+  }, [unsaved, busy, main, high]);
 
   useAnswerKeys(shown, busy, show);
 
@@ -272,6 +282,16 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
       )}
       {shown.kind === "match" && (
         <MatchCard
+          key={`${step} ${shown.attempt}`}
+          {...shown}
+          notice={notice}
+          busy={busy}
+          choiceRef={choice}
+          continueRef={next}
+        />
+      )}
+      {shown.kind === "fill" && (
+        <FillCard
           key={`${step} ${shown.attempt}`}
           {...shown}
           notice={notice}

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./compare": "./src/compare.ts",
+    "./diagram": "./src/diagram.ts",
     "./export": "./src/export.ts",
     "./kinds": "./src/kinds/index.ts",
     "./license-url": "./src/license-url.ts"

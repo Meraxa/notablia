@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ComparisonShown } from "./comparison";
+import type { DiagramShown } from "./diagram";
 import type { ListShown } from "./list";
 import { askFor } from "./parts";
 
@@ -80,5 +81,27 @@ describe("EX-10: the order a list shows in", () => {
       expect(drawn).not.toEqual(places);
       expect([...drawn].sort()).toEqual(places);
     }
+  });
+});
+
+describe("DIA-7: the parts of a diagram", () => {
+  const diagram = (count: number): DiagramShown => ({
+    kind: "diagram",
+    type: "flow",
+    boxes: [],
+    arrows: [],
+    asked: Array.from({ length: count }, (_, at) => `Box ${at}`),
+    note: null,
+  });
+
+  it("have at most 5 labels each, in the feed's order, and take turns", () => {
+    const places = (turn: number) => askFor(diagram(12), "fill", turn, "seed").places;
+    expect([0, 1, 2, 3].map(places)).toEqual([
+      [0, 1, 2, 3],
+      [4, 5, 6, 7],
+      [8, 9, 10, 11],
+      [0, 1, 2, 3],
+    ]);
+    expect(askFor(diagram(5), "fill", 1, "seed")).toMatchObject({ part: 1, parts: 1 });
   });
 });

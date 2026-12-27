@@ -19,11 +19,12 @@ const m = messages.session;
 const w = messages.word;
 const n = messages.note;
 const e = messages.exercise;
+const d = messages.diagram;
 
 // The source's ID decides what is drawn (EX-2). With this one, each item comes
 // in its new exercise right after its flip card; the third time, the concept
 // is a flip card again, and the others aren't.
-const FEED = "514a94c4-421a-4698-a961-136e9c790f96";
+const FEED = "f7ea57ed-130e-43b9-8983-595c0a6a0cf4";
 const COMMAND = "git reset --soft HEAD~1";
 const STEPS = ["Parse", "Plan", "Execute"];
 const TRUE_FOR: Readonly<Record<string, string>> = {
@@ -32,6 +33,18 @@ const TRUE_FOR: Readonly<Record<string, string>> = {
   "Climbs trees": "Cat",
   Fetches: "Dog",
 };
+/** The highest flow a card has room for (FEED-20), each box with the text of the arrow to it. */
+const RELEASE: readonly (readonly [box: string, text: string | null])[] = [
+  ["Commit", null],
+  ["Pull request", "push"],
+  ["Checks", "starts"],
+  ["Review", "all pass"],
+  ["Merge", "approved"],
+  ["Build", "on main"],
+  ["Preview", "deploys"],
+  ["Production", "looks right"],
+];
+const HIDDEN = ["Checks", "Review", "Build", "Production"];
 const ITEMS = [
   { id: "undo", kind: "command", content: { task: "Undo the last commit", command: COMMAND } },
   {
@@ -55,6 +68,17 @@ const ITEMS = [
       title: "Cat or dog?",
       sides: ["Cat", "Dog"],
       statements: Object.entries(TRUE_FOR).map(([text, side]) => ({ text, side })),
+    },
+  },
+  {
+    id: "release",
+    kind: "diagram",
+    content: {
+      title: "From a commit to production",
+      type: "flow",
+      boxes: RELEASE.map(([box]) => box),
+      arrows: RELEASE.slice(1).map(([to, text], at) => ({ from: RELEASE[at]?.[0], to, text })),
+      hide: HIDDEN,
     },
   },
 ];
@@ -84,6 +108,30 @@ async function type(page: Page, field: string, answer: string) {
   await page.keyboard.press("Enter");
 }
 
+/** Puts the diagram's labels into their places, the first one wrong at first if it `slips`. */
+async function fillIn(page: Page, slips: boolean) {
+  for (let left = HIDDEN.length; left > 0; left--) {
+    await expect(choices(page)).toHaveCount(left);
+    await expect(choices(page).first()).toBeFocused();
+    // DIA-13: the place the question is about and every label are in view.
+    await expect(page.locator("svg [data-marked]")).toBeInViewport({ ratio: 1 });
+    for (const choice of await choices(page).all()) await expect(choice).toBeInViewport();
+    // DIA-12: the question says what leads to the place.
+    const id = (await page.getByRole("group").getAttribute("aria-labelledby")) ?? "";
+    const question = (await page.locator(`[id="${id}"]`).textContent()) ?? "";
+    const right = RELEASE.find(
+      ([, text]) => text && /to place \d: ([^.]+)\./.exec(question)?.[1] === text,
+    );
+    if (slips && left === HIDDEN.length) {
+      await button(page, HIDDEN.find((label) => label !== right?.[0]) ?? "").click();
+      await expect(button(page, w.continue)).toBeInViewport({ ratio: 1 });
+      await goOn(page);
+      continue;
+    }
+    await button(page, right?.[0] ?? "").click();
+  }
+}
+
 /**
  * Learns until the day is done. Everything is answered right, except that
  * `slips` types another command and misses a place once. Resolves to the
@@ -98,6 +146,7 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
     name: page.getByRole("textbox", { name: n.whatIsItCalled }),
     order: page.getByText(e.first, { exact: true }),
     match: page.getByText(e.trueFor, { exact: true }),
+    fill: page.getByText(d.which, { exact: true }),
   };
   const any = Object.values(exercises).reduce((all, one) => all.or(one), done);
   await startLearning(page).click();
@@ -140,6 +189,11 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
       for (const text of STEPS) await button(page, text).click();
       await expect(page.getByText(e.mistakes(slips ? 1 : 0)).first()).toBeVisible();
       await goOn(page);
+    } else if (await exercises.fill.isVisible()) {
+      seen.push("fill");
+      await fillIn(page, slips);
+      await expect(page.getByText(e.mistakes(slips ? 1 : 0)).first()).toBeVisible();
+      await goOn(page);
     } else {
       seen.push("match");
       for (let at = 1; at <= Object.keys(TRUE_FOR).length; at++) {
@@ -156,18 +210,20 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
   throw new Error("the day doesn't end");
 }
 
-test("EX-1 to EX-12: commands, concepts, lists and comparisons come as flip cards, then to type, order and match, also offline", async ({
+test("EX-1 to EX-12, DIA-7 to DIA-13: commands, concepts, lists, comparisons and diagrams come as flip cards, then to type, order, match and fill in, also offline", async ({
   context,
   page,
 }) => {
+  // Lower than the diagram, so that it has to scroll (DIA-13).
+  await page.setViewportSize({ width: 1280, height: 600 });
   await context.addInitScript(shiftClock, BEHIND);
   await page.goto("/");
   await setBehind(page, 30 * DAY);
   await signInBuild(context, page, "E2E_NOTES");
 
   const first = await learnDay(page);
-  expect(first.slice(0, 4)).toEqual(["flip", "flip", "flip", "flip"]);
-  expect(first.slice(4).sort()).toEqual(["command", "match", "name", "order"]);
+  expect(first.slice(0, 5)).toEqual(["flip", "flip", "flip", "flip", "flip"]);
+  expect(first.slice(5).sort()).toEqual(["command", "fill", "match", "name", "order"]);
 
   await page.getByRole("button", { name: messages.done.backToHome }).click();
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -175,7 +231,7 @@ test("EX-1 to EX-12: commands, concepts, lists and comparisons come as flip card
   await setBehind(page, 5 * MINUTE);
   await page.reload();
   const second = await learnDay(page, true);
-  expect(second.sort()).toEqual(["command", "flip", "match", "order"]);
+  expect(second.sort()).toEqual(["command", "fill", "flip", "match", "order"]);
 
   // SYNC-1: back online, every rating reaches the account, one card per item (EX-1).
   await page.getByRole("button", { name: messages.done.backToHome }).click();
@@ -191,5 +247,6 @@ test("EX-1 to EX-12: commands, concepts, lists and comparisons come as flip card
     "proxy/recall": [3, 3, 3],
     "steps/recall": [3, 3, 2],
     "animals/recall": [3, 3, 3],
+    "release/recall": [3, 3, 2],
   });
 });

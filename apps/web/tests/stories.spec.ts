@@ -64,7 +64,7 @@ for (const id of Object.keys(meta.stories)) {
   for (const width of NARROW) {
     test(`${id} · narrow · ${width}`, async ({ page }) => {
       await openStory(page, id, "light", width);
-      // Only the row of lessons scrolls sideways (HOME-19).
+      // Only the row of lessons and a diagram scroll sideways (HOME-19).
       const cutOff = await page.evaluate(() => {
         const wide = document.documentElement.scrollWidth > window.innerWidth;
         const outside = [

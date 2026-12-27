@@ -119,6 +119,49 @@ describe("the kinds the app learns (KIND-5)", () => {
   });
 });
 
+describe("a diagram (DIA-7, SEARCH-3)", () => {
+  const diagram = {
+    ...concept,
+    kind: "diagram",
+    content: {
+      title: "TCP",
+      type: "sequence",
+      boxes: ["Client", " Server"],
+      arrows: [
+        { from: "Client", to: "Server", text: "SYN" },
+        { from: "Server ", to: "Client", text: "SYN-ACK" },
+      ],
+      note: "It *opens* a connection.",
+    },
+  };
+
+  it("reads its labels normalized, with the ones it asks for", () => {
+    expect(noteOf(diagram)?.content).toEqual({
+      kind: "diagram",
+      type: "sequence",
+      boxes: ["Client", "Server"],
+      arrows: [
+        { number: 1, from: "Client", to: "Server", text: "SYN" },
+        { number: 2, from: "Server", to: "Client", text: "SYN-ACK" },
+      ],
+      asked: ["SYN", "SYN-ACK"],
+      note: "It *opens* a connection.",
+    });
+    expect(noteOf({ ...diagram, content: { ...diagram.content, type: "map" } })).toBeNull();
+  });
+
+  it("is found by its title, its boxes, its texts and its note", () => {
+    expect(searchable(diagram)?.text).toEqual([
+      "TCP",
+      "Client",
+      "Server",
+      "SYN",
+      "SYN-ACK",
+      "It opens a connection.",
+    ]);
+  });
+});
+
 describe("the files an item uses (MEDIA-1, MEDIA-10)", () => {
   const file = (letter: string) => ({ src: "x", sha256: letter.repeat(64), alt: "A wave." });
   const [a, b] = [file("a"), file("b")];
