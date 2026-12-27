@@ -8,6 +8,7 @@ import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { ShownContent } from "@/kinds";
+import type { LoadedPicture } from "@/lib/pictures";
 import type { PolicyFilter } from "@/lib/search";
 import { messages } from "@/messages/en";
 
@@ -25,6 +26,8 @@ export type ResultView = {
   onOpenLesson: (() => void) | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** The picture of the open result; undefined while it is read, null while it isn't on the device. */
+  picture?: LoadedPicture | null | undefined;
 };
 
 /** Which list the screen shows (SEARCH-7 to SEARCH-9). */
@@ -142,6 +145,7 @@ export function Search(props: SearchProps) {
                   url={result.url}
                   onOpenLesson={result.onOpenLesson}
                   onPlay={result.onPlay}
+                  picture={result.picture}
                   open={props.openKey === result.key}
                   onOpenChange={(open) => props.onOpenChange(result.key, open)}
                 />

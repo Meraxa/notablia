@@ -1,6 +1,6 @@
-// A word with a recording in a production build: its private repository
-// uploads it, the device downloads it, and the user hears it offline, under
-// the policy of a real build (docs/architecture/media.md and vocabulary.md,
+// A word with a recording and a picture in a production build: its private
+// repository uploads both, the device downloads them, and the user hears and
+// sees them offline, under the policy of a real build (docs/architecture/media.md and vocabulary.md,
 // "How the rules are checked").
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -40,6 +40,20 @@ async function recordTone(page: Page): Promise<Uint8Array> {
     recorder.stop();
     await stopped;
     return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
+  });
+  return new Uint8Array(bytes);
+}
+
+/** A picture of 320 by 240 pixels as WebP. */
+async function drawPicture(page: Page): Promise<Uint8Array> {
+  const bytes = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(320, 240);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.fillStyle = "teal";
+    context.fillRect(0, 0, 320, 240);
+    const blob = await canvas.convertToBlob({ type: "image/webp" });
+    return [...new Uint8Array(await blob.arrayBuffer())];
   });
   return new Uint8Array(bytes);
 }
@@ -89,8 +103,8 @@ async function reviewsBefore(feedId: string, itemRevision: string) {
   });
 }
 
-/** Uploads a list of one word with its recording, as its repository does (UP-3), and reviews of it. */
-async function upload(recording: Uint8Array) {
+/** Uploads a list of one word with its files, as its repository does (UP-3), and reviews of it. */
+async function upload(recording: Uint8Array, picture: Uint8Array) {
   const user = createClient("http://localhost:3001", "hpk_v1.local", {
     auth: { authMode: "token" },
   });
@@ -109,15 +123,19 @@ async function upload(recording: Uint8Array) {
     expect(response.ok, `${method} ${path}: ${response.status}`).toBe(true);
     return response;
   };
-  const sha256 = createHash("sha256").update(recording).digest("hex");
-  await send("PUT", `/files/${sha256}`, recording);
+  const put = async (file: Uint8Array) => {
+    const sha256 = createHash("sha256").update(file).digest("hex");
+    await send("PUT", `/files/${sha256}`, file);
+    return sha256;
+  };
   const word = {
     kind: "vocab" as const,
     word: WORD,
     translation: "Brettspiel",
     language: "en",
     translationLanguage: "de",
-    sound: { src: "sounds/board-game.webm", sha256 },
+    sound: { src: "sounds/board-game.webm", sha256: await put(recording) },
+    image: { src: "images/board-game.webp", sha256: await put(picture) },
   };
   const feed = {
     format: 1,
@@ -132,7 +150,7 @@ async function upload(recording: Uint8Array) {
   if (saved.error) throw new Error(saved.error.message);
 }
 
-test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline once the device has room, and shown to a user who can't listen", async ({
+test("VOC-17 to VOC-19, VOC-29, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard and its picture seen offline once the device has room, and the word is shown to a user who can't listen", async ({
   context,
   page,
 }) => {
@@ -162,13 +180,13 @@ test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline on
   });
 
   await page.goto("/");
-  await upload(await recordTone(page));
+  await upload(await recordTone(page), await drawPicture(page));
   await signInBuild(context, page, "E2E_SOUNDS");
 
   // MEDIA-15: the source's screen says so. With the next start, there is room.
   await page.getByRole("button", { name: messages.nav.sources }).click();
   await page.getByRole("button", { name: /^English vocabulary/ }).click();
-  await expect(page.getByText(messages.source.sounds(0, 1, "noRoom"))).toBeVisible();
+  await expect(page.getByText(messages.source.files(0, 2, "both", "noRoom"))).toBeVisible();
   await page.evaluate(() => localStorage.setItem("has-room", "yes"));
   await page.reload();
 
@@ -178,6 +196,8 @@ test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline on
   await page.getByRole("button", { name: new RegExp(`^${WORD}`) }).click();
   const play = page.getByRole("button", { name: messages.word.playWord(WORD) });
   await expect(play).toBeVisible();
+  const picture = page.locator("img");
+  await expect(picture).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
@@ -191,6 +211,7 @@ test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline on
   await expect(show).toBeFocused();
   await expect(page.getByRole("button", { name: w.play, exact: true })).toBeVisible();
   await expect(asked).toHaveCount(0);
+  await expect(picture).toHaveCount(0);
   const heard = { src: expect.stringMatching(/^blob:/), ended: true };
   await expect.poll(played).toEqual([heard]);
 
@@ -198,6 +219,10 @@ test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline on
   await show.click();
   await expect(asked).toBeVisible();
   await expect(page.getByText("Brettspiel", { exact: true })).toBeVisible();
+  // VOC-29, MEDIA-16: the picture comes with the translation, whole, and no higher than 12rem.
+  await expect(picture).toHaveJSProperty("naturalWidth", 320);
+  await expect(picture).toHaveAttribute("src", /^blob:/);
+  expect(await picture.boundingBox()).toMatchObject({ width: 256, height: 192 });
   const good = page.getByRole("button", { name: /^Good/ });
   await expect(good).toBeFocused();
   expect(await played()).toHaveLength(1);

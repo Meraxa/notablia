@@ -4,11 +4,12 @@ import { compareVersions, isBigChange } from "@notablia/feed/compare";
 import {
   headline,
   isMarkdownField,
-  lessonContent,
+  type LessonText,
   type ShownContent,
   shownContent,
   skillsOf,
 } from "@/kinds";
+import { fileHash, itemImage } from "@/kinds/files";
 import { messages } from "@/messages/en";
 import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
@@ -78,27 +79,64 @@ function entry(item: ItemRow): ChangeEntry {
   };
 }
 
+/** The texts of a lesson's `steps`. */
+function lessonTexts(steps: unknown): readonly LessonText[] {
+  const shown = shownContent({ kind: "lesson", content: { title: "", steps } });
+  return shown?.kind === "lesson" ? shown.texts : [];
+}
+
+/** A plain text as Markdown that shows it as it is. */
+const asMarkdown = (text: string) => text.replace(/[\\`*_{}[\]()#+\-.!|<>~&]/g, "\\$&");
+
+/**
+ * A lesson's texts as Markdown, one after another (CRS-7), each picture by its
+ * description, since the device has only those of accepted versions (UPD-8,
+ * MEDIA-10). A picture that `until` doesn't have is a new one.
+ */
+export function lessonMarkdown(
+  texts: readonly LessonText[],
+  until?: readonly LessonText[],
+): string {
+  const { newStepImage, stepImage } = messages.changes;
+  const known = until && new Set(until.map(({ image }) => image?.sha256));
+  return texts
+    .flatMap(({ body, image }) => {
+      if (!image) return [body];
+      const words = known && !known.has(image.sha256) ? newStepImage : stepImage;
+      return [`*${asMarkdown(words(image.alt))}*`, body];
+    })
+    .join("\n\n");
+}
+
 /**
  * A field of an item of `kind` in words: text as it is, Markdown if the kind
  * says so (FEED-8), a quote's work as "Walden, Henry David Thoreau", a
  * word's other spellings as a list, a lesson's steps as the Markdown of its
- * text steps. A sound can't be put in words, so it only says which one it is.
+ * text steps, each picture by its description. A sound and a picture can't be
+ * put in words, so they only say which one it is, or, if only the picture's
+ * description changed, show that. `other` is the field's value on the other side.
  */
 function fieldValue(
   kind: string,
   field: string,
   value: unknown,
   side: "before" | "after",
+  other: unknown,
 ): FieldValue | null {
   if (value === undefined || value === null) return null;
+  if (field === "image" && (kind === "vocab" || kind === "concept")) {
+    const image = itemImage(value);
+    return image && image.sha256 === fileHash(other)
+      ? { text: image.alt, markdown: false }
+      : { text: messages.changes.image[side], markdown: false, described: true };
+  }
   if (kind === "vocab" && field === "sound") {
     return { text: messages.changes.sound[side], markdown: false, described: true };
   }
   if (typeof value === "string") return { text: value, markdown: isMarkdownField(kind, field) };
-  if (kind === "lesson" && field === "steps" && Array.isArray(value)) {
-    const shown = lessonContent({ kind, content: { title: "", steps: value } });
-    const text = shown?.steps.flatMap((step) => (step.type === "text" ? [step.body] : [])) ?? [];
-    return { text: text.join("\n\n"), markdown: true };
+  if (kind === "lesson" && field === "steps") {
+    const until = side === "after" ? lessonTexts(other) : undefined;
+    return { text: lessonMarkdown(lessonTexts(value), until), markdown: true };
   }
   if (kind === "vocab" && Array.isArray(value)) return { text: value.join(", "), markdown: false };
   if (typeof value === "object" && "title" in value) {
@@ -145,8 +183,8 @@ export function describeChanges(
         ...entry(now),
         fields: change.fields.map(({ field, before: old, after: next }) => ({
           field,
-          before: fieldValue(change.before.kind, field, old, "before"),
-          after: fieldValue(change.after.kind, field, next, "after"),
+          before: fieldValue(change.before.kind, field, old, "before", next),
+          after: fieldValue(change.after.kind, field, next, "after", old),
         })),
         policy: change.policy ?? null,
         big: isBigChange(change, hasCard),

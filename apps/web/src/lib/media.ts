@@ -1,8 +1,8 @@
-import type { Card } from "@notablia/scheduler";
-import { skillsOf, vocabContent } from "@/kinds";
+import type { Card, StudyEvent } from "@notablia/scheduler";
+import { filesOf, skillsOf, type UsedFiles } from "@/kinds";
 import { backend } from "./backend";
 import { savesData } from "./connection";
-import { gatedOn } from "./courses";
+import { gatedOn, nextLessonItems } from "./courses";
 import { currentStart, type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
 import { storedAccount } from "./device-data";
 import {
@@ -17,7 +17,7 @@ import { sourcesEndpoint } from "./sources";
 import { activeSources, newItemsOf, scheduledCards } from "./start";
 import { isLoaded } from "./sync";
 
-// The sounds of the accepted versions on the device: which it needs, in which
+// The sounds and pictures of the accepted versions on the device: which it needs, in which
 // order it gets them, and which it no longer needs.
 // docs/architecture/media.md, "On the device" (MEDIA-9 to MEDIA-15).
 
@@ -73,38 +73,46 @@ async function fetchMedia(hashes: readonly string[]): Promise<MediaAnswer> {
   return readMediaAnswer(await response.arrayBuffer());
 }
 
-/** The hash of an item's sound, or null when it has none. */
-export function soundOf(item: Pick<ItemRow, "kind" | "content">): string | null {
-  return vocabContent(item)?.sound ?? null;
-}
-
 /**
- * The different sounds of a hosted source's items (MEDIA-14). Those of a
+ * The different files of a hosted source's items (MEDIA-14). Those of a
  * feed with an address aren't on notablia, so none of them can come (UP-6).
  */
-export async function sourceSounds(feedId: string, db: DeviceDb = deviceDb()): Promise<string[]> {
+export async function sourceFiles(feedId: string, db: DeviceDb = deviceDb()): Promise<UsedFiles> {
   const source = await db.sources.get(feedId);
-  if (!source || source.url !== null) return [];
-  return [...soundsOf(await db.items.where("feedId").equals(feedId).toArray())];
+  if (!source || source.url !== null) return { sounds: [], pictures: [] };
+  const used = (await db.items.where("feedId").equals(feedId).toArray()).map(filesOf);
+  return {
+    sounds: [...new Set(used.flatMap(({ sounds }) => sounds))],
+    pictures: [...new Set(used.flatMap(({ pictures }) => pictures))],
+  };
 }
 
-function soundsOf(items: readonly ItemRow[]): Set<string> {
-  return new Set(items.flatMap((item) => soundOf(item) ?? []));
+/** Every file these items use, each once, in the items' order. */
+function allFiles(items: readonly ItemRow[]): Set<string> {
+  const files = new Set<string>();
+  for (const item of items) {
+    const { sounds, pictures } = filesOf(item);
+    for (const sha256 of sounds) files.add(sha256);
+    for (const sha256 of pictures) files.add(sha256);
+  }
+  return files;
 }
 
 /**
- * The items whose sounds come first (MEDIA-14): those with a card due within
- * a week or with a direction still to learn, and the next 100 without a card,
- * for which the sources take turns (SCH-6). Paused sources wait (SRC-21).
+ * The items whose files come first (MEDIA-14): those with a card due within
+ * a week or with a direction still to learn, each course's next lesson with
+ * what it practises, and the next 100 new items without a card, for which the
+ * sources take turns (SCH-6). Paused sources wait (SRC-21).
  * `items` are in feed order.
  */
 function itemsSoon(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
   cards: readonly Card[],
-  gated: ReadonlySet<string>,
+  studies: readonly StudyEvent[],
   now: Date,
 ): ItemRow[] {
+  const gated = gatedOn(sources, items, studies);
   const active = activeSources(sources, now);
   const until = now.getTime() + SOON_MS;
   const due = new Set(
@@ -126,7 +134,11 @@ function itemsSoon(
   const turns = [...fresh.values()].flatMap((own) => own.map((item, turn) => ({ item, turn })));
   // The sort is stable: within a turn, the source added first comes first.
   turns.sort((a, b) => a.turn - b.turn);
-  return [...learning, ...turns.slice(0, SOON_NEW_ITEMS).map(({ item }) => item)];
+  return [
+    ...learning,
+    ...nextLessonItems(active, items, studies),
+    ...turns.slice(0, SOON_NEW_ITEMS).map(({ item }) => item),
+  ];
 }
 
 /** What the device needs next, by what it holds now, and what it no longer needs. */
@@ -142,24 +154,23 @@ async function plan(db: DeviceDb, now: Date, unavailable: ReadonlySet<string>) {
   const inOrder = items
     .filter((item) => order.has(item.feedId))
     .sort((a, b) => place(a) - place(b) || a.position - b.position);
-  const used = soundsOf(inOrder);
+  const used = allFiles(inOrder);
   const unused = stored.filter((sha256) => !used.has(sha256));
   const here = new Set(stored);
-  const missing = (sounds: Iterable<string>) =>
-    [...sounds].filter((sha256) => !here.has(sha256) && !unavailable.has(sha256));
+  const missing = (files: Iterable<string>) =>
+    [...files].filter((sha256) => !here.has(sha256) && !unavailable.has(sha256));
 
   const rest = missing(used);
   if (rest.length === 0) return { unused, soon: [], rest };
   const [cards, studies] = await Promise.all([db.cards.toArray(), db.studyEvents.toArray()]);
-  const gated = gatedOn(hosted, inOrder, studies);
-  return { unused, soon: missing(soundsOf(itemsSoon(hosted, inOrder, cards, gated, now))), rest };
+  return { unused, soon: missing(allFiles(itemsSoon(hosted, inOrder, cards, studies, now))), rest };
 }
 
-/** The start in which the device had no room for a sound (MEDIA-15). */
+/** The start in which the device had no room for a file (MEDIA-15). */
 let fullSince: object | null = null;
 const roomListeners = new Set<() => void>();
 
-/** Whether the device had no room for a sound since the app started (MEDIA-15). */
+/** Whether the device had no room for a file since the app started (MEDIA-15). */
 export function hasNoRoom(): boolean {
   return fullSince === currentStart();
 }
@@ -182,7 +193,7 @@ async function matchFiles(db: DeviceDb): Promise<void> {
 }
 
 /**
- * Brings the device's sounds in line with its items: deletes those no
+ * Brings the device's files in line with its items: deletes those no
  * accepted version uses (MEDIA-11), then downloads the missing ones, one
  * answer after the other, those needed soon first (MEDIA-14). Each answer is
  * planned anew, so a source or cards that arrive meanwhile count, and a phone
@@ -230,7 +241,7 @@ export async function downloadMedia(
 const runOnce = oneAtATime(() => downloadMedia());
 
 /**
- * Downloads the missing sounds in the background, one run at a time: after
+ * Downloads the missing files in the background, one run at a time: after
  * every read of the subscriptions (DEV-5) and back on Wi-Fi (MEDIA-14). A new
  * device waits until it has the account's cards (SYNC-9), which say what is
  * needed soon. Never rejects: the next occasion goes on.

@@ -1,4 +1,5 @@
 import { type ComponentProps, useRef } from "react";
+import { WORD_PICTURE } from "./picture.sample";
 import { SpeakCard } from "./speak-card";
 
 export default { title: "Components / Speak card" };
@@ -21,6 +22,7 @@ function Story(props: Partial<ComponentProps<typeof SpeakCard>>) {
           exampleTranslation: "Kennst du dieses Brettspiel?",
           note: null,
           sound: null,
+          image: null,
         }}
         url={null}
         status={null}
@@ -58,6 +60,9 @@ export const Asking = () => <Story />;
 
 /** While the browser listens. */
 export const Listening = () => <Story status={{ kind: "listening" }} />;
+
+/** With a picture above the translation (VOC-29). */
+export const WithPicture = () => <Story picture={WORD_PICTURE} />;
 
 /** Silence doesn't count as a try (VOC-25). */
 export const HeardNothing = () => <Story status={{ kind: "nothing" }} />;

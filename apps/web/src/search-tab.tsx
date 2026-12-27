@@ -2,8 +2,9 @@ import { isDirection } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
 import type { StatusLine } from "@/components/search-result";
-import { headline, type ShownContent, shownContent, vocabContent } from "@/kinds";
+import { filesOf, headline, type ShownContent, shownContent, vocabContent } from "@/kinds";
 import { deviceDb, type HistoryRow } from "@/lib/db";
+import { usePicture } from "@/lib/pictures";
 import {
   browse,
   type ItemStatus,
@@ -143,6 +144,9 @@ export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: S
     return { list, entries: found.entries };
   }, [data, state.query, filter, history]);
 
+  const opened = listed?.entries.find((entry) => entry.key === state.openKey);
+  const picture = usePicture((opened && filesOf(opened.item).pictures[0]) ?? null);
+
   if (!data || !progress || !listed) return null;
 
   const now = new Date();
@@ -162,6 +166,7 @@ export function SearchTab({ state, onStateChange, onAddSource, onOpenLesson }: S
         onOpenLesson:
           status.policy === "study" && opens(status) ? () => onOpenLesson(feedId, itemId) : null,
         onPlay: view.content.kind === "vocab" ? play(view.content.word) : null,
+        ...(entry.key === state.openKey && { picture }),
         ...view,
       },
     ];

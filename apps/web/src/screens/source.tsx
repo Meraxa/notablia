@@ -17,7 +17,7 @@ import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
 import { FAILURE_SHOWS_AFTER_MS } from "@/lib/failures";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
-import type { SourceSounds } from "@/lib/use-source-sounds";
+import type { SourceFiles } from "@/lib/use-source-files";
 import { messages } from "@/messages/en";
 
 type SourceScreenProps = {
@@ -30,8 +30,8 @@ type SourceScreenProps = {
   /** Why the last change failed. */
   error: string | null;
   onBack: () => void;
-  /** How many of its sounds are here, until all are (MEDIA-14, MEDIA-15). */
-  sounds?: SourceSounds | null;
+  /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
+  files?: SourceFiles | null;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
   /** Accepts the source's update (UPD-12). */
@@ -94,7 +94,7 @@ export function SourceScreen({
   busy,
   error,
   onBack,
-  sounds = null,
+  files = null,
   onShowChanges,
   onUpdate,
   notice,
@@ -153,9 +153,9 @@ export function SourceScreen({
           {source.url ?? provenance(source)}
         </Text>
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
-        {sounds && (
+        {files && (
           <Text tone="muted" size="sm">
-            {m.sounds(sounds.onDevice, sounds.total, sounds.rest)}
+            {m.files(files.onDevice, files.total, files.what, files.rest)}
           </Text>
         )}
         <SourceCredits license={source.license} credits={source.credits} />

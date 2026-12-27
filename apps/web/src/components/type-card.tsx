@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";
 import type { OtherWord } from "@/kinds/vocab/answers";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
 type TypeCardProps = {
@@ -32,6 +33,8 @@ type TypeCardProps = {
   onContinue: () => void;
   /** Plays the word once the answer was checked; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** The word's picture, small while the word is typed (VOC-30); null while it has none on the device. */
+  picture?: LoadedPicture | null;
   /** The text field, which takes focus for each card. */
   fieldRef: RefObject<HTMLInputElement | null>;
   /** **Continue**, which takes focus once the answer was checked. */
@@ -89,6 +92,7 @@ export function TypeCard({
   onGiveUp,
   onContinue,
   onPlay = null,
+  picture = null,
   fieldRef,
   continueRef,
 }: TypeCardProps) {
@@ -123,6 +127,8 @@ export function TypeCard({
           outcome={outcome}
           promptId={`${id}-prompt`}
           onPlay={onPlay}
+          picture={picture}
+          smallPicture={outcome === null}
         />
         {!outcome && (
           <TextField

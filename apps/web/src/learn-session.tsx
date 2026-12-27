@@ -16,6 +16,7 @@ import type { SpeakStatus } from "@/components/speak-card";
 import type { WordOutcome } from "@/components/word-card";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import { deviceDb } from "@/lib/db";
+import { type LoadedPicture, type Pictures, usePictures } from "@/lib/pictures";
 import {
   checkAnswer,
   giveFeedback,
@@ -35,7 +36,7 @@ import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
 import { Session, type SessionShown } from "@/screens/session";
 import { SessionFailed } from "@/screens/session-failed";
-import { cardOf, quoteOf } from "./session-cards";
+import { cardOf, pictureOf, quoteOf } from "./session-cards";
 
 /** What has happened on a card so far. */
 interface Progress {
@@ -82,6 +83,8 @@ type Showing = Progress & {
   step: number;
   left: number;
   shownAt: Date;
+  /** The item's picture, read before the card shows, so nothing on it moves (MEDIA-16). */
+  picture: LoadedPicture | null;
 };
 
 type State =
@@ -93,7 +96,12 @@ type State =
 const FAILED: State = { kind: "failed" };
 
 /** The card to show next, or the done screen's data (SCH-9 to SCH-13). */
-async function advance(learning: Learning, step: number, account: string): Promise<State> {
+async function advance(
+  learning: Learning,
+  step: number,
+  account: string,
+  pictures: Pictures,
+): Promise<State> {
   const now = new Date();
   const shown = showNext(learning, now);
   if (!shown) {
@@ -111,7 +119,9 @@ async function advance(learning: Learning, step: number, account: string): Promi
     shown: await inUsableWay(learning, shown, now),
     step,
     left: cardsLeft(learning.session, now),
-    shownAt: now,
+    // The time to answer starts once the card can show.
+    picture: await pictures.load(pictureOf(shown.item)),
+    shownAt: new Date(),
     ...UNTOUCHED,
   };
 }
@@ -136,6 +146,7 @@ type LearnSessionProps = {
  */
 export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const pictures = usePictures();
   const play = useWordPlayer(state.kind === "showing" ? state.step : null);
   usePlayOnce(
     state.kind === "showing" ? heardOn(state.shown) : null,
@@ -156,7 +167,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     void (async () => {
       const scheduler = await createScheduler();
       const learning = await openSession(scheduler, new Date(), deviceTimeZone(), account);
-      return advance(learning, 0, account);
+      return advance(learning, 0, account, pictures);
     })()
       .catch(() => FAILED)
       .then((first) => {
@@ -165,7 +176,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     return () => {
       current = false;
     };
-  }, [account]);
+  }, [account, pictures]);
 
   // Events from other devices wait until the session is done (SYNC-7); its
   // end syncs (SYNC-8).
@@ -191,7 +202,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
   const showing = state;
   const settling = () => performance.now() - heardAt.current < SETTLE_MS;
   const goOn = (learning: Learning) =>
-    advance(learning, showing.step + 1, account).catch(() => FAILED);
+    advance(learning, showing.step + 1, account, pictures).catch(() => FAILED);
   /**
    * Stores the answer, then shows what `after` makes of it, the next card by
    * default. On success the card must not come back; on failure it stays and
@@ -325,6 +336,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       onGiveUp: () => void rateAnswer({ right: false, typed: null }),
       onContinue: () => void goOn(showing.learning).then(setState),
       onPlay: play(item.word),
+      picture: showing.picture,
     };
   } else if ("way" in current && current.way === "speak") {
     const { item } = current;
@@ -347,10 +359,11 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
         if (!settling()) void goOn(showing.learning).then(setState);
       },
       onPlay: play(item.word),
+      picture: showing.picture,
     };
   } else {
     const heard = heardOn(current);
-    const card = cardOf(current.item, play);
+    const card = cardOf(current.item, play, showing.picture);
     shown = {
       kind: "card",
       card:

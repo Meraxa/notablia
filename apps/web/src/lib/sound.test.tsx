@@ -41,6 +41,7 @@ const word = (sound: string | null): VocabContent => ({
   example: null,
   exampleTranslation: null,
   note: null,
+  image: null,
   sound,
 });
 

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import type { ShownContent } from "@/kinds";
 import { Card } from "./card";
+import { PRINT_ALT, PRINT_PICTURE, WORD_PICTURE } from "./picture.sample";
 import { SearchResult } from "./search-result";
 
 export default { title: "Components / Search result" };
 
 const cheatSheet: ShownContent = {
   kind: "concept",
+  image: null,
   body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |",
 };
 
@@ -22,6 +24,7 @@ const word: ShownContent = {
     exampleTranslation: "Er hat den Entwurf **gründlich** gelesen.",
     note: null,
     sound: null,
+    image: null,
   },
 };
 
@@ -87,6 +90,7 @@ export const OpenMemorize = () => (
     policy="memorize"
     content={{
       kind: "concept",
+      image: null,
       body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
     }}
     status={[{ id: "item", text: "Next review in 8 days" }]}
@@ -137,5 +141,37 @@ export const OpenQuote = () => (
     content={quote}
     status={[{ id: "item", text: "Came back 3 days ago" }]}
     url={url}
+  />
+);
+
+/** A word with its picture above the translation (VOC-29). */
+export const WordWithPicture = () => (
+  <Story
+    start
+    headline="thorough"
+    source="English vocabulary"
+    policy="memorize"
+    content={word}
+    status={[{ id: "understand", text: "English to German: Next review in 8 days" }]}
+    url={null}
+    picture={WORD_PICTURE}
+  />
+);
+
+/** A concept with its picture above the explanation. */
+export const ConceptWithPicture = () => (
+  <Story
+    start
+    headline="The Great Wave off Kanagawa"
+    source="Hokusai"
+    policy="memorize"
+    content={{
+      kind: "concept",
+      image: { sha256: "", alt: PRINT_ALT },
+      body: "Hokusai's best-known print, from the series *Thirty-Six Views of Mount Fuji*.",
+    }}
+    status={[{ id: "item", text: "Next review in 8 days" }]}
+    url={null}
+    picture={PRINT_PICTURE}
   />
 );

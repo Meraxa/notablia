@@ -875,9 +875,9 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     );
     await openSource();
     const store = (sha256: string) => deviceDb().media.put({ sha256 });
-    await screen.findByText(messages.source.sounds(0, 2, "arriving"));
+    await screen.findByText(messages.source.files(0, 2, "sounds", "arriving"));
     await store(sounds[0] ?? "");
-    await screen.findByText(messages.source.sounds(1, 2, "arriving"));
+    await screen.findByText(messages.source.files(1, 2, "sounds", "arriving"));
     await store(sounds[1] ?? "");
     await waitFor(() => expect(screen.queryByText(/on this device/)).toBeNull());
   });

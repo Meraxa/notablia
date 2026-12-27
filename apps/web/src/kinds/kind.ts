@@ -2,6 +2,8 @@
 // shows the kind's items. One module per kind under src/kinds/.
 // docs/architecture/item-kinds.md, "The kind definition".
 
+import type { UsedFiles } from "./files";
+
 /**
  * A kind as the app knows it. Its members are methods, not function-typed
  * properties, so kinds with different content fit one list in ./index.ts:
@@ -16,6 +18,8 @@ export interface AppKind<Content, Shown> {
   readonly markdownFields: readonly string[];
   /** The item's content, or null when it is broken. */
   read(content: Record<string, unknown>): Content | null;
+  /** The files an item uses (MEDIA-1); a kind without media leaves it out. */
+  files?(content: Content): UsedFiles;
   /** The item's line in Search and the changes view, such as a concept's term. */
   headline(content: Content): string;
   /** What Search sorts by and searches (search.md, "What is searched"). */

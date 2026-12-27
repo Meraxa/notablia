@@ -58,6 +58,7 @@ const word: VocabContent = {
   exampleTranslation: "Er hat den Entwurf gründlich gelesen.",
   note: "Say it like *THUH-ruh*. Not to be confused with “through”.",
   sound: null,
+  image: null,
 };
 const wordCard: SessionCard = {
   kind: "word",
@@ -86,6 +87,7 @@ function typeStory(
             exampleTranslation: "Kennst du dieses Brettspiel?",
             note: null,
             sound: null,
+            image: null,
           },
           url: null,
           other: null,

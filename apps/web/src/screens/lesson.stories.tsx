@@ -1,6 +1,7 @@
 import type { Interval, Rating } from "@notablia/scheduler";
 import { useState } from "react";
 import { LeaveLessonDialog } from "@/components/leave-lesson-dialog";
+import { PRINT_ALT, PRINT_PICTURE } from "@/components/picture.sample";
 import { Lesson, type LessonShown } from "./lesson";
 import type { SessionCard, SessionQuote } from "./session";
 
@@ -64,6 +65,31 @@ function story(options: Options) {
 
 /** A text step with Continue (CRS-7). */
 export const Text = story({ shown: { kind: "text", body: text, onContinue: noop }, done: 0 });
+
+const painting =
+  "In Hokusai's best-known print, **Mount Fuji** is the smallest thing in the picture. The eye goes to the wave first, and finds the mountain in its hollow.";
+
+/** A text step with a picture above the text. */
+export const TextWithPicture = story({
+  shown: {
+    kind: "text",
+    body: painting,
+    image: { picture: PRINT_PICTURE, alt: PRINT_ALT },
+    onContinue: noop,
+  },
+  done: 1,
+});
+
+/** The picture isn't on the device yet: its description (MEDIA-10). */
+export const TextWithoutItsPicture = story({
+  shown: {
+    kind: "text",
+    body: painting,
+    image: { picture: null, alt: PRINT_ALT },
+    onContinue: noop,
+  },
+  done: 1,
+});
 
 /** An exercise: the card to recall, as in a session. */
 export const Exercise = story({

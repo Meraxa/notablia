@@ -20,6 +20,7 @@ import {
   wayToPractise,
 } from "@notablia/scheduler";
 import {
+  type ConceptContent,
   conceptContent,
   type QuoteContent,
   quoteContent,
@@ -50,7 +51,7 @@ interface ItemBase {
 
 /** What a card shows: a concept or one direction of a word to recall, or a quote to read again. */
 export type SessionItem =
-  | (ItemBase & { kind: "concept"; term: string; body: string })
+  | (ItemBase & { kind: "concept" } & ConceptContent)
   | (ItemBase & { kind: "vocab"; feedId: string; direction: Direction; word: VocabContent })
   | (ItemBase & { kind: "quote" } & QuoteContent);
 

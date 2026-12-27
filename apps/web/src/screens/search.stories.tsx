@@ -15,6 +15,7 @@ const GIT: ResultView = {
   policy: "reference",
   content: {
     kind: "concept",
+    image: null,
     body: "| Command | Does |\n| --- | --- |\n| `git restore <file>` | Discard changes in a file |\n| `git reset --soft HEAD~1` | Undo the last commit, keep its changes staged |\n| `git revert <commit>` | Undo a pushed commit with a new commit |\n| `git commit --amend` | Change the last commit |",
   },
   status: [{ id: "item", text: "For reference, never in sessions" }],
@@ -29,6 +30,7 @@ const HTTP: ResultView = {
   policy: "reference",
   content: {
     kind: "concept",
+    image: null,
     body: "| Code | Means |\n| --- | --- |\n| 401 | Unauthorized: not signed in |\n| 403 | Forbidden: signed in, not allowed |\n| 429 | Too Many Requests |",
   },
   status: [{ id: "item", text: "For reference, never in sessions" }],
@@ -43,6 +45,7 @@ const SPACED: ResultView = {
   policy: "memorize",
   content: {
     kind: "concept",
+    image: null,
     body: "Reviewing something **just before you would forget it**, at intervals that grow each time you remember it.",
   },
   status: [{ id: "item", text: "Next review in 8 days" }],
@@ -72,7 +75,11 @@ const LESSON: ResultView = {
   headline: "Sessions and ratings",
   source: "How notablia works",
   policy: "study",
-  content: { kind: "lesson", unit: "Learning", texts: ["A session shows your due cards."] },
+  content: {
+    kind: "lesson",
+    unit: "Learning",
+    texts: [{ body: "A session shows your due cards.", image: null }],
+  },
   status: [{ id: "item", text: "Lesson 3 of 4 · Next" }],
   url: null,
   onOpenLesson: noop,

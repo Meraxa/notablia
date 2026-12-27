@@ -137,7 +137,7 @@ describe("The lesson kind in the app", () => {
     expect(content).toEqual({
       title: "Lesson l",
       unit: null,
-      steps: [{ type: "text", body: "Hi" }],
+      steps: [{ type: "text", body: "Hi", image: null }],
     });
   });
 });

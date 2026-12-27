@@ -2,7 +2,7 @@ import { Navigation } from "@/components/navigation";
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { StartSource } from "@/lib/start";
-import type { SourceSounds } from "@/lib/use-source-sounds";
+import type { SourceFiles } from "@/lib/use-source-files";
 import { SourceScreen } from "./source";
 
 export default { title: "Screens / Source" };
@@ -43,7 +43,7 @@ function story(
     notice?: string;
     course?: DeviceCourse;
     exportError?: string;
-    sounds?: SourceSounds;
+    files?: SourceFiles;
   } = {},
 ) {
   return () => (
@@ -67,7 +67,7 @@ function story(
         onUpdateFromFile={noop}
         onExport={noop}
         exportError={extra.exportError ?? null}
-        sounds={extra.sounds ?? null}
+        files={extra.files ?? null}
       />
     </Navigation>
   );
@@ -284,17 +284,22 @@ export const FromARepository = story({
 
 /** Its sounds are arriving (MEDIA-14). */
 export const SoundsArriving = story(fromRepository, {
-  sounds: { onDevice: 1240, total: 6096, rest: "arriving" },
+  files: { onDevice: 1240, total: 6096, what: "sounds", rest: "arriving" },
 });
 
 /** On a mobile connection, most sounds wait (MEDIA-14). */
 export const SoundsWaiting = story(fromRepository, {
-  sounds: { onDevice: 180, total: 6096, rest: "waiting" },
+  files: { onDevice: 180, total: 6096, what: "sounds", rest: "waiting" },
+});
+
+/** A list whose words have pictures too (MEDIA-14). */
+export const FilesWaiting = story(fromRepository, {
+  files: { onDevice: 1240, total: 12030, what: "both", rest: "waiting" },
 });
 
 /** The device has no room for the rest (MEDIA-15). */
 export const SoundsWithoutRoom = story(fromRepository, {
-  sounds: { onDevice: 1240, total: 6096, rest: "noRoom" },
+  files: { onDevice: 1240, total: 6096, what: "sounds", rest: "noRoom" },
 });
 
 /** Update automatically is off, and an upload waits (UP-11, UPD-7). */

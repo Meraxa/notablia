@@ -5,12 +5,14 @@ import { FeedbackButtons } from "@/components/feedback-buttons";
 import { Heading } from "@/components/heading";
 import { Markdown } from "@/components/markdown";
 import { Notice } from "@/components/notice";
+import { Picture } from "@/components/picture";
 import { ProgressBar } from "@/components/progress-bar";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } from "./session";
@@ -21,7 +23,13 @@ import { RecallCard, type SessionCard, type SessionQuote, type SessionShown } fr
  * CRS-11). A lesson's words are flip cards, never typed or said (VOC-5).
  */
 export type LessonShown =
-  | { kind: "text"; body: string; onContinue: () => void }
+  | {
+      kind: "text";
+      body: string;
+      /** The picture above the text, or its description while it isn't on the device (MEDIA-10). */
+      image?: { picture: LoadedPicture | null; alt: string } | null;
+      onContinue: () => void;
+    }
   | {
       kind: "read";
       content: { kind: "card"; card: SessionCard } | { kind: "quote"; quote: SessionQuote };
@@ -118,7 +126,8 @@ export function Lesson(props: LessonProps) {
             <Heading level={1} hidden>
               {title}
             </Heading>
-            <div aria-live="polite">
+            <div aria-live="polite" className="grid gap-3">
+              {shown.image && <Picture {...shown.image} size="large" />}
               <Markdown>{shown.body}</Markdown>
             </div>
             {notice && <Notice>{notice}</Notice>}

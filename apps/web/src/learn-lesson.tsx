@@ -14,12 +14,13 @@ import {
   openLesson,
   rateStep,
 } from "@/lib/lesson";
+import { type LoadedPicture, usePictures } from "@/lib/pictures";
 import { useWordPlayer } from "@/lib/sound";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Lesson, type LessonShown } from "@/screens/lesson";
 import { LessonFinished } from "@/screens/lesson-finished";
 import { SessionFailed } from "@/screens/session-failed";
-import { cardOf, quoteOf } from "./session-cards";
+import { cardOf, imageOf, pictureOf, quoteOf } from "./session-cards";
 
 type State =
   | { kind: "loading" }
@@ -35,6 +36,8 @@ type State =
       busy: boolean;
       /** The lesson couldn't be stored: its last step is done again (DEV-15). */
       unsaved: boolean;
+      /** The lesson's pictures by hash, read before it starts, so no step moves (MEDIA-16). */
+      pictures: ReadonlyMap<string | null, LoadedPicture | null>;
     }
   | {
       kind: "finished";
@@ -50,6 +53,10 @@ const FAILED: State = { kind: "failed" };
 
 /** How a lesson in this state is opened (CRS-2, CRS-11, CRS-12); a locked one isn't. */
 const MODES: Record<string, LessonMode> = { next: "learn", finished: "read", updated: "update" };
+
+/** The hash of the picture a step shows, or null without one. */
+const stepPicture = (step: LessonRunStep) =>
+  step.kind === "text" ? (step.image?.sha256 ?? null) : pictureOf(step.item);
 
 /** Says how a recorded lesson ended (CRS-5, CRS-9, CRS-11); `joined` items join the reviews. */
 async function ended(run: LessonRun, course: DeviceCourse, joined: number): Promise<State> {
@@ -85,6 +92,7 @@ type LearnLessonProps = {
 export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [leaving, setLeaving] = useState(false);
+  const pictures = usePictures();
   const play = useWordPlayer(state.kind === "showing" ? state.step : null);
 
   useEffect(() => {
@@ -100,6 +108,12 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
       const run = await openLesson(await createScheduler(), feedId, itemId, mode);
       if (!run) return FAILED;
       if (!currentStep(run)) return ended(run, course, await finishLesson(run, new Date()));
+      const read = await Promise.all(
+        run.queue.map(async (step) => {
+          const sha256 = stepPicture(step);
+          return [sha256, await pictures.load(sha256)] as const;
+        }),
+      );
       const shownAt = new Date();
       return {
         kind: "showing",
@@ -111,6 +125,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
         revealed: false,
         busy: false,
         unsaved: false,
+        pictures: new Map(read),
       };
     })()
       .catch(() => FAILED)
@@ -120,7 +135,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
     return () => {
       current = false;
     };
-  }, [feedId, itemId]);
+  }, [feedId, itemId, pictures]);
 
   // Events from other devices wait until the lesson ends (SYNC-7).
   const running = state.kind === "loading" || state.kind === "showing";
@@ -173,9 +188,10 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
   const step = currentStep(run) as LessonRunStep;
   const onContinue = () => moveTo(continueRun(run));
   const reading = run.lesson.mode !== "learn";
+  const picture = showing.pictures.get(stepPicture(step)) ?? null;
   let shown: LessonShown;
   if (step.kind === "text") {
-    shown = { kind: "text", body: step.body, onContinue };
+    shown = { kind: "text", body: step.body, image: imageOf(step.image, picture), onContinue };
   } else if (reading) {
     const { item } = step;
     shown = {
@@ -183,7 +199,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
       content:
         item.kind === "quote"
           ? { kind: "quote", quote: quoteOf(item) }
-          : { kind: "card", card: cardOf(item, play) },
+          : { kind: "card", card: cardOf(item, play, picture) },
       onContinue,
     };
   } else if (step.item.kind === "quote") {
@@ -196,7 +212,7 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
   } else {
     shown = {
       kind: "card",
-      card: cardOf(step.item, play),
+      card: cardOf(step.item, play, picture),
       intervals: intervalsOf(run, step.item, showing.shownAt),
       revealed: showing.revealed,
       onReveal: () => setState({ ...showing, revealed: true }),

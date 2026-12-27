@@ -164,6 +164,28 @@ export function gatedOn(
   return new Set(gatingLessons(sources, items, studies).keys());
 }
 
+/**
+ * What the user can learn next in each course (MEDIA-14): its next lesson
+ * (CRS-2) with the items that one practises.
+ */
+export function nextLessonItems(
+  sources: readonly SourceRow[],
+  items: readonly ItemRow[],
+  studies: readonly StudyEvent[],
+): ItemRow[] {
+  return sources.flatMap(({ feedId }) => {
+    const found = lessonsOf(feedId, items);
+    const plain = found.map(({ lesson }) => lesson);
+    const next = found[courseProgress(plain, studies).next ?? -1];
+    if (!next) return [];
+    const practised = new Set(next.lesson.practises);
+    const own = items.filter(
+      (item) => item.feedId === feedId && skillsOf(item).some((skill) => practised.has(skill)),
+    );
+    return [next.row, ...own];
+  });
+}
+
 /** One course as the device has it now, or null when its source has no lessons. */
 export async function readCourse(
   feedId: string,
