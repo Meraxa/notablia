@@ -1,7 +1,7 @@
 import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
+import { deviceDb, recallSkill, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, recordReview } from "./lib/device-data";
 import { deleteFiles, storeFiles } from "./lib/media-files";
 import { changeSetting } from "./lib/settings";
@@ -328,6 +328,111 @@ describe("quotes in a session", () => {
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
     const [event] = await deviceDb().resurfaceEvents.toArray();
     expect(event).toMatchObject({ skillId: "f1/q0/resurface", feedback: "more" });
+  });
+});
+
+describe("typing a command or a term (EX-5 to EX-8)", () => {
+  const w = messages.word;
+  const n = messages.note;
+
+  /** An item from notes that was rated once, days ago, and is due. */
+  async function openDue(itemId: string, kind: string, content: Record<string, unknown>) {
+    await addSource(0);
+    await deviceDb().items.put({
+      feedId: "f1",
+      itemId,
+      position: 0,
+      revision: "sha256:n",
+      kind,
+      policy: "memorize",
+      content,
+      url: null,
+    });
+    const before = new Date(Date.now() - 3 * 24 * 60 * 60_000);
+    const { card, event } = rateAndRecord(await createScheduler(), {
+      skillId: recallSkill("f1", itemId),
+      revision: "sha256:n",
+      card: undefined,
+      rating: RATINGS.good,
+      shownAt: before,
+      ratedAt: before,
+      utcOffset: 60,
+    });
+    await recordReview(event, card);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+  }
+  const openCommand = async () => {
+    await openDue("undo", "command", { task: "Undo it", command: "git reset --soft HEAD~1" });
+    await screen.findByRole("heading", { level: 1, name: "Undo it" });
+    const field = screen.getByRole("textbox", { name: n.typeTheCommand });
+    await focused(field);
+    return field;
+  };
+  const type = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field);
+  };
+  const ratings = async () =>
+    (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("rates the right command Good and goes on with Continue", async () => {
+    type(await openCommand(), "$ git reset  --soft HEAD~1");
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText(w.right)).toBeDefined();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+    fireEvent.click(screen.getByRole("button", { name: w.continue }));
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("lets the user rate a command that differs, also with the keys", async () => {
+    const field = await openCommand();
+    // A key that rates other cards is text here.
+    key("3");
+    type(field, "git reset --soft @~1");
+    await focused(await screen.findByRole("button", { name: /^Good/ }));
+    expect(screen.getByText("git reset --soft @~1")).toBeDefined();
+    expect(screen.getByText("git reset --soft HEAD~1")).toBeDefined();
+    expect(screen.queryByText(w.right)).toBeNull();
+    // Nothing is rated until the user does.
+    expect(await ratings()).toEqual([RATINGS.good]);
+    key("4");
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.easy]);
+  });
+
+  it("takes a command without letters", async () => {
+    await openDue("again", "command", { task: "Run it again", command: "!!" });
+    type(await screen.findByRole("textbox", { name: n.typeTheCommand }), "!!");
+    await screen.findByText(w.right);
+  });
+
+  it("rates I don't know Again and shows the command", async () => {
+    await openCommand();
+    fireEvent.click(screen.getByRole("button", { name: w.dontKnow }));
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getByText("git reset --soft HEAD~1")).toBeDefined();
+    expect(screen.queryByText(w.notQuite)).toBeNull();
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("asks for a concept with its explanation, without giving its name away", async () => {
+    const exercises = ["flip", "type"] as const;
+    const id = Array.from({ length: 50 }, (_, i) => `c${i}`).find(
+      (itemId) => wayToPractise(recallSkill("f1", itemId), 1, exercises) === "type",
+    ) as string;
+    await openDue(id, "concept", {
+      term: "Reverse proxy",
+      body: "A **reverse proxy** or edge server stands before servers.",
+      accept: ["Edge server"],
+      image: { src: "x", sha256: "a".repeat(64), alt: "A reverse proxy in front of servers" },
+    });
+    const field = await screen.findByRole("textbox", { name: n.whatIsItCalled });
+    expect(document.body.textContent).toContain("A … or … stands before servers.");
+    expect(document.body.innerHTML.toLowerCase()).not.toMatch(/reverse proxy|edge server/);
+    type(field, "edge-server");
+    await screen.findByRole("heading", { level: 1, name: "Reverse proxy" });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
   });
 });
 

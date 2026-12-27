@@ -4,6 +4,7 @@ import { deviceDb, recallSkill, resurfaceSkill, SOURCE_DEFAULTS } from "./db";
 import { clearAccountData } from "./device-data";
 import {
   giveFeedback,
+  isRight,
   type Learning,
   openSession,
   rateShown,
@@ -155,6 +156,89 @@ describe("SCH-9: a session's cards", () => {
     await deviceDb().items.clear();
     const later = await openSession(scheduler, minutes(start, 5), TZ, ACCOUNT);
     expect(showNext(later, minutes(start, 5))).toBeNull();
+  });
+});
+
+describe("EX-2, EX-4: how an item from notes is practised", () => {
+  it("comes as a flip card first, then in what fits it", async () => {
+    await addSource("a", "Notes", 0, start);
+    const contents: [id: string, kind: string, content: Record<string, unknown>][] = [
+      ["command", "command", { task: "Undo", command: "git reset" }],
+      ["long", "concept", { term: "Four words are many", body: "An explanation of some length." }],
+      ["empty", "concept", { term: "Wave", body: "*Wave*, a print" }],
+      ["list", "list", { title: "Steps", entries: [{ text: "One" }, { text: "Two" }] }],
+      [
+        "comparison",
+        "comparison",
+        { title: "Which?", sides: ["A", "B"], statements: [{ text: "First", side: "A" }] },
+      ],
+      ...["c1", "c2", "c3", "c4", "c5"].map((id): [string, string, Record<string, unknown>] => [
+        id,
+        "concept",
+        { term: `Term ${id}`, body: "An explanation of some length." },
+      ]),
+    ];
+    await deviceDb().items.bulkPut(
+      contents.map(([itemId, kind, content], position) => ({
+        feedId: "a",
+        itemId,
+        position,
+        revision: `sha256:${itemId}`,
+        kind,
+        policy: "memorize",
+        content,
+        url: null,
+      })),
+    );
+    let learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    const seen: Record<string, string[]> = {};
+    let at = start;
+    for (let shown = showNext(learning, at); shown; shown = showNext(learning, at)) {
+      const id = shown.item.skillId.split("/")[1] ?? "";
+      seen[id] = [...(seen[id] ?? []), "exercise" in shown ? shown.exercise : "none"];
+      learning = await rateShown(learning, shown, 3, { shownAt: at, ratedAt: minutes(at, 1) });
+      at = minutes(at, 1);
+    }
+    expect(Object.values(seen).map(([first]) => first)).toEqual(contents.map(() => "flip"));
+    expect(seen).toMatchObject({
+      command: ["flip", "type"],
+      long: ["flip", "flip"],
+      empty: ["flip", "flip"],
+      list: ["flip", "flip"],
+      comparison: ["flip", "flip"],
+    });
+    // Drawn, and so the same on every device: some of the five are asked by name.
+    const drawn = ["c1", "c2", "c3", "c4", "c5"].map((id) => seen[id]?.[1]);
+    expect(new Set(drawn)).toEqual(new Set(["flip", "type"]));
+  });
+
+  it("counts a typed answer as right with any name or command the item accepts", () => {
+    const base = { skillId: "s", revision: "r", source: "Notes", url: null, kind: "note" as const };
+    const named = {
+      ...base,
+      headline: "Cross-site scripting",
+      content: { kind: "concept" as const, body: "", image: null, accept: ["XSS"] },
+    };
+    expect(["cross site scripting", "xss", "csrf"].map((typed) => isRight(named, typed))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    const command = {
+      ...base,
+      headline: "New branch",
+      content: {
+        kind: "command" as const,
+        command: "git switch -c <name>",
+        accept: ["git checkout -b <name>"],
+        note: null,
+      },
+    };
+    expect(
+      ["git switch -c x", "git checkout -b x", "New branch"].map((typed) =>
+        isRight(command, typed),
+      ),
+    ).toEqual([true, true, false]);
   });
 });
 

@@ -89,8 +89,8 @@ export function WordContent({
   );
 }
 
-/** "Right", or "Not quite" with what was typed; nothing after **I don't know** (VOC-11). */
-function Outcome({ right, typed }: WordOutcome) {
+/** "Right", or "Not quite" with what was typed; nothing after **I don't know** (VOC-11, EX-8). */
+export function Outcome({ right, typed }: WordOutcome) {
   const m = messages.word;
   if (!right && typed === null) return null;
   const Icon = right ? Check : X;

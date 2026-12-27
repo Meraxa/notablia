@@ -267,7 +267,8 @@ describe("MEDIA-1, UP-4: pictures", () => {
 });
 
 describe("UP-6: a list with more files than one question takes", () => {
-  it("asks in several, and sends only what is missing", async () => {
+  // Writing and reading 5,001 files takes a busy CI machine longer than the usual 5 seconds.
+  it("asks in several, and sends only what is missing", { timeout: 20_000 }, async () => {
     const files = Object.fromEntries(
       Array.from({ length: 5001 }, (_, n) => [`w${n}`, mp3(`sound ${n}`)]),
     );

@@ -1,11 +1,11 @@
 import type { Interval, Rating } from "@notablia/scheduler";
 import { Mic } from "lucide-react";
 import { type RefObject, useId } from "react";
+import { Answered } from "@/components/answer-form";
 import { Card } from "@/components/card";
 import { Notice } from "@/components/notice";
 import { RatingButtons } from "@/components/rating-buttons";
 import { Text } from "@/components/text";
-import { Answered } from "@/components/type-card";
 import { Button } from "@/components/ui/button";
 import { WordFace, type WordOutcome } from "@/components/word-card";
 import type { VocabContent } from "@/kinds";

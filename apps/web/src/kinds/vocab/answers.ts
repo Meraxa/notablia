@@ -4,8 +4,8 @@ import type { VocabContent } from "./index";
 
 const isEnglish = (language: string) => /^en(-|$)/i.test(language);
 
-/** What both sides of a comparison are turned into (VOC-10). */
-function prepare(text: string, language: string): string {
+/** What both sides of a comparison are turned into (VOC-10); without a language, no article goes. */
+export function prepare(text: string, language = ""): string {
   const plain = text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -17,11 +17,11 @@ function prepare(text: string, language: string): string {
   return isEnglish(language) ? plain.replace(/^(to|an?|the) /, "") : plain;
 }
 
-const withoutParentheses = (text: string) => text.replace(/\([^()]*\)/g, "");
-const openParentheses = (text: string) => text.replace(/[()]/g, "");
+export const withoutParentheses = (text: string) => text.replace(/\([^()]*\)/g, "");
+export const openParentheses = (text: string) => text.replace(/[()]/g, "");
 
 /** A text prepared without its parentheses' content, and with it (VOC-10). */
-function forms(text: string, language: string): string[] {
+export function forms(text: string, language = ""): string[] {
   return [withoutParentheses(text), openParentheses(text)]
     .map((form) => prepare(form, language))
     .filter((form) => form !== "");
