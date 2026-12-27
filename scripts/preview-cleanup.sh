@@ -52,36 +52,18 @@ for pr in "${prs[@]}"; do keep["pr-$pr"]=1; done
 echo "Open: ${#branches[@]} git branches, ${#prs[@]} pull requests."
 
 echo "Preview URLs:"
-deployment_list=$(amp deployment list | jq -r '.deployments[] | select(.Status == "SUCCEEDED") | .DeploymentId')
-mapfile -t deployments < <(grep . <<<"$deployment_list" || true)
-urls=0
-for id in "${deployments[@]}"; do
-  alias_list=$(amp deployment get --id "$id" | jq -r '.Aliases[]? | "\(.Type) \(.AliasName)"')
-  mapfile -t aliases < <(grep . <<<"$alias_list" || true)
-  [[ ${#aliases[@]} -eq 0 ]] && continue
-  urls=$((urls + ${#aliases[@]}))
-  stale=()
-  current=()
-  for alias in "${aliases[@]}"; do
-    type=${alias%% *}
-    name=${alias#* }
-    if [[ "$type" == "ENVIRONMENT" || -n "${keep[$name]:-}" ]]; then
-      current+=("$name")
-    else
-      stale+=("$name")
-    fi
-  done
-  [[ ${#stale[@]} -eq 0 ]] && continue
-  # Disabling removes every URL of a deployment, so one that still serves a
-  # current URL keeps its stale ones until a newer build takes them over.
-  if [[ ${#current[@]} -gt 0 ]]; then
-    echo "  $id: keeps ${stale[*]}, because it also serves ${current[*]}"
-    continue
-  fi
-  echo "  $id: ${stale[*]}"
-  run aws amplifygen3 deployment disable --id "$id" --app "$APP" --env "$ENV"
+# Asked for directly, not through the deployments they lead to: a deployment
+# that has expired no longer names its URLs, but they still count.
+url_list=$(aws amplifygen3-api list-aliases --app-name "$APP" --environment-name "$ENV" \
+  --output json | jq -r '.Aliases[] | select(.Type != "ENVIRONMENT") | .AliasName')
+mapfile -t urls < <(grep . <<<"$url_list" || true)
+for name in "${urls[@]}"; do
+  [[ -n "${keep[$name]:-}" ]] && continue
+  echo "  $name"
+  run aws amplifygen3-api delete-alias --app-name "$APP" --environment-name "$ENV" \
+    --alias-name "$name"
 done
-echo "  ($urls URLs on ${#deployments[@]} deployments checked)"
+echo "  (${#urls[@]} URLs checked)"
 
 echo "Backend branches:"
 declare -A open_branches=()
