@@ -1,35 +1,68 @@
+import { X } from "lucide-react";
 import { useId } from "react";
 import { CommandText } from "@/components/command-text";
 import { Markdown } from "@/components/markdown";
 import { Picture } from "@/components/picture";
 import { Text } from "@/components/text";
 import type { NoteShown } from "@/kinds";
+import type { ComparisonShown } from "@/kinds/comparison";
+import type { ListShown } from "@/kinds/list";
 import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
 
-/** A list's entries, numbered when their order matters, each with its detail below it. */
-function Entries({ ordered, entries }: Pick<NoteShown & { kind: "list" }, "ordered" | "entries">) {
-  const List = ordered ? "ol" : "ul";
+/** Marks an entry or a statement the user got wrong (EX-12). */
+function Wrong() {
   return (
-    <List
-      className={`grid gap-2 pl-6 font-content leading-relaxed text-foreground ${ordered ? "list-decimal" : "list-disc"}`}
-    >
-      {entries.map(({ text, detail }) => (
-        <li key={text} className="wrap-anywhere">
-          <span className={detail ? "font-semibold" : ""}>{text}</span>
-          {detail && (
-            <Text tone="muted" size="sm">
-              {detail}
-            </Text>
-          )}
-        </li>
-      ))}
-    </List>
+    <>
+      {" "}
+      <X aria-hidden="true" className="inline size-4 text-danger" />
+      <span className="sr-only">{messages.exercise.wrong}</span>
+    </>
+  );
+}
+
+/**
+ * A list's entries, numbered when their order matters, each with its detail
+ * below it. A part of a list starts with its own number, and `wrong` marks
+ * entries by their text (EX-12).
+ */
+export function Entries({
+  ordered,
+  entries,
+  start = 1,
+  wrong,
+}: Pick<ListShown, "ordered" | "entries"> & { start?: number; wrong?: ReadonlySet<string> }) {
+  const items = entries.map(({ text, detail }) => (
+    <li key={text} className="wrap-anywhere">
+      <span className={detail ? "font-semibold" : ""}>{text}</span>
+      {wrong?.has(text) && <Wrong />}
+      {detail && (
+        <Text tone="muted" size="sm">
+          {detail}
+        </Text>
+      )}
+    </li>
+  ));
+  const look = "grid gap-2 pl-6 font-content leading-relaxed text-foreground";
+  return ordered ? (
+    <ol start={start} className={`${look} list-decimal`}>
+      {items}
+    </ol>
+  ) : (
+    <ul className={`${look} list-disc`}>{items}</ul>
   );
 }
 
 /** One side of a comparison with the statements that are true for it. */
-function Side({ side, statements }: { side: string; statements: readonly string[] }) {
+function Side({
+  side,
+  statements,
+  wrong,
+}: {
+  side: string;
+  statements: readonly string[];
+  wrong?: ReadonlySet<string> | undefined;
+}) {
   const id = useId();
   return (
     <div className="grid min-w-0 flex-1 basis-32 content-start gap-1">
@@ -43,9 +76,32 @@ function Side({ side, statements }: { side: string; statements: readonly string[
         {statements.map((text) => (
           <li key={text} className="wrap-anywhere">
             {text}
+            {wrong?.has(text) && <Wrong />}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** A comparison's sides next to each other, wrapping on a phone; `wrong` marks statements by their text. */
+export function Sides({
+  sides,
+  statements,
+  wrong,
+}: Pick<ComparisonShown, "sides" | "statements"> & { wrong?: ReadonlySet<string> }) {
+  return (
+    <div className="flex flex-wrap gap-4">
+      {sides.map((side) => (
+        <Side
+          key={side}
+          side={side}
+          statements={statements.flatMap((statement) =>
+            statement.side === side ? [statement.text] : [],
+          )}
+          wrong={wrong}
+        />
+      ))}
     </div>
   );
 }
@@ -99,17 +155,7 @@ export function NoteContent({
     case "comparison":
       return (
         <>
-          <div className="flex flex-wrap gap-4">
-            {content.sides.map((side) => (
-              <Side
-                key={side}
-                side={side}
-                statements={content.statements.flatMap((statement) =>
-                  statement.side === side ? [statement.text] : [],
-                )}
-              />
-            ))}
-          </div>
+          <Sides sides={content.sides} statements={content.statements} />
           {content.note && <Markdown>{content.note}</Markdown>}
         </>
       );

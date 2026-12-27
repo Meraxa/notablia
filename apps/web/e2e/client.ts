@@ -27,6 +27,7 @@ export type TestUser =
   | "E2E_MCP"
   | "E2E_STATISTICS"
   | "E2E_WORDS"
+  | "E2E_NOTES"
   | "E2E_UPLOADS"
   | "E2E_UPLOADS_OTHER"
   | "E2E_REPOSITORY"

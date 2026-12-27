@@ -35,7 +35,7 @@ export type LessonShown =
       content: { kind: "card"; card: SessionCard } | { kind: "quote"; quote: SessionQuote };
       onContinue: () => void;
     }
-  | Exclude<SessionShown, { kind: "type" | "answer" | "speak" }>;
+  | Exclude<SessionShown, { kind: "type" | "answer" | "order" | "match" | "speak" }>;
 
 type LessonProps = {
   /** The lesson's title, the page's heading for screen readers on a text step. */

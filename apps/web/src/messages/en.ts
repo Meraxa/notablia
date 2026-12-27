@@ -609,6 +609,29 @@ export const en = {
     youTyped: "You typed",
     sameOrNot: "Is it the same? Rate yourself.",
   },
+  // Putting a list in order and matching (EX-9 to EX-12).
+  exercise: {
+    /** EX-9: which part of a longer list or comparison is asked. */
+    places: (from: number, to: number, all: number) => `Places ${from} to ${to} of ${all}`,
+    part: (part: number, parts: number) => `Part ${part} of ${parts}`,
+    question: (at: number, all: number) => `${at} of ${all}`,
+    /** EX-10 */
+    first: "Which one comes first?",
+    next: "Which one comes next?",
+    notYet: "Not yet. Something else comes before it.",
+    placed: (text: string, place: number) => `Right. ${text} has place ${place}.`,
+    /** EX-11 */
+    whichOne: "Which one is this?",
+    trueFor: "Which one is this true for?",
+    rightNext: (text: string) => `Right. ${text}`,
+    notQuite: (right: string) => `Not quite: ${right}`,
+    /** EX-12 */
+    mistakes: (count: number) => {
+      if (count === 0) return "No mistakes";
+      return count === 1 ? "1 mistake" : `${count} mistakes`;
+    },
+    wrong: "Wrong",
+  },
   // A word's cards (VOC-8 to VOC-12).
   word: {
     direction,

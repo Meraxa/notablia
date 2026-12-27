@@ -61,6 +61,7 @@ export function useAnswerKeys(
         return;
       }
       // A typed answer that differs, or a word misheard twice, is rated too.
+      if (shown.kind === "order" || shown.kind === "match") return;
       const toRate =
         shown.kind === "card" ? shown.revealed : shown.kind === "answer" || shown.heard !== null;
       if (key && toRate && !busy) {

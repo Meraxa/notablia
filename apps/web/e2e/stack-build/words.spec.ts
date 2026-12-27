@@ -1,23 +1,24 @@
 // Two days with words in a production build, the second one offline
 // (docs/architecture/vocabulary.md, "How the rules are checked").
-import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { READER, revision } from "@notablia/feed";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
-import { testUser } from "../client";
+import {
+  BEHIND,
+  DAY,
+  giveSource,
+  MINUTE,
+  removeSource,
+  setBehind,
+  shiftClock,
+  storedRatings,
+} from "./days";
 import { signInBuild } from "./sign-in";
 
-const BACKEND = "http://localhost:3001";
 const m = messages.session;
 const w = messages.word;
 
-const admin = createClient(BACKEND, {
-  awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
-});
-
 // The source's ID decides which direction of a word comes first and when it is
-// typed (VOC-2, VOC-6), and a source added in the app gets a random one. With
-// this one, "board game" starts from English and "advice" from German, and
+// typed (VOC-2, VOC-6). With this one, "board game" starts from English and "advice" from German, and
 // "board game" is typed the second and third time it is asked for from German:
 // the second time it would be said, which needs a connection (VOC-22).
 const FEED = "721332b3-8961-4484-a062-64752c6f2c5b";
@@ -32,98 +33,15 @@ const FROM_GERMAN = w.direction("produce", languages);
 let userId: string;
 
 test.beforeAll(async () => {
-  const user = createClient(BACKEND, "hpk_v1.local", { auth: { authMode: "token" } });
-  const { error } = await user.auth.signIn.email(testUser("E2E_WORDS"));
-  if (error) throw new Error(error.message);
-  const session = (await user.auth.getSession()).data.session;
-  if (!session) throw new Error("no session");
-  userId = session.user.id;
-
-  // The user has the source already: other tests add one in the app.
-  await clean();
-  const items = await Promise.all(
-    WORDS.map(async ({ id, ...pair }, position) => {
-      const content = { ...pair, ...languages };
-      const item = { kind: "vocab" as const, ...content };
-      return {
-        item_id: id,
-        position,
-        revision: await revision(item),
-        kind: "vocab",
-        content,
-        policy: "memorize",
-        url: null,
-      };
-    }),
-  );
-  // The app stores a source and its items at once; only this test, which needs
-  // a fixed ID, stores them one after the other. In between, the cleanup of
-  // unused data that other tests set off can delete the source (DATA-7).
-  let stored: Array<{ version_id: string }> = [];
-  await expect(async () => {
-    must(await admin.from("feeds").upsert({ id: FEED, owner_id: userId, origin: "file" }));
-    stored = must(
-      await admin.rpc("store_feed_version", {
-        p_url: null,
-        p_owner: userId,
-        p_feed_id: FEED,
-        p_content_hash: "sha256:words",
-        p_reader: READER,
-        p_format: 1,
-        p_title: "English vocabulary",
-        p_author: null,
-        p_homepage: null,
-        p_language: "en",
-        p_skipped_count: 0,
-        p_items: items,
-      }),
-    ) as Array<{ version_id: string }>;
-  }).toPass({ timeout: 10_000 });
-  must(
-    await admin.from("subscriptions").insert({
-      owner_id: userId,
-      feed_id: FEED,
-      accepted_version_id: stored[0]?.version_id,
-    }),
+  userId = await giveSource(
+    "E2E_WORDS",
+    FEED,
+    "English vocabulary",
+    WORDS.map(({ id, ...pair }) => ({ id, kind: "vocab", content: { ...pair, ...languages } })),
   );
 });
 
-test.afterAll(clean);
-
-function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-async function clean() {
-  await admin.from("subscriptions").delete().eq("feed_id", FEED);
-  await admin.from("feeds").delete().eq("id", FEED);
-}
-
-/** In the page's local storage: how many milliseconds its clock is behind. */
-const BEHIND = "e2e.behind";
-const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
-
-/**
- * Runs in the page before the app. Playwright's own clock doesn't work here:
- * Dexie tells a date by its constructor being the global `Date`, which isn't
- * so with that clock, and live queries then miss a source that arrives.
- */
-function shiftClock(key: string) {
-  const RealDate = Date;
-  const now = () => RealDate.now() - Number(localStorage.getItem(key) ?? 0);
-  const shifted = new Proxy(RealDate, {
-    construct: (target, args) => Reflect.construct(target, args.length === 0 ? [now()] : args),
-    get: (target, name) => (name === "now" ? now : Reflect.get(target, name)),
-  });
-  RealDate.prototype.constructor = shifted;
-  globalThis.Date = shifted;
-}
-
-/** Sets the page's clock `behind` the real one; the account gets no answers from the future. */
-const setBehind = (page: Page, behind: number) =>
-  page.evaluate(([key, value]) => localStorage.setItem(key, value), [BEHIND, String(behind)]);
+test.afterAll(() => removeSource(FEED));
 
 /** Opens a session from Today. */
 const learn = (page: Page) =>
@@ -222,14 +140,7 @@ test("VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11: words come in one direction a day,
   await context.setOffline(false);
   await page.getByRole("button", { name: messages.nav.account }).click();
   await expect(page.getByText(messages.sync.saved)).toBeVisible({ timeout: 15_000 });
-  const events = must(
-    await admin
-      .from("learning_events")
-      .select("skill_id, rating")
-      .eq("owner_id", userId)
-      .order("number"),
-  ) as Array<{ skill_id: string; rating: number }>;
-  expect(events.map(({ skill_id, rating }) => [skill_id.replace(`${FEED}/`, ""), rating])).toEqual([
+  expect(await storedRatings(userId, FEED)).toEqual([
     ["board-game/understand", 4],
     ["advice/produce", 4],
     ["board-game/produce", 1],

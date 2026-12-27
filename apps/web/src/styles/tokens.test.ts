@@ -54,6 +54,8 @@ const PAIRS: [string, string, number][] = [
   ["focus-ring", "surface", 3],
   ["focus-ring", "surface-raised", 3],
   ["success", "surface", 4.5],
+  ["success", "surface-raised", 4.5],
+  ["danger", "surface-raised", 4.5],
   ["warning", "surface", 4.5],
   ["danger", "surface", 4.5],
   ["google-text", "google-surface", 4.5],

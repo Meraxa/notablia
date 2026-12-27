@@ -8,6 +8,7 @@ import {
   type Learning,
   openSession,
   rateShown,
+  ratingFor,
   type Shown,
   showNext,
 } from "./session";
@@ -205,11 +206,68 @@ describe("EX-2, EX-4: how an item from notes is practised", () => {
       long: ["flip", "flip"],
       empty: ["flip", "flip"],
       list: ["flip", "flip"],
-      comparison: ["flip", "flip"],
     });
     // Drawn, and so the same on every device: some of the five are asked by name.
     const drawn = ["c1", "c2", "c3", "c4", "c5"].map((id) => seen[id]?.[1]);
     expect(new Set(drawn)).toEqual(new Set(["flip", "type"]));
+  });
+
+  it("fits a list by what its entries have, and asks for its parts in turn (EX-9)", async () => {
+    await addSource("a", "Notes", 0, start);
+    const entries = (count: number, detailed: boolean) =>
+      Array.from({ length: count }, (_, i) => ({
+        text: `Entry ${i}`,
+        ...(detailed && i > 0 ? { detail: `Detail ${i}` } : {}),
+      }));
+    const rows = {
+      ordered: { title: "Ordered", ordered: true, entries: entries(10, false) },
+      // One entry has no detail, so none is asked for.
+      half: { title: "Half", entries: entries(4, true) },
+      detailed: { title: "Detailed", entries: entries(4, true).slice(1) },
+      both: { title: "Both", ordered: true, entries: entries(4, true).slice(1) },
+    };
+    await deviceDb().items.bulkPut(
+      Object.entries(rows).map(([itemId, content], position) => ({
+        feedId: "a",
+        itemId,
+        position,
+        revision: `sha256:${itemId}`,
+        kind: "list",
+        policy: "memorize",
+        content,
+        url: null,
+      })),
+    );
+    let learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    const seen: Record<string, Set<string>> = {};
+    const parts: number[] = [];
+    let at = start;
+    for (let count = 0; count < 90; count++) {
+      // Again brings each back in a minute, after the others.
+      const shown = showNext(learning, at);
+      if (!shown || !("exercise" in shown)) break;
+      const id = shown.item.skillId.split("/")[1] ?? "";
+      seen[id] = (seen[id] ?? new Set()).add(shown.exercise);
+      // The same on another device, and after the app was closed (EX-2).
+      const again = await openSession(scheduler, at, TZ, ACCOUNT);
+      const same = showNext({ ...learning, cards: again.cards }, at);
+      expect(same).toMatchObject({ asked: shown.asked, exercise: shown.exercise });
+      if (id === "ordered" && shown.asked) parts.push(shown.asked.part.part);
+      learning = await rateShown(learning, shown, 1, { shownAt: at, ratedAt: at });
+      at = minutes(at, 1 / 4);
+    }
+    expect(seen).toEqual({
+      ordered: new Set(["flip", "order"]),
+      half: new Set(["flip"]),
+      detailed: new Set(["flip", "match"]),
+      both: new Set(["flip", "order", "match"]),
+    });
+    expect(parts.length).toBeGreaterThanOrEqual(3);
+    expect(parts).toEqual(parts.map((_, turn) => (turn % 2) + 1));
+  });
+
+  it("rates by mistakes: none Good, one Hard, more Again (EX-12)", () => {
+    expect([0, 1, 2, 5].map(ratingFor)).toEqual([3, 2, 1, 1]);
   });
 
   it("counts a typed answer as right with any name or command the item accepts", () => {
