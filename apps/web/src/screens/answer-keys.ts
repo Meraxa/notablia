@@ -28,6 +28,7 @@ export function useAnswerKeys(
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const typing =
         shown.kind === "type" ||
+        (shown.kind === "question" && shown.question.ask === "phrase") ||
         (shown.kind === "answer" && !shown.outcome && shown.typed === null);
       const key = typing ? undefined : RATING_KEYS[event.key];
       // A held key repeats: it would otherwise turn the card over and then
@@ -36,6 +37,8 @@ export function useAnswerKeys(
         if (event.key === "Enter" || key || (event.key === " " && !typing)) event.preventDefault();
         return;
       }
+      // A quote's question is answered with its own controls (QUO-5, QUO-6).
+      if (shown.kind === "question") return;
       if (shown.kind !== "quote" && shown.kind !== "card" && shown.outcome) {
         // Enter on a control, such as Continue itself, does what it does there.
         const target = event.target instanceof Element ? event.target : null;

@@ -39,6 +39,7 @@ const TEST_USERS = [
   },
   { email: "e2e-repository@example.com", name: "E2E repository", env: "E2E_REPOSITORY" },
   { email: "e2e-sounds@example.com", name: "E2E sounds", env: "E2E_SOUNDS" },
+  { email: "e2e-quotes@example.com", name: "E2E quotes", env: "E2E_QUOTES" },
   { email: "e2e-unreadable@example.com", name: "E2E unreadable", env: "E2E_UNREADABLE" },
   { email: "e2e-progress@example.com", name: "E2E progress file", env: "E2E_PROGRESS" },
   {

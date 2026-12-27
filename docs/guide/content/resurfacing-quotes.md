@@ -10,7 +10,7 @@ tags: [guide, content]
 
 A quote from a book or a podcast isn't something to memorize.
 It is worth meeting again now and then, so that it keeps working on you.
-That's what notablia does with quotes: it brings back a few each day, at random, and never tests you on them.
+That's what notablia does with quotes: it brings back a few each day, at random, and never rates you on them.
 
 ## How quotes come back
 
@@ -48,6 +48,6 @@ Quotes come from your sources, like every other item.
 The sample feed has a few quotes about learning and memory, so you can try them out.
 Writing quotes into your own notes is described in [Write book notes](../authors/write-book-notes.md) and [Write podcast notes](../authors/write-podcast-notes.md).
 
-Later, quotes get more ways to come back: guessing which book a quote is from, filling in its key phrase, and listening to a podcast's clip (see [Book quotes](./book-quotes.md) and [Podcast quotes](./podcast-quotes.md)).
+Some quotes start with a question once you have met them: which book they are from, or what their key phrase is. Quotes from podcasts can bring a clip to listen to. See [Book quotes](./book-quotes.md) and [Podcast quotes](./podcast-quotes.md).
 
 How quotes are drawn is described in [Scheduling](../../architecture/scheduling.md#resurfacing).

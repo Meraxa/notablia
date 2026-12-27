@@ -181,6 +181,9 @@ function fieldValue(
   if (kind === "vocab" && field === "sound") {
     return { text: messages.changes.sound[side], markdown: false, described: true };
   }
+  if (kind === "quote" && field === "clip") {
+    return { text: messages.changes.clip[side], markdown: false, described: true };
+  }
   if (kind === "command" && field === "command" && typeof value === "string") {
     return { text: value, markdown: false, code: true };
   }

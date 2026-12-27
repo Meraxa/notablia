@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
 import { type FeedItem, revision } from "@notablia/feed";
 import {
   createScheduler,
@@ -10,7 +8,8 @@ import {
   uuidv7,
   wayToPractise,
 } from "@notablia/scheduler";
-import { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { sha256, uploadSource } from "../repository";
 import type { Upload } from "./month";
 
 // The vocabulary list in the guide's images of "Vocabulary", "Listen to words
@@ -75,7 +74,7 @@ const WITH_SOUNDS = {
     ...item,
     sound: {
       src: `sounds/${item.id}.mp3`,
-      sha256: createHash("sha256").update(recording(item.id)).digest("hex"),
+      sha256: sha256(recording(item.id)),
     },
   })),
 };
@@ -83,10 +82,9 @@ const WITH_SOUNDS = {
 /** Uploads the list with its sounds, and returns the source's ID. */
 export function uploadWithSounds(token: string): Promise<string> {
   const files = WORDS.map(({ id }) => recording(id));
-  return upload(token, WITH_SOUNDS, files);
+  return uploadSource(token, WITH_SOUNDS, files);
 }
 
-const sha256 = (file: Uint8Array) => createHash("sha256").update(file).digest("hex");
 /** The pictures drawn for the stories. */
 const drawn = (name: string) =>
   new Uint8Array(
@@ -141,24 +139,8 @@ const COURSE = {
 
 /** Uploads both, and returns the ID of the list. */
 export async function uploadWithPictures(token: string): Promise<string> {
-  await upload(token, COURSE, [PRINT]);
-  return upload(token, WITH_PICTURE, [GAME]);
-}
-
-/** Uploads a feed with its files as upload.mjs does (UP-1 to UP-3), and returns the source's ID. */
-async function upload(token: string, feed: object, files: Uint8Array[]): Promise<string> {
-  const send = async (method: string, path: string, body?: Uint8Array) => {
-    const response = await fetch(`http://localhost:3002/upload${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}` },
-      ...(body ? { body: body as BodyInit } : {}),
-    });
-    expect(response.ok, `${method} ${path}: ${response.status}`).toBe(true);
-    return response;
-  };
-  for (const file of files) await send("PUT", `/files/${sha256(file)}`, file);
-  const stored = await send("POST", "", gzipSync(JSON.stringify(feed)));
-  return ((await stored.json()) as { source: string }).source;
+  await uploadSource(token, COURSE, [PRINT]);
+  return uploadSource(token, WITH_PICTURE, [GAME]);
 }
 
 /**

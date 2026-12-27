@@ -6,6 +6,7 @@
 // compiler needs eval, which the app's CSP forbids (APP-9).
 import type { QuoteContent as FeedQuoteContent, QuoteWork } from "@notablia/feed";
 import { markdownText } from "@/lib/markdown";
+import { fileHash } from "../files";
 import type { AppKind } from "../kind";
 
 /** A type with its optional fields always present, as null when the feed leaves them out. */
@@ -13,9 +14,10 @@ type WithNulls<T> = {
   [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K];
 };
 
-/** A quote's content as the app reads it: a missing author or note is null. */
-export type QuoteContent = WithNulls<Omit<FeedQuoteContent, "work">> & {
+/** A quote's content as the app reads it: what is missing is null, and the clip is its file's hash. */
+export type QuoteContent = WithNulls<Omit<FeedQuoteContent, "work" | "clip">> & {
   work: WithNulls<QuoteWork>;
+  clip: string | null;
 };
 
 /** What a quote shows under its first words: the quote itself, its work and the author's note. */
@@ -29,7 +31,7 @@ export const quote: AppKind<QuoteContent, QuoteShown> = {
   kind: "quote",
   policies: ["resurface"],
   markdownFields: ["text", "note"],
-  read({ text, work, note }) {
+  read({ text, work, note, phrase, clip }) {
     if (typeof text !== "string" || !isRecord(work)) return null;
     const { type, title, author } = work;
     if ((type !== "book" && type !== "podcast") || typeof title !== "string") return null;
@@ -37,8 +39,11 @@ export const quote: AppKind<QuoteContent, QuoteShown> = {
       text,
       work: { type, title, author: typeof author === "string" ? author : null },
       note: typeof note === "string" ? note : null,
+      phrase: typeof phrase === "string" ? phrase : null,
+      clip: fileHash(clip),
     };
   },
+  files: ({ clip }) => ({ sounds: clip === null ? [] : [clip], pictures: [] }),
   headline: (content) => markdownText(content.text),
   searchable: ({ text, work, note }) => ({
     name: work.title,

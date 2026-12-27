@@ -59,7 +59,7 @@ The quote itself is the clip's text, so nobody needs to hear it.
 - Unit tests in `packages/feed` check valid and invalid phrases and clips (FEED-22), and that a quote without them keeps the revision it had.
 - Unit tests of the app check which ways fit a quote and their draw (QUO-1 to QUO-3), what the card hides before the answer (QUO-4), the works to choose from (QUO-5), each answer (QUO-6, QUO-7), that only the feedback is recorded (QUO-8) and when a clip's button shows, plays and stops (QUO-9 to QUO-11).
 - Stories show each way before and after the answer, in both themes.
-- An end-to-end test meets quotes in each way over several weeks, the last time offline and with a clip.
+- An end-to-end test uploads quotes with a clip as a repository does, answers both questions offline, plays and stops the clip, and checks that the account gets only the feedback.
 
 ## Trade-offs
 

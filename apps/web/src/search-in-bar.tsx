@@ -21,7 +21,7 @@ import {
   statusOf,
   wordsOf,
 } from "@/lib/search";
-import { useWordPlayer } from "@/lib/sound";
+import { clipOf, usePlaying, useSoundPlayer } from "@/lib/sound";
 import { deviceTimeZone } from "@/lib/start";
 import { messages } from "@/messages/en";
 
@@ -161,7 +161,8 @@ export function SearchInBar({
 
   const chosen =
     listed?.entries.find((entry) => entry.key === state.openKey) ?? listed?.entries[0] ?? null;
-  const play = useWordPlayer(open ? (chosen?.key ?? null) : null);
+  const playing = usePlaying();
+  const play = useSoundPlayer(open ? (chosen?.key ?? null) : null);
   const picture = usePicture((open && chosen && filesOf(chosen.item).pictures[0]) || null);
   const looking = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(looking.current), []);
@@ -187,6 +188,7 @@ export function SearchInBar({
                   ? () => onOpenLesson(feedId, itemId)
                   : null,
               onPlay: view.content.kind === "vocab" ? play(view.content.word) : null,
+              clip: view.content.kind === "quote" ? clipOf(view.content.clip, play, playing) : null,
               ...(entry.key === chosen?.key && { picture }),
               ...view,
             },

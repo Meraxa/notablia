@@ -10,7 +10,8 @@ import { MainButton } from "@/components/main-button";
 import { MatchCard } from "@/components/match-card";
 import { OrderCard } from "@/components/order-card";
 import { ProgressBar } from "@/components/progress-bar";
-import { QuoteCard } from "@/components/quote-card";
+import { QuoteCard, type QuoteCardProps } from "@/components/quote-card";
+import { QuoteQuestionCard, type QuoteQuestionProps } from "@/components/quote-question";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
 import { SpeakCard, type SpeakCardProps } from "@/components/speak-card";
@@ -55,13 +56,7 @@ export type SessionCard =
       speechFailed?: boolean;
     };
 
-export interface SessionQuote {
-  source: string;
-  text: string;
-  work: { type: "book" | "podcast"; title: string; author: string | null };
-  note: string | null;
-  url: string | null;
-}
+export type SessionQuote = Omit<QuoteCardProps, "notice" | "outcomeId">;
 
 /** A list, a comparison or a diagram to answer by choosing; each `attempt` starts over (DEV-15). */
 type AskedShown<Content extends AskedContent> = Omit<
@@ -71,7 +66,7 @@ type AskedShown<Content extends AskedContent> = Omit<
 
 /**
  * What the session shows: a card to recall and rate, an answer to type, a word
- * to say, a list to put in order or to match, a diagram to fill in, or a quote to read and answer.
+ * to say, a list to put in order or to match, a diagram to fill in, a quote that starts with a question, or a quote to read and answer.
  */
 export type SessionShown =
   | {
@@ -115,6 +110,7 @@ export type SessionShown =
       SpeakCardProps,
       "busy" | "notice" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
     >)
+  | ({ kind: "question" } & Omit<QuoteQuestionProps, "notice" | "choiceRef" | "fieldRef">)
   | { kind: "quote"; quote: SessionQuote; onFeedback: (feedback: Feedback) => void };
 
 /** Whether the card shows a diagram, which can be as high as the window. */
@@ -183,12 +179,14 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
   const stop = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const promptId = useId();
+  const outcomeId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
 
   /** The control most users need next. */
   let main: RefObject<HTMLElement | null> = fine;
   if (shown.kind === "card") main = shown.revealed ? good : show;
+  else if (shown.kind === "question") main = shown.question.ask === "work" ? choice : field;
   else if (shown.kind !== "quote" && shown.outcome) main = next;
   else if (shown.kind === "type") main = field;
   else if (shown.kind === "order" || shown.kind === "match" || shown.kind === "fill") main = choice;
@@ -234,9 +232,23 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
     >
       {shown.kind === "quote" && (
         <>
-          <QuoteCard {...shown.quote} notice={notice} />
-          <FeedbackButtons onFeedback={shown.onFeedback} disabled={busy} fineRef={fine} />
+          <QuoteCard {...shown.quote} outcomeId={outcomeId} notice={notice} />
+          <FeedbackButtons
+            onFeedback={shown.onFeedback}
+            disabled={busy}
+            fineRef={fine}
+            describedBy={shown.quote.outcome ? outcomeId : undefined}
+          />
         </>
+      )}
+      {shown.kind === "question" && (
+        <QuoteQuestionCard
+          key={step}
+          {...shown}
+          notice={notice}
+          choiceRef={choice}
+          fieldRef={field}
+        />
       )}
       {shown.kind === "type" && (
         // A new card starts with an empty field.

@@ -1,4 +1,4 @@
-import type { Card, StudyEvent } from "@notablia/scheduler";
+import { type Card, quotesForToday, type StudyEvent } from "@notablia/scheduler";
 import { filesOf, skillsOf, type UsedFiles } from "@/kinds";
 import { backend } from "./backend";
 import { savesData } from "./connection";
@@ -13,8 +13,9 @@ import {
   storeFiles,
 } from "./media-files";
 import { oneAtATime } from "./one-at-a-time";
+import { readSettings } from "./settings";
 import { sourcesEndpoint } from "./sources";
-import { activeSources, newItemsOf, scheduledCards } from "./start";
+import { activeSources, deviceTimeZone, newItemsOf, quotesOf, scheduledCards } from "./start";
 import { isLoaded } from "./sync";
 
 // The sounds and pictures of the accepted versions on the device: which it needs, in which
@@ -100,7 +101,7 @@ function allFiles(items: readonly ItemRow[]): Set<string> {
 
 /**
  * The items whose files come first (MEDIA-14): those with a card due within
- * a week or with a direction still to learn, each course's next lesson with
+ * a week or with a direction still to learn, the `quotes` of today, each course's next lesson with
  * what it practises, and the next 100 new items without a card, for which the
  * sources take turns (SCH-6). Paused sources wait (SRC-21).
  * `items` are in feed order.
@@ -110,16 +111,18 @@ function itemsSoon(
   items: readonly ItemRow[],
   cards: readonly Card[],
   studies: readonly StudyEvent[],
+  quotes: readonly string[],
   now: Date,
 ): ItemRow[] {
   const gated = gatedOn(sources, items, studies);
   const active = activeSources(sources, now);
   const until = now.getTime() + SOON_MS;
-  const due = new Set(
-    scheduledCards(active, items, cards)
+  const due = new Set([
+    ...quotes,
+    ...scheduledCards(active, items, cards)
       .filter((card) => card.dueAt.getTime() <= until)
       .map((card) => card.cardId),
-  );
+  ]);
   const rated = new Set(cards.map((card) => card.cardId));
   const isNew = new Set(newItemsOf(active, items, cards, gated).map((item) => item.skillId));
   const learning: ItemRow[] = [];
@@ -142,7 +145,7 @@ function itemsSoon(
 }
 
 /** What the device needs next, by what it holds now, and what it no longer needs. */
-async function plan(db: DeviceDb, now: Date, unavailable: ReadonlySet<string>) {
+async function plan(db: DeviceDb, account: string, now: Date, unavailable: ReadonlySet<string>) {
   const [sources, items, stored] = await Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
@@ -162,8 +165,23 @@ async function plan(db: DeviceDb, now: Date, unavailable: ReadonlySet<string>) {
 
   const rest = missing(used);
   if (rest.length === 0) return { unused, soon: [], rest };
-  const [cards, studies] = await Promise.all([db.cards.toArray(), db.studyEvents.toArray()]);
-  return { unused, soon: missing(allFiles(itemsSoon(hosted, inOrder, cards, studies, now))), rest };
+  const [cards, studies, events, settings] = await Promise.all([
+    db.cards.toArray(),
+    db.studyEvents.toArray(),
+    db.resurfaceEvents.toArray(),
+    readSettings(db),
+  ]);
+  // Drawn from all sources, as the session does (RES-1).
+  const { left } = quotesForToday({
+    quotes: quotesOf(activeSources(sources, now), items, gatedOn(sources, items, studies)),
+    events,
+    account,
+    now,
+    timeZone: deviceTimeZone(),
+    perDay: settings["quotes-per-day"],
+  });
+  const soon = itemsSoon(hosted, inOrder, cards, studies, left, now);
+  return { unused, soon: missing(allFiles(soon)), rest };
 }
 
 /** The start in which the device had no room for a file (MEDIA-15). */
@@ -212,7 +230,7 @@ export async function downloadMedia(
   const unavailable = new Set<string>();
   await matchFiles(db);
   for (;;) {
-    const { unused, soon, rest } = await plan(db, now(), unavailable);
+    const { unused, soon, rest } = await plan(db, account ?? "", now(), unavailable);
     if (unused.length > 0) {
       await db.media.bulkDelete(unused);
       await deleteFiles(unused);

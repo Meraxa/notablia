@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { messages } from "@/messages/en";
 import { httpsHref, Markdown } from "./markdown";
 
 function html(body: string): HTMLElement {
@@ -131,5 +132,36 @@ describe("FEED-9: everything else is plain text", () => {
   it("puts no attribute from the body on any element", () => {
     const root = html('[x](https://example.com/ "a title") {style="color:red"}');
     expect(root.querySelector("[title], [style]")).toBeNull();
+  });
+});
+
+describe("QUO-7: marking a quote's phrase", () => {
+  const marked = (body: string, phrase: string) =>
+    [...render(<Markdown mark={phrase}>{body}</Markdown>).container.querySelectorAll("mark")].map(
+      (mark) => mark.textContent,
+    );
+
+  it("marks it as whole words, once, also in emphasis, a link and across lines", () => {
+    expect(marked("An artist needs art.", "art")).toEqual(["art"]);
+    expect(marked("Be **truly wise** now.", "wise")).toEqual(["wise"]);
+    expect(marked("Read [the good book](https://e.org) today.", "good book")).toEqual([
+      "good book",
+    ]);
+    expect(marked("The art of\nknowing it.", "of knowing")).toEqual(["of\nknowing"]);
+    expect(marked("Use C++ (or Rust), he said.", "C++ (or Rust)")).toEqual(["C++ (or Rust)"]);
+    expect(marked("Nothing here.", "elsewhere")).toEqual([]);
+  });
+
+  it("leaves a blank instead, also where it stands with other capitals (QUO-6)", () => {
+    const body = "Wise is who knows *how* to be **wise**.";
+    const { container } = render(<Markdown gap="wise">{body}</Markdown>);
+    expect(container.textContent).toBe(`… is who knows how to be ${messages.quote.blank}.`);
+  });
+
+  it("changes nothing else of the text", () => {
+    const body = "One **two** three.\n\nFour.";
+    const { container } = render(<Markdown mark="two">{body}</Markdown>);
+    expect(container.textContent).toBe("One two three.Four.");
+    expect(container.querySelector("strong mark")).not.toBeNull();
   });
 });

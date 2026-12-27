@@ -36,6 +36,8 @@ import {
   startLearning,
   tokenUsedToday,
 } from "../home";
+import { quoteFeedback, quotesFeed, RECALL, WALDEN, WISE } from "../quotes";
+import { uploadSource } from "../repository";
 import { saveEvents, weeksOfLearning } from "./month";
 import { COMMAND, COMPARISON, CONCEPT, DIAGRAM, NOTES, noteReviews, RISKS, STEPS } from "./notes";
 import { offerInstall, shoot } from "./shoot";
@@ -59,7 +61,7 @@ import {
 // offline and on several devices", "Keep your content up to date", "Pause or
 // remove a source", "Add content with an agent", "Statistics", "Vocabulary",
 // "Listen to words and say them", "Pictures", "Commands", "Notes and concepts",
-// "Lists and comparisons", "Upload a source from a private repository" and
+// "Lists and comparisons", "Diagrams", "Book quotes", "Podcast quotes", "Upload a source from a private repository" and
 // "Download your progress". The test users sign in through the backend client
 // (ACC-14); the feeds are served here, picked as files, uploaded, or written
 // through the MCP server.
@@ -893,6 +895,56 @@ test("a command, a concept, lists, a comparison and a diagram in their exercises
     const shown = (await title.textContent()) ?? "";
     expect(left.delete(shown), `"${shown}" comes once`).toBe(true);
     await cards[shown]?.();
+  }
+});
+
+test("quotes with a question and a clip", async ({ page }) => {
+  const q = messages.quote;
+  await page.goto("/");
+  expect(await signIn(page, "E2E_QUOTES")).toBeNull();
+  // Stands in for the clip; nobody hears it in an image.
+  const clip = new Uint8Array(Buffer.from("ID3 recall"));
+  const feed = quotesFeed(clip);
+  const feedId = await uploadSource(await repositoryToken(page), feed, [clip]);
+  await saveEvents(page, await quoteFeedback(feedId, feed));
+  await page.reload();
+  await openSource(page, feed.source.title);
+  await expect(missingMedia(page)).toHaveCount(0);
+  await closePanel(page);
+
+  const content = { folder: "content", area: "screen" } as const;
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const quote = page.locator("blockquote");
+  const field = page.getByRole("textbox", { name: q.whatIsMissing });
+  const cards: Record<string, () => Promise<void>> = {
+    "Our life is": async () => {
+      await shoot(page, "quote-book", content);
+      await button(WALDEN.work.title).click();
+    },
+    "As the art": async () => {
+      await shoot(page, "quote-gap", content);
+      await field.fill(WISE.phrase);
+      await field.press("Enter");
+      await expect(page.locator("mark")).toBeVisible();
+      await shoot(page, "quote-marked", content);
+    },
+    "You don't": async () => {
+      await field.fill(RECALL.phrase);
+      await field.press("Enter");
+      await expect(button(q.playClip)).toBeVisible();
+      await shoot(page, "quote-clip", content);
+    },
+  };
+  await startLearning(page).click();
+  const left = new Set(Object.keys(cards));
+  while (left.size > 0) {
+    await expect(quote).toBeVisible();
+    const text = (await quote.textContent()) ?? "";
+    const start = [...left].find((words) => text.startsWith(words)) ?? "";
+    expect(left.delete(start), `"${text}" comes once`).toBe(true);
+    await cards[start]?.();
+    await button(messages.session.feedback.fine).click();
+    await expect(quote.filter({ hasText: start })).toHaveCount(0);
   }
 });
 

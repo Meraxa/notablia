@@ -1,4 +1,10 @@
-import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
+import {
+  createScheduler,
+  RATINGS,
+  rateAndRecord,
+  recordFeedback,
+  wayToPractise,
+} from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, recallSkill, SOURCE_DEFAULTS } from "./lib/db";
@@ -338,6 +344,125 @@ describe("quotes in a session", () => {
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
     const [event] = await deviceDb().resurfaceEvents.toArray();
     expect(event).toMatchObject({ skillId: "f1/q0/resurface", feedback: "more" });
+  });
+});
+
+describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
+  const q = messages.quote;
+  const w = messages.word;
+  const WAYS = ["read", "work", "phrase"] as const;
+  const text = "Our life is frittered away by detail.";
+
+  /** Opens a quote of Walden that came back once before, the only one left today. */
+  async function openQuote(way: (typeof WAYS)[number]) {
+    const id = Array.from({ length: 50 }, (_, i) => `q${i}`).find(
+      (one) => wayToPractise(`f1/${one}/resurface`, 1, WAYS) === way,
+    ) as string;
+    await addSource(0);
+    const quotes = [
+      { itemId: id, text, title: "Walden", more: { phrase: "frittered away", note: "Simplify!" } },
+      { itemId: "emma", text: "One.", title: "Emma", more: {} },
+      { itemId: "ulysses", text: "Two.", title: "Ulysses", more: {} },
+    ];
+    await deviceDb().items.bulkPut(
+      quotes.map(({ itemId, text, title, more }, position) => ({
+        feedId: "f1",
+        itemId,
+        position,
+        revision: `sha256:${itemId}`,
+        kind: "quote",
+        policy: "resurface",
+        content: { text, work: { type: "book", title }, ...more },
+        url: "https://example.org/walden",
+      })),
+    );
+    // Walden came back a month ago, the others yesterday (RES-2).
+    const day = 24 * 60 * 60_000;
+    await deviceDb().resurfaceEvents.bulkAdd(
+      quotes.map(({ itemId }, index) => {
+        const at = new Date(Date.now() - (index === 0 ? 30 : 1) * day);
+        return {
+          ...recordFeedback({
+            skillId: `f1/${itemId}/resurface`,
+            revision: `sha256:${itemId}`,
+            feedback: "fine",
+            shownAt: at,
+            givenAt: at,
+            utcOffset: 60,
+          }),
+          unsaved: 1 as const,
+        };
+      }),
+    );
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
+  }
+
+  /** What was stored for the quote, besides the feedback a month ago. */
+  async function finish(choice: string) {
+    key(choice);
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+    expect(await deviceDb().reviews.count()).toBe(0);
+    return (await deviceDb().resurfaceEvents.toArray()).slice(3).map((event) => event.feedback);
+  }
+
+  it("asks for the book without giving it away, then shows everything", async () => {
+    await openQuote("work");
+    await screen.findByText(q.whichWork.book);
+    const works = within(screen.getByRole("group")).getAllByRole("button");
+    expect(works.map((button) => button.textContent)).toEqual(["Emma", "Ulysses", "Walden"]);
+    await focused(works[0] as HTMLElement);
+    expect(screen.queryByText("Simplify!")).toBeNull();
+    expect(screen.queryByText(m.openInSource)).toBeNull();
+    // The keys of the feedback do nothing yet.
+    key("3");
+    expect(screen.getByText(q.whichWork.book)).toBeDefined();
+
+    fireEvent.click(works[0] as HTMLElement);
+    expect(await screen.findByText(q.youChose("Emma"))).toBeDefined();
+    expect(screen.getByText(w.notQuite)).toBeDefined();
+    expect(screen.getByText("Walden")).toBeDefined();
+    expect(screen.getByText("Simplify!")).toBeDefined();
+    const fine = screen.getByRole("button", { name: m.feedback.fine });
+    await focused(fine);
+    const said = document.getElementById(fine.getAttribute("aria-describedby") ?? "");
+    expect(said?.textContent).toContain(w.notQuite);
+    expect(await finish("3")).toEqual(["more"]);
+  });
+
+  it("asks for the missing phrase, and marks it afterwards", async () => {
+    await openQuote("phrase");
+    const field = await screen.findByRole("textbox", { name: q.whatIsMissing });
+    await focused(field);
+    expect(screen.getByText(/^Our life is/).textContent).toBe(`Our life is ${q.blank} by detail.`);
+    expect(screen.getByText("Walden")).toBeDefined();
+    expect(screen.queryByText("Simplify!")).toBeNull();
+    fireEvent.change(field, { target: { value: "Frittered away" } });
+    fireEvent.click(screen.getByRole("button", { name: w.check }));
+    expect(await screen.findByText(w.right)).toBeDefined();
+    expect(screen.getByText("frittered away").tagName).toBe("MARK");
+    await focused(screen.getByRole("button", { name: m.feedback.fine }));
+    expect(await finish("1")).toEqual(["less"]);
+  });
+
+  it("gives no verdict after I don't know, and none to a quote that comes to read", async () => {
+    await openQuote("phrase");
+    fireEvent.click(await screen.findByRole("button", { name: w.dontKnow }));
+    expect(await screen.findByText("frittered away")).toBeDefined();
+    expect(screen.queryByText(w.right)).toBeNull();
+    expect(screen.queryByText(w.notQuite)).toBeNull();
+    expect(await finish("2")).toEqual(["fine"]);
+  });
+
+  it("keeps how it went when the feedback can't be stored (DEV-15)", async () => {
+    await openQuote("work");
+    fireEvent.click(await screen.findByRole("button", { name: "Walden" }));
+    await screen.findByText(w.right);
+    vi.spyOn(deviceDb().resurfaceEvents, "add").mockRejectedValueOnce(full());
+    key("2");
+    await screen.findByText(m.unsaved);
+    expect(screen.getByText(w.right)).toBeDefined();
+    expect(await finish("2")).toEqual(["fine"]);
   });
 });
 

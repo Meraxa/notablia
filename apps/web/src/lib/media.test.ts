@@ -119,6 +119,38 @@ describe("MEDIA-14: which sounds come first", () => {
     expect(await stored()).toHaveLength(300);
   });
 
+  it("are also the clips of today's quotes (QUO-11)", async () => {
+    await addList("a", 300, new Date("2026-12-01T00:00:00Z"));
+    const quotes = Array.from({ length: 10 }, (_, n) => ({
+      itemId: `q${n}`,
+      sha256: `c${n}`.padEnd(64, "0"),
+    }));
+    await deviceDb().items.bulkPut(
+      quotes.map(({ itemId, sha256 }, n) => ({
+        feedId: "a",
+        itemId,
+        position: 1000 + n,
+        revision: "sha256:q",
+        kind: "quote",
+        policy: "resurface",
+        content: {
+          text: "Text.",
+          work: { type: "podcast", title: "Episode" },
+          clip: { src: `media/${sha256}`, sha256 },
+        },
+        url: null,
+      })),
+    );
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, free);
+    const clips = quotes.map(({ sha256 }) => sha256);
+    const [first = []] = asked;
+    // As many as come back each day (RES-1), and before the new words.
+    expect(first).toHaveLength(103);
+    expect(first.slice(0, 3).every((sha256) => clips.includes(sha256))).toBe(true);
+    expect(await stored()).toHaveLength(310);
+  });
+
   it("give each source its turn, also one that is half learned (SCH-6)", async () => {
     await addList("a", 300, new Date("2026-12-01T00:00:00Z"));
     await addList("b", 150, new Date("2026-12-02T00:00:00Z"));

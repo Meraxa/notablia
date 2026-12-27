@@ -2,8 +2,6 @@
 // repository uploads both, the device downloads them, and the user hears and
 // sees them offline, under the policy of a real build (docs/architecture/media.md and vocabulary.md,
 // "How the rules are checked").
-import { createHash } from "node:crypto";
-import { gzipSync } from "node:zlib";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { revision } from "@notablia/feed";
 import {
@@ -17,33 +15,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { testUser } from "../client";
 import { openSource, ratingButton, searchField, searchResult, startLearning } from "../home";
+import { recordTone, sha256, uploadSource } from "../repository";
 import { signInBuild } from "./sign-in";
 
-const SOURCES = "http://localhost:3002";
 const WORD = "board game";
-
-/** Half a second of a tone as WebM Opus, which every Chromium plays. */
-async function recordTone(page: Page): Promise<Uint8Array> {
-  const bytes = await page.evaluate(async () => {
-    const context = new AudioContext();
-    const oscillator = context.createOscillator();
-    const output = context.createMediaStreamDestination();
-    oscillator.connect(output);
-    oscillator.start();
-    const recorder = new MediaRecorder(output.stream, { mimeType: "audio/webm;codecs=opus" });
-    const parts: Blob[] = [];
-    recorder.ondataavailable = ({ data }) => parts.push(data);
-    const stopped = new Promise((resolve) => {
-      recorder.onstop = resolve;
-    });
-    recorder.start();
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    recorder.stop();
-    await stopped;
-    return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
-  });
-  return new Uint8Array(bytes);
-}
 
 /** A picture of 320 by 240 pixels as WebP. */
 async function drawPicture(page: Page): Promise<Uint8Array> {
@@ -115,38 +90,22 @@ async function upload(recording: Uint8Array, picture: Uint8Array) {
     p_name: "Repository",
     p_days: 30,
   });
-  const send = async (method: string, path: string, body?: Uint8Array) => {
-    const response = await fetch(`${SOURCES}/upload${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}` },
-      ...(body ? { body: body as BodyInit } : {}),
-    });
-    expect(response.ok, `${method} ${path}: ${response.status}`).toBe(true);
-    return response;
-  };
-  const put = async (file: Uint8Array) => {
-    const sha256 = createHash("sha256").update(file).digest("hex");
-    await send("PUT", `/files/${sha256}`, file);
-    return sha256;
-  };
   const word = {
     kind: "vocab" as const,
     word: WORD,
     translation: "Brettspiel",
     language: "en",
     translationLanguage: "de",
-    sound: { src: "sounds/board-game.webm", sha256: await put(recording) },
-    image: { src: "images/board-game.webp", sha256: await put(picture) },
+    sound: { src: "sounds/board-game.webm", sha256: sha256(recording) },
+    image: { src: "images/board-game.webp", sha256: sha256(picture) },
   };
   const feed = {
     format: 1,
     source: { title: "English vocabulary", language: "en" },
     items: [{ id: "board-game", policy: "memorize", ...word }],
   };
-  await send("POST", "", gzipSync(JSON.stringify(feed)));
-
-  const { sources } = (await (await send("GET", "")).json()) as { sources: { id: string }[] };
-  const events = await reviewsBefore(sources[0]?.id ?? "", await revision(word));
+  const feedId = await uploadSource(token as string, feed, [recording, picture]);
+  const events = await reviewsBefore(feedId, await revision(word));
   const saved = await user.rpc("save_learning_events", { p_events: events });
   if (saved.error) throw new Error(saved.error.message);
 }

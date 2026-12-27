@@ -15,7 +15,7 @@ import {
   rateStep,
 } from "@/lib/lesson";
 import { type LoadedPicture, usePictures } from "@/lib/pictures";
-import { useWordPlayer } from "@/lib/sound";
+import { usePlaying, useSoundPlayer } from "@/lib/sound";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Lesson, type LessonShown } from "@/screens/lesson";
 import { LessonFinished } from "@/screens/lesson-finished";
@@ -93,7 +93,8 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
   const [state, setState] = useState<State>({ kind: "loading" });
   const [leaving, setLeaving] = useState(false);
   const pictures = usePictures();
-  const play = useWordPlayer(state.kind === "showing" ? state.step : null);
+  const playing = usePlaying();
+  const play = useSoundPlayer(state.kind === "showing" ? state.step : null);
 
   useEffect(() => {
     let current = true;
@@ -198,14 +199,14 @@ export function LearnLesson({ feedId, itemId, onLeave, onNext }: LearnLessonProp
       kind: "read",
       content:
         item.kind === "quote"
-          ? { kind: "quote", quote: quoteOf(item) }
+          ? { kind: "quote", quote: quoteOf(item, play, playing) }
           : { kind: "card", card: cardOf(item, play, picture) },
       onContinue,
     };
   } else if (step.item.kind === "quote") {
     shown = {
       kind: "quote",
-      quote: quoteOf(step.item),
+      quote: quoteOf(step.item, play, playing),
       onFeedback: (choice: Feedback) =>
         moveTo(feedbackStep(run, choice, { shownAt: showing.shownAt, givenAt: new Date() })),
     };

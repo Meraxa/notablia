@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { hideNames } from "@/kinds/concept/answers";
 import { parseMarkdown } from "@/lib/markdown";
+import { messages } from "@/messages/en";
 
 // A body's Markdown, as React elements (FEED-8 to FEED-10). The body is
 // parsed into a syntax tree, and only the nodes FEED-8 lists become elements;
@@ -54,6 +55,20 @@ function inline(nodes: readonly PhrasingContent[], defs: Definitions): ReactNode
       case "emphasis":
         return <em key={key}>{inline(node.children, defs)}</em>;
       case "strong":
+        if (node.data?.phrase === "gap") {
+          return (
+            <span key={key} className="inline-block w-24 border-b-2 border-accent">
+              <span className="sr-only">{messages.quote.blank}</span>
+            </span>
+          );
+        }
+        if (node.data?.phrase === "marked") {
+          return (
+            <mark key={key} className="rounded-sm bg-accent-soft px-1 text-foreground">
+              {inline(node.children, defs)}
+            </mark>
+          );
+        }
         return (
           <strong key={key} className="font-semibold">
             {inline(node.children, defs)}
@@ -185,25 +200,75 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
   });
 }
 
+declare module "mdast" {
+  interface StrongData {
+    /** The place of a quote's key phrase, not the author's own emphasis. */
+    phrase?: "marked" | "gap";
+  }
+}
+
+/** Marks the first place where `phrase` stands within one text, spaces and line breaks alike, or leaves a gap there. */
+function placePhrase(root: Root, phrase: string, as: "marked" | "gap") {
+  const words = phrase
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const find = new RegExp(`(?<![\\p{L}\\p{N}])${words.join("\\s+")}(?![\\p{L}\\p{N}])`, "u");
+  const visit = (node: Nodes): boolean => {
+    if (!("children" in node)) return false;
+    const children = node.children as Nodes[];
+    return children.some((child, index) => {
+      if (child.type !== "text") return visit(child);
+      const found = find.exec(child.value);
+      if (!found) return false;
+      const { value, position } = child;
+      const text = (part: string) => ({ type: "text" as const, value: part });
+      children.splice(
+        index,
+        1,
+        text(value.slice(0, found.index)),
+        {
+          type: "strong",
+          data: { phrase: as },
+          children: as === "gap" ? [] : [text(found[0])],
+          position,
+        },
+        text(value.slice(found.index + found[0].length)),
+      );
+      return true;
+    });
+  };
+  visit(root);
+}
+
 /**
  * Learning content written in Markdown, such as a concept's explanation, in
  * the content serif (FEED-8 to FEED-10). Links open in a new tab and sit
  * inside sentences, so they are exempt from the 44-pixel target size (DS-13).
  * `muted` is for text that only accompanies another, such as the translation
  * of an example. `hide` takes a concept's names out of its explanation, which
- * then asks for them (EX-5).
+ * then asks for them (EX-5), `gap`
+ * leaves a blank where a phrase stands (QUO-6), and `mark` marks it (QUO-7).
  */
 export function Markdown({
   children,
   muted = false,
   hide,
+  gap,
+  mark,
 }: {
   children: string;
   muted?: boolean;
   hide?: readonly string[];
+  gap?: string | undefined;
+  mark?: string | null | undefined;
 }) {
   const root = parseMarkdown(children);
-  if (hide) hideNames(root, hide);
+  if (mark) placePhrase(root, mark, "marked");
+  if (gap) placePhrase(root, gap, "gap");
+  // The phrase with other capitals, elsewhere in the quote, would give it away.
+  const names = gap ? [gap] : hide;
+  if (names) hideNames(root, names);
   return (
     <div
       data-markdown=""

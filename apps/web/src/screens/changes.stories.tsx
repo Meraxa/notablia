@@ -30,6 +30,8 @@ const changes: SourceChanges = {
         text: "We are what we repeatedly do.",
         work: { type: "book", title: "The Story of Philosophy", author: "Will Durant" },
         note: null,
+        phrase: null,
+        clip: null,
       },
     },
   ],

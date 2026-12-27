@@ -33,6 +33,8 @@ const quote: ShownContent = {
   text: "Everywhere means nowhere. When a person spends all his time in foreign travel, he ends by having many acquaintances, but no friends.",
   work: { type: "book", title: "Moral Letters to Lucilius", author: "Seneca" },
   note: "Letter 2. A few sources read well beat many skimmed.",
+  phrase: null,
+  clip: null,
 };
 
 const url = "https://docs.notablia.dev/guide/content/reference-items/";

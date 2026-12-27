@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { WordContent } from "@/components/word-card";
 import { isNote, type ShownContent } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
+import type { Clip } from "@/lib/sound";
 import { messages } from "@/messages/en";
 
 /** Where an item, or one direction of a word, stands. */
@@ -34,6 +35,8 @@ type SearchResultProps = {
   onOpenLesson?: (() => void) | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** A quote's clip; null while it has none on the device (QUO-9). */
+  clip?: Clip | null;
   /** The item's picture; undefined while it is read, null while it isn't on the device. */
   picture?: LoadedPicture | null | undefined;
 };
@@ -53,6 +56,7 @@ export function SearchResult({
   url,
   onOpenLesson = null,
   onPlay = null,
+  clip = null,
   picture,
 }: SearchResultProps) {
   const href = url ? httpsHref(url) : null;
@@ -77,7 +81,7 @@ export function SearchResult({
       )}
       {content.kind === "vocab" && <WordContent word={content.word} picture={picture} />}
       {content.kind === "quote" && (
-        <QuoteContent text={content.text} work={content.work} note={content.note} />
+        <QuoteContent text={content.text} work={content.work} note={content.note} clip={clip} />
       )}
       {content.kind === "lesson" && content.unit && <Text>{content.unit}</Text>}
       <div>

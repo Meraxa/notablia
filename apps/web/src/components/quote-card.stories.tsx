@@ -29,3 +29,41 @@ export const Podcast = () => (
     />
   </div>
 );
+
+const episode = {
+  source: "Podcast notes",
+  text: "You don't remember what you read. You remember **what you recall**.",
+  work: { type: "podcast", title: "Episode 12: Why we forget", author: "Learning well" },
+  note: null,
+  url,
+} as const;
+const noop = () => {};
+
+/** With its clip (QUO-9). */
+export const Clip = () => (
+  <div className="grid max-w-lg">
+    <QuoteCard {...episode} clip={{ playing: false, onPlay: noop, onStop: noop }} />
+  </div>
+);
+
+/** The phrase was typed, and is marked in the quote (QUO-7). */
+export const Right = () => (
+  <div className="grid max-w-lg">
+    <QuoteCard
+      {...episode}
+      marked="what you recall"
+      outcome={{ ask: "phrase", right: true, given: "what you recall" }}
+    />
+  </div>
+);
+
+/** Another episode was chosen. */
+export const NotQuite = () => (
+  <div className="grid max-w-lg">
+    <QuoteCard
+      {...episode}
+      outcome={{ ask: "work", right: false, given: "Episode 9: Attention" }}
+      clip={{ playing: true, onPlay: noop, onStop: noop }}
+    />
+  </div>
+);

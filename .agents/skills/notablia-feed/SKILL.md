@@ -79,7 +79,7 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 | `list` | `memorize`, `reference` | `title` (plain, at most 200), `entries` (3 to 20, each with `text`, at most 200, and an optional `detail`, at most 300, both plain); optional: `ordered` (`true` when the order is worth knowing), `note` (Markdown, at most 2,000) |
 | `comparison` | `memorize`, `reference` | `title` (plain, at most 200), `sides` (2 or 3 names, at most 60 each), `statements` (4 to 12, each with `text`, at most 200, and the `side` it is true for; at least two for each side); optional: `note` (Markdown, at most 2,000) |
 | `diagram` | `memorize`, `reference` | `title` (plain, at most 200), `type` (`flow` or `sequence`), `boxes` (2 to 12 names; in a `sequence` 2 to 4), `arrows` (2 to 16; in a `sequence` at most 12, each with a `text`), each with `from` and `to`, two boxes exactly as `boxes` has them, and an optional `text`; optional: `hide` (3 to 12 labels to ask for), `note` (Markdown, at most 2,000). Names and texts: plain, at most 40 |
-| `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional), `note` (Markdown, at most 2,000, optional) |
+| `quote` | `resurface` | `text` (Markdown, at most 2,000), `work` with `type` (`book` or `podcast`), `title` (at most 200) and `author` (at most 200, optional); optional: `note` (Markdown, at most 2,000), `phrase` (at most 6 words and 60 characters from `text`), `clip` (a sound, see [4. Quotes](#4-quotes)) |
 | `vocab` | `memorize` | `word` and `translation` (plain, at most 200 each), `language` and `translationLanguage` (their languages, such as `en` and `de`); optional: `accept` (a list of up to 10 other spellings that count as right), `example` and `exampleTranslation` (Markdown, at most 1,000 each), `note` (Markdown, at most 2,000) |
 | `lesson` | `study` | `title` (plain, at most 200), `unit` (plain, at most 100, optional), `steps` (1 to 50, see [5. A course](#5-a-course)) |
 
@@ -152,6 +152,9 @@ A concept can have a picture with its explanation, and a text step of a lesson o
 - Quote only what a work really says, word for word, and name the work in `work`. If you can't find the exact wording in a source you can read, leave the quote out.
 - Keep quotes short: a sentence or two.
 - Put your own thought about it, if any, in `note`.
+- **A `phrase`** holds the words that matter most. notablia sometimes leaves them out, and the user fills them in. Copy them from `text` letter by letter, with the same capitals and without Markdown signs. They stand in `text` exactly once, and the rest must still say enough to find them. Leave `phrase` out when no words stand out.
+- notablia also asks which book or episode a quote is from. That works by itself once the user has quotes from three books, or three episodes; quotes that name their own title or author aren't asked.
+- **A `clip`** is the moment of a podcast in which the quote is said, for `work.type` `podcast` only: `{ "src": "clips/why-we-forget.mp3", "sha256": "9f2c41…" }`. Like a picture, it needs [an upload](#upload-what-you-wrote). Cut it from the episode on the user's computer, only when they have the file and may use it this way, and keep it under a minute: MP3, M4A or Opus, at most 5 MB.
 
 ## 5. A course
 

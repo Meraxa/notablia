@@ -1,5 +1,6 @@
 // The quote: a quote from a book or a podcast, which resurfaces now and then.
 // docs/architecture/feed-format.md, "Quote"
+import { type MediaObject, storedMedia, usedFiles } from "../media.ts";
 import { normalizeBody, normalizeTerm } from "../normalize.ts";
 import type { Kind } from "./kind.ts";
 
@@ -13,6 +14,8 @@ export interface QuoteContent {
   text: string;
   work: QuoteWork;
   note?: string;
+  phrase?: string;
+  clip?: MediaObject;
 }
 
 export interface QuoteItem extends QuoteContent {
@@ -63,6 +66,18 @@ export const quote: Kind<{ kind: "quote" } & QuoteContent> = {
       minLength: 1,
       maxLength: 2000,
     },
+    phrase: {
+      description:
+        "The words that matter most, which the app sometimes leaves out for the user to fill in: at most 6 words, copied from the text letter by letter, that stand in it exactly once. Plain text, without Markdown signs.",
+      type: "string",
+      minLength: 2,
+      maxLength: 60,
+    },
+    clip: {
+      description:
+        "The moment of the podcast in which the quote is said, as a sound the user can play. Only for a podcast. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+      $ref: "#/$defs/media",
+    },
   },
   required: ["text", "work"],
   skills: ["resurface"],
@@ -74,8 +89,13 @@ export const quote: Kind<{ kind: "quote" } & QuoteContent> = {
     normalizeTerm(item.work.title),
     normalizeTerm(item.work.author ?? ""),
     normalizeBody(item.note ?? ""),
+    // Each only when there is one, so quotes without them keep the revision they had
+    // before the fields existed. Objects, so one is never taken for the other.
+    ...(item.phrase === undefined ? [] : [{ phrase: normalizeTerm(item.phrase) }]),
+    ...(item.clip ? [{ clip: item.clip.sha256 }] : []),
   ],
-  content: ({ text, work, note }) => ({
+  files: ({ clip }) => usedFiles({ clip }),
+  content: ({ text, work, note, phrase, clip }) => ({
     text,
     work: {
       type: work.type,
@@ -83,5 +103,7 @@ export const quote: Kind<{ kind: "quote" } & QuoteContent> = {
       ...(work.author === undefined ? {} : { author: work.author }),
     },
     ...(note === undefined ? {} : { note }),
+    ...(phrase === undefined ? {} : { phrase }),
+    ...(clip === undefined ? {} : { clip: storedMedia(clip) }),
   }),
 };

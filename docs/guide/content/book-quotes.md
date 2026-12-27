@@ -4,7 +4,6 @@ title: Book quotes
 description: Book quotes resurface now and then; guess the book, fill in the key phrase, ask for more or less.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M11d
 ---
 
 # Book quotes
@@ -21,6 +20,8 @@ You see the quote without its book, and up to four books from your own sources.
 2. Select the book.
 3. The whole card appears: the quote, its book, its author and your note.
 
+![A quote card in the session window: Our life is frittered away by detail, Which book is this from? and four books to choose from](./images/quote-book.png)
+
 This question needs quotes from at least three different books.
 A quote that names its own book or author isn't asked this way.
 
@@ -31,6 +32,10 @@ You see the quote with a gap where its key phrase stands.
 1. Type the missing words. Capitals and punctuation don't matter.
 2. Select **Check**, or press Enter. If it doesn't come to you, select **I don't know**.
 3. The whole quote appears, with the phrase marked.
+
+![A quote about the art of being wise with a blank at its end, its book and author, What is missing? with a text field, I don't know and Check](./images/quote-gap.png)
+
+![The same quote after the answer: Right, the quote with its phrase marked, the book, the note and Less often, Fine and More often](./images/quote-marked.png)
 
 The author of the notes picks the phrase, so only some quotes have one.
 
