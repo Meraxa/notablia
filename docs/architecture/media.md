@@ -8,7 +8,7 @@ tags: [architecture, media, images, audio, s3, offline]
 
 # Media
 
-Items can carry images and sounds: the pronunciation of a word (M10b), a podcast clip with its quote and a picture or diagram with any item (M11).
+Items can carry images and sounds: the pronunciation of a word (M10b), a picture with a word, a concept or a lesson's text (M11a), and a podcast clip with its quote (M11d).
 This page describes how a file gets from a source onto the device, for every kind at once.
 Which kind has which media fields is decided with that kind ([Item kinds](./item-kinds.md)).
 
@@ -37,7 +37,7 @@ A media field holds a media object:
 | --- | --- | --- |
 | `src` | yes | Where notablia fetches the file: an `https` address, or a path relative to the feed's address. In a hosted feed, the path of the file in its repository, which only names it. |
 | `sha256` | yes | The SHA-256 of the file's bytes, as 64 lowercase hex digits. |
-| `alt` | for images | What the image shows, for people who can't see it. Plain text, at most 1,000 characters. |
+| `alt` | for images | What the image shows, for people who can't see it. Plain text, at most 1,000 characters. A word's picture has no `alt`: it shows what the translation next to it says (VOC-29). |
 
 The kind decides whether a field holds an image or a sound, so the object names no type.
 
@@ -47,11 +47,14 @@ The kind decides whether a field holds an image or a sound, so the object names 
 
 | ID | Rule |
 | --- | --- |
-| MEDIA-1 | Media belong to an item through the media fields of its kind. A media field holds one media object. |
+| MEDIA-1 | Media belong to an item through the media fields of its kind. A media field holds one media object. It is a field of the item's content or, in a lesson, of a step; an error names it with its path, such as `items[3].sound` or `items[3].steps[0].image`. |
 | MEDIA-2 | `src` is an `https` address or a relative path, resolved against the feed's address as a link in a web page would be. It may not lead elsewhere than `https` (SRC-2). |
 | MEDIA-3 | An image is AVIF, WebP, PNG or JPEG, at most 2 MB. A sound is MP3, AAC (M4A) or Opus (in Ogg or WebM), at most 5 MB. notablia recognizes the type from the file's content, not from its name or the server's headers. |
-| MEDIA-4 | A feed's media together are at most 200 MB, each distinct file counted once. A feed above it is refused as too big (SRC-17). |
+| MEDIA-4 | A feed's media together are at most 300 MB, each distinct file counted once. A feed above it is refused as too big (SRC-17). |
 | MEDIA-5 | A media object's `sha256` and an image's `alt` are part of the item's revision; `src` is not. Moving a file keeps the revision, and changing it makes a new one ([Revisions](./feed-format.md#revisions)). Feeds can share a revision and keep its file in different places, so the backend stores `media/<sha256>` as its `src`, and an export says so too (HOST-11). |
+
+**Why 300 MB (MEDIA-4):** 6,000 words with a recording of 25 KB and a picture of 12 KB each take about 220 MB.
+A device keeps them all, so the limit also protects its space.
 
 **Why `sha256`:** the hash names the file.
 A changed file at the same address can't change an item behind the user's back, a moved file isn't a change, and a file used by many items or feeds is stored once.
@@ -60,17 +63,17 @@ A changed file at the same address can't change an item behind the user's back, 
 
 | ID | Rule |
 | --- | --- |
-| MEDIA-13 | A private repository uploads its files before its feed (UP-6 to UP-8). A version of a hosted feed is stored only when notablia has each of its files from this user. A file the user adds, or an agent's write, can therefore keep the sounds of a source the user already has, but bring no new ones; it is refused with "items[3].sound: notablia doesn't have this file. Upload it from its repository." |
+| MEDIA-13 | A private repository uploads its files before its feed (UP-6 to UP-8). A version of a hosted feed is stored only when notablia has each of its files from this user. A file the user adds, or an agent's write, can therefore keep the sounds and pictures of a source the user already has, but bring no new ones; it is refused with "items[3].sound: notablia doesn't have this file. Upload it from its repository." |
 
 ### Copying into notablia
 
-Files of feeds at an address are copied from M11 on.
+Files of feeds at an address are copied from M9 on, when the first such feed has some.
 Until then, the items of such a feed are learned without their media.
 
 | ID | Rule |
 | --- | --- |
 | MEDIA-6 | After the backend stores a version, it copies the media files of the items it can learn that it doesn't have yet into notablia's media storage, in the background and several at once. Previewing and adding a source don't wait for it. |
-| MEDIA-7 | A file is fetched under the feed rules (SRC-2, SRC-3), within 30 seconds, and stored only once its hash, type and size are checked (MEDIA-3). A file that can't be fetched or fails a check is recorded as failed for that version, with the reason, and the items that use it can't be learned in that version. The next read of the feed tries it again. |
+| MEDIA-7 | A file is fetched under the feed rules (SRC-2, SRC-3), within 30 seconds, and stored only once its hash, type and size are checked (MEDIA-3). A file that can't be fetched or fails a check is recorded as failed for that version, with the reason, and the items that use it are learned without it, as while a file is still missing (MEDIA-10). The next read of the feed tries it again. |
 | MEDIA-8 | A stored file is kept while an item revision the backend keeps uses it (DATA-7), and deleted after that. |
 
 **Why in the background:** a vocabulary feed can carry thousands of sounds.
@@ -85,11 +88,12 @@ Authors catch broken media earlier, in their build: the source tooling checks ev
 | ID | Rule |
 | --- | --- |
 | MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for the files its accepted versions use, with `POST /media` and up to 200 hashes. The function answers with as many of the first ones as fit into 4 MB, and names those it can't give. It gives only files the user has (UP-6), so nobody gets a file by naming its hash in a feed. |
-| MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. Its kind decides what happens until an item's media are there: a word comes without its sound (VOC-19), and an item that makes no sense without its media is left out of sessions. |
-| MEDIA-14 | The app asks for one answer after the other (MEDIA-9): first for the sounds of cards due within a week, of words with one direction still to learn (VOC-4) and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. What comes next is decided anew before each answer, so a source added meanwhile gets its turn, and a new device waits for the account's cards first (SYNC-9). An interrupted download goes on at the next start. The source's screen says "1,240 of 6,096 sounds are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when no mobile connection holds them back. |
-| MEDIA-15 | When the device has no room for a sound, the app stops downloading sounds until its next start and keeps those it has. The source's screen then says "1,240 of 6,096 sounds are on this device. There's no room for the rest." |
+| MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. Its kind decides what happens until an item's media are there: a word comes without its sound (VOC-19) or its picture, and in a concept or a lesson the picture's `alt` stands in its place. An item that makes no sense without its media is left out of sessions. |
+| MEDIA-14 | The app asks for one answer after the other (MEDIA-9): first for the sounds and pictures of cards due within a week, of words with one direction still to learn (VOC-4), of each course's next lesson with the items it practises, and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. What comes next is decided anew before each answer, so a source added meanwhile gets its turn, and a new device waits for the account's cards first (SYNC-9). An interrupted download goes on at the next start. The source's screen says "1,240 of 12,030 sounds and pictures are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when no mobile connection holds them back. A source with only sounds or only pictures names only those. |
+| MEDIA-15 | When the device has no room for a file, the app stops downloading files until its next start and keeps those it has. The source's screen then says "1,240 of 12,030 sounds and pictures are on this device. There's no room for the rest." |
 | MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
 | MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
+| MEDIA-16 | A picture is shown whole: never cropped, never larger than its file, and at most as wide as its card. It is at most 12rem high with a word, 6rem on a typing card (VOC-30), and 20rem in a concept or a lesson. The app reads it before it shows the card, so nothing on the card moves when it appears. |
 
 **Why the files aren't in the local database:** they are by far the largest data on the device, and a full disk is bad for a database.
 When files stored in IndexedDB fill a disk to the last byte, Chromium drops the whole database with the next write, answers that aren't saved to the account yet included.
@@ -109,7 +113,8 @@ The source's build prepares every file: it converts photos, cuts the clip from a
 This follows the vision's rule that adapters live at the edge ([Vision](../vision.md#the-big-picture)), and it keeps the backend small and its costs predictable.
 
 Hosted sources receive their media from an upload ([Uploads](./uploads.md)), into the same storage and under the same checks.
-Whether an agent can send new files through the [MCP server](./mcp-server.md) is decided with images (M11).
+An agent that writes a source with pictures does the same: it writes the feed and its files into a folder and runs the upload tool, which works for any feed (UP-1), so that the source waits for the user's review (UP-13).
+The [MCP server](./mcp-server.md) takes no files, because they would go through the agent's context as text.
 
 ## Storage
 
@@ -123,7 +128,7 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 - Unit tests in `packages/feed` check media objects, relative and absolute `src`, `alt` for images and the revision with media (MEDIA-1, MEDIA-2, MEDIA-5).
 - Unit tests in `packages/sources` check type recognition, size limits, hash checks, failed files and retries (MEDIA-3, MEDIA-4, MEDIA-6, MEDIA-7) against a test server, and that a user gets only their own files, as many as fit into an answer (MEDIA-9).
 - End-to-end tests against the local stack check that a stored file is deleted once nothing uses it (MEDIA-8).
-- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), that a device without room keeps what fits and asks for no more (MEDIA-15), and that a hosted feed with an unknown file is refused (MEDIA-13).
+- Unit tests of the app check the download, the items left out while their media are missing and the cleanup (MEDIA-10, MEDIA-11). An end-to-end test plays an item with media offline under the production policy (MEDIA-12). Unit tests also check the order of the downloads and what a mobile connection leaves out (MEDIA-14), the picture on each kind of card and the text in its place while it is missing (MEDIA-10, MEDIA-16), that a device without room keeps what fits and asks for no more (MEDIA-15), and that a hosted feed with an unknown file is refused (MEDIA-13).
 
 ## Trade-offs
 
@@ -141,6 +146,6 @@ Whether an agent can send new files through the [MCP server](./mcp-server.md) is
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
 | A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each waiting for the phone's connection. Together they are about 40. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
-| SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11. |
+| SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11c. |
 | A public CDN in front of the bucket | Files of private sources (M10b) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |

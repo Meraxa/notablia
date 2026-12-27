@@ -19,7 +19,7 @@ The backend's source function, with the MCP server for hosted sources, the app a
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
 Format 1 learns four kinds so far: the **concept**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
-Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11 lists, comparisons, commands, images and podcast clips.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11a pictures, M11b lists, comparisons and commands, M11c diagrams, M11d podcast clips.
 
 ```json
 {
@@ -77,6 +77,7 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | --- | --- | --- |
 | `term` | yes | The concept's name, the front of its flip card. Plain text, at most 200 characters. |
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
+| `image` | no | A picture that belongs to the explanation: a media object with `alt` ([Media](./media.md#the-media-object)). It shows above the `body`, so it never gives the answer away. |
 
 Policies: `memorize`, or `reference` for a cheat sheet that is only looked up ([Search](./search.md)). A reference concept's `term` names the sheet and its `body` usually holds a table or a list.
 
@@ -111,11 +112,12 @@ A word or phrase of a language the user learns, with its translation, learned in
 | `exampleTranslation` | no | The sentence's translation. Markdown, at most 1,000 characters. |
 | `note` | no | Anything worth knowing about the word, such as its grammar. Markdown, at most 2,000 characters. |
 | `sound` | no | The word spoken: a media object ([Media](./media.md#the-media-object)). |
+| `image` | no | A picture of what the word means: a media object without `alt` (VOC-29). |
 
 Policies: `memorize`.
 Its skills are `understand` and `produce` (VOC-1), and its tested fields `word` and `translation` (KIND-9).
 Its revision covers `kind` and the fields in the order of the table: `example`, `exampleTranslation` and `note` normalized like `body`, the others like `term`, a missing field as an empty string and a missing `accept` as an empty list.
-The `sound` follows only for a word that has one, so words without a sound keep the revision they had before the field existed.
+The `sound` follows only for a word that has one, so words without a sound keep the revision they had before the field existed. The `image` follows the same way (see [Revisions](#revisions)).
 
 **Why the languages are on the word:** the card names the direction, and the keyboard, screen readers and speech recognition need to know which language they deal with.
 On the item, one source can also hold words of several languages.
@@ -151,7 +153,7 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
 Policies: `resurface`.
 Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string.
 
-M11 adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
+M11d adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
 
 ### Lesson
 
@@ -182,12 +184,13 @@ A feed with lessons is a course, and its lessons come in the order of its items 
 | `steps` | yes | 1 to 50 steps, shown one at a time. Each has a `type`. |
 | `steps[].type` | yes | `text` or `practice`. Later milestones add more (FEED-17). |
 | `steps[].body` | for `text` | The text of a text step. Markdown, at most 10,000 characters, rendered like a concept's `body` (FEED-8). |
+| `steps[].image` | no | For `text`: a picture above the text, a media object with `alt` ([Media](./media.md#the-media-object)). |
 | `steps[].item` | for `practice` | The ID of the item the step practises, an item of the same feed (FEED-16). |
 
 Policies: `study`.
 
 Its revision covers `kind`, `title`, `unit` and `steps`: `title` and `unit` normalized like `term`, a missing `unit` as an empty string, and each step as its fields sorted by name, without `x-` fields, with every text in them normalized like `body`.
-Steps of every type are fingerprinted this one way, so a step of a type notablia learns later keeps its revision (FEED-17).
+Steps of every type are fingerprinted this one way, so a step of a type notablia learns later keeps its revision (FEED-17). In a step of any type, an object with a `src` and a `sha256` is a media object and takes part without its `src` (MEDIA-5).
 Its skill is `study`, without a card: finishing the lesson records a study event (CRS-9). Its tested fields are `title` and `steps` (KIND-9), but it has no card, so a change to it is never a big change (UPD-9).
 
 **Why typed steps:** sessions stay simple and predictable, while lessons grow into a more immersive and flexible way of teaching, with new kinds of step added one at a time ([Courses and lessons](./courses.md)).
@@ -247,6 +250,7 @@ For a concept, the learning content is its `kind`, `term` and `body`, normalized
 
 Other kinds follow the same pattern: text fields normalized like `term` or `body`, and the JSON of `kind` and the fields in the kind's order hashed.
 A media object takes part as its `sha256` and, for an image, its `alt` (MEDIA-5).
+The `image` of a word or a concept comes last, as the list `[sha256, alt]`, with `alt` normalized like `term`, or `[sha256]` for a word, and only when there is one: items without a picture keep the revision they had before the field existed, and a picture can't be mistaken for a sound.
 
 Re-wrapping a paragraph changes its line breaks, and so its revision. The backend doesn't parse Markdown, so it can't tell a soft line break from a meaningful one.
 

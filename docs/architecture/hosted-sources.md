@@ -193,7 +193,7 @@ A link on each item lets them check a fact the moment it matters, in a lesson or
 - **One file, one source.** A file that should have updated a source but was added as a new one becomes a second source; only a file with the same content is caught (HOST-5).
 - **Files count as previews.** Adding and updating files share the 30 previews an hour (SRC-5).
 - **Removing deletes progress,** unlike removing a source with an address (SRC-23). The dialog says so and offers **Export** (HOST-12).
-- **A file brings no new media.** It has no address to resolve a relative `src` against (MEDIA-2), so sounds come only with an upload (MEDIA-13).
+- **A file brings no new media.** It has no address to resolve a relative `src` against (MEDIA-2), so sounds and pictures come only with an upload (MEDIA-13).
 - **Files are chosen by hand.** There is no share target on Android yet, so a file from Claude's phone app is saved first, then picked.
 
 ## Not chosen
