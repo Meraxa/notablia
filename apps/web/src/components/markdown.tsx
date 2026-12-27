@@ -2,6 +2,7 @@ import type { Definition, Nodes, PhrasingContent, Root, RootContent, Table } fro
 import { toString as plainText } from "mdast-util-to-string";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/external-link";
+import { hideNames } from "@/kinds/concept/answers";
 import { parseMarkdown } from "@/lib/markdown";
 
 // A body's Markdown, as React elements (FEED-8 to FEED-10). The body is
@@ -189,10 +190,20 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
  * the content serif (FEED-8 to FEED-10). Links open in a new tab and sit
  * inside sentences, so they are exempt from the 44-pixel target size (DS-13).
  * `muted` is for text that only accompanies another, such as the translation
- * of an example.
+ * of an example. `hide` takes a concept's names out of its explanation, which
+ * then asks for them (EX-5).
  */
-export function Markdown({ children, muted = false }: { children: string; muted?: boolean }) {
+export function Markdown({
+  children,
+  muted = false,
+  hide,
+}: {
+  children: string;
+  muted?: boolean;
+  hide?: readonly string[];
+}) {
   const root = parseMarkdown(children);
+  if (hide) hideNames(root, hide);
   return (
     <div
       data-markdown=""

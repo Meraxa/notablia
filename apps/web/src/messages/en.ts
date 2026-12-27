@@ -600,6 +600,14 @@ export const en = {
     alsoCalled: (names: readonly string[]) => `Also called: ${names.join(", ")}`,
     /** Above a command's other forms. */
     alsoRight: "Also right",
+    /** EX-5 */
+    typeTheCommand: "Type the command",
+    whatIsItCalled: "What is it called?",
+    /** The heading of a concept to be named, for screen readers: its term is the answer. */
+    nameTheConcept: "Name the concept",
+    /** EX-8: above an answer that differs from the right one, and what to do with it. */
+    youTyped: "You typed",
+    sameOrNot: "Is it the same? Rate yourself.",
   },
   // A word's cards (VOC-8 to VOC-12).
   word: {

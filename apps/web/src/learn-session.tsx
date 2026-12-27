@@ -21,6 +21,7 @@ import {
   checkAnswer,
   giveFeedback,
   inUsableWay,
+  isRight,
   type Learning,
   openSession,
   pauseWay,
@@ -51,6 +52,8 @@ interface Progress {
   misheard: boolean;
   /** Speaking: what was heard the second time; the user rates (VOC-24). */
   heard: string | null;
+  /** A typed command or term that differs from the right one; the user rates (EX-8). */
+  typed: string | null;
   /** The word was to be said, but speech couldn't be recognized (VOC-22). */
   speechFailed: boolean;
   /** The last answer couldn't be stored, and is asked for again (DEV-15). */
@@ -71,6 +74,7 @@ const UNTOUCHED: Progress = {
   spoken: null,
   misheard: false,
   heard: null,
+  typed: null,
   speechFailed: false,
   unsaved: false,
   busy: false,
@@ -312,6 +316,27 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       kind: "quote",
       quote: quoteOf(current.item),
       onFeedback: (choice) => void feedback(choice),
+    };
+  } else if ("exercise" in current && current.exercise === "type") {
+    const { item, intervals } = current;
+    const { source, headline, content, url } = item;
+    shown = {
+      kind: "answer",
+      source,
+      headline,
+      content,
+      url,
+      intervals,
+      picture: showing.picture,
+      typed: showing.typed,
+      outcome: showing.outcome,
+      onCheck: (typed) => {
+        if (isRight(item, typed)) void rateAnswer({ right: true, typed });
+        else setState({ ...showing, unsaved: false, typed });
+      },
+      onGiveUp: () => void rateAnswer({ right: false, typed: null }),
+      onRate: (rating) => void rate(rating),
+      onContinue: () => void goOn(showing.learning).then(setState),
     };
   } else if ("way" in current && current.way === "type") {
     const { item } = current;

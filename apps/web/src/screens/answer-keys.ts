@@ -7,10 +7,11 @@ const RATING_KEYS: Record<string, Rating> = { "1": 1, "2": 2, "3": 3, "4": 4 };
 
 /**
  * The keys of a card or quote in a session or a lesson: the space bar shows
- * the answer, the keys 1 to 4 rate and the keys 1 to 3 answer a quote. A word
+ * the answer, the keys 1 to 4 rate and the keys 1 to 3 answer a quote. An answer
  * to type takes every key as text; once it is checked, or a spoken word was
  * right, the Enter key continues wherever the focus is (VOC-11). A word
- * misheard twice is rated with the keys 1 to 4 (VOC-24). `show` is the **Show
+ * misheard twice is rated with the keys 1 to 4 (VOC-24), and so is a typed
+ * answer that differs (EX-8). `show` is the **Show
  * answer** button.
  * Without anything to answer, `shown` is null.
  */
@@ -23,7 +24,9 @@ export function useAnswerKeys(
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const typing = shown.kind === "type";
+      const typing =
+        shown.kind === "type" ||
+        (shown.kind === "answer" && !shown.outcome && shown.typed === null);
       const key = typing ? undefined : RATING_KEYS[event.key];
       // A held key repeats: it would otherwise turn the card over and then
       // click Good, or Continue under a typed answer, which has focus by then.
@@ -31,7 +34,7 @@ export function useAnswerKeys(
         if (event.key === "Enter" || key || (event.key === " " && !typing)) event.preventDefault();
         return;
       }
-      if ((shown.kind === "type" || shown.kind === "speak") && shown.outcome) {
+      if (shown.kind !== "quote" && shown.kind !== "card" && shown.outcome) {
         // Enter on a control, such as Continue itself, does what it does there.
         const target = event.target instanceof Element ? event.target : null;
         if (event.key === "Enter" && !target?.closest("a, button, input")) {
@@ -40,7 +43,7 @@ export function useAnswerKeys(
         }
         return;
       }
-      if (shown.kind === "type") return;
+      if (typing) return;
       if (shown.kind === "quote") {
         const feedback = key && FEEDBACK[key - 1];
         if (feedback && !busy) {
@@ -57,7 +60,9 @@ export function useAnswerKeys(
         shown.onReveal();
         return;
       }
-      const toRate = shown.kind === "card" ? shown.revealed : shown.heard !== null;
+      // A typed answer that differs, or a word misheard twice, is rated too.
+      const toRate =
+        shown.kind === "card" ? shown.revealed : shown.kind === "answer" || shown.heard !== null;
       if (key && toRate && !busy) {
         event.preventDefault();
         shown.onRate(key);

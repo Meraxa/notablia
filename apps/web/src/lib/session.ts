@@ -29,6 +29,8 @@ import {
   type VocabContent,
   vocabContent,
 } from "@/kinds";
+import { isCommand } from "@/kinds/command/answers";
+import { canName, isNamed } from "@/kinds/concept/answers";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
@@ -75,15 +77,26 @@ export interface Learning {
  */
 export type Way = "flip" | "listen" | "type" | "speak";
 
+/**
+ * How an item from notes is practised (EX-2): turned over and rated by the
+ * user, or its answer typed, a command or a concept's term.
+ */
+export type Exercise = "flip" | "type";
+
 /** How long **Can't listen now** and **Can't speak now** last (VOC-19, VOC-22). */
 export const PAUSED_WAY_MS = 60 * 60_000;
 
 /**
  * The card to show; one to recall with when it would come back with each
- * rating (SCH-2), and a word with how it is practised this time (VOC-6).
+ * rating (SCH-2), and how it is practised this time (EX-2, VOC-6).
  */
 export type Shown =
-  | { pick: Pick; item: SessionItem & { kind: "note" }; intervals: Record<Rating, Interval> }
+  | {
+      pick: Pick;
+      item: SessionItem & { kind: "note" };
+      intervals: Record<Rating, Interval>;
+      exercise: Exercise;
+    }
   | {
       pick: Pick;
       item: SessionItem & { kind: "vocab" };
@@ -197,8 +210,31 @@ export function showNext(learning: Learning, now: Date): Shown | null {
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {
     intervals[rating] = interval(intervalMs);
   }
-  if (item.kind === "note") return { pick, item, intervals };
+  if (item.kind === "note") {
+    return { pick, item, intervals, exercise: drawExercise(learning, item) };
+  }
   return { pick, item, intervals, way: drawWay(learning, item) };
+}
+
+/** The first time a flip card; then a command is typed, and others draw from what fits them (EX-2, EX-4). */
+function drawExercise(learning: Learning, item: SessionItem & { kind: "note" }): Exercise {
+  const ratings = learning.cards.get(item.skillId)?.reps ?? 0;
+  if (item.content.kind === "command") return ratings === 0 ? "flip" : "type";
+  const exercises: [Exercise, ...Exercise[]] = ["flip"];
+  if (
+    item.content.kind === "concept" &&
+    canName(item.headline, item.content.body, item.content.accept)
+  ) {
+    exercises.push("type");
+  }
+  return wayToPractise(item.skillId, ratings, exercises);
+}
+
+/** Whether what was typed is the command or the term asked for (EX-6, EX-7). */
+export function isRight(item: SessionItem & { kind: "note" }, typed: string): boolean {
+  const { content, headline } = item;
+  if (content.kind === "command") return isCommand(typed, [content.command, ...content.accept]);
+  return content.kind === "concept" && isNamed(typed, [headline, ...content.accept]);
 }
 
 /** Draws from the ways that fit the word (VOC-6), and again from the others if it is `unusable`. */
