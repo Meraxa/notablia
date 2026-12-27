@@ -54,7 +54,9 @@ test("SEARCH-8, SEARCH-11, SEARCH-12, DEV-1: a reference item is found offline a
   await expect(page.getByRole("cell", { name: "You forgot" })).toBeVisible();
   await expect(page.getByText(messages.search.status.reference)).toBeVisible();
 
-  // Started again, still offline: it is under Recently opened (SEARCH-12, DEV-1).
+  // It is under Recently opened (SEARCH-12), also once started again, still offline (DEV-1).
+  await searchField(page).fill("");
+  await expect(page.getByRole("heading", { name: messages.search.recent })).toBeVisible();
   await page.reload();
   await searchField(page).click();
   await expect(page.getByRole("heading", { name: messages.search.recent })).toBeVisible();
