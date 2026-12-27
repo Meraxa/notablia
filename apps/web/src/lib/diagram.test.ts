@@ -7,7 +7,15 @@ import {
   LONG_EXCHANGE,
   WIDEST_FLOW,
 } from "@/components/note-content.sample";
-import { LEAST_WIDTH, layoutDiagram, linesOf, type Measure, type PlacedText } from "./diagram";
+import {
+  BLANK,
+  CROSS_ROOM,
+  LEAST_WIDTH,
+  layoutDiagram,
+  linesOf,
+  type Measure,
+  type PlacedText,
+} from "./diagram";
 
 /** Each letter as wide as 0.6 of its height, about as in the app's font. */
 const measure: Measure = (text, size) => text.length * size * 0.6;
@@ -41,6 +49,40 @@ describe.each(Object.entries(SAMPLES))("DIA-1, DIA-3, DIA-4: %s", (_, { content 
       for (const text of texts) expect(overlap(around, text)).toBe(false);
     }
   });
+});
+
+describe("DIA-3, DIA-8, DIA-11: a long text close to the edge", () => {
+  const long = "appends every change it sees";
+  // The first text stands highest on its line, so close to the last box of the row.
+  const texts = [long, "a", "b", "c"];
+  const fan = {
+    ...FLOW.content,
+    boxes: ["Client", "One", "Two", "Three", "Four", "Below"],
+    arrows: texts.flatMap((text, at) => {
+      const box = ["Four", "Three", "Two", "One"][at] ?? "";
+      return [
+        { number: 2 * at + 1, from: "Client", to: box, text: null },
+        { number: 2 * at + 2, from: box, to: "Below", text },
+      ];
+    }),
+  };
+
+  it.each([LEAST_WIDTH, 460])(
+    "moves inside with its cross at %d pixels, its empty place doesn't",
+    (width) => {
+      const drawn = layoutDiagram(fan, width, measure).arrows.find(
+        ({ arrow }) => arrow.text === long,
+      );
+      const text = drawn?.text;
+      if (!text) throw new Error("the text isn't drawn");
+      expect(text.x + text.halfWidth + CROSS_ROOM).toBeLessThanOrEqual(width + 0.01);
+      // The line's own x at the height of the text.
+      const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = (drawn.path.match(/[\d.]+/g) ?? []).map(Number);
+      const onLine = x1 + ((x2 - x1) * (text.y - y1)) / (y2 - y1);
+      expect(text.x).toBeLessThan(onLine - BLANK.halfWidth);
+      expect(Math.abs(text.blankX - onLine)).toBeLessThan(BLANK.halfWidth);
+    },
+  );
 });
 
 describe("DIA-1: the width", () => {

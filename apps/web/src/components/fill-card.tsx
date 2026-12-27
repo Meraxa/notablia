@@ -47,10 +47,12 @@ export function FillCard(props: AskedCardProps<DiagramShown>) {
     shown.current = step;
     const next = paused ? goOn.current : (continueRef.current ?? choiceRef.current);
     next?.focus({ preventScroll: true });
+    // It stands below the labels, which can be past the end of a low window.
+    if (paused) next?.scrollIntoView({ block: "nearest" });
   }, [step, paused, choiceRef, continueRef]);
 
   // Before the session's own Enter, which would go on without showing how it went (EX-12).
-  useEnter(paused && !busy ? goOnAfterMistake : null);
+  useEnter(paused ? goOnAfterMistake : null);
 
   function choose(choice: string) {
     const place = asked.drawn[at];
@@ -66,32 +68,24 @@ export function FillCard(props: AskedCardProps<DiagramShown>) {
       setStatus(m.rightNext(right, questionFor(content, looksAt(at + 1, "marked"), following)));
       setAt(at + 1);
     }
-    // Rated with the last answer, also while it still shows what was right (EX-13).
+    // The last place has one label left, so it can't go wrong.
     if (last) onAnswered(now);
   }
 
-  /** After a wrong choice: the next place, or once the answer is stored, how it went. */
   function goOnAfterMistake() {
-    if (last && !outcome) return;
     setWrong(null);
     setStatus("");
-    if (!last) setAt(at + 1);
+    setAt(at + 1);
   }
 
   return (
-    <AskedCard
-      {...props}
-      // What was right shows until Continue, also for the last place.
-      outcome={paused ? null : outcome}
-      headerId={`${id}-header`}
-      status={status}
-    >
+    <AskedCard {...props} headerId={`${id}-header`} status={status}>
       <DiagramWith diagram={content} looks={looks}>
         <div aria-hidden="true">
           <Text tone="muted">{m.which}</Text>
         </div>
         <p id={id} className="sr-only">
-          {questionFor(content, looks, right)}
+          {questionFor(content, looksAt(at, "marked"), right)}
         </p>
         <Choices
           labelledBy={id}
@@ -109,12 +103,7 @@ export function FillCard(props: AskedCardProps<DiagramShown>) {
               <X aria-hidden="true" className="size-5 shrink-0" />
               {messages.exercise.notQuite(right)}
             </p>
-            <MainButton
-              ref={goOn}
-              shortcut={messages.keys.enter}
-              aria-disabled={busy || undefined}
-              onClick={goOnAfterMistake}
-            >
+            <MainButton ref={goOn} shortcut={messages.keys.enter} onClick={goOnAfterMistake}>
               {messages.word.continue}
             </MainButton>
           </>

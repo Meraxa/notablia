@@ -95,7 +95,7 @@ Making one of the two good comes first. What learning needs, such as the schedul
 ## How the rules are checked
 
 - Unit tests of the app check the numbers per source (HOME-8), the texts with nothing left (HOME-9), the sort of a source (HOME-14), the course shown (HOME-12), what the panel does to the history and the focus (HOME-4 to HOME-6), and the first day (HOME-17).
-- Stories show the bar, the panel, each section and the page in all their states, in both themes at 1,280 pixels, and check that nothing but the row of lessons is cut off or scrolls sideways at 1,024 and 320 pixels (HOME-19).
+- Stories show the bar, the panel, each section and the page in all their states, in both themes at 1,280 pixels, and check that nothing but the row of lessons and a diagram is cut off or scrolls sideways at 1,024 and 320 pixels (HOME-19).
 - End-to-end tests go through the page against the local stack: add a source, learn, accept an update, change a setting and remove a source.
 
 ## Trade-offs

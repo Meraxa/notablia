@@ -124,6 +124,18 @@ describe("FEED-19: a diagram's names", () => {
     ],
     ["a box twice", REQUEST, { boxes: ["CDN", "CDN "] }, '.boxes[1] repeats boxes[0], "CDN".'],
     [
+      "a box of only spaces",
+      REQUEST,
+      { boxes: [...REQUEST.boxes, " "], arrows: [...REQUEST.arrows, ...arrows("Database >  ")] },
+      ".boxes[6] is empty.",
+    ],
+    [
+      "a text of only spaces",
+      HANDSHAKE,
+      { arrows: [...HANDSHAKE.arrows, { from: "Client", to: "Server", text: " " }] },
+      ".arrows[3].text is empty.",
+    ],
+    [
       "a box without an arrow",
       REQUEST,
       { boxes: [...REQUEST.boxes, "Cache"] },

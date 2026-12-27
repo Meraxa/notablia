@@ -108,8 +108,8 @@ async function type(page: Page, field: string, answer: string) {
   await page.keyboard.press("Enter");
 }
 
-/** Puts the diagram's labels into their places. */
-async function fillIn(page: Page) {
+/** Puts the diagram's labels into their places, the first one wrong at first if it `slips`. */
+async function fillIn(page: Page, slips: boolean) {
   for (let left = HIDDEN.length; left > 0; left--) {
     await expect(choices(page)).toHaveCount(left);
     await expect(choices(page).first()).toBeFocused();
@@ -122,6 +122,12 @@ async function fillIn(page: Page) {
     const right = RELEASE.find(
       ([, text]) => text && /to place \d: ([^.]+)\./.exec(question)?.[1] === text,
     );
+    if (slips && left === HIDDEN.length) {
+      await button(page, HIDDEN.find((label) => label !== right?.[0]) ?? "").click();
+      await expect(button(page, w.continue)).toBeInViewport({ ratio: 1 });
+      await goOn(page);
+      continue;
+    }
     await button(page, right?.[0] ?? "").click();
   }
 }
@@ -185,8 +191,8 @@ async function learnDay(page: Page, slips = false): Promise<string[]> {
       await goOn(page);
     } else if (await exercises.fill.isVisible()) {
       seen.push("fill");
-      await fillIn(page);
-      await expect(page.getByText(e.mistakes(0)).first()).toBeVisible();
+      await fillIn(page, slips);
+      await expect(page.getByText(e.mistakes(slips ? 1 : 0)).first()).toBeVisible();
       await goOn(page);
     } else {
       seen.push("match");
@@ -241,6 +247,6 @@ test("EX-1 to EX-12, DIA-7 to DIA-13: commands, concepts, lists, comparisons and
     "proxy/recall": [3, 3, 3],
     "steps/recall": [3, 3, 2],
     "animals/recall": [3, 3, 3],
-    "release/recall": [3, 3, 3],
+    "release/recall": [3, 3, 2],
   });
 });

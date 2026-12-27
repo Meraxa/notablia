@@ -281,7 +281,7 @@ The checks hold the line for people and agents alike, but only while nobody work
 | Biome lint rules written as GritQL plugins in `biome/plugins/`, for `apps/web/src/`: `no-color-literals` and `no-css-color-literals` (outside `tokens.css`), `no-arbitrary-values`, `no-inline-style`, `ui-primitives-only` (outside `components/ui/`) and `no-jsx-text` (outside stories) | DS-1, DS-3, DS-6, DS-9 | Pre-commit hook, CI |
 | `tokens.test.ts`: both themes define every color role, the contrast of every pairing, the prototype copy is identical, and every role has a class | DS-4, DS-5, DS-11 | CI |
 | `stories.test.ts`: every component in `components/` has a story | DS-8 | CI |
-| `tests/stories.spec.ts`: nothing is cut off or scrolls sideways at 320 pixels, except the row of lessons | HOME-19 | CI |
+| `tests/stories.spec.ts`: nothing is cut off or scrolls sideways at 320 pixels, except the row of lessons and a diagram | HOME-19 | CI |
 | `tests/stories.spec.ts` (Playwright, in the Playwright container): screenshots of every story in Sunrise and Midnight, 1,280 pixels wide, compared pixel by pixel | DS-16 | CI |
 | The same spec: axe (WCAG 2.2 A and AA) on every screenshot, and for every story a keyboard pass that reaches each control with Tab, and each option of a radio group with the arrow keys, and checks its focus ring and 44-pixel target size; later axe on every end-to-end screen | DS-10, DS-12, DS-13 | CI |
 | The same spec: with reduced motion, no element in a story has an animation or transition | DS-14 | CI |

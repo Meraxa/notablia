@@ -32,12 +32,14 @@ export function checkDiagram(item: DiagramItem): string | undefined {
 /** FEED-19: the arrows and `hide` name what is there, and nothing is there twice. */
 function checkNames({ type, boxes, arrows, hide }: DiagramContent): string | undefined {
   for (const [at, box] of boxes.entries()) {
+    if (box === "") return `.boxes[${at}] is empty.`;
     const first = boxes.indexOf(box);
     if (first < at) return `.boxes[${at}] repeats boxes[${first}], ${quoted(box)}.`;
   }
   for (const [at, { from, to, text }] of arrows.entries()) {
     if (!boxes.includes(from)) return `.arrows[${at}].from names no box, ${quoted(from)}.`;
     if (!boxes.includes(to)) return `.arrows[${at}].to names no box, ${quoted(to)}.`;
+    if (text === "") return `.arrows[${at}].text is empty.`;
     if (from === to) return `.arrows[${at}] leads from ${quoted(from)} to itself.`;
     if (type === "sequence") {
       if (text === undefined) return `.arrows[${at}].text is missing.`;

@@ -17,6 +17,7 @@ import {
   LINE_HEIGHT,
   layoutDiagram,
   type Measure,
+  type PlacedArrowText,
   type PlacedBox,
   type PlacedText,
 } from "@/lib/diagram";
@@ -112,12 +113,12 @@ function Box({ box, look }: { box: PlacedBox; look: LabelLook | undefined }) {
 }
 
 /** A text on an arrow, or its empty place, which says nothing about its length (DIA-8). */
-function ArrowText({ text, look }: { text: PlacedText; look: LabelLook | undefined }) {
+function ArrowText({ text, look }: { text: PlacedArrowText; look: LabelLook | undefined }) {
   return (
     <g data-marked={isMarked(look)}>
       {isEmpty(look) && look && (
         <rect
-          x={text.x - BLANK.halfWidth}
+          x={text.blankX - BLANK.halfWidth}
           y={text.y - BLANK.halfHeight}
           width={2 * BLANK.halfWidth}
           height={2 * BLANK.halfHeight}
@@ -126,7 +127,7 @@ function ArrowText({ text, look }: { text: PlacedText; look: LabelLook | undefin
           className={PLACE_LOOKS[look]}
         />
       )}
-      <Lines text={text} look={look} />
+      <Lines text={isEmpty(look) ? { ...text, x: text.blankX } : text} look={look} />
       {look === "missed" && <Cross x={text.x + text.halfWidth + 4} y={text.y} />}
     </g>
   );
@@ -176,11 +177,13 @@ function Drawing({
           <rect width={width} height={height} fill="white" />
           {arrows.map(({ arrow, text }) => {
             if (!text) return null;
-            const { halfWidth, halfHeight } = isEmpty(lookOf(arrow.text)) ? BLANK : text;
+            const { x, halfWidth, halfHeight } = isEmpty(lookOf(arrow.text))
+              ? { x: text.blankX, ...BLANK }
+              : text;
             return (
               <rect
                 key={arrow.number}
-                x={text.x - halfWidth}
+                x={x - halfWidth}
                 y={text.y - halfHeight}
                 width={2 * halfWidth}
                 height={2 * halfHeight}

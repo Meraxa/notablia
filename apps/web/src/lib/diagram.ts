@@ -29,11 +29,14 @@ export interface PlacedBox {
   text: PlacedText;
 }
 
+/** `blankX` is the middle of the text's empty place, which stands on the line (DIA-8). */
+export type PlacedArrowText = PlacedText & { blankX: number };
+
 export interface PlacedArrow {
   arrow: DiagramArrow;
   /** An SVG path whose end is the arrow's head. */
   path: string;
-  text: PlacedText | null;
+  text: PlacedArrowText | null;
 }
 
 export interface DiagramLayout {
@@ -50,6 +53,8 @@ export const LEAST_WIDTH = 352;
 export const LINE_HEIGHT = 19;
 /** A hidden text on an arrow: always as large, so it says nothing about the text (DIA-8). */
 export const BLANK = { halfWidth: 24, halfHeight: 11 };
+/** The room for the cross on the right of a text on an arrow (DIA-11). */
+export const CROSS_ROOM = 9;
 
 const BOX_SIZES = [15, 14, 13, 12] as const;
 const SMALLEST = 12;
@@ -106,9 +111,19 @@ function placeText(
   return { x, y, halfWidth: widest / 2 + 5, halfHeight, lines, size };
 }
 
-/** Keeps a text inside the drawing: `x` moves until it fits between 0 and `width`. */
+/** Moves `x` until what is `half` as wide on each side fits between 0 and `width`. */
 const inside = (x: number, half: number, width: number) =>
   Math.min(Math.max(x, half), Math.max(width - half, half));
+
+/** An arrow's text at `text.x` on its line, moved inside the drawing with its cross. */
+function insideArrow(text: PlacedText, width: number): PlacedArrowText {
+  const x = Math.min(
+    inside(text.x, text.halfWidth, width),
+    Math.max(width - text.halfWidth - CROSS_ROOM, text.halfWidth),
+  );
+  // Not moved with the text, whose length it would tell.
+  return { ...text, x, blankX: inside(text.x, BLANK.halfWidth, width) };
+}
 
 /** DIA-2, DIA-3: rows of boxes, and arrows from one to the next or beside them. */
 function layoutFlow({ boxes, arrows }: DiagramShown, width: number, measure: Measure) {
@@ -203,7 +218,7 @@ function layoutFlow({ boxes, arrows }: DiagramShown, width: number, measure: Mea
     }
     if (!out?.lines) return { arrow, path, text: null };
     const text = placeText(out.lines, ARROW_SIZE, x, height, measure);
-    return { arrow, path, text: { ...text, x: inside(x, text.halfWidth, inner) } };
+    return { arrow, path, text: insideArrow(text, inner) };
   });
   return { height: y + EDGE, boxes: [...placed.values()], arrows: drawn, lifelines: [] };
 }
@@ -230,7 +245,7 @@ function layoutSequence({ boxes, arrows }: DiagramShown, width: number, measure:
     y += room + 5;
     const path = `M${from} ${y}H${to + (from < to ? -2 : 2)}`;
     y += 12;
-    return { arrow, path, text: { ...text, x: inside(text.x, text.halfWidth, width) } };
+    return { arrow, path, text: insideArrow(text, width) };
   });
   const placed = boxes.map((name, index): PlacedBox => {
     const x = middleOf(name);
