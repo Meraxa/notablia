@@ -13,7 +13,7 @@ A **course** is any source with at least one item of the kind `lesson`; nothing 
 A **lesson** is worked through once, step by step: text, with exercises of the course's items along the way ([Feed format](./feed-format.md#lesson)).
 
 Sessions and lessons do different jobs.
-**Sessions are simple and predictable:** each item comes back as its kind's card, on FSRS's schedule, and is rated. Only words vary, between a flip card and typing (VOC-6).
+**Sessions are simple and predictable:** each item comes back as its kind's card, on FSRS's schedule, and is rated. What varies is how an item is practised: a word is typed or heard, a list put in order (VOC-6, EX-2).
 **Lessons are immersive and flexible:** they teach, and they may challenge the user in whatever form suits the topic.
 M7b starts lessons with two kinds of step, text and an exercise of an item, shown as that item's card.
 New kinds of step, such as multiple choice with an explanation for each answer, filling a gap, matching or ordering, and short scenarios, are added to lessons later, one at a time, without changing sessions (KIND-6).
@@ -106,5 +106,5 @@ The mark invites the user to read what changed.
 | Recording each answer at once and resuming a left lesson | It would put items into spaced repetition before their lesson is through, and a left lesson would be half finished. |
 | Lessons as cards inside sessions | A lesson takes minutes and would crowd out reviews; separate, like Babbel, the user chooses when to learn something new. |
 | Richer exercises in the first version | The step format leaves room for them (FEED-17), and the owner wants lessons to grow into a more immersive, flexible format. M7b starts with the item's own card to try courses out first. |
-| Lesson-style exercises in sessions | Sessions stay simple and predictable, so reviews are quick and their ratings comparable over time. Flexibility belongs to lessons. |
+| Lesson-style exercises in sessions, such as scenarios | Sessions stay simple and predictable: an exercise follows from its item's kind ([Exercises](./exercises.md)), so reviews are quick. Flexibility belongs to lessons. |
 | A step of its own for a picture | A picture teaches together with the text that explains it, and a text step can hold a single sentence. |

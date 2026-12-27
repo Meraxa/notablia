@@ -66,7 +66,7 @@ Components use **roles**, which say what a value is for. They never use palette 
 | Accents | `accent`, `accent-strong` (hover and pressed), `accent-soft` (tinted backgrounds), `accent-2`, `accent-2-soft` |
 | States | `success`, `warning`, `danger`: text, icon and border colors on surfaces |
 | Google sign-in | `google-surface`, `google-border`, `google-text`: Google's colors for its sign-in button, used by nothing else (see [The Google sign-in button](#the-google-sign-in-button)) |
-| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), `font-google` (Google Sans, for the Google sign-in button only), `font-code` (the system's monospace font, for text to copy such as an access token, `CopyField` only), a size scale from `text-xs` to `text-3xl`, the weights `font-weight-normal`, `font-weight-medium` (the Google sign-in button only) and `font-weight-semibold`, and the line heights `leading-tight`, `leading-normal` and `leading-relaxed` |
+| Type | `font-ui` (system sans), `font-content` (Source Serif 4, for learning content), `font-google` (Google Sans, for the Google sign-in button only), `font-code` (the system's monospace font, for text to copy such as an access token, and for commands: `CopyField` and the exercises for commands only), a size scale from `text-xs` to `text-3xl`, the weights `font-weight-normal`, `font-weight-medium` (the Google sign-in button only) and `font-weight-semibold`, and the line heights `leading-tight`, `leading-normal` and `leading-relaxed` |
 | Shape and depth | `radius-sm`, `radius-md`, `radius-lg`, `radius-full`; `shadow-sm`, `shadow-md`, both drawn in `shadow-color` |
 | Motion | `duration-fast`, `duration-normal`, `ease-standard` |
 
@@ -99,7 +99,7 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 
 - **UI text** uses the system sans font: no download, native on each device.
 - **Learning content** (notes, quotes, concepts) uses Source Serif 4 in regular, italic and semibold, self-hosted through Fontsource and cached for offline use.
-- **Text to copy**, such as an access token and an agent's setup, uses the system's monospace font: no download, and a token's characters are easy to tell apart.
+- **Text to copy**, such as an access token and an agent's setup, and **commands** (EX-5) use the system's monospace font: no download, and characters are easy to tell apart.
 - **Icons** come from Lucide (`lucide-react`). An icon without visible text has an accessible name.
 - **Nothing loads from a third-party origin:** no font or icon CDN. That keeps the app working offline and keeps visitors' addresses away from other companies.
 - **Mobile first.** Phones get a bottom tab bar with at most five destinations; wide screens get a narrow side rail instead, from `md`. The destinations are **Today**, **Search**, **Sources**, **Statistics** and **Account**, in this order: the two used every day first. Their names fit on one line at 320 pixels. Each has a Lucide icon and its name, and the current one is marked with `accent` and `aria-current="page"`.

@@ -16,7 +16,7 @@ This page describes how to answer each kind, and what your rating does.
 ## Flip cards
 
 A flip card shows a term and asks you to recall what it means.
-Concepts from your notes are learned with flip cards (see [Notes and concepts](../content/notes-and-concepts.md)).
+Every item from your notes comes as a flip card the first time (see [Notes and concepts](../content/notes-and-concepts.md)).
 
 1. Recall the explanation in your own words.
 2. Select **Show answer**, or press the space bar.
@@ -61,7 +61,7 @@ A session after midnight still counts towards the evening before, so it doesn't 
 
 ## More exercises
 
-Other kinds of content get other exercises: typing a word of your [vocabulary](../content/vocabulary.md), multiple choice, putting a list in order and matching statements.
+Other kinds of content get other exercises: typing a word of your [vocabulary](../content/vocabulary.md) or a [command](../content/commands.md), putting a [list](../content/lists-and-comparisons.md) in order, and matching statements.
 They are described on each content page in [What you learn](../content/), and arrive in later versions of notablia.
 
 How notablia schedules your cards is described in [Scheduling](../../architecture/scheduling.md).

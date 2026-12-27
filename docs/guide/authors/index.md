@@ -4,7 +4,7 @@
 * [Write notes and concepts](./write-notes-and-concepts.md) - Structure technical notes so each concept becomes a good item.
 * [Write book notes](./write-book-notes.md) - Write book notes with quotes that resurface well.
 * [Write podcast notes](./write-podcast-notes.md) - Write podcast notes with quotes and the timestamps of their clips.
-* [Write lists, comparisons and commands](./write-lists-comparisons-commands.md) - Mark up lists, comparisons and commands so they get the right exercises.
+* [Write lists, comparisons and commands](./write-lists-comparisons-commands.md) - Turn notes with lists, tables and commands into items that get the right exercises, with your agent or by hand.
 * [Add pictures](./add-pictures.md) - Give words, concepts and lessons a picture, at the right size, and upload it with your source.
 * [Draw diagrams](./draw-diagrams.md) - Add a diagram to a source, and choose the labels it hides.
 * [Build a vocabulary list](./build-a-vocabulary-list.md) - Keep your words as tables in a private repository, let an agent set it up, import lists and add words, and build the file you add in notablia.

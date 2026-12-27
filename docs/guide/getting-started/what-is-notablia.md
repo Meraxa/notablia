@@ -59,9 +59,9 @@ notablia generates the exercises from what an item is:
 
 | Item | Exercises |
 | --- | --- |
-| A concept from your notes | Flip the card, type the term, pick the right answer |
+| A concept from your notes | Flip the card, name it from its explanation |
 | A quote | Read it again, guess which book it's from, fill in the key phrase, listen to the podcast clip |
-| A list | Put the entries in order, match pairs |
+| A list | Put the entries in order, match each explanation to its entry |
 | A comparison | Match each statement to its side |
 | A command | Type the command |
 | A word | Recall it in both directions, type it, hear it, say it |
