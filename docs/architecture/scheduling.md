@@ -20,7 +20,7 @@ The schedulers live in the package `@notablia/scheduler` (`packages/scheduler/`)
 Progress is tracked per **skill**: an item plus a direction or exercise family ([Vision](../vision.md#core-concepts)).
 A concept has one skill, `recall`: knowing what the term means, and later also naming it from its explanation.
 Its ID is `<feed ID>/<item ID>/recall`.
-Commands, lists and comparisons have the same one skill, however they are practised ([Exercises](./exercises.md)).
+Commands, lists, comparisons and diagrams have the same one skill, however they are practised ([Exercises](./exercises.md), [Diagrams](./diagrams.md)).
 A word has two, `understand` and `produce`, one per direction; [Vocabulary](./vocabulary.md) describes how they take turns and how each is practised.
 A quote has one skill, `resurface`: reading it again. It has no card; [Resurfacing](#resurfacing) describes how it comes back.
 A lesson has one skill, `study`, without a card; [Courses and lessons](./courses.md) describes how lessons come in order and hand their items to the schedulers.

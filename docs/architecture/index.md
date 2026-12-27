@@ -19,6 +19,7 @@
 * [Courses and lessons](./courses.md) - How a source with lessons becomes a course - the order of its lessons, how a lesson hands its items to spaced repetition, the lesson screen, finished and updated lessons, and where courses show in the app.
 * [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
 * [Exercises](./exercises.md) - How concepts, commands, lists and comparisons are practised - a flip card first, then naming, typing, ordering and choosing, how answers are compared, and how notablia rates them.
+* [Diagrams](./diagrams.md) - How a diagram is described as boxes and arrows, how the app draws it for a phone, and how its hidden labels are asked for and rated.
 * [Vocabulary](./vocabulary.md) - How words are learned in both directions - two skills per word, never both on one day, flip cards, typing, listening and speaking in turn, how an answer is compared and rated, and the tables a vocabulary repository keeps.
 * [Statistics](./statistics.md) - How the Statistics screen counts - what was remembered, the history, the forecast, known items per source and quotes - from the events and cards on the device.
 * [Settings](./settings.md) - The settings a user can change, their limits, and how they are kept on the account and on every device, also offline.

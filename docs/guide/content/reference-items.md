@@ -42,6 +42,7 @@ Search looks at:
 | A concept | Its term, its other names, its explanation and the name of its source |
 | A command | What it does, the command, its note and the name of its source |
 | A list or a comparison | Its title, its entries or statements, its note and the name of its source |
+| A diagram | Its title, its boxes, the texts on its arrows, its note and the name of its source |
 | A word | The word, its translation, its example sentence, its note and the name of its source |
 | A quote | The quote, the book or podcast, its author, the author's note and the name of its source |
 | A lesson | Its title, its unit, its text and the name of its course |

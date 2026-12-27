@@ -46,6 +46,7 @@ An item is made of shared fields and the content of its kind.
 | `command` | A command and what it does ([Exercises](./exercises.md)) | memorize, reference | `recall` | M11b |
 | `list` | Entries in an order, or with a detail each | memorize, reference | `recall` | M11b |
 | `comparison` | Two or three things, with statements that are true for one of them | memorize, reference | `recall` | M11b |
+| `diagram` | Boxes and the arrows between them ([Diagrams](./diagrams.md)) | memorize, reference | `recall` | M11c |
 
 A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once its milestone is worked out.
 

@@ -48,7 +48,7 @@ In your own notes you set it per page or per item (see [Write notes and concepts
 
 | Kind | Policies it can have |
 | --- | --- |
-| Concept, command, list, comparison | Memorize (usual) or reference |
+| Concept, command, list, comparison, diagram | Memorize (usual) or reference |
 | Word | Memorize, in both directions ([Vocabulary](./vocabulary.md)) |
 | Quote | Resurface |
 | Lesson | Study |

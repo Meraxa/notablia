@@ -10,7 +10,7 @@ tags: [architecture, exercises, scheduling]
 
 Notes hold more than terms with an explanation: commands to type, lists in an order, two things that are easily mixed up.
 Each of these is a kind of its own ([Item kinds](./item-kinds.md)), and its exercises come from its kind, never from the author ([Vision](../vision.md#exercises)).
-This page describes how concepts, commands, lists and comparisons are practised. [Vocabulary](./vocabulary.md) does the same for words, and [Resurfacing](./scheduling.md#resurfacing) for quotes.
+This page describes how concepts, commands, lists and comparisons are practised. [Diagrams](./diagrams.md) does the same for diagrams, [Vocabulary](./vocabulary.md) for words, and [Resurfacing](./scheduling.md#resurfacing) for quotes.
 
 Everything on this page runs on the device, offline.
 

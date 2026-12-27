@@ -18,7 +18,7 @@ The backend's source function, with the MCP server for hosted sources, the app a
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns seven kinds so far: the **concept**, the **command**, the **list** and the **comparison**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
+Format 1 learns eight kinds so far: the **concept**, the **command**, the **list**, the **comparison** and the **diagram**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
 Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11a pictures, M11b lists, comparisons and commands, M11c diagrams, M11d podcast clips.
 
 ```json
@@ -248,6 +248,41 @@ Two or three things that are easily mixed up, with statements that are true for 
 Policies: `memorize`, `reference`. Its tested fields are `title`, `sides` and `statements`.
 Its revision covers `kind`, `title`, `sides`, `statements` and `note`: each statement as the list of its `text` and `side`, all normalized like `term`, a missing `note` as an empty string.
 
+### Diagram
+
+Boxes and the arrows between them, which the app draws ([Diagrams](./diagrams.md)).
+
+```json
+{
+  "id": "tcp-handshake",
+  "kind": "diagram",
+  "policy": "memorize",
+  "title": "TCP three-way handshake",
+  "type": "sequence",
+  "boxes": ["Client", "Server"],
+  "arrows": [
+    { "from": "Client", "to": "Server", "text": "SYN" },
+    { "from": "Server", "to": "Client", "text": "SYN-ACK" },
+    { "from": "Client", "to": "Server", "text": "ACK" }
+  ],
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | What the diagram shows, the front of its card. Plain text, at most 200 characters. |
+| `type` | yes | `flow`: boxes from top to bottom. `sequence`: two to four sides next to each other, and what they send each other. |
+| `boxes` | yes | 2 to 12 names, no two the same. Plain text, each at most 40 characters. In a `sequence`, the 2 to 4 sides. |
+| `arrows` | yes | 2 to 16 arrows, in a `sequence` at most 8 (FEED-20). There, they stand in the order they happen. |
+| `arrows[].from`, `arrows[].to` | yes | Two different boxes, as `boxes` has them. |
+| `arrows[].text` | in a `sequence` | What stands on the arrow. Plain text, at most 40 characters. |
+| `hide` | no | 3 to 12 labels the exercise asks for (DIA-7): names of boxes or texts on arrows, each with one right place (FEED-21). Leave out boxes that could be swapped, such as two equal servers. Without it, all boxes of a `flow` and all texts of a `sequence`. |
+| `note` | no | Anything worth knowing about it. Markdown, at most 2,000 characters. |
+
+Policies: `memorize`, `reference`. Its tested fields are `title`, `boxes` and `arrows`.
+Its revision covers `kind`, `title`, `type`, `boxes`, `arrows`, `hide` and `note`: each arrow as the list of its `from`, `to` and `text`, all normalized like `term`, a missing `text` or `note` as an empty string and a missing `hide` as an empty list.
+
 ### Lesson
 
 A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way ([Courses and lessons](./courses.md)).
@@ -306,6 +341,12 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 | FEED-16 | A practice step names an item of the same feed that is not a lesson and whose policy is `memorize` or `resurface`. No item is practised by more than one practice step in the feed. A step that names an item notablia doesn't learn yet (FEED-5) is left out of its lesson; every other mismatch refuses the feed. |
 | FEED-17 | A step whose `type` notablia doesn't know yet is part of the lesson and its revision, but the app leaves it out of the lesson until it knows the type (KIND-5). Only its `type` is checked. A new step type is an addition to format 1 (KIND-6). |
 | FEED-18 | A comparison's statements name only its `sides`, and each side has at least two. No two of its sides or statements, and no two entries of a list, have the same text, and no two entries the same detail, compared after normalizing. |
+| FEED-19 | A diagram's arrows and its `hide` name only what is in the diagram, compared after normalizing. Every box has an arrow, and in a `flow` no two arrows lead from the same box to the same other one. No two boxes have the same name, and no two entries of `hide` are the same. The exercise asks for at least 3 labels, and each stands only once in the diagram. A `sequence` in which two arrows have the same text therefore needs `hide`. |
+| FEED-20 | A diagram fits on a phone. A `sequence` has at most 4 boxes and 8 arrows. A `flow` has at most 6 rows with at most 3 boxes each, and at most 3 arrows that go back or skip a row (DIA-2). The error says what is too much, such as "items[3]: 4 boxes stand next to each other (Payment, Warehouse, Newsletter, Archive). At most 3 fit on a phone." |
+| FEED-21 | In a `flow`, each label the exercise asks for can be told from the others by what shows. Two places look the same when they have the same arrows: in the same directions, with the same texts, from and to places that look the same, where all texts asked for count as equal. A feed with two such places is refused, and the error names them: "items[3]: nobody can tell where App server 1 and App server 2 belong. Leave them out of hide, or give their arrows texts." In a `sequence`, the order tells the places apart. |
+
+**Why FEED-21:** two servers behind a proxy, or three boxes in a circle without texts, could stand in any order.
+Asking for them would rate a right idea as a mistake.
 
 **Why license fields:** a source based on someone else's work must credit it and state its own license.
 The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
@@ -397,7 +438,7 @@ Three reference concepts hold tables to look up: **The four ratings at a glance*
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-18) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-21) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.

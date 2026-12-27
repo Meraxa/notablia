@@ -147,6 +147,6 @@ The [MCP server](./mcp-server.md) takes no files, because they would go through 
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
 | A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each waiting for the phone's connection. Together they are about 40. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
-| SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11c. |
+| SVG images | An SVG can contain scripts and load other files. Diagrams are described as text and drawn by the app ([Diagrams](./diagrams.md)). |
 | A public CDN in front of the bucket | Files of private sources (M10b) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |
