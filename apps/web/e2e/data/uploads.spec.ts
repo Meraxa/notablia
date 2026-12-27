@@ -123,6 +123,11 @@ async function hasFile(file: Uint8Array) {
   return (rows as unknown[]).length > 0;
 }
 
+/** The upload of a test that runs at the same time may be the one that deletes the file, and still be at it. */
+async function isGone(file: Uint8Array) {
+  await expect.poll(() => hasFile(file)).toBe(false);
+}
+
 async function clean() {
   const ids = [owner.id, other.id];
   await admin.from("subscriptions").delete().in("owner_id", ids);
@@ -456,12 +461,13 @@ test("DATA-7, MEDIA-8, UP-7: a file goes a day after its upload, or when its las
       .eq("sha256", sha(unused)),
   );
   await upload(owner, [{ id: "a", sound: used }], source);
-  expect([await hasFile(unused), await hasFile(used)]).toEqual([false, true]);
+  await isGone(unused);
+  expect(await hasFile(used)).toBe(true);
   expect(await missing(owner, unused)).toEqual([sha(unused)]);
 
   must(await owner.client.rpc("remove_hosted_source", { p_feed: source }));
   await upload(owner, [{ id: "z" }]);
-  expect(await hasFile(used)).toBe(false);
+  await isGone(used);
 });
 
 test("UP-7: a file that is being deleted is neither offered nor sent until it is gone", async () => {
