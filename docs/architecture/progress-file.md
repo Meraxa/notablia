@@ -16,7 +16,7 @@ It is their own copy: notablia's database has no backup ([Infrastructure](./infr
 
 | ID | Rule |
 | --- | --- |
-| PROG-1 | The Account screen has a card **Your progress** between the settings and the access tokens: "Save a copy of everything you've learned as a file." with **Download your progress**. While the file is made, the button says "Preparing your file…". If that fails, the card says "The file couldn't be made. Please try again." |
+| PROG-1 | The panel **Settings** has a card **Your progress** below the settings: "Save a copy of everything you've learned as a file." with **Download your progress**. While the file is made, the button says "Preparing your file…". If that fails, the card says "The file couldn't be made. Please try again." |
 | PROG-2 | The app makes the file from the local database only, so it works offline (DEV-1). It holds every learning event on the device, also those not saved to the account yet and those set aside (SYNC-13). |
 | PROG-3 | The file is JSON, named after the day on the device, such as `notablia-progress-2026-12-26.json`. It holds the format's number, when it was made, the user's sources with their ID, title and address, the settings the user changed, and the events, oldest first. |
 | PROG-4 | Each event has the fields that `save_learning_events` takes ([Data model](./data-model.md)), with the same names and values. So the events can be stored in an account again, without being converted. |

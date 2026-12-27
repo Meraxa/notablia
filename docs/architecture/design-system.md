@@ -71,7 +71,7 @@ Components use **roles**, which say what a value is for. They never use palette 
 | Motion | `duration-fast`, `duration-normal`, `ease-standard` |
 
 Spacing uses Tailwind's single spacing unit, so every gap is a multiple of 0.25rem.
-`min-h-11` is the 44-pixel height of a touch target.
+`min-h-11` is the 44-pixel height of a button.
 
 **Classes:** the color roles become Tailwind colors, so they work with every color utility (`bg-`, `text-`, `border-`, `outline-`, …).
 Three roles get shorter names, because `text-text` or `border-border` would read badly:
@@ -86,7 +86,7 @@ Three roles get shorter names, because `text-text` or `border-border` would read
 | Every other color role | its own name | `bg-surface`, `bg-accent-soft`, `text-danger` |
 
 Type, shape and motion keep their names: `font-content`, `text-lg`, `font-semibold`, `leading-relaxed`, `rounded-md`, `shadow-md`, `duration-fast`, `ease-standard`.
-The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths `max-w-sm`, `max-w-md` and `max-w-lg` (24, 28 and 40rem).
+The one breakpoint is `lg` (64rem): from there on, cards stand side by side (HOME-19). The widths are `max-w-sm`, `max-w-md`, `max-w-lg`, `max-w-xl` and `max-w-page` (24, 28, 40, 56 and 74rem).
 
 **Where tokens live:**
 
@@ -102,9 +102,10 @@ The breakpoints are `md` (48rem, the side rail) and `lg` (64rem), and the widths
 - **Text to copy**, such as an access token and an agent's setup, and **commands** (EX-5) use the system's monospace font: no download, and characters are easy to tell apart.
 - **Icons** come from Lucide (`lucide-react`). An icon without visible text has an accessible name.
 - **Nothing loads from a third-party origin:** no font or icon CDN. That keeps the app working offline and keeps visitors' addresses away from other companies.
-- **Mobile first.** Phones get a bottom tab bar with at most five destinations; wide screens get a narrow side rail instead, from `md`. The destinations are **Today**, **Search**, **Sources**, **Statistics** and **Account**, in this order: the two used every day first. Their names fit on one line at 320 pixels. Each has a Lucide icon and its name, and the current one is marked with `accent` and `aria-current="page"`.
-- **Screens opened from a destination**, such as **Add a source**, keep the tab bar and have a **Back** button and their name in their header. Each one adds an entry to the browser's history, so the browser's and the phone's back button do what **Back** does.
-- **Sessions, lessons and the screens that end them** run full-screen, without the tab bar or the rail (CRS-7).
+- **Laptop first and only.** The app is made for a window at least 1,024 pixels wide ([Home page](./home.md#laptop-only)). Below `lg`, everything stands in one column, so the page still works in a narrow window and enlarged to 400%.
+- **One page, one panel.** The signed-in app is the [home page](./home.md), at most `max-w-page` wide, below a bar that stays in view. Everything else opens in the `Panel` over it.
+- **Sessions, lessons and the screens that end them** fill the window, without the bar (CRS-7), in a column `max-w-xl` wide.
+- **Keys are shown** on the buttons that have one, with `Key` (HOME-20).
 - **Reading width:** learning content is at most about 65 characters wide.
 
 ### The Google sign-in button
@@ -239,7 +240,7 @@ A component joins it in the pull request that adds it.
 | DS-10 | The app meets WCAG 2.2 level AA. axe reports no violations for any story or end-to-end screen. |
 | DS-11 | In both themes, every text and background pairing of the token roles has a contrast of at least 4.5:1, or 3:1 for large text, borders of controls and the focus ring. |
 | DS-12 | Every interactive element shows a visible focus ring in the `focus-ring` color, and can be reached and used with the keyboard. |
-| DS-13 | Touch targets are at least 44 by 44 CSS pixels. The one exception, permitted by the owner on 2026-12-06: a link inside a sentence of learning content is as big as its text, as WCAG 2.2 (2.5.8) allows for inline targets. Making it bigger would break the line it sits in. |
+| DS-13 | Buttons and other targets are at least 44 by 44 CSS pixels, also without touch: they are easy to hit. The one exception, permitted by the owner on 2026-12-06: a link inside a sentence of learning content is as big as its text, as WCAG 2.2 (2.5.8) allows for inline targets. Making it bigger would break the line it sits in. |
 | DS-14 | With reduced motion requested, animations become fades or stop. Nothing flashes. |
 
 ### Changes and exceptions

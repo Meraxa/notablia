@@ -65,7 +65,7 @@ The function's logs, kept for a month, say what happened.
 
 **Why the first failure counts:** with one user, there are few requests, and each failure is worth a look. More users need a higher threshold.
 
-**What they don't see:** a feed that can't be fetched, which the user sees on the source's screen (UPD-23), and an outage of the Amplify backend, which the app reports after a day (SYNC-14).
+**What they don't see:** a feed that can't be fetched, which the user sees in the source's panel (UPD-23), and an outage of the Amplify backend, which the app reports after a day (SYNC-14).
 
 After the first deployment, AWS emails the owner a link to confirm the address. Without it, no alarm arrives.
 

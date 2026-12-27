@@ -89,8 +89,8 @@ Authors catch broken media earlier, in their build: the source tooling checks ev
 | --- | --- |
 | MEDIA-9 | The app loads media only from notablia, never from a source's host. It asks the source function for the files its accepted versions use, with `POST /media` and up to 200 hashes. The function answers with as many of the first ones as fit into 4 MB, and names those it can't give. It gives only files the user has (UP-6), so nobody gets a file by naming its hash in a feed. |
 | MEDIA-10 | The app keeps the media of every accepted version on the device. It downloads them after the items (DEV-5), without blocking items that have none. Its kind decides what happens until an item's media are there: a word comes without its sound (VOC-19) or its picture, and in a concept or a lesson the picture's `alt` stands in its place. An item that makes no sense without its media is left out of sessions. |
-| MEDIA-14 | The app asks for one answer after the other (MEDIA-9): first for the sounds and pictures of cards due within a week, of words with one direction still to learn (VOC-4), of each course's next lesson with the items it practises, and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. What comes next is decided anew before each answer, so a source added meanwhile gets its turn, and a new device waits for the account's cards first (SYNC-9). An interrupted download goes on at the next start. The source's screen says "1,240 of 12,030 sounds and pictures are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when no mobile connection holds them back. A source with only sounds or only pictures names only those. |
-| MEDIA-15 | When the device has no room for a file, the app stops downloading files until its next start and keeps those it has. The source's screen then says "1,240 of 12,030 sounds and pictures are on this device. There's no room for the rest." |
+| MEDIA-14 | The app asks for one answer after the other (MEDIA-9): first for the sounds and pictures of cards due within a week, of words with one direction still to learn (VOC-4), of each course's next lesson with the items it practises, and of the next 100 new items, then the rest in feed order. On a mobile connection, or when the browser asks to save data, it downloads only the first group. What comes next is decided anew before each answer, so a source added meanwhile gets its turn, and a new device waits for the account's cards first (SYNC-9). An interrupted download goes on at the next start. The source's panel says "1,240 of 12,030 sounds and pictures are on this device. The rest follow over Wi-Fi." until all are there, and without the second sentence when no mobile connection holds them back. A source with only sounds or only pictures names only those. |
+| MEDIA-15 | When the device has no room for a file, the app stops downloading files until its next start and keeps those it has. The source's panel then says "1,240 of 12,030 sounds and pictures are on this device. There's no room for the rest." |
 | MEDIA-11 | Media no accepted version uses any more are deleted from the device with the next download. Signing out deletes them all (ACC-10). |
 | MEDIA-12 | The app shows images and plays sounds only from the files on the device. The page's policy (APP-9) allows no other address for images and sounds. |
 | MEDIA-16 | A picture is shown whole: never cropped, never larger than its file, and at most as wide as its card. It is at most 12rem high with a word, 6rem on a typing card (VOC-30), and 20rem in a concept or a lesson. The app reads it before it shows the card, so nothing on the card moves when it appears. |
@@ -101,7 +101,7 @@ In Cache Storage, it refuses the next file while a little space is left, so answ
 Both were tried several times on small disks, with the same result each time.
 
 **Why many files in one answer (MEDIA-9):** a list has thousands of small sounds.
-One request for each would take a phone far longer than their bytes do.
+On a slow connection, one request for each would take far longer than sending their bytes together.
 
 **Why copy at all:** loading files from each source's host would need a page policy that allows any host, and the session token sits in the page (APP-9).
 Files would also break when a host goes away, wouldn't work offline, and would let every host see when someone learns.
@@ -135,7 +135,7 @@ The [MCP server](./mcp-server.md) takes no files, because they would go through 
 - **Storage costs grow with media.** Each distinct file is stored once, and MEDIA-4 bounds a feed, but a user who previews many feeds with media leaves files behind for a day (DATA-7).
 - **notablia doesn't check that a field names the right sort of file.** A feed written by hand can give a word a picture as its `sound`. It is stored, and its card can't play it. The vocabulary tool can't make this mistake, because it goes by the file's folder and ending.
 - **Items with media arrive later than the rest.** On a slow connection, a new source's media-free items are learnable first.
-- **Not every browser says that a connection is mobile.** Chrome on Android does. Elsewhere, everything is downloaded unless the browser asks to save data.
+- **Not every browser says that a connection is mobile.** Without that information, everything is downloaded unless the browser asks to save data.
 
 ## Not chosen
 
@@ -146,7 +146,7 @@ The [MCP server](./mcp-server.md) takes no files, because they would go through 
 | Files in the browser's private file system (OPFS) | Filling the disk with them cost the database in Chromium too. |
 | Media inside the feed, as Base64 | Feeds would hit their 5 MB limit at once, and every version would carry every file again. |
 | notablia converting, resizing or cutting files | The backend would process content and run a media toolchain, against the vision's rule that adapters live at the edge. |
-| A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each waiting for the phone's connection. Together they are about 40. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
+| A short-lived address for each file, straight from S3 | A word's sound has about 25 KB, so 6,000 of them would be 6,000 requests, each with its own wait on the connection. Together they are about 40 requests. It would also open the buckets to requests from web pages, and put their names into the page's policy. It becomes useful with files over 4 MB. |
 | SVG images | An SVG can contain scripts and load other files. How diagrams are drawn is decided with M11c. |
 | A public CDN in front of the bucket | Files of private sources (M10b) and hosted sources (M7c) must stay private. A CDN with signed addresses can come later if downloads are slow. |
 | Refusing a version when a file fails | Files are copied after the version is stored (MEDIA-6), and one broken file would block every other change of the source. |

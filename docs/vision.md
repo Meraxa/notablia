@@ -23,7 +23,7 @@ Today they come back through Anki, and that doesn't fit:
 - **One schedule for everything.** Anki treats every note as something to memorize. Book insights don't need recalling on a deadline; they need to come back now and then.
 - **The notes are shaped around Anki.** Books and podcasts live in YAML, and cards need hand-inserted GUIDs and HTML-comment directives. Most technical notes never became cards because the overhead was too high.
 - **One kind of exercise.** Everything is a front/back card, while different content calls for picking, typing, listening or ordering.
-- **It doesn't fit the day.** Learning happens on the phone on the way to work, at the desk and in the evening, a few minutes at a time.
+- **It doesn't fit the day.** Learning happens in between, at the desk and in the evening, a few minutes at a time.
 
 Learning something new has the same problem one step earlier.
 A painting in a museum, a tool at work or a period of history catches your interest, and an agent such as Claude can research it in minutes.
@@ -47,7 +47,7 @@ This project also serves as hands-on practice in agentic software development, i
 4. **Any topic becomes a course.** The user asks their agent for a topic, the agent researches it and writes a course: short lessons in order, each teaching a few items that then join spaced repetition. The user reviews the course before it reaches their sessions. notablia keeps the course, the progress and the schedule; the agent does the writing.
 5. **Learning becomes a habit.** Progress through each course and statistics show how far the user has come. Later, a daily streak, a daily goal, points and badges give a reason to come back every day.
 6. **Room for new kinds of content.** New kinds of items, exercises, images and sounds are added without reworking what exists ([Item kinds](./architecture/item-kinds.md), [Media](./architecture/media.md)).
-7. **Learning works everywhere.** It runs in the browser and on Android, with iOS possible later. It works offline and syncs progress across devices.
+7. **Learning works everywhere.** It runs in the browser, on the laptop first, with phones possible later. It works offline and syncs progress across devices.
 8. **Content updates are safe and visible.** Every item has revisions, nothing changes behind the user's back, and progress survives edits.
 9. **Vocabulary is part of it.** Babbel-style vocabulary practice works for any language pair.
 10. **It's built as a product.** It is ready for multiple users, so others can later register on the owner's instance.
@@ -74,7 +74,7 @@ This project also serves as hands-on practice in agentic software development, i
 notablia is for people who learn with an agent: whatever their agent or their git repository prepares, notablia teaches and brings back.
 People who keep their notes as Markdown in git are one part of them; others never touch a repository and get their courses from Claude on their phone.
 
-The app is used in four situations: on the phone while commuting, for a few minutes at the desk, in the evening, and on the spot, when something catches the user's interest and they ask their agent for a course.
+The app is used in three situations: for a few minutes at the desk, in the evening, and on the spot, when something catches the user's interest and they ask their agent for a course.
 So it works offline first, sessions and lessons are short, and progress follows the user across devices.
 
 **Why agents:** an agent can research and write learning material on any topic, so the material no longer has to come from the user's own notes.
@@ -96,7 +96,7 @@ flowchart TD
     common["notablia repo: common feeds"] -->|"add from the catalog"| server
     feed -->|"subscribe by URL"| server["notablia backend on AWS"]
     vfeed -->|"subscribe or upload"| server
-    server <-->|"content and review events"| app["notablia app: web, Android"]
+    server <-->|"content and review events"| app["notablia app: web"]
 ```
 
 Five principles hold the picture together:
@@ -278,7 +278,7 @@ flowchart TD
 
 ## Platforms, hosting and growth
 
-- **Platforms:** the app is an installable web app (PWA) for browsers on the desktop and on Android, and works offline first. iPhones are left out for now: nothing is built or tested for them. A Capacitor wrapper adds app-store builds and native features later.
+- **Platforms:** the app is an installable web app (PWA) for browsers on laptops and desktops, and works offline first. Phones and tablets are left out for now: nothing is designed or tested for them ([Home page](./architecture/home.md#laptop-only)). They can come back once the app is good on the laptop, later also with app-store builds in a Capacitor wrapper.
 - **Domain:** the app lives at `notablia.dev`, and the docs at `docs.notablia.dev` on GitHub Pages.
 - **Backend and hosting:** both run on AWS Amplify Gen 3 in the Ireland region, eu-west-1 (see [Technology stack](./architecture/stack.md)):
   - Amplify Hosting serves the app as a static single-page app.

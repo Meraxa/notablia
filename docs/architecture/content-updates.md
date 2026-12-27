@@ -39,7 +39,7 @@ sequenceDiagram
     Fn-->>App: done
     App->>DB: read subscriptions and newest versions
     App->>App: compare with the accepted copy (@notablia/feed)
-    App->>App: Today line, Sources mark, Updates screen
+    App->>App: Today line, Library label, updates panel
     App->>DB: on Update: set the accepted version (as the user)
     App->>DB: download the version's items (DEV-5)
 ```
@@ -60,7 +60,7 @@ The same code runs in a source's build from M9, to write a changelog into each p
 
 | ID | Rule |
 | --- | --- |
-| UPD-1 | Once the device has loaded the account's data (SYNC-9), the app asks the source function to check the user's sources (`POST /check`) at start with a connection, when it becomes visible again and when the browser reports that it is back online, at most once every 10 minutes. A check never waits for anything else, never blocks the Today screen, and fails silently without a connection. |
+| UPD-1 | Once the device has loaded the account's data (SYNC-9), the app asks the source function to check the user's sources (`POST /check`) at start with a connection, when it becomes visible again and when the browser reports that it is back online, at most once every 10 minutes. A check never waits for anything else, never blocks the home page, and fails silently without a connection. |
 | UPD-2 | The function fetches each feed with an address that the user subscribes to and that no check fetched in the last hour, whichever user asked, and each feed whose newest version has an older reader (DATA-5), whatever its age, though not twice within a minute. It fetches at most 4 feeds at a time under the rules of a preview (SRC-2 to SRC-4), and starts another 4 only while a whole fetch still fits in its first 20 seconds; feeds it didn't reach are fetched by the next check. Checks don't count towards the preview limit (SRC-5). |
 | UPD-3 | The function sends the `ETag` and `Last-Modified` of the feed's last successful fetch as `If-None-Match` and `If-Modified-Since`. A `304 Not Modified` counts as a successful fetch of the newest version. A `200` is checked like a preview (FEED-1 to FEED-7) and stored with `store_feed_version`; its version becomes the feed's newest version. A feed with the same content hash and reader gives the same version again (DATA-5). |
 | UPD-4 | A failed fetch, for any reason of SRC-13 to SRC-17, keeps the feed's newest version and records the reason and when the failures began. The next successful fetch clears them. |
@@ -78,7 +78,7 @@ A source's CI can tell notablia about a new version directly with M9.
 | --- | --- |
 | UPD-5 | Comparing the accepted copy with the newest version goes by item ID within the source: an item only in the newest version is **new**, one only in the accepted copy is **removed**, and one in both with a different revision or policy is **changed**. Every other item is unchanged. Items that can't be learned yet (FEED-5) are in neither version, so they don't count. |
 | UPD-6 | A newer version without any new, changed or removed item, such as one that only changes the order, the items' links or the source's title, author, homepage, description, license or credits, is accepted by the check for the calling user's subscriptions, without asking. |
-| UPD-7 | A subscription has an update when its feed's newest version differs from its accepted copy. The device keeps each update's version and counts with the source, so the Today line, the Sources mark and the Updates screen work offline. It compares a version once, when it first reads it; its count of big changes follows the cards of that moment, and the changes view (UPD-22) counts them again. |
+| UPD-7 | A subscription has an update when its feed's newest version differs from its accepted copy. The device keeps each update's version and counts with the source, so the line in **Today**, the **Update** label in **Library** and the updates panel work offline. It compares a version once, when it first reads it; its count of big changes follows the cards of that moment, and the changes view (UPD-22) counts them again. |
 | UPD-8 | The changes of a changed item are each field of its content that differs (KIND-9), with its old and its new value, and a changed policy, such as "To memorize → For reference". A sound has no words of its own, so it shows as "The recording until now" and "A new recording". A picture shows the same way, as "The picture until now" and "A new picture", because the device has only the files of accepted versions (MEDIA-10). If only its description changed, the two descriptions show. In a lesson's text, a picture shows as "Picture: …" with its description, or "New picture: …" when it is another one. The entries of a list and the statements of a comparison show one below the other, each with its detail or its side, and a changed `ordered` as "In an order" or "In no order". |
 
 ### Big changes and starting over
@@ -86,7 +86,7 @@ A source's CI can tell notablia about a new version directly with M9.
 | ID | Rule |
 | --- | --- |
 | UPD-9 | A changed item is a **big change** when the user has learned it, it has a card for at least one of its skills, and the words of its tested fields (KIND-9), those of a list's entries and a comparison's statements included, keep less than half of their text: after lowercasing and removing Markdown syntax and punctuation, twice the length of the longest common sequence of words, divided by the number of words of the old and the new text together, is below 0.5. A quote, a reference item and an item not learned yet are never a big change: there is no progress to start over. |
-| UPD-10 | In the changes view, every changed item whose content changed and that has a card offers **Start over**, switched on for a big change and off for the others. **Update** starts over exactly the items switched on. **Update** on the Updates screen and **Update all** start over the big changes. |
+| UPD-10 | In the changes view, every changed item whose content changed and that has a card offers **Start over**, switched on for a big change and off for the others. **Update** starts over exactly the items switched on. **Update** in the updates list and **Update all** start over the big changes. |
 | UPD-11 | Starting over an item records a **reset event** for each of its skills: its own ID (UUIDv7), the skill, the item's new revision, when, and the device's offset from UTC (DEV-13). Replaying a skill starts after its last reset event (SCH-16), so the skill is new again. It comes back among the new items in feed order (SCH-6), and counts towards **New items per day** when it is first rated again (SCH-7). The earlier events stay in the log. |
 
 **Why words, not characters:** a fixed typo or a reworded sentence keeps most words, while a rewritten explanation keeps few.
@@ -100,8 +100,8 @@ An item not started yet simply shows its new text when it comes up.
 | ID | Rule |
 | --- | --- |
 | UPD-12 | **Update** sets the subscription's accepted version to the version the user saw, through the Data API as the user, only if the subscription still accepts the copy the comparison started from. Then the app records the reset events (UPD-11) and downloads the version (DEV-5). If another device accepted something else meanwhile, nothing changes, and the app reads the subscription again and shows what is left. |
-| UPD-13 | Each accepted update records on the subscription when, and how many items were new, changed and removed, which the source screen shows ("Updated 12 December: 3 new, 2 changed, 1 removed."). |
-| UPD-14 | Accepting needs a connection. Without one, **Update** and **Update all** are disabled, and the screen says "You're offline. Updating needs a connection." |
+| UPD-13 | Each accepted update records on the subscription when, and how many items were new, changed and removed, which the source's panel shows ("Updated 12 December: 3 new, 2 changed, 1 removed."). |
+| UPD-14 | Accepting needs a connection. Without one, **Update** and **Update all** are disabled, and the panel says "You're offline. Updating needs a connection." |
 | UPD-15 | Accepting on one device switches every device of the user, each at its next read of the subscriptions (DEV-5). A session that runs keeps its cards (DEV-7). |
 | UPD-16 | After an update, new items join the new items in feed order (SCH-6). Changed items keep their cards and events, unless they were started over, and show their new content from the next session on; a changed policy follows KIND-8. Removed items leave sessions, Today's counts and Search, but their cards and events stay: an item that comes back with the same ID in the same source has its progress back. |
 
@@ -118,15 +118,15 @@ The user who wants to decide keeps the switch off.
 
 | ID | Rule |
 | --- | --- |
-| UPD-18 | The Sources destination in the tab bar and the side rail shows a dot while any source has an update or a new source from an agent waits (HOST-18); its name for screen readers becomes "Sources, updates available". The source's row on the Sources screen says "Update available" after its item count. |
-| UPD-19 | Below the Learn card and the course card (CRS-14), the Today screen says "An update for How notablia works" or "Updates for 2 sources", with **Review** and **Later**, while a source has an update that wasn't put off. It never shows during a session, and it doesn't move the counts or **Learn**. |
-| UPD-20 | **Later** puts off the updates on the line: their versions are kept on the device, and the line comes back only when a source gets a newer version. **Later** works offline and is not synced. The Sources mark stays. |
-| UPD-21 | **Review** opens the Updates screen, with **Back**. It lists each source with an update: its title, "3 new, 2 changed, 1 removed", with only the parts that aren't zero, "1 big change starts over." when there are big changes, **Show changes** and **Update**. With two or more sources it starts with **Update all**. An updated source leaves the list, and a notice says "How notablia works is up to date."; with none left, the screen says "Everything is up to date." with **Back to Today**. |
-| UPD-22 | **Show changes** opens the changes view of one source, with **Back**: the sections **New**, **Changed** and **Removed**, each with its count and leaving out empty ones. Each item shows its name, or a quote's first line, and opens in place like a search result (SEARCH-11): a new item shows its content, a changed item its changes (UPD-8), each old and new value labelled **Before** and **Now**. A changed item's **Start over** switch (UPD-10) sits on its row, with "Big change" for big changes. **Removed** starts with "Your progress on these items is kept. If one comes back, so does its progress." The screen ends with **Update**, which returns to the screen the view was opened from, with the notice of UPD-21. Reading the new version needs a connection; without one, the view says "You're offline. Showing changes needs a connection." |
-| UPD-23 | When a source's fetches have failed for more than a day (UPD-4), its source screen says "notablia couldn't check this source for updates since 3 December." followed by the reason in the words of SRC-13 to SRC-17, such as "The server answered 404 Not Found." or "This feed uses a newer format than notablia understands yet.", and "Your items stay as they are." |
+| UPD-18 | A source with a waiting update has an **Update** label on its card in **Library**. **Today** has lines for new sources from agents (HOST-19) and waiting updates (UPD-19), as in HOME-10. |
+| UPD-19 | Below **Your cards** and the next lesson (CRS-14), the lines in **Today** stand side by side, with new sources from agents first (HOST-19). While an update waits that wasn't put off, its line says "An update for How notablia works" or "Updates for 2 sources", with **Review** and **Later**. It never shows during a session, and it doesn't move the counts or **Start learning**. |
+| UPD-20 | **Later** puts off the updates on the line: their versions are kept on the device, and the line comes back only when a source gets a newer version. **Later** works offline and is not synced. The **Update** label stays on each source's card. |
+| UPD-21 | **Review** opens the updates panel. It lists each source with an update: its title, "3 new, 2 changed, 1 removed", with only the parts that aren't zero, "1 big change starts over." when there are big changes, **Show changes** and **Update**. With two or more sources it starts with **Update all**. An updated source leaves the list, and a notice says "How notablia works is up to date."; with none left, the panel says "Everything is up to date." with **Back to the home page**. |
+| UPD-22 | **Show changes** opens the changes view of one source in the panel, with **Back**: the sections **New**, **Changed** and **Removed**, each with its count and leaving out empty ones. Each item shows its name, or a quote's first line, and opens in place: a new item shows its content, a changed item its changes (UPD-8), each old and new value labelled **Before** and **Now**. A changed item's **Start over** switch (UPD-10) sits on its row, with "Big change" for big changes. **Removed** starts with "Your progress on these items is kept. If one comes back, so does its progress." The view ends with **Update**, which returns to the panel content it was opened from, with the notice of UPD-21. Reading the new version needs a connection; without one, the view says "You're offline. Showing changes needs a connection." |
+| UPD-23 | When a source's fetches have failed for more than a day (UPD-4), its panel says "notablia couldn't check this source for updates since 3 December." followed by the reason in the words of SRC-13 to SRC-17, such as "The server answered 404 Not Found." or "This feed uses a newer format than notablia understands yet.", and "Your items stay as they are." |
 
-**Why a line, not a popup:** a dialog at start would stand between the user and **Learn** every time a source changes.
-The line waits below the Learn card, and **Later** removes it until there is something new.
+**Why a line, not a popup:** a dialog at start would stand between the user and **Start learning** every time a source changes.
+The line waits below **Your cards** and the next lesson, and **Later** hides it until there is something new.
 
 **Why a day before an error shows (UPD-23):** hosts fail for minutes now and then.
 A message after every failed fetch would worry the user about something that fixes itself.
@@ -144,9 +144,9 @@ A message after every failed fetch would worry the user about something that fix
 - Unit tests in `packages/sources` check, with a stubbed server and store, which feeds a check fetches (UPD-2), the conditional requests and a `304` (UPD-3), the recorded failures (UPD-4), and which subscriptions it accepts (UPD-6, UPD-17), and that a check within a minute of the last one answers 429 and does nothing (UPD-24).
 - Unit tests in `packages/scheduler` check that replay starts after the last reset event, and that a started-over item is new again and counts towards the daily limit when it is first rated (UPD-11).
 - Unit tests of the app check when checks run (UPD-1), the stored updates and counts (UPD-7), the Start over defaults (UPD-10), the conditional accept and the reset events it records (UPD-12), the outcomes for new, changed and removed items (UPD-16), **Later** (UPD-20), and each line and notice (UPD-18 to UPD-23).
-- End-to-end tests against the local stack serve a feed, add it, serve a changed version, and accept it: the Today line, the Updates screen, the changes view with a big change started over, and progress kept for the other changed items. Another switches on **Update automatically** and sees the version arrive without a decision, and a third removes an item and brings it back with its progress (UPD-15, UPD-16).
+- End-to-end tests against the local stack serve a feed, add it, serve a changed version, and accept it: the line in **Today**, the label in **Library**, the updates panel, the changes view with a big change started over, and progress kept for the other changed items. Another switches on **Update automatically** and sees the version arrive without a decision, and a third removes an item and brings it back with its progress (UPD-15, UPD-16).
 - An end-to-end test against the local stack asks for a second check within a minute and gets 429 with no fetch, and users can neither call `record_source_check` nor reach `source_checks` (UPD-24, DATA-1).
-- Ladle stories of the new screens and components show every state in both themes.
+- Ladle stories of the updates panel and its components show every state in both themes.
 
 ## Trade-offs
 
@@ -155,15 +155,15 @@ A message after every failed fetch would worry the user about something that fix
 - **A host is fetched at most once an hour.** An author who publishes twice within an hour sees the second version arrive up to an hour later.
 - **The comparison runs on each device.** Each device downloads the newest version's item list to compare it. That is the list it downloads anyway when the user accepts.
 - **Automatic updates keep all progress,** even on a big change (UPD-17).
-- **Later stays on its device.** A user who puts off an update on the phone still sees the line at the desk.
+- **Later stays on its device.** A user who puts off an update on one laptop still sees the line on another.
 
 ## Not chosen
 
 | Option | Why not |
 | --- | --- |
 | A scheduled check of every feed, such as hourly | A scheduler to run and pay for, and fetches of feeds whose users never look. Checking on open finds every update a user can see. |
-| A dialog at start (the update popup of the first vision) | It stands between the user and **Learn**. See UPD-19. |
+| A dialog at start | It stands between the user and **Start learning**. See UPD-19. |
 | Comparing in the database | A second implementation next to the one source builds need, in SQL. Big changes depend on the user's cards, which only the device knows. |
 | Starting big changes over without asking | Some rewrites keep the meaning, and the user knows best whether they still remember it. |
 | Resetting by deleting the item's events | The event log only grows (DEV-3); a reset event keeps the history and syncs like any other event. |
-| Syncing **Later** | A column and a write for a reminder that a single tap dismisses again. |
+| Syncing **Later** | A column and a write for a reminder that a single click dismisses again. |
