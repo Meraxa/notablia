@@ -2,8 +2,11 @@ import type { Direction, Feedback, Interval, Rating } from "@notablia/scheduler"
 import { X } from "lucide-react";
 import { type RefObject, useContext, useEffect, useId, useRef } from "react";
 import { AnswerCard, type AnswerCardProps } from "@/components/answer-card";
+import type { AskedCardProps } from "@/components/asked-card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { FlipCard } from "@/components/flip-card";
+import { MatchCard } from "@/components/match-card";
+import { OrderCard } from "@/components/order-card";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
 import { MoveFocus } from "@/components/screen";
@@ -13,6 +16,8 @@ import { TypeCard } from "@/components/type-card";
 import { Button } from "@/components/ui/button";
 import { noteId, WordCard, type WordOutcome } from "@/components/word-card";
 import type { NoteShown, VocabContent } from "@/kinds";
+import type { ComparisonShown } from "@/kinds/comparison";
+import type { ListShown } from "@/kinds/list";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
 import { messages } from "@/messages/en";
@@ -54,7 +59,16 @@ export interface SessionQuote {
   url: string | null;
 }
 
-/** What the session shows: a card to recall and rate, an answer to type or a word to say, or a quote to read and answer. */
+/** A list or a comparison to answer by choosing; each `attempt` starts over (DEV-15). */
+type AskedShown<Content extends ListShown | ComparisonShown> = Omit<
+  AskedCardProps<Content>,
+  "busy" | "notice" | "choiceRef" | "continueRef"
+>;
+
+/**
+ * What the session shows: a card to recall and rate, an answer to type, a word
+ * to say, a list to put in order or to match, or a quote to read and answer.
+ */
 export type SessionShown =
   | {
       kind: "card";
@@ -90,6 +104,8 @@ export type SessionShown =
       AnswerCardProps,
       "busy" | "notice" | "fieldRef" | "goodRef" | "continueRef"
     >)
+  | ({ kind: "order"; attempt: number } & AskedShown<ListShown>)
+  | ({ kind: "match"; attempt: number } & AskedShown<ListShown | ComparisonShown>)
   | ({ kind: "speak" } & Omit<
       SpeakCardProps,
       "busy" | "notice" | "speakRef" | "stopRef" | "goodRef" | "continueRef"
@@ -135,12 +151,13 @@ type SessionProps = {
 /**
  * A session, full-screen: **End session** and how many cards are left, then
  * a flip card with **Show answer** or the ratings (SCH-1, SCH-12, SCH-14), a
- * word, a command or a term to type (VOC-9, EX-5), a word to say (VOC-21), a word to hear with **Can't
+ * word, a command or a term to type (VOC-9, EX-5), a list to put in order or to
+ * match (EX-10, EX-11), a word to say (VOC-21), a word to hear with **Can't
  * listen now** (VOC-18), or a quote with **Less often**, **Fine** and **More
  * often** (RES-6). The space bar shows the answer, the keys 1 to 4 rate and
  * the keys 1 to 3 answer a quote. Focus moves to **Show answer** for each
  * card, to **Good** once it is turned over, to the field of an answer to type
- * and to **Continue** once it is checked, to **Speak** and **Stop** for a word
+ * or to the first choice, and to **Continue** once it is checked, to **Speak** and **Stop** for a word
  * to say, and to **Fine** for a quote.
  */
 export function Session({ step, shown, left, busy, unsaved = false, onEnd }: SessionProps) {
@@ -150,6 +167,7 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const choice = useRef<HTMLButtonElement>(null);
   const speak = useRef<HTMLButtonElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -162,6 +180,7 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
   if (shown.kind === "card") main = shown.revealed ? good : show;
   else if (shown.kind !== "quote" && shown.outcome) main = next;
   else if (shown.kind === "type") main = field;
+  else if (shown.kind === "order" || shown.kind === "match") main = choice;
   else if (shown.kind === "answer") main = shown.typed === null ? field : good;
   else if (shown.kind === "speak") {
     if (shown.heard !== null) main = good;
@@ -230,6 +249,26 @@ export function Session({ step, shown, left, busy, unsaved = false, onEnd }: Ses
           busy={busy}
           fieldRef={field}
           goodRef={good}
+          continueRef={next}
+        />
+      )}
+      {shown.kind === "order" && (
+        <OrderCard
+          key={`${step} ${shown.attempt}`}
+          {...shown}
+          notice={notice}
+          busy={busy}
+          choiceRef={choice}
+          continueRef={next}
+        />
+      )}
+      {shown.kind === "match" && (
+        <MatchCard
+          key={`${step} ${shown.attempt}`}
+          {...shown}
+          notice={notice}
+          busy={busy}
+          choiceRef={choice}
           continueRef={next}
         />
       )}

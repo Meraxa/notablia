@@ -26,6 +26,7 @@ import {
   openSession,
   pauseWay,
   rateShown,
+  ratingFor,
   type SessionItem,
   type Shown,
   showNext,
@@ -45,7 +46,9 @@ interface Progress {
   /** Another right word typed for the one asked for (VOC-12). */
   other: OtherWord | null;
   /** A typed or spoken answer, rated and stored, until **Continue** (VOC-11). */
-  outcome: (WordOutcome & { comesBack: Interval }) | null;
+  outcome: (WordOutcome & { comesBack: Interval; mistakes: ReadonlySet<number> }) | null;
+  /** Failed tries to store the answer: a list to order or match starts over with each (DEV-15). */
+  attempt: number;
   /** Speaking: what is going on, or what came of the last try. */
   spoken: SpeakStatus | null;
   /** Speaking: something else was heard once already (VOC-24). */
@@ -71,6 +74,7 @@ const UNTOUCHED: Progress = {
   revealed: false,
   other: null,
   outcome: null,
+  attempt: 0,
   spoken: null,
   misheard: false,
   heard: null,
@@ -96,6 +100,8 @@ type State =
   | Showing
   | { kind: "done"; shown: number; waiting: number | null; next: NextReview | null }
   | { kind: "failed" };
+
+const NONE: ReadonlySet<number> = new Set();
 
 const FAILED: State = { kind: "failed" };
 
@@ -223,7 +229,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     try {
       learning = await store();
     } catch {
-      setState({ ...showing, unsaved: true, busy: false });
+      setState({ ...showing, unsaved: true, busy: false, attempt: showing.attempt + 1 });
       return;
     }
     syncAfterAnswer();
@@ -245,17 +251,29 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       }),
     );
 
-  /** Rates a typed or spoken answer, and turns the card over instead of moving on (VOC-11, VOC-23). */
-  function rateAnswer(outcome: WordOutcome, during?: Showing) {
+  /**
+   * Rates an answer notablia can check itself, and turns the card over instead
+   * of moving on (VOC-11, VOC-23, EX-8, EX-12).
+   */
+  function rateAnswer(
+    outcome: WordOutcome,
+    during?: Showing,
+    rating: Rating = outcome.right ? RATINGS.good : RATINGS.again,
+    mistakes: ReadonlySet<number> = NONE,
+  ) {
     const ratedAt = new Date();
-    const rating = outcome.right ? RATINGS.good : RATINGS.again;
     const { shown, shownAt } = showing;
     return answer(
       () => rateShown(showing.learning, shown, rating, { shownAt, ratedAt }),
       (learning) => {
         const dueAt = learning.cards.get(shown.pick.skillId)?.dueAt ?? ratedAt;
         const comesBack = interval(dueAt.getTime() - ratedAt.getTime());
-        return { ...showing, unsaved: false, learning, outcome: { ...outcome, comesBack } };
+        return {
+          ...showing,
+          unsaved: false,
+          learning,
+          outcome: { ...outcome, comesBack, mistakes },
+        };
       },
       during,
     );
@@ -317,6 +335,28 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       quote: quoteOf(current.item),
       onFeedback: (choice) => void feedback(choice),
     };
+  } else if ("exercise" in current && current.asked) {
+    const { asked, item } = current;
+    const common = {
+      attempt: showing.attempt,
+      source: item.source,
+      headline: item.headline,
+      url: item.url,
+      asked: asked.part,
+      outcome: showing.outcome,
+      onAnswered: (mistakes: ReadonlySet<number>) =>
+        void rateAnswer(
+          { right: mistakes.size === 0, typed: null },
+          showing,
+          ratingFor(mistakes.size),
+          mistakes,
+        ),
+      onContinue: () => void goOn(showing.learning).then(setState),
+    };
+    shown =
+      asked.exercise === "order"
+        ? { kind: "order", content: asked.content, ...common }
+        : { kind: "match", content: asked.content, ...common };
   } else if ("exercise" in current && current.exercise === "type") {
     const { item, intervals } = current;
     const { source, headline, content, url } = item;

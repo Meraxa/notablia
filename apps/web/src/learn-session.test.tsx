@@ -1,5 +1,5 @@
 import { createScheduler, RATINGS, rateAndRecord, wayToPractise } from "@notablia/scheduler";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, recallSkill, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, recordReview } from "./lib/device-data";
@@ -432,6 +432,177 @@ describe("typing a command or a term (EX-5 to EX-8)", () => {
     expect(document.body.innerHTML.toLowerCase()).not.toMatch(/reverse proxy|edge server/);
     type(field, "edge-server");
     await screen.findByRole("heading", { level: 1, name: "Reverse proxy" });
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+  });
+});
+
+describe("putting in order and matching (EX-9 to EX-13)", () => {
+  const w = messages.word;
+  const e = messages.exercise;
+  const DAY = 24 * 60 * 60_000;
+  const texts = (count: number) => Array.from({ length: count }, (_, i) => `Entry ${i + 1}`);
+
+  /** An ID whose exercise is `exercise` after one rating, among `exercises` (EX-2). */
+  const idFor = <E extends string>(exercises: readonly [E, ...E[]], exercise: E) =>
+    Array.from({ length: 50 }, (_, i) => `n${i}`).find(
+      (id) => wayToPractise(recallSkill("f1", id), 1, exercises) === exercise,
+    ) as string;
+
+  async function openDue(itemId: string, kind: string, content: Record<string, unknown>) {
+    await addSource(0);
+    await deviceDb().items.put({
+      feedId: "f1",
+      itemId,
+      position: 0,
+      revision: "sha256:n",
+      kind,
+      policy: "memorize",
+      content,
+      url: null,
+    });
+    const before = new Date(Date.now() - 3 * DAY);
+    const { card, event } = rateAndRecord(await createScheduler(), {
+      skillId: recallSkill("f1", itemId),
+      revision: "sha256:n",
+      card: undefined,
+      rating: RATINGS.good,
+      shownAt: before,
+      ratedAt: before,
+      utcOffset: 60,
+    });
+    await recordReview(event, card);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.today.learn }));
+  }
+  const openList = (count: number) =>
+    openDue(idFor(["flip", "order"], "order"), "list", {
+      title: "Steps",
+      ordered: true,
+      entries: texts(count).map((text) => ({ text })),
+    });
+  const openComparison = () =>
+    openDue(idFor(["flip", "match"], "match"), "comparison", {
+      title: "Cat or dog?",
+      sides: ["Cat", "Dog"],
+      statements: [
+        { text: "Purrs", side: "Cat" },
+        { text: "Barks", side: "Dog" },
+        { text: "Climbs trees", side: "Cat" },
+        { text: "Fetches", side: "Dog" },
+      ],
+    });
+  const choose = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const choices = () => within(screen.getByRole("group")).getAllByRole("button");
+  const ratings = async () =>
+    (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("puts a list in order: each entry gets its place, and no mistake is Good", async () => {
+    await openList(4);
+    await screen.findByText(e.first);
+    await focused(choices()[0] as HTMLElement);
+    expect(choices().map((button) => button.textContent)).not.toEqual(texts(4));
+    for (const [at, text] of texts(4).entries()) {
+      choose(text);
+      if (at === 3) break;
+      expect(screen.getByText(e.placed(text, at + 1))).toBeDefined();
+      expect(screen.getByText(e.next)).toBeDefined();
+      await focused(choices()[0] as HTMLElement);
+    }
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    expect(screen.getAllByText(e.mistakes(0)).length).toBeGreaterThan(0);
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
+    fireEvent.click(screen.getByRole("button", { name: w.continue }));
+    await screen.findByRole("heading", { level: 1, name: messages.done.title });
+  });
+
+  it("counts several wrong tries for one place as one mistake, which is Hard", async () => {
+    await openList(4);
+    await screen.findByText(e.first);
+    choose("Entry 3");
+    expect(screen.getByText(e.notYet)).toBeDefined();
+    choose("Entry 4");
+    for (const text of texts(4)) choose(text);
+    await screen.findByRole("button", { name: w.continue });
+    expect(screen.getAllByText(e.mistakes(1)).length).toBeGreaterThan(0);
+    // The place that went wrong is marked, not the entry chosen for it.
+    const marked = screen.getByText(e.wrong).closest("li");
+    expect(marked?.textContent).toContain("Entry 1");
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.hard]);
+  });
+
+  it("ignores the second click of a double one, which would answer the next question", async () => {
+    await openComparison();
+    await screen.findByText(e.trueFor);
+    fireEvent.click(screen.getByRole("button", { name: "Cat" }), { detail: 2 });
+    expect(screen.getByText(e.question(1, 4))).toBeDefined();
+    expect(screen.queryByRole("button", { name: w.continue })).toBeNull();
+  });
+
+  it("tells screen readers which list is asked, with the first question", async () => {
+    await openList(12);
+    await screen.findByText(e.first);
+    const header = document.getElementById(
+      screen.getByRole("group").getAttribute("aria-describedby") ?? "",
+    );
+    expect(header?.textContent).toContain("Steps");
+    expect(header?.textContent).toContain(e.places(1, 4, 12));
+    choose("Entry 1");
+    expect(screen.getByRole("group").getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("asks for a long list in parts, with their places", async () => {
+    await openList(12);
+    await screen.findByText(e.places(1, 4, 12));
+    expect(choices()).toHaveLength(4);
+  });
+
+  it("matches statements to sides: a wrong one shows the right side until Continue", async () => {
+    await openComparison();
+    await screen.findByText(e.trueFor);
+    const sides: Record<string, string> = {
+      Purrs: "Cat",
+      Barks: "Dog",
+      "Climbs trees": "Cat",
+      Fetches: "Dog",
+    };
+    const asked = () =>
+      Object.keys(sides).find((text) => screen.queryAllByText(text).length > 0) as string;
+    for (let at = 0; at < 4; at++) {
+      expect(screen.getByText(e.question(at + 1, 4))).toBeDefined();
+      const right = sides[asked()] as string;
+      if (at === 1 || at === 2) {
+        choose(right);
+        continue;
+      }
+      choose(right === "Cat" ? "Dog" : "Cat");
+      // The last answer is rated at once, while it still shows what was right (EX-13).
+      if (at === 3) await waitFor(async () => expect(await ratings()).toHaveLength(2));
+      expect(screen.getAllByText(e.notQuite(right)).length).toBeGreaterThan(0);
+      for (const button of choices()) expect(button).toHaveProperty("disabled", true);
+      const goOn = screen.getByRole("button", { name: w.continue });
+      await focused(goOn);
+      // Its answer may still be on its way to the device.
+      await waitFor(() => expect(goOn.getAttribute("aria-disabled")).toBeNull());
+      fireEvent.click(goOn);
+      if (at < 3) await focused(choices()[0] as HTMLElement);
+    }
+    await focused(await screen.findByRole("button", { name: w.continue }));
+    await waitFor(() => expect(screen.getAllByText(e.mistakes(2)).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(e.wrong)).toHaveLength(2);
+    expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("starts over when the answer can't be stored (DEV-15)", async () => {
+    await openList(3);
+    await screen.findByText(e.first);
+    vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
+    choose("Entry 2");
+    for (const text of texts(3)) choose(text);
+    await screen.findByText(m.unsaved);
+    expect(screen.getByText(e.first)).toBeDefined();
+    await focused(choices()[0] as HTMLElement);
+    for (const text of texts(3)) choose(text);
+    await screen.findByRole("button", { name: w.continue });
     expect(await ratings()).toEqual([RATINGS.good, RATINGS.good]);
   });
 });

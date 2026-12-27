@@ -9,6 +9,7 @@ import {
   type Pick,
   planDay,
   quotesForToday,
+  RATINGS,
   type Rating,
   rateAndRecord,
   recordFeedback,
@@ -17,6 +18,7 @@ import {
   type Scheduler,
   type Session,
   startSession,
+  timesDrawn,
   wayToPractise,
 } from "@notablia/scheduler";
 import {
@@ -30,7 +32,10 @@ import {
   vocabContent,
 } from "@/kinds";
 import { isCommand } from "@/kinds/command/answers";
+import type { ComparisonShown } from "@/kinds/comparison";
 import { canName, isNamed } from "@/kinds/concept/answers";
+import type { ListShown } from "@/kinds/list";
+import { type Asked, askFor } from "@/kinds/parts";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
@@ -79,9 +84,15 @@ export type Way = "flip" | "listen" | "type" | "speak";
 
 /**
  * How an item from notes is practised (EX-2): turned over and rated by the
- * user, or its answer typed, a command or a concept's term.
+ * user; its answer typed, a command or a concept's term; a list put in order;
+ * or a detail or statement matched to its entry or side.
  */
-export type Exercise = "flip" | "type";
+export type Exercise = "flip" | "type" | "order" | "match";
+
+/** The part of a list or a comparison that is asked for (EX-9): only a list is put in order. */
+export type AskedOf =
+  | { exercise: "order"; content: ListShown; part: Asked }
+  | { exercise: "match"; content: ListShown | ComparisonShown; part: Asked };
 
 /** How long **Can't listen now** and **Can't speak now** last (VOC-19, VOC-22). */
 export const PAUSED_WAY_MS = 60 * 60_000;
@@ -96,6 +107,8 @@ export type Shown =
       item: SessionItem & { kind: "note" };
       intervals: Record<Rating, Interval>;
       exercise: Exercise;
+      /** What is asked of a list or a comparison; null in the other exercises. */
+      asked: AskedOf | null;
     }
   | {
       pick: Pick;
@@ -211,23 +224,55 @@ export function showNext(learning: Learning, now: Date): Shown | null {
     intervals[rating] = interval(intervalMs);
   }
   if (item.kind === "note") {
-    return { pick, item, intervals, exercise: drawExercise(learning, item) };
+    return { pick, item, intervals, ...drawExercise(learning, item) };
   }
   return { pick, item, intervals, way: drawWay(learning, item) };
 }
 
-/** The first time a flip card; then a command is typed, and others draw from what fits them (EX-2, EX-4). */
-function drawExercise(learning: Learning, item: SessionItem & { kind: "note" }): Exercise {
-  const ratings = learning.cards.get(item.skillId)?.reps ?? 0;
-  if (item.content.kind === "command") return ratings === 0 ? "flip" : "type";
-  const exercises: [Exercise, ...Exercise[]] = ["flip"];
-  if (
-    item.content.kind === "concept" &&
-    canName(item.headline, item.content.body, item.content.accept)
-  ) {
-    exercises.push("type");
+/** The exercises that fit an item besides its flip card (EX-4); a command's is the only one later (EX-2). */
+function exercisesFor({ headline, content }: SessionItem & { kind: "note" }): Exercise[] {
+  switch (content.kind) {
+    case "command":
+      return ["type"];
+    case "concept":
+      return canName(headline, content.body, content.accept) ? ["type"] : [];
+    case "list": {
+      const { ordered, entries } = content;
+      const detailed = entries.every(({ detail }) => detail !== null);
+      return [...(ordered ? ["order" as const] : []), ...(detailed ? ["match" as const] : [])];
+    }
+    case "comparison":
+      return ["match"];
   }
-  return wayToPractise(item.skillId, ratings, exercises);
+}
+
+/** The first time a flip card; then a command is typed, and others draw from what fits them (EX-2). */
+function drawExercise(
+  learning: Learning,
+  item: SessionItem & { kind: "note" },
+): { exercise: Exercise; asked: AskedOf | null } {
+  const { skillId, content } = item;
+  const ratings = learning.cards.get(skillId)?.reps ?? 0;
+  if (content.kind === "command") {
+    return { exercise: ratings === 0 ? "flip" : "type", asked: null };
+  }
+  const exercises: [Exercise, ...Exercise[]] = ["flip", ...exercisesFor(item)];
+  const exercise = wayToPractise(skillId, ratings, exercises);
+  const partOf = (asked: ListShown | ComparisonShown, by: "order" | "match") =>
+    askFor(asked, by, timesDrawn(skillId, ratings, exercises, by), `${skillId}\n${ratings}`);
+  if (exercise === "order" && content.kind === "list") {
+    return { exercise, asked: { exercise, content, part: partOf(content, exercise) } };
+  }
+  if (exercise === "match" && (content.kind === "list" || content.kind === "comparison")) {
+    return { exercise, asked: { exercise, content, part: partOf(content, exercise) } };
+  }
+  return { exercise, asked: null };
+}
+
+/** How notablia rates putting in order and matching: by the entries that went wrong (EX-12). */
+export function ratingFor(mistakes: number): Rating {
+  if (mistakes === 0) return RATINGS.good;
+  return mistakes === 1 ? RATINGS.hard : RATINGS.again;
 }
 
 /** Whether what was typed is the command or the term asked for (EX-6, EX-7). */

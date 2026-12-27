@@ -22,6 +22,7 @@ export {
   replay,
   uuidv7,
 } from "./events.ts";
+export { shuffled, timesDrawn } from "./exercises.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
 export {
   type DayPlan,
