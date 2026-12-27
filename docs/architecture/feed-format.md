@@ -19,7 +19,7 @@ The backend's source function, with the MCP server for hosted sources, the app a
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
 Format 1 learns eight kinds so far: the **concept**, the **command**, the **list**, the **comparison** and the **diagram**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
-Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11a pictures, M11b lists, comparisons and commands, M11c diagrams, M11d podcast clips.
+Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11a pictures, M11b lists, comparisons and commands, M11c diagrams, M11d key phrases and clips of quotes.
 
 ```json
 {
@@ -139,6 +139,7 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
     "author": "William James"
   },
   "note": "Deciding what *not* to keep is half of note-taking.",
+  "phrase": "what to overlook",
   "revision": "sha256:…"
 }
 ```
@@ -150,11 +151,11 @@ A quote from a book or a podcast, which resurfaces now and then ([Scheduling](./
 | `work.title` | yes | The book's title, or the podcast episode's title. Plain text, at most 200 characters. |
 | `work.author` | no | The book's author, or the podcast's name. Plain text, at most 200 characters. |
 | `note` | no | The author's own thought about the quote. Markdown, at most 2,000 characters. |
+| `phrase` | no | The words that matter most, which the app sometimes leaves out for the user to fill in (QUO-3). Plain text, copied from `text` letter by letter, at most 6 words and 60 characters (FEED-22). |
+| `clip` | no | The moment the quote is said, as a sound ([Media](./media.md#the-media-object)). Only for a podcast. |
 
 Policies: `resurface`.
-Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string.
-
-M11d adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
+Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and `note`: the text fields normalized like `body`, the others like `term`, a missing field as an empty string. A `phrase` and a `clip` come after them, as the objects `{ "phrase": … }`, normalized like `term`, and `{ "clip": sha256 }`, each only when there is one, so quotes without them keep the revision they had.
 
 ### Command
 
@@ -344,6 +345,7 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 | FEED-19 | A diagram's arrows and its `hide` name only what is in the diagram, compared after normalizing, and no name or text is only spaces. Every box has an arrow, and in a `flow` no two arrows lead from the same box to the same other one. No two boxes have the same name, and no two entries of `hide` are the same. The exercise of a diagram to memorize asks for at least 3 labels, and each stands only once in the diagram. A `sequence` in which two arrows have the same text therefore needs `hide`. |
 | FEED-20 | A diagram fits on a card. A `sequence` has at most 4 boxes and 12 arrows. A `flow` has at most 8 rows with at most 4 boxes each, and at most 3 arrows that go back or skip a row (DIA-2). The error says what is too much, such as "items[3]: 5 boxes stand next to each other (Payment, Warehouse, Newsletter, Archive, Invoice). At most 4 fit on a card." |
 | FEED-21 | In a `flow` to memorize, each label the exercise asks for can be told from the others by what shows. Two places look the same when they have the same arrows: in the same directions, with the same texts, from and to places that look the same, where all texts asked for count as equal. A feed with two such places is refused, and the error names them: "items[3]: nobody can tell where App server 1 and App server 2 belong. Leave them out of hide, or give their arrows texts." In a `sequence`, the order tells the places apart. |
+| FEED-22 | A quote's `phrase` stands exactly once in its `text`, as whole words and with the same capitals, where runs of spaces and line breaks count as one space. It holds no Markdown signs (asterisks, underscores, backticks, tildes, pipes, backslashes, square and angle brackets), has at least 2 letters or digits, at most 6 words, and isn't the whole quote. It doesn't stand in a link's address or in code. A `clip` belongs to a quote whose `work.type` is `podcast`. |
 
 **Why FEED-21:** two servers behind a proxy, or three boxes in a circle without texts, could stand in any order.
 Asking for them would rate a right idea as a mistake.
