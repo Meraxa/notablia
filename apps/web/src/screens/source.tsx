@@ -14,13 +14,11 @@ import { Button } from "@/components/ui/button";
 import { FileButton } from "@/components/ui/file-button";
 import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
+import { FAILURE_SHOWS_AFTER_MS } from "@/lib/failures";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
 import type { SourceSounds } from "@/lib/use-source-sounds";
 import { messages } from "@/messages/en";
-
-/** Failed checks show once they have failed for longer than this (UPD-23). */
-export const FAILURE_SHOWS_AFTER_MS = 24 * 60 * 60_000;
 
 type SourceScreenProps = {
   source: StartSource;
@@ -32,7 +30,7 @@ type SourceScreenProps = {
   /** Why the last change failed. */
   error: string | null;
   onBack: () => void;
-  /** How many of its sounds are here, until all are (MEDIA-14). */
+  /** How many of its sounds are here, until all are (MEDIA-14, MEDIA-15). */
   sounds?: SourceSounds | null;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
@@ -157,7 +155,7 @@ export function SourceScreen({
         <Text>{messages.preview.items(source.itemCount, source.policyCounts)}</Text>
         {sounds && (
           <Text tone="muted" size="sm">
-            {m.sounds(sounds.onDevice, sounds.total, sounds.waiting)}
+            {m.sounds(sounds.onDevice, sounds.total, sounds.rest)}
           </Text>
         )}
         <SourceCredits license={source.license} credits={source.credits} />

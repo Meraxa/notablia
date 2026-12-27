@@ -36,10 +36,12 @@ type Options = {
   steps?: number;
   repeat?: boolean;
   reading?: boolean;
+  unsaved?: boolean;
 };
 
 // As in the app, the lesson fills the height of the page.
-function story({ shown, done = 2, steps = 6, repeat = false, reading = false }: Options) {
+function story(options: Options) {
+  const { shown, done = 2, steps = 6, repeat = false, reading = false, unsaved = false } = options;
   return () => (
     <div className="grid min-h-dvh">
       <Lesson
@@ -53,6 +55,7 @@ function story({ shown, done = 2, steps = 6, repeat = false, reading = false }: 
         reading={reading}
         shown={shown}
         busy={false}
+        unsaved={unsaved}
         onLeave={noop}
       />
     </div>
@@ -87,6 +90,19 @@ export const OnceMore = story({
 export const ReadingAgain = story({
   shown: { kind: "read", content: { kind: "card", card }, onContinue: noop },
   reading: true,
+});
+
+/** The device couldn't store the lesson: its last step stays and says so (DEV-15). */
+export const Unsaved = story({
+  shown: { kind: "text", body: text, onContinue: noop },
+  done: 5,
+  unsaved: true,
+});
+
+export const UnsavedExercise = story({
+  shown: { kind: "card", card, intervals, revealed: true, onReveal: noop, onRate: noop },
+  done: 5,
+  unsaved: true,
 });
 
 /** Leave lesson asks first (CRS-10). */

@@ -180,3 +180,15 @@ describe("UP-9: upgrading a database from version 12", () => {
     expect((await deviceDb().sources.get("file"))?.uploadedAt).toBeNull();
   });
 });
+
+describe("MEDIA-10: upgrading a database from version 16", () => {
+  it("forgets the sounds it held itself, whose files are kept elsewhere now", async () => {
+    closeDeviceDb();
+    const v16 = new Dexie(DATABASE_NAME);
+    v16.version(16).stores({ media: "sha256", sync: "key" });
+    await v16.table("media").put({ sha256: "a", type: "audio/mpeg", bytes: new ArrayBuffer(1) });
+    v16.close();
+    expect(await deviceDb().media.count()).toBe(0);
+    expect(await deviceDb().failures.count()).toBe(0);
+  });
+});

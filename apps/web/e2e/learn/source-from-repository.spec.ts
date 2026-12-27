@@ -136,10 +136,10 @@ test("UP-3, UP-9, UP-11, MEDIA-10: a repository takes over a list from a file, w
   await expect
     .poll(() =>
       page.evaluate(async (hash) => {
-        const url = "/src/lib/db.ts"; // a URL on the dev server, loaded in the page
-        const { deviceDb } = (await import(url)) as typeof import("../../src/lib/db");
-        const sound = await deviceDb().media.get(hash);
-        return sound && { type: sound.type, bytes: [...new Uint8Array(sound.bytes)] };
+        const url = "/src/lib/media-files.ts"; // a URL on the dev server, loaded in the page
+        const { readFile } = (await import(url)) as typeof import("../../src/lib/media-files");
+        const sound = await readFile(hash);
+        return sound && { type: sound.type, bytes: [...new Uint8Array(await sound.arrayBuffer())] };
       }, sha256),
     )
     .toEqual({ type: "audio/mpeg", bytes: [...recording] });

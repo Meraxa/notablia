@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VocabContent } from "@/kinds";
 import { deviceDb } from "./db";
 import { clearAccountData } from "./device-data";
+import { deleteFiles, storeFiles } from "./media-files";
 import { playSound, stopSound, useWordPlayer } from "./sound";
 
 const A = "a".repeat(64);
@@ -57,10 +58,11 @@ beforeEach(async () => {
       revokeObjectURL: revoked,
     }),
   );
-  await deviceDb().media.bulkPut([
+  await storeFiles([
     { sha256: A, type: "audio/mpeg", bytes: new ArrayBuffer(1) },
     { sha256: B, type: "audio/webm", bytes: new ArrayBuffer(1) },
   ]);
+  await deviceDb().media.bulkPut([{ sha256: A }, { sha256: B }]);
 });
 
 afterEach(() => {
@@ -100,10 +102,18 @@ describe("VOC-17, MEDIA-12: playing a word's sound", () => {
     await waitFor(() => expect(result.current(word(B))).not.toBeNull());
     expect(result.current(word(null))).toBeNull();
     expect(result.current(word(A))).toBeNull();
-    await act(() =>
-      deviceDb().media.put({ sha256: A, type: "audio/mpeg", bytes: new ArrayBuffer(1) }),
-    );
+    await act(() => deviceDb().media.put({ sha256: A }));
     await waitFor(() => expect(result.current(word(A))).not.toBeNull());
+  });
+
+  it("no longer offers Play for a file the browser lost", async () => {
+    const { result } = renderHook(() => useWordPlayer(0));
+    await waitFor(() => expect(result.current(word(A))).not.toBeNull());
+    await deleteFiles([A]);
+    await act(() => playSound(A));
+    expect(sounds).toEqual([]);
+    await waitFor(() => expect(result.current(word(A))).toBeNull());
+    expect(result.current(word(B))).not.toBeNull();
   });
 
   it("stops with the card and with the screen, not when the card is turned over", async () => {

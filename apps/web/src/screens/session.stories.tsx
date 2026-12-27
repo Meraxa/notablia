@@ -20,7 +20,13 @@ const intervals: Record<Rating, Interval> = {
 };
 
 // As in the app, the session fills the height of the page.
-function story(props: { card?: SessionCard; left?: number; revealed: boolean; rating?: boolean }) {
+function story(props: {
+  card?: SessionCard;
+  left?: number;
+  revealed: boolean;
+  rating?: boolean;
+  unsaved?: boolean;
+}) {
   return () => (
     <div className="grid min-h-dvh">
       <Session
@@ -35,6 +41,7 @@ function story(props: { card?: SessionCard; left?: number; revealed: boolean; ra
         }}
         left={props.left ?? 10}
         busy={props.rating ?? false}
+        unsaved={props.unsaved ?? false}
         onEnd={noop}
       />
     </div>
@@ -60,8 +67,10 @@ const wordCard: SessionCard = {
   url: null,
 };
 
-function typeStory(props: Partial<SessionShown & { kind: "type" }> & { busy?: boolean }) {
-  const { busy = false, ...shown } = props;
+function typeStory(
+  props: Partial<SessionShown & { kind: "type" }> & { busy?: boolean; unsaved?: boolean },
+) {
+  const { busy = false, unsaved = false, ...shown } = props;
   return () => (
     <div className="grid min-h-dvh">
       <Session
@@ -88,6 +97,7 @@ function typeStory(props: Partial<SessionShown & { kind: "type" }> & { busy?: bo
         }}
         left={4}
         busy={busy}
+        unsaved={unsaved}
         onEnd={noop}
       />
     </div>
@@ -130,7 +140,7 @@ export const ListenToWordStoring = listenStory(false, true);
 /** Turned over, it is like any other word (VOC-18). */
 export const ListenToWordAnswer = listenStory(true);
 
-function speakStory(props: Partial<SessionShown & { kind: "speak" }>) {
+function speakStory(props: Partial<SessionShown & { kind: "speak" }>, unsaved = false) {
   return () => (
     <div className="grid min-h-dvh">
       <Session
@@ -162,6 +172,7 @@ function speakStory(props: Partial<SessionShown & { kind: "speak" }>) {
         }}
         left={3}
         busy={false}
+        unsaved={unsaved}
         onEnd={noop}
       />
     </div>
@@ -191,7 +202,7 @@ const quote: SessionQuote = {
   url: "https://docs.notablia.dev/guide/content/resurfacing-quotes/",
 };
 
-function quoteStory(props: { quote?: SessionQuote; busy?: boolean }) {
+function quoteStory(props: { quote?: SessionQuote; busy?: boolean; unsaved?: boolean }) {
   return () => (
     <div className="grid min-h-dvh">
       <Session
@@ -199,6 +210,7 @@ function quoteStory(props: { quote?: SessionQuote; busy?: boolean }) {
         shown={{ kind: "quote", quote: props.quote ?? quote, onFeedback: noop }}
         left={6}
         busy={props.busy ?? false}
+        unsaved={props.unsaved ?? false}
         onEnd={noop}
       />
     </div>
@@ -262,3 +274,14 @@ export const TypedWrong = typeStory({
 
 /** While the rating is being stored. */
 export const Storing = story({ revealed: true, rating: true, left: 1 });
+
+/** The device couldn't store the rating: the card stays and says so (DEV-15). */
+export const Unsaved = story({ revealed: true, unsaved: true });
+
+export const UnsavedWord = story({ revealed: true, card: wordCard, unsaved: true });
+
+export const UnsavedTyped = typeStory({ unsaved: true });
+
+export const UnsavedSpoken = speakStory({ status: { kind: "nothing" } }, true);
+
+export const UnsavedFeedback = quoteStory({ unsaved: true });

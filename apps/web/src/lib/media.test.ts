@@ -1,14 +1,16 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceDb, SOURCE_DEFAULTS, skillId } from "./db";
+import { closeDeviceDb, deviceDb, SOURCE_DEFAULTS, skillId } from "./db";
 import { claimDeviceFor, clearAccountData, recordReview } from "./device-data";
 import {
   downloadMedia,
   FILES_PER_REQUEST,
+  hasNoRoom,
   type MediaAnswer,
   readMediaAnswer,
   sourceSounds,
 } from "./media";
+import { deleteFiles, readFile, storedFiles } from "./media-files";
 
 const now = new Date("2026-12-06T10:00:00Z");
 const clock = () => now;
@@ -81,7 +83,12 @@ function server({ missing = [] as string[], fits = FILES_PER_REQUEST } = {}) {
   return { load, asked };
 }
 
-const stored = () => deviceDb().media.toCollection().primaryKeys();
+/** The sounds the app knows to be here, which are those whose files are. */
+async function stored() {
+  const known = await deviceDb().media.toCollection().primaryKeys();
+  expect((await storedFiles()).sort()).toEqual([...known].sort());
+  return known;
+}
 const free = () => false;
 const mobile = () => true;
 
@@ -206,19 +213,108 @@ describe("MEDIA-10: the device's sounds", () => {
   });
 
   it("don't come back after a sign-out during a download (ACC-10)", async () => {
+    await claimDeviceFor({ id: "u1", name: "", email: "" });
     await addList("a", 2);
     const { load } = server();
-    await expect(
-      downloadMedia(
-        deviceDb(),
-        clock,
-        async (hashes) => {
-          await clearAccountData();
-          return load(hashes);
-        },
-        free,
-      ),
-    ).rejects.toThrow();
+    await downloadMedia(
+      deviceDb(),
+      clock,
+      async (hashes) => {
+        await clearAccountData();
+        return load(hashes);
+      },
+      free,
+    );
+    expect(await stored()).toEqual([]);
+  });
+
+  it("don't stay after a sign-out while they are being stored (ACC-10)", async () => {
+    await claimDeviceFor({ id: "u1", name: "", email: "" });
+    await addList("a", 2);
+    const cache = await caches.open("notablia-media");
+    const put = cache.put.bind(cache);
+    vi.spyOn(cache, "put").mockImplementation(async (...file) => {
+      localStorage.clear();
+      return put(...file);
+    });
+    await downloadMedia(deviceDb(), clock, server().load, free);
+    expect(await stored()).toEqual([]);
+  });
+
+  it("keep their type and bytes", async () => {
+    await addList("a", 1);
+    const bytes = new Uint8Array([1, 2, 3]).buffer;
+    await downloadMedia(
+      deviceDb(),
+      clock,
+      async ([sha256 = ""]) => ({ files: [{ sha256, type: "audio/ogg", bytes }], missing: [] }),
+      free,
+    );
+    const blob = await readFile(hash("a", 0));
+    expect(blob?.type).toBe("audio/ogg");
+    expect(blob?.size).toBe(3);
+  });
+
+  it("come again when the browser lost their files, but not when only the database forgot them", async () => {
+    await addList("a", 3);
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, free);
+    await deleteFiles([hash("a", 1)]);
+    await deviceDb().media.delete(hash("a", 2));
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toEqual([hash("a", 1)]);
+    expect(await stored()).toHaveLength(3);
+  });
+});
+
+describe("MEDIA-15: a device without room", () => {
+  /** Lets `room` more files fit onto the device. */
+  async function limit(room: number) {
+    const cache = await caches.open("notablia-media");
+    const put = cache.put.bind(cache);
+    let left = room;
+    return vi.spyOn(cache, "put").mockImplementation(async (...file) => {
+      if (left-- <= 0) throw new DOMException("", "QuotaExceededError");
+      return put(...file);
+    });
+  }
+
+  it("keeps the sounds that fit, and asks for no more until the next start", async () => {
+    await addList("a", 500);
+    const { load, asked } = server();
+    const full = await limit(130);
+    expect(hasNoRoom()).toBe(false);
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked.map((hashes) => hashes.length)).toEqual([100, 200]);
+    expect(await stored()).toHaveLength(130);
+    expect(hasNoRoom()).toBe(true);
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked).toHaveLength(2);
+    // Also when the full disk made the browser close the database.
+    const before = deviceDb();
+    before.close();
+    before.on.close.fire(new Event("close"));
+    expect(deviceDb()).not.toBe(before);
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(asked).toHaveLength(2);
+    expect(hasNoRoom()).toBe(true);
+
+    // The next start, with room again.
+    closeDeviceDb();
+    full.mockRestore();
+    expect(hasNoRoom()).toBe(false);
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(await stored()).toHaveLength(500);
+  });
+
+  it("still deletes sounds nothing uses any more (MEDIA-11)", async () => {
+    await addList("a", 3);
+    await limit(2);
+    await downloadMedia(deviceDb(), clock, server().load, free);
+    expect(await stored()).toHaveLength(2);
+    await deviceDb().items.clear();
+    await downloadMedia(deviceDb(), clock, server().load, free);
     expect(await stored()).toEqual([]);
   });
 });

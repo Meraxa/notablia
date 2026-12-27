@@ -3,6 +3,7 @@ import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref, Markdown } from "@/components/markdown";
+import { Notice } from "@/components/notice";
 import { Text } from "@/components/text";
 import { messages } from "@/messages/en";
 
@@ -19,6 +20,8 @@ type QuoteCardProps = QuoteContentProps & {
   source: string;
   /** The page the quote comes from; shown only when it uses https (FEED-7). */
   url: string | null;
+  /** A note at the end of the card, such as that the answer couldn't be stored (DEV-15). */
+  notice?: string | null;
 };
 
 /**
@@ -62,7 +65,7 @@ export function QuoteContent({ text, work, note }: QuoteContentProps) {
  * content serif, the book or podcast it comes from, the author's note and
  * **Open in source**. It fills the height it is given.
  */
-export function QuoteCard({ source, text, work, note, url }: QuoteCardProps) {
+export function QuoteCard({ source, text, work, note, url, notice = null }: QuoteCardProps) {
   const m = messages.session;
   const href = url ? httpsHref(url) : null;
   return (
@@ -77,6 +80,7 @@ export function QuoteCard({ source, text, work, note, url }: QuoteCardProps) {
         <QuoteContent text={text} work={work} note={note} />
         {href && <ExternalLink href={href}>{m.openInSource}</ExternalLink>}
       </div>
+      {notice && <Notice>{notice}</Notice>}
     </Card>
   );
 }

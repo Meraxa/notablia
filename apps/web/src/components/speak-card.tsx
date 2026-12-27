@@ -34,6 +34,8 @@ export type SpeakCardProps = {
   outcome: (WordOutcome & { comesBack: Interval }) | null;
   /** When the card would come back with each rating (SCH-2). */
   intervals: Record<Rating, Interval>;
+  /** A note instead of the status, such as that the answer couldn't be stored (DEV-15). */
+  notice?: string | null;
   /** Something is being stored. */
   busy: boolean;
   onSpeak: () => void;
@@ -67,7 +69,7 @@ function statusText(status: SpeakStatus): string {
  * It fills the height it is given.
  */
 export function SpeakCard(props: SpeakCardProps) {
-  const { source, word, url, status, heard, outcome, busy } = props;
+  const { source, word, url, status, heard, outcome, notice = null, busy } = props;
   const m = messages.word;
   const id = useId();
   const revealed = outcome !== null || heard !== null;
@@ -155,7 +157,8 @@ export function SpeakCard(props: SpeakCardProps) {
             )}
           </div>
         )}
-        {!revealed && status && <Notice>{statusText(status)}</Notice>}
+        {!revealed && !notice && status && <Notice>{statusText(status)}</Notice>}
+        {notice && <Notice>{notice}</Notice>}
       </Card>
       {actions}
     </div>

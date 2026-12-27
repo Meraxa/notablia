@@ -21,7 +21,8 @@ Dexie's schema versions upgrade it when the app changes.
 | --- | --- | --- |
 | `sources` | The user's subscriptions: feed ID, URL (none for a source from a file, HOST-14), the accepted version and its title, author, homepage, description, license, credits and item count, when it was added, **Update automatically**, the pause, the last update (UPD-13), the newest version with the counts of its update (UPD-7), the failed fetches (UPD-23), the last upload of a source from a repository (UP-9), and the version put off with **Later** (UPD-20) | feed ID |
 | `items` | The items of each accepted version: feed ID, item ID, position, revision, kind, policy, URL, and the kind's content as one object (KIND-4) | feed ID and item ID |
-| `media` | The media files of the accepted versions, as bytes with their type (MEDIA-10) | SHA-256 |
+| `media` | Which media files of the accepted versions are on the device; the files themselves are in Cache Storage (MEDIA-10) | SHA-256 |
+| `failures` | What keeps failing, saving to the account or reading the sources from it, and since when (SYNC-14) | what fails |
 | `pausedWays` | That the user can't listen or speak now, and since when (VOC-19, VOC-22); never sent to the account | the way |
 | `seenHints` | The hints the user no longer needs, such as who turns speech into text (VOC-21); never sent to the account | the hint |
 | `resurfaceEvents` | Every feedback on a quote (RES-6), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
@@ -46,7 +47,7 @@ Dexie's schema versions upgrade it when the app changes.
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents` and `studyEvents` tables only grow. No rating, feedback, reset or finished lesson is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote or a reset counts as not saved to the account until the backend has confirmed it (SYNC-1). The Account screen's status (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
-| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A lesson that can't be stored stays open and says the same of the lesson. |
+| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
 
 ### Getting items onto the device
 
@@ -122,6 +123,7 @@ Everything that records learning is stored so that it can sync.
 ## Trade-offs
 
 - **The measured times are an approximation.** Slowing the processor doesn't slow the storage, so a phone can take longer than the measurement. The owner's daily use on his phone is the real test.
+- **A completely full disk can cost the local data.** When other apps take the last byte, Chromium may drop the database at the next write. The app then loads the account's data again (SYNC-9), so only answers not saved to the account yet are lost. notablia's own large files, the sounds, stop before that point (MEDIA-15).
 - **Unsaved reviews live only on the device.** Reviews made offline reach the account at the next sync. Losing the device or clearing the browser's data before then loses them.
 - **A first start needs a connection.** A device that has never been signed in has nothing to show offline.
 

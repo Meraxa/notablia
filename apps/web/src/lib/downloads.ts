@@ -11,6 +11,7 @@ import {
   type Subscription,
   type WaitingSourceRow,
 } from "./db";
+import { noting } from "./failures";
 import { syncMedia } from "./media";
 import { oneAtATime } from "./one-at-a-time";
 import { pendingUpdate } from "./updates";
@@ -436,7 +437,8 @@ async function forgetRemovedSources(db: DeviceDb): Promise<void> {
  * in the background, without holding anything up (MEDIA-10).
  */
 export const syncSources = oneAtATime(async () => {
-  const arrived = await downloadSources();
+  const db = deviceDb();
+  const arrived = await noting("sources", db, () => downloadSources(dataApi, db));
   void syncMedia();
   return arrived;
 });

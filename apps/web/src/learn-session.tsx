@@ -52,6 +52,8 @@ interface Progress {
   heard: string | null;
   /** The word was to be said, but speech couldn't be recognized (VOC-22). */
   speechFailed: boolean;
+  /** The last answer couldn't be stored, and is asked for again (DEV-15). */
+  unsaved: boolean;
   busy: boolean;
 }
 
@@ -69,6 +71,7 @@ const UNTOUCHED: Progress = {
   misheard: false,
   heard: null,
   speechFailed: false,
+  unsaved: false,
   busy: false,
 };
 
@@ -191,8 +194,8 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     advance(learning, showing.step + 1, account).catch(() => FAILED);
   /**
    * Stores the answer, then shows what `after` makes of it, the next card by
-   * default. On success the card must not come back, on failure it stays.
-   * Meanwhile it looks like `during`.
+   * default. On success the card must not come back; on failure it stays and
+   * says so (DEV-15). Meanwhile it looks like `during`.
    */
   async function answer(
     store: () => Promise<Learning>,
@@ -200,12 +203,12 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     during: Showing = showing,
   ) {
     if (showing.busy || settling()) return;
-    setState({ ...during, busy: true });
+    setState({ ...during, unsaved: false, busy: true });
     let learning: Learning;
     try {
       learning = await store();
     } catch {
-      setState({ ...showing, busy: false });
+      setState({ ...showing, unsaved: true, busy: false });
       return;
     }
     syncAfterAnswer();
@@ -237,7 +240,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       (learning) => {
         const dueAt = learning.cards.get(shown.pick.skillId)?.dueAt ?? ratedAt;
         const comesBack = interval(dueAt.getTime() - ratedAt.getTime());
-        return { ...showing, learning, outcome: { ...outcome, comesBack } };
+        return { ...showing, unsaved: false, learning, outcome: { ...outcome, comesBack } };
       },
       during,
     );
@@ -261,10 +264,11 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
   /** Listens to the user once, and compares what was heard (VOC-21 to VOC-25). */
   function speak(item: SessionItem & { kind: "vocab" }) {
     if (settling()) return;
-    const listening: Showing = { ...showing, spoken: { kind: "listening" } };
+    const asked: Showing = { ...showing, unsaved: false };
+    const listening: Showing = { ...asked, spoken: { kind: "listening" } };
     const compare = (heard: Heard) => {
       if (heard.kind === "unavailable") return void changeWay(true);
-      if (heard.kind === "nothing") return setState({ ...showing, spoken: { kind: "nothing" } });
+      if (heard.kind === "nothing") return setState({ ...asked, spoken: { kind: "nothing" } });
       // Only a hint: without it the card works all the same.
       void deviceDb()
         .seenHints.put({ hint: "speech" })
@@ -274,13 +278,13 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
         return void rateAnswer({ right: true, typed: null }, listening);
       }
       if (check.verdict === "other") {
-        return setState({ ...showing, spoken: { kind: "other", other: check.other } });
+        return setState({ ...asked, spoken: { kind: "other", other: check.other } });
       }
       const [first] = heard.alternatives;
       setState(
         showing.misheard
-          ? { ...showing, heard: first }
-          : { ...showing, misheard: true, spoken: { kind: "misheard", heard: first } },
+          ? { ...asked, heard: first }
+          : { ...asked, misheard: true, spoken: { kind: "misheard", heard: first } },
       );
     };
     setState(listening);
@@ -312,7 +316,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
         const check = checkAnswer(showing.learning, item, [typed]);
         // Another word that fits is neither right nor wrong: nothing is rated (VOC-12).
         if (check.verdict === "other") {
-          setState({ ...showing, other: check.other });
+          setState({ ...showing, unsaved: false, other: check.other });
           return false;
         }
         void rateAnswer({ right: check.verdict === "right", typed });
@@ -374,6 +378,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       shown={shown}
       left={showing.left}
       busy={showing.busy}
+      unsaved={showing.unsaved}
       onEnd={onLeave}
     />
   );

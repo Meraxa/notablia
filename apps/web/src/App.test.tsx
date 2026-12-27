@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ErrorBoundary } from "./error-boundary";
 import { checkSession } from "./lib/auth";
 import { deviceDb, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, SESSION_STORAGE_KEY } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import { checkBackend } from "./lib/reachability";
 import { syncSettingsNow } from "./lib/settings";
+import * as sync from "./lib/sync";
 import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 
@@ -195,5 +197,74 @@ describe("starting from the device's data", () => {
     vi.mocked(checkBackend).mockResolvedValue("offline");
     render(<App />);
     expect(await screen.findByText(messages.offline.offline)).toBeDefined();
+  });
+});
+
+function Breaks(): never {
+  throw new Error("a bug");
+}
+
+describe("APP-10: when something breaks", () => {
+  beforeEach(() => {
+    // React reports what the boundary caught.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => vi.mocked(console.error).mockRestore());
+
+  it("shows a page with Reload when the local database can't be opened", async () => {
+    await deviceWithData();
+    vi.spyOn(sync, "isLoaded").mockRejectedValueOnce(new DOMException("", "UnknownError"));
+    render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>,
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `${messages.broken.title}${messages.broken.body}`,
+    );
+    expect(screen.getByRole("button", { name: messages.broken.reload })).toBeDefined();
+  });
+
+  it.each([
+    ["on a device without an account's data", null],
+    ["after Try again", "unreachable" as const],
+  ])("shows it %s too", async (_, reason) => {
+    vi.mocked(checkBackend).mockResolvedValueOnce(reason);
+    vi.mocked(checkSession).mockResolvedValue(signedIn);
+    const open = vi.spyOn(indexedDB, "open").mockImplementation(() => {
+      throw new DOMException("Internal error opening backing store", "UnknownError");
+    });
+    render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>,
+    );
+    if (reason) {
+      fireEvent.click(await screen.findByRole("button", { name: messages.offline.tryAgain }));
+    }
+    expect(await screen.findByRole("button", { name: messages.broken.reload })).toBeDefined();
+    open.mockRestore();
+  });
+
+  it("shows it when an error breaks a screen", () => {
+    render(
+      <ErrorBoundary>
+        <Breaks />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByRole("heading", { name: messages.broken.title })).toBeDefined();
+  });
+});
+
+describe("SYNC-14: starting while the backend can't be reached", () => {
+  it("tries to save and to read the sources all the same, so Today can say since when it fails", async () => {
+    await deviceWithData();
+    vi.mocked(checkBackend).mockResolvedValue("unreachable");
+    const save = vi.spyOn(sync, "syncEventsNow");
+    render(<App />);
+    await screen.findByRole("button", { name: messages.nav.account });
+    await vi.waitFor(() => expect(syncSources).toHaveBeenCalled());
+    expect(save).toHaveBeenCalled();
+    expect(accountButton()).toBeDefined();
   });
 });

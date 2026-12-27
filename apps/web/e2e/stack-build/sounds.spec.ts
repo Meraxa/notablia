@@ -132,7 +132,7 @@ async function upload(recording: Uint8Array) {
   if (saved.error) throw new Error(saved.error.message);
 }
 
-test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12: a word is heard offline, and shown to a user who can't listen", async ({
+test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12, MEDIA-15: a word is heard offline once the device has room, and shown to a user who can't listen", async ({
   context,
   page,
 }) => {
@@ -155,9 +155,22 @@ test("VOC-17 to VOC-19, MEDIA-10, MEDIA-12: a word is heard offline, and shown t
       () => (window as unknown as { played: { src: string; ended: boolean }[] }).played,
     );
 
+  // At first the device is full: the browser refuses every file.
+  await context.addInitScript(() => {
+    if (localStorage.getItem("has-room")) return;
+    Cache.prototype.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
+  });
+
   await page.goto("/");
   await upload(await recordTone(page));
   await signInBuild(context, page, "E2E_SOUNDS");
+
+  // MEDIA-15: the source's screen says so. With the next start, there is room.
+  await page.getByRole("button", { name: messages.nav.sources }).click();
+  await page.getByRole("button", { name: /^English vocabulary/ }).click();
+  await expect(page.getByText(messages.source.sounds(0, 1, "noRoom"))).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("has-room", "yes"));
+  await page.reload();
 
   // Search says that the sound is there, and the app then needs no connection.
   await page.getByRole("button", { name: messages.nav.search }).click();

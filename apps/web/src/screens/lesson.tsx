@@ -4,6 +4,7 @@ import { Card } from "@/components/card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { Heading } from "@/components/heading";
 import { Markdown } from "@/components/markdown";
+import { Notice } from "@/components/notice";
 import { ProgressBar } from "@/components/progress-bar";
 import { QuoteCard } from "@/components/quote-card";
 import { RatingButtons } from "@/components/rating-buttons";
@@ -45,6 +46,8 @@ type LessonProps = {
   reading: boolean;
   shown: LessonShown;
   busy: boolean;
+  /** The lesson couldn't be stored: its last step says so and is done again (DEV-15). */
+  unsaved?: boolean;
   onLeave: () => void;
 };
 
@@ -57,7 +60,9 @@ type LessonProps = {
 export function Lesson(props: LessonProps) {
   const { title, step, number, lessons, done, steps, repeat, reading, shown, busy, onLeave } =
     props;
+  const { unsaved = false } = props;
   const m = messages.lesson;
+  const notice = unsaved ? m.unsaved : null;
   const next = useRef<HTMLButtonElement>(null);
   const show = useRef<HTMLButtonElement>(null);
   const good = useRef<HTMLButtonElement>(null);
@@ -65,6 +70,7 @@ export function Lesson(props: LessonProps) {
   const promptId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
+  const wasBusy = useRef(busy);
   const revealed = shown.kind === "card" && shown.revealed;
   const answered = shown.kind === "card" || shown.kind === "quote" ? shown : null;
   useAnswerKeys(answered, busy, show);
@@ -73,11 +79,14 @@ export function Lesson(props: LessonProps) {
   useEffect(() => {
     const opened = shownStep.current !== null || moveFocus;
     shownStep.current = step;
-    if (!opened) return;
+    // Also when the lesson couldn't be stored: its buttons were off meanwhile (DEV-15).
+    const again = unsaved && wasBusy.current && !busy;
+    wasBusy.current = busy;
+    if ((!opened && !again) || busy) return;
     const target =
       shown.kind === "quote" ? fine : shown.kind === "card" ? (revealed ? good : show) : next;
     target.current?.focus();
-  }, [step, revealed, shown.kind, moveFocus]);
+  }, [step, revealed, shown.kind, moveFocus, unsaved, busy]);
 
   const which = [m.which(number, lessons), repeat && m.onceMore, reading && m.readingAgain]
     .filter(Boolean)
@@ -112,6 +121,7 @@ export function Lesson(props: LessonProps) {
             <div aria-live="polite">
               <Markdown>{shown.body}</Markdown>
             </div>
+            {notice && <Notice>{notice}</Notice>}
           </Card>
           <Button ref={next} variant="primary" className="w-full" onClick={shown.onContinue}>
             {m.continue}
@@ -121,9 +131,9 @@ export function Lesson(props: LessonProps) {
       {shown.kind === "read" && (
         <>
           {shown.content.kind === "card" ? (
-            <RecallCard card={shown.content.card} revealed />
+            <RecallCard card={shown.content.card} revealed notice={notice} />
           ) : (
-            <QuoteCard {...shown.content.quote} />
+            <QuoteCard {...shown.content.quote} notice={notice} />
           )}
           <Button ref={next} variant="primary" className="w-full" onClick={shown.onContinue}>
             {m.continue}
@@ -132,13 +142,18 @@ export function Lesson(props: LessonProps) {
       )}
       {shown.kind === "quote" && (
         <>
-          <QuoteCard {...shown.quote} />
+          <QuoteCard {...shown.quote} notice={notice} />
           <FeedbackButtons onFeedback={shown.onFeedback} disabled={busy} fineRef={fine} />
         </>
       )}
       {shown.kind === "card" && (
         <>
-          <RecallCard card={shown.card} revealed={shown.revealed} promptId={promptId} />
+          <RecallCard
+            card={shown.card}
+            revealed={shown.revealed}
+            promptId={promptId}
+            notice={notice}
+          />
           {shown.revealed ? (
             <RatingButtons
               intervals={shown.intervals}

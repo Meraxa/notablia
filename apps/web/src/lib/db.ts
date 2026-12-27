@@ -204,12 +204,16 @@ export interface RemovedSourceRow {
   feedId: string;
 }
 
-/** A sound of an accepted version, once for all items that use it (MEDIA-10). */
+/** A sound that is on the device; its file is in Cache Storage (MEDIA-10, `media-files.ts`). */
 export interface MediaRow {
   sha256: string;
-  /** Such as `audio/mpeg`. */
-  type: string;
-  bytes: ArrayBuffer;
+}
+
+/** What keeps failing, saving to the account or reading the sources from it (SYNC-14). */
+export interface FailureRow {
+  what: "saving" | "sources";
+  /** The first failure after the last success. */
+  since: Date;
 }
 
 /** A way to practise words the user can't use right now, on this device only (VOC-19, VOC-22). */
@@ -247,6 +251,7 @@ export type DeviceDb = Dexie & {
   waitingSources: EntityTable<WaitingSourceRow, "feedId">;
   sync: EntityTable<SyncRow, "key">;
   media: EntityTable<MediaRow, "sha256">;
+  failures: EntityTable<FailureRow, "what">;
   pausedWays: EntityTable<PausedWayRow, "way">;
   seenHints: EntityTable<SeenHintRow, "hint">;
 };
@@ -390,14 +395,40 @@ function open(): DeviceDb {
   db.version(15).stores({ pausedWays: "way" });
   // Version 16: the hints the user no longer needs (VOC-21).
   db.version(16).stores({ seenHints: "hint" });
+  // Version 17: what keeps failing (SYNC-14). The sounds' files moved to Cache
+  // Storage (MEDIA-10); those from before are downloaded once more.
+  db.version(17)
+    .stores({ failures: "what" })
+    .upgrade(async (tx) => {
+      await tx.table("media").clear();
+    });
   return db;
 }
 
 let current: DeviceDb | undefined;
+let start: object = {};
 
-/** The page's one connection to the local database, opened on first use. */
+/**
+ * Stands for this start of the app with this account's data, for what counts
+ * until the next one (SYNC-13, MEDIA-15), also when the browser closed the
+ * database in between.
+ */
+export function currentStart(): object {
+  return start;
+}
+
+/**
+ * The page's one connection to the local database, opened on first use, and
+ * again after the browser closed it, as it does when the disk is full (DEV-15).
+ */
 export function deviceDb(): DeviceDb {
-  current ??= open();
+  if (!current) {
+    const db = open();
+    db.on("close", () => {
+      if (current === db) current = undefined;
+    });
+    current = db;
+  }
   return current;
 }
 
@@ -405,6 +436,7 @@ export function deviceDb(): DeviceDb {
 export function closeDeviceDb(): void {
   current?.close();
   current = undefined;
+  start = {};
 }
 
 /**
