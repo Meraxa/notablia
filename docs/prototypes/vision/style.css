@@ -706,22 +706,6 @@ li.wrong {
   background: var(--surface-raised);
   color: var(--text);
 }
-.diagram svg {
-  width: 100%;
-  height: auto;
-  max-width: 26rem;
-  display: block;
-  margin: 0 auto;
-}
-.diagram text {
-  font-family: var(--font-ui);
-  font-size: 15px;
-  fill: currentColor;
-}
-.diagram .hidden-label {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
-}
 
 /* Charts and figures */
 .stats {

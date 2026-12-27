@@ -81,7 +81,7 @@ The page behind the panel shows where the user is, and closing it needs no way b
 | ID | Rule |
 | --- | --- |
 | HOME-18 | notablia is made for the browser on a laptop or a desktop, in a window at least 1,024 pixels wide. Nothing is designed or tested for phones and tablets. |
-| HOME-19 | In a narrower window, or enlarged in the browser, cards stand below each other instead of side by side, and nothing is cut off or scrolls sideways except the row of lessons. |
+| HOME-19 | In a narrower window, or enlarged in the browser, cards stand below each other instead of side by side, and nothing is cut off or scrolls sideways except the row of lessons and a diagram (DIA-1). |
 | HOME-20 | Buttons that have a key show it, such as **Start learning** with Enter and the ratings with 1 to 4. |
 | HOME-21 | A session or a lesson fills the window. At the top stand the button that leaves it, a bar of what is done, and what is left or which lesson it is. Below is one card, up to 896 pixels wide and with larger text, and right below the card its buttons. A lesson's picture stands beside its text (CRS-7). |
 

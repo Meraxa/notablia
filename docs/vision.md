@@ -117,7 +117,7 @@ Five principles hold the picture together:
 | Hosted source | A source whose feed notablia keeps itself, written by agents through the MCP server or added from a file, instead of built from a repository. It is stored like every other feed and can be exported as `learn.json`. |
 | Feed | A versioned snapshot of all items from one source (`learn.json`), checked against the feed schema. |
 | Item | The smallest learnable unit, such as a quote, a concept or a vocabulary entry. It has a stable ID, a kind, a policy and a revision. |
-| Item kind | What an item is: lesson, quote, concept, list, comparison, command or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
+| Item kind | What an item is: lesson, quote, concept, list, comparison, command, diagram or vocab. The kind decides what the item holds and which exercises exist for it, and is defined once for all of notablia. |
 | Lesson | An item of a course that is read once, in a few minutes: text, with practice of the source's items along the way. Finishing it hands those items to spaced repetition. |
 | Unit | Consecutive lessons of a course under one title, such as "Life" or "Works". |
 | Media | An image or a sound an item carries. notablia copies each file into its own storage and keeps it on the device. |
@@ -147,7 +147,7 @@ Each content type has a default policy, which can be overridden per page or per 
 ## Exercises
 
 Exercises are generated from the item kind and are never written one by one.
-Words, concepts and lessons can show pictures, words and quotes can have sounds, and a diagram can hide its labels for the user to recall, as in image occlusion ([Media](./architecture/media.md)).
+Words, concepts and lessons can show pictures, and words and quotes can have sounds ([Media](./architecture/media.md)).
 
 | Item kind | Example | Exercises |
 | --- | --- | --- |
@@ -156,6 +156,7 @@ Words, concepts and lessons can show pictures, words and quotes can have sounds,
 | List or table | OWASP Top 10 | Flip card; put in order; match each detail to its entry |
 | Comparison | Complex vs. complicated | Flip card; match each statement to its side |
 | Command | git, kubectl | Flip card; type the command |
+| Diagram | A handshake, the way of a request | Flip card; put hidden labels back in their places ([Diagrams](./architecture/diagrams.md)) |
 | Vocab | Vocabulary repo | Flip in both directions; type the word; listen to it and recall its meaning; say it. One of them is picked at random each time ([Vocabulary](./architecture/vocabulary.md)) |
 
 A session is a short round of cards, 20 by default, and **Keep going** starts another.

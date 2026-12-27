@@ -20,6 +20,7 @@
 * [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
 * [Home page](./home.md) - The one page of the signed-in app, made for a laptop - the bar at the top, Today, the lessons, the library and the progress, and the panel that everything else opens in.
 * [Exercises](./exercises.md) - How concepts, commands, lists and comparisons are practised - a flip card first, then naming, typing, ordering and choosing, how answers are compared, and how notablia rates them.
+* [Diagrams](./diagrams.md) - How a diagram is described as boxes and arrows, how the app draws it, and how its hidden labels are asked for and rated.
 * [Vocabulary](./vocabulary.md) - How words are learned in both directions - two skills per word, never both on one day, flip cards, typing, listening and speaking in turn, how an answer is compared and rated, and the tables a vocabulary repository keeps.
 * [Statistics](./statistics.md) - How Progress and Library count what was remembered, the history, the forecast, known items and quotes from the events and cards on the device.
 * [Settings](./settings.md) - The settings a user can change, their limits, and how they are kept on the account and on every device, also offline.

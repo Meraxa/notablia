@@ -59,9 +59,6 @@
         iv: ["1 min", "10 min", "3 d", "9 d"] },
       { type: "cloze", ms: "M4", label: "Fill in the key phrase", src: "Notes › podcasts",
         before: "Make it work, make it ", after: ", make it fast.", answer: "right", by: "Kent Beck" },
-      { type: "diagram", ms: "M11c", label: "Recall the hidden label", src: "Notes › networking",
-        title: "TCP three-way handshake", hidden: "SYN-ACK",
-        iv: ["1 min", "6 min", "10 min", "6 d"] },
     ];
 
     // Proto: jump to any exercise.
@@ -184,25 +181,6 @@
           continueButton();
         });
         $("ans").addEventListener("keydown", (ev) => ev.key === "Enter" && $("chk")?.click());
-      },
-      diagram(e) {
-        const label = (shown) =>
-          shown
-            ? `<text x="200" y="128" text-anchor="middle" font-weight="600">${esc(e.hidden)}</text>`
-            : `<rect class="hidden-label" x="160" y="110" width="80" height="26" rx="6"/><text x="200" y="128" text-anchor="middle">?</text>`;
-        const svg = (shown) => `<svg viewBox="0 0 400 230" role="img" aria-label="${esc(e.title)}: client and server exchange three messages">
-          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
-          <text x="60" y="22" text-anchor="middle" font-weight="600">Client</text><text x="340" y="22" text-anchor="middle" font-weight="600">Server</text>
-          <line x1="60" y1="34" x2="60" y2="220" stroke="currentColor" stroke-width="2"/><line x1="340" y1="34" x2="340" y2="220" stroke="currentColor" stroke-width="2"/>
-          <line x1="62" y1="70" x2="336" y2="92" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/><text x="200" y="68" text-anchor="middle">SYN</text>
-          <line x1="338" y1="130" x2="64" y2="152" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>${label(shown)}
-          <line x1="62" y1="180" x2="336" y2="202" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/><text x="200" y="180" text-anchor="middle">ACK</text></svg>`;
-        $("ex").innerHTML = `${head(e)}<h1 class="term" style="font-size: var(--text-xl)">${esc(e.title)}</h1><div class="diagram" id="dia">${svg(false)}</div><p class="muted" id="hint">What does the server send back?</p>`;
-        showAnswerButton(() => {
-          $("dia").innerHTML = svg(true);
-          $("hint").textContent = "The server acknowledges the client's SYN and sends its own.";
-          ratings(e.iv);
-        });
       },
     };
 

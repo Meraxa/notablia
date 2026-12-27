@@ -28,6 +28,7 @@ Read what it wrote before you add it, or look it up in the search field at the t
 | A command and what it does | `command` | typing it |
 | Things in an order, or each with an explanation | `list` | ordering and matching them |
 | Two or three things that are easily mixed up | `comparison` | telling them apart |
+| How parts work together, or a Mermaid diagram | `diagram` ([Draw diagrams](./draw-diagrams.md)) | filling in its labels |
 | A table you only look things up in | `concept` with the policy `reference` | nothing; use the search field to find it |
 
 ## A command
