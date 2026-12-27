@@ -60,7 +60,9 @@ export function QuoteQuestionCard({
       >
         {heading}
         <div id={id} className="grid gap-4">
-          <QuoteText gap={question.phrase}>{text}</QuoteText>
+          <QuoteText asks gap={question.phrase}>
+            {text}
+          </QuoteText>
           <QuoteWork {...work} />
         </div>
       </AnswerForm>
@@ -70,7 +72,7 @@ export function QuoteQuestionCard({
     <LearningCard>
       {heading}
       <div id={`${id}-quote`}>
-        <QuoteText>{text}</QuoteText>
+        <QuoteText asks>{text}</QuoteText>
       </div>
       <div id={id}>
         <Text tone="muted">{m.whichWork[work.type]}</Text>

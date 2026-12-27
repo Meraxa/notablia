@@ -48,6 +48,7 @@ export async function playSound(sha256: string, db: DeviceDb = deviceDb()): Prom
   const url = URL.createObjectURL(sound);
   const audio = new Audio(url);
   const stop = () => {
+    audio.removeEventListener("pause", stop);
     audio.pause();
     URL.revokeObjectURL(url);
     if (stopCurrent !== stop) return;
@@ -57,6 +58,9 @@ export async function playSound(sha256: string, db: DeviceDb = deviceDb()): Prom
   stopCurrent = stop;
   setPlaying(sha256);
   audio.addEventListener("ended", stop);
+  // Such as a key of the keyboard, headphones pulled out, or a broken file (QUO-10).
+  audio.addEventListener("pause", stop);
+  audio.addEventListener("error", stop);
   // Refused by the browser, or stopped before it began: the user selects Play again.
   await audio.play().catch(stop);
 }

@@ -152,7 +152,7 @@ A concept can have a picture with its explanation, and a text step of a lesson o
 - Quote only what a work really says, word for word, and name the work in `work`. If you can't find the exact wording in a source you can read, leave the quote out.
 - Keep quotes short: a sentence or two.
 - Put your own thought about it, if any, in `note`.
-- **A `phrase`** holds the words that matter most. notablia sometimes leaves them out, and the user fills them in. Copy them from `text` letter by letter, with the same capitals and without Markdown signs. They stand in `text` exactly once, and the rest must still say enough to find them. Leave `phrase` out when no words stand out.
+- **A `phrase`** holds the words that matter most. notablia sometimes leaves them out, and the user fills them in. Copy them from `text` letter by letter, with the same capitals and without Markdown signs. They stand in `text` exactly once, within one sentence, and the rest must still say enough to find them. The title and the author show below the gap, so the phrase must not stand there either. Leave `phrase` out when no words stand out.
 - notablia also asks which book or episode a quote is from. That works by itself once the user has quotes from three books, or three episodes; quotes that name their own title or author aren't asked.
 - **A `clip`** is the moment of a podcast in which the quote is said, for `work.type` `podcast` only: `{ "src": "clips/why-we-forget.mp3", "sha256": "9f2c41…" }`. Like a picture, it needs [an upload](#upload-what-you-wrote). Cut it from the episode on the user's computer, only when they have the file and may use it this way, and keep it under a minute: MP3, M4A or Opus, at most 5 MB.
 

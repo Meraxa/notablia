@@ -354,7 +354,7 @@ describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
   const text = "Our life is frittered away by detail.";
 
   /** Opens a quote of Walden that came back once before, the only one left today. */
-  async function openQuote(way: (typeof WAYS)[number]) {
+  async function openQuote(way: (typeof WAYS)[number], revision?: string) {
     const id = Array.from({ length: 50 }, (_, i) => `q${i}`).find(
       (one) => wayToPractise(`f1/${one}/resurface`, 1, WAYS) === way,
     ) as string;
@@ -369,7 +369,7 @@ describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
         feedId: "f1",
         itemId,
         position,
-        revision: `sha256:${itemId}`,
+        revision: revision ?? `sha256:${itemId}`,
         kind: "quote",
         policy: "resurface",
         content: { text, work: { type: "book", title }, ...more },
@@ -425,8 +425,12 @@ describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
     expect(screen.getByText("Simplify!")).toBeDefined();
     const fine = screen.getByRole("button", { name: m.feedback.fine });
     await focused(fine);
-    const said = document.getElementById(fine.getAttribute("aria-describedby") ?? "");
-    expect(said?.textContent).toContain(w.notQuite);
+    // Screen readers hear how it went, and which book was right.
+    const said = (fine.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(said[0]).toContain(w.notQuite);
+    expect(said[1]).toContain("Walden");
     expect(await finish("3")).toEqual(["more"]);
   });
 
@@ -452,6 +456,12 @@ describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
     expect(screen.queryByText(w.right)).toBeNull();
     expect(screen.queryByText(w.notQuite)).toBeNull();
     expect(await finish("2")).toEqual(["fine"]);
+  });
+
+  it("comes to read again once its text has changed (QUO-1)", async () => {
+    await openQuote("phrase", "sha256:changed");
+    await focused(await screen.findByRole("button", { name: m.feedback.fine }));
+    expect(screen.getByText(text)).toBeDefined();
   });
 
   it("keeps how it went when the feedback can't be stored (DEV-15)", async () => {

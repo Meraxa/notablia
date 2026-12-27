@@ -1,10 +1,13 @@
 // The questions a quote can start with: which work it is from, and what its
 // key phrase is (docs/architecture/quotes.md, QUO-1 to QUO-6).
+import { isSpaceless } from "@notablia/feed/quote";
 import { shuffled, wayToPractise } from "@notablia/scheduler";
-import { markdownText } from "@/lib/markdown";
-import { isNamed } from "../concept/answers";
+import { toString as plainText } from "mdast-util-to-string";
+import { parseMarkdown } from "@/lib/markdown";
+import { hideNames, isNamed } from "../concept/answers";
 import { prepare } from "../vocab/answers";
 import type { QuoteContent } from ".";
+import { placePhrase } from "./phrase";
 
 type Work = QuoteContent["work"];
 
@@ -17,10 +20,34 @@ export type QuoteQuestion =
 const LEAST_OTHERS = 2;
 const MOST_OTHERS = 3;
 
-/** Whether the text names the title or the author, as whole words (QUO-2). */
-function names(text: string, name: string | null): boolean {
-  const words = name === null ? "" : prepare(name);
-  return words !== "" && ` ${prepare(markdownText(text))} `.includes(` ${words} `);
+/**
+ * What a work is called: its title, also without a subtitle, and its author,
+ * also by the last name alone.
+ */
+function namesOf({ title, author }: Work): string[] {
+  const names = [title, title.split(/[:–—]/)[0], author, author?.trim().split(/\s+/).at(-1)];
+  return names.flatMap((name) => (name && prepare(name) !== "" ? [name] : []));
+}
+
+/** Whether the quote names its own work, as whole words, also with an "s" at the end (QUO-2). */
+function namesItsWork({ text, work }: QuoteContent): boolean {
+  const names = namesOf(work);
+  const root = parseMarkdown(text);
+  const read = plainText(root);
+  hideNames(root, names);
+  return (
+    plainText(root) !== read ||
+    names.some((name) => isSpaceless(name) && read.normalize("NFC").includes(name.normalize("NFC")))
+  );
+}
+
+/** Whether the quote can ask for its phrase (QUO-3): it has a place, and the work doesn't say it. */
+function hasGap({ text, work, phrase }: QuoteContent): boolean {
+  if (phrase === null || !placePhrase(parseMarkdown(text), phrase, "gap")) return false;
+  const said = prepare(`${work.title} ${work.author ?? ""}`);
+  return isSpaceless(phrase)
+    ? !said.includes(prepare(phrase))
+    : !` ${said} `.includes(` ${prepare(phrase)} `);
 }
 
 /** The titles of the other works of the same type, each once, in an order every device has. */
@@ -42,16 +69,17 @@ function otherWorks({ type, title }: Work, works: readonly Work[]): string[] {
  * same all day and on every device. `works` are those of all the user's quotes.
  */
 export function questionFor(
-  { text, work, phrase }: QuoteContent,
+  quote: QuoteContent,
   skillId: string,
   feedback: number,
   works: readonly Work[],
 ): QuoteQuestion | null {
-  const others = names(text, work.title) || names(text, work.author) ? [] : otherWorks(work, works);
+  const { work, phrase } = quote;
+  const others = namesItsWork(quote) ? [] : otherWorks(work, works);
   const way = wayToPractise(skillId, feedback, [
     "read" as const,
     ...(others.length >= LEAST_OTHERS ? ["work" as const] : []),
-    ...(phrase === null ? [] : ["phrase" as const]),
+    ...(hasGap(quote) ? ["phrase" as const] : []),
   ]);
   if (way === "phrase" && phrase !== null) return { ask: "phrase", phrase };
   if (way !== "work") return null;

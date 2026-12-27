@@ -15,7 +15,12 @@ export function ClipButton({ playing, onPlay, onStop }: Clip) {
     <Button
       className="justify-self-start"
       onMouseDown={(event) => event.preventDefault()}
-      onClick={playing ? onStop : onPlay}
+      onClick={(event) => {
+        // The second click of a double one was meant for the question before (QUO-9).
+        if (event.detail > 1) return;
+        if (playing) onStop();
+        else onPlay();
+      }}
     >
       <Icon aria-hidden="true" className="size-5" />
       {playing ? m.stop : m.playClip}

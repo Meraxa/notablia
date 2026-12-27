@@ -3,6 +3,7 @@ import { toString as plainText } from "mdast-util-to-string";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { hideNames } from "@/kinds/concept/answers";
+import { placePhrase } from "@/kinds/quote/phrase";
 import { parseMarkdown } from "@/lib/markdown";
 import { messages } from "@/messages/en";
 
@@ -198,47 +199,6 @@ function blocks(nodes: readonly RootContent[], defs: Definitions): ReactNode[] {
       }
     }
   });
-}
-
-declare module "mdast" {
-  interface StrongData {
-    /** The place of a quote's key phrase, not the author's own emphasis. */
-    phrase?: "marked" | "gap";
-  }
-}
-
-/** Marks the first place where `phrase` stands within one text, spaces and line breaks alike, or leaves a gap there. */
-function placePhrase(root: Root, phrase: string, as: "marked" | "gap") {
-  const words = phrase
-    .trim()
-    .split(/\s+/)
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const find = new RegExp(`(?<![\\p{L}\\p{N}])${words.join("\\s+")}(?![\\p{L}\\p{N}])`, "u");
-  const visit = (node: Nodes): boolean => {
-    if (!("children" in node)) return false;
-    const children = node.children as Nodes[];
-    return children.some((child, index) => {
-      if (child.type !== "text") return visit(child);
-      const found = find.exec(child.value);
-      if (!found) return false;
-      const { value, position } = child;
-      const text = (part: string) => ({ type: "text" as const, value: part });
-      children.splice(
-        index,
-        1,
-        text(value.slice(0, found.index)),
-        {
-          type: "strong",
-          data: { phrase: as },
-          children: as === "gap" ? [] : [text(found[0])],
-          position,
-        },
-        text(value.slice(found.index + found[0].length)),
-      );
-      return true;
-    });
-  };
-  visit(root);
 }
 
 /**

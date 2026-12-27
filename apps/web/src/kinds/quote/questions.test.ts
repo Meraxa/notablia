@@ -41,14 +41,54 @@ describe("QUO-1: the way a quote comes back", () => {
   });
 });
 
+describe("QUO-3: which quotes have a gap", () => {
+  const ways = (more: Partial<QuoteContent>) => kinds(asked(quote(more), []));
+
+  it("not when the title or the author below it gives the phrase away", () => {
+    const text = "The mind works fast and slow.";
+    const phrase = "fast and slow";
+    expect(ways({ text, phrase, work: book("Thinking, Fast and Slow") })).toEqual(["read"]);
+    expect(ways({ text, phrase, work: book("Fastness") })).toEqual(["phrase", "read"]);
+    expect(
+      ways({ text: "Be a Müller.", phrase: "Müller", work: book("X", "Karl Muller") }),
+    ).toEqual(["read"]);
+  });
+
+  it.each([
+    ["an entity", "Q&amp;A sessions help.", "Q&amp;A sessions"],
+    ["a heading", "# We forget to remember", "forget to remember"],
+    ["the number of a list", "1986. A great year for wine.", "1986. A great"],
+  ])("not when the app can't find it because of %s", (_, text, phrase) => {
+    expect(ways({ text, phrase })).toEqual(["read"]);
+  });
+});
+
 describe("QUO-2: which quotes can be guessed", () => {
   it.each<[string, Partial<QuoteContent>, (typeof OTHERS)[number][]]>([
     ["with one other book", {}, [book("Emma")]],
     ["with one other book, written in two ways", {}, [book("Emma"), book("EMMA"), book("walden")]],
     ["when it names its title", { text: "In *Walden*, he says little of detail." }, OTHERS],
     ["when it names its author", { text: "Henry David **Thoreau** knew that." }, OTHERS],
+    ["when it names its title in the possessive", { text: "Walden's shores are still." }, OTHERS],
+    ["when it names the author's last name", { text: "Simplify, says Thoreau." }, OTHERS],
+    [
+      "when an entity writes its author",
+      { work: book("X", "Karl Müller"), text: "Karl M&uuml;ller." },
+      OTHERS,
+    ],
+    [
+      "when it names the title without its subtitle",
+      { work: book("Deep Work: Rules"), text: "Deep work is rare." },
+      OTHERS,
+    ],
+    [
+      "when it names a title in a script without spaces",
+      { work: book("瓦尔登湖"), text: "我在瓦尔登湖边生活" },
+      OTHERS,
+    ],
+    ["when it links to its work by address", { text: "See <https://e.org/walden>." }, OTHERS],
   ])("not %s", (_, more, works) => {
-    expect(kinds(asked(quote(more), works))).toEqual(["phrase", "read"]);
+    expect(kinds(asked(quote(more), works))).not.toContain("work");
   });
 
   it("not among works of the other type", () => {

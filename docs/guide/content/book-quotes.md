@@ -23,7 +23,7 @@ You see the quote without its book, and up to four books from your own sources.
 ![A quote card in the session window: Our life is frittered away by detail, Which book is this from? and four books to choose from](./images/quote-book.png)
 
 This question needs quotes from at least three different books.
-A quote that names its own book or author isn't asked this way.
+A quote that names its own book or author isn't asked this way, and a quote whose text has changed comes to read first again.
 
 ## What is missing?
 

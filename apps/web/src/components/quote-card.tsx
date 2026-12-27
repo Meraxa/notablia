@@ -12,6 +12,13 @@ import type { QuoteQuestion } from "@/kinds/quote/questions";
 import type { Clip } from "@/lib/sound";
 import { messages } from "@/messages/en";
 
+/** The IDs of a quote's parts on its card. */
+interface QuoteIds {
+  outcome: string;
+  text: string;
+  work: string;
+}
+
 type QuoteContentProps = Pick<QuoteContentRead, "work" | "note"> & {
   /** The quote, in Markdown (FEED-8). */
   text: string;
@@ -19,6 +26,8 @@ type QuoteContentProps = Pick<QuoteContentRead, "work" | "note"> & {
   marked?: string | null;
   /** Its clip; null while it has none on the device (QUO-11). */
   clip?: Clip | null;
+  /** The IDs of its parts, which describe **Fine** after a question. */
+  ids?: QuoteIds | undefined;
 };
 
 /** What a quote's card shows, as a session and a lesson hand it over. */
@@ -29,25 +38,28 @@ export type QuoteCardProps = QuoteContentProps & {
   url: string | null;
   /** How the question went that the card started with (QUO-7); null without one. */
   outcome?: { right: boolean; given: string | null; ask: QuoteQuestion["ask"] } | null;
-  /** The ID of how it went, which describes **Fine**, so that screen readers read it. */
-  outcomeId?: string | undefined;
   /** A note at the end of the card, such as that the answer couldn't be stored (DEV-15). */
   notice?: string | null;
 };
 
-/** The quote in the content serif, with a gap where `gap` stands (QUO-6), or with `marked` marked. */
+/**
+ * The quote in the content serif, with a gap where `gap` stands (QUO-6), or with
+ * `marked` marked. While it `asks`, its links lose their addresses (QUO-4).
+ */
 export function QuoteText({
   children,
+  asks = false,
   gap,
   marked,
 }: {
   children: string;
+  asks?: boolean;
   gap?: string;
   marked?: string | null;
 }) {
   return (
     <blockquote className="border-l-4 border-accent pl-4 text-xl">
-      <Markdown gap={gap} mark={marked}>
+      <Markdown hide={asks ? [] : undefined} gap={gap} mark={marked}>
         {children}
       </Markdown>
     </blockquote>
@@ -77,12 +89,21 @@ export function QuoteWork({ type, title, author }: QuoteContentRead["work"]) {
  * content serif, its clip, the book or podcast it comes from with its author,
  * and the author's note.
  */
-export function QuoteContent({ text, work, note, marked, clip = null }: QuoteContentProps) {
+export function QuoteContent({ text, work, note, marked, clip = null, ids }: QuoteContentProps) {
   return (
     <>
-      <QuoteText marked={marked}>{text}</QuoteText>
-      {clip && <ClipButton {...clip} />}
-      <QuoteWork {...work} />
+      <div id={ids?.text}>
+        <QuoteText marked={marked}>{text}</QuoteText>
+      </div>
+      {clip && (
+        // Its name changes while it plays, which nobody needs to hear over the clip.
+        <div aria-live="off" className="grid">
+          <ClipButton {...clip} />
+        </div>
+      )}
+      <div id={ids?.work}>
+        <QuoteWork {...work} />
+      </div>
       {note && (
         <div className="grid gap-2 border-t border-line pt-3">
           <Text tone="muted" size="sm">
@@ -104,7 +125,6 @@ export function QuoteCard({
   source,
   url,
   outcome = null,
-  outcomeId,
   notice = null,
   ...content
 }: QuoteCardProps) {
@@ -120,7 +140,7 @@ export function QuoteCard({
           {m.quote}
         </Heading>
         {outcome && (
-          <div id={outcomeId}>
+          <div id={content.ids?.outcome}>
             <Outcome right={outcome.right} typed={outcome.given} chosen={outcome.ask === "work"} />
           </div>
         )}

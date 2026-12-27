@@ -76,7 +76,7 @@ export interface Learning {
   items: ReadonlyMap<string, SessionItem>;
   /** The current state of every card the session may show, by skill ID. */
   cards: ReadonlyMap<string, Card>;
-  /** How often each quote got feedback, by skill ID, which decides what it asks (QUO-1). */
+  /** How often each quote got feedback with its current text, by `feedbackKey`, which decides what it asks (QUO-1). */
   feedback: ReadonlyMap<string, number>;
 }
 
@@ -221,9 +221,13 @@ export async function openSession(
     }),
     items,
     cards: new Map(cards.map((card) => [card.cardId, card])),
-    feedback: timesEach(feedback.map((event) => event.skillId)),
+    feedback: timesEach(feedback.map(feedbackKey)),
   };
 }
+
+/** A quote as the user saw it: a changed one comes to read first again (QUO-1). */
+const feedbackKey = ({ skillId, revision }: { skillId: string; revision: string }) =>
+  `${skillId}\n${revision}`;
 
 /** How often each of the values is there. */
 function timesEach(values: readonly string[]): ReadonlyMap<string, number> {
@@ -244,7 +248,7 @@ export function showNext(learning: Learning, now: Date): Shown | null {
     const question = questionFor(
       item,
       item.skillId,
-      learning.feedback.get(item.skillId) ?? 0,
+      learning.feedback.get(feedbackKey(item)) ?? 0,
       works,
     );
     return { pick, item, intervals: null, question };

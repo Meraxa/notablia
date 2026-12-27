@@ -162,6 +162,12 @@ describe("QUO-9 to QUO-11: a quote's clip", () => {
     expect(result.current.a?.playing).toBe(false);
     act(() => void sounds.at(-1)?.dispatchEvent(new Event("ended")));
     expect(result.current.b?.playing).toBe(false);
+
+    // A key of the keyboard pauses it.
+    act(() => result.current.a?.onPlay());
+    await waitFor(() => expect(result.current.a?.playing).toBe(true));
+    act(() => void sounds.at(-1)?.dispatchEvent(new Event("pause")));
+    expect(result.current.a?.playing).toBe(false);
   });
 
   it("has no button while its file isn't on the device", async () => {

@@ -56,7 +56,7 @@ export type SessionCard =
       speechFailed?: boolean;
     };
 
-export type SessionQuote = Omit<QuoteCardProps, "notice" | "outcomeId">;
+export type SessionQuote = Omit<QuoteCardProps, "notice" | "ids">;
 
 /** A list, a comparison or a diagram to answer by choosing; each `attempt` starts over (DEV-15). */
 type AskedShown<Content extends AskedContent> = Omit<
@@ -179,7 +179,7 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
   const stop = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const promptId = useId();
-  const outcomeId = useId();
+  const quoteId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
 
@@ -216,6 +216,10 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
 
   useAnswerKeys(shown, busy, show);
 
+  // After a question, screen readers read how it went and what was right with **Fine** (QUO-7).
+  const ids = { outcome: `${quoteId}-outcome`, text: `${quoteId}-text`, work: `${quoteId}-work` };
+  const asked = shown.kind === "quote" ? shown.quote.outcome?.ask : undefined;
+
   return (
     <LearnFrame
       leave={m.endSession}
@@ -232,12 +236,12 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
     >
       {shown.kind === "quote" && (
         <>
-          <QuoteCard {...shown.quote} outcomeId={outcomeId} notice={notice} />
+          <QuoteCard {...shown.quote} ids={ids} notice={notice} />
           <FeedbackButtons
             onFeedback={shown.onFeedback}
             disabled={busy}
             fineRef={fine}
-            describedBy={shown.quote.outcome ? outcomeId : undefined}
+            describedBy={asked && `${ids.outcome} ${asked === "work" ? ids.work : ids.text}`}
           />
         </>
       )}

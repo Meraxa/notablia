@@ -37,6 +37,14 @@ describe("FEED-22: a quote's phrase", () => {
     ["inside emphasis", TEXT, "wise"],
     ["with signs of its own", "Use C++ (or Rust), he said.", "C++ (or Rust)"],
     ["next to a link's address", "Read [the book](https://e.org/a) today.", "the book"],
+    ["in a block quote of several lines", "> We forget\n> to remember.", "forget to remember"],
+    ["with accents written in two ways", "Un café noir.", "café noir".normalize("NFD")],
+    [
+      "with accents in the text written in two parts",
+      "Un café noir.".normalize("NFD"),
+      "café noir",
+    ],
+    ["in a script without spaces", "他说重要的事情要说三遍。", "重要的事情"],
     ["also as part of another word", "An artist needs art.", "art"],
   ])("can stand %s", async (_, text, phrase) => {
     expect(await problem({ ...QUOTE, text, phrase })).toBeNull();
@@ -54,6 +62,18 @@ describe("FEED-22: a quote's phrase", () => {
       TEXT,
       "What to overlook",
       "doesn't stand in the quote's text letter by letter, \"What to overlook\".",
+    ],
+    [
+      "runs over two paragraphs",
+      "We forget\n\nto remember.",
+      "forget to",
+      "doesn't stand in the quote's text letter by letter, \"forget to\".",
+    ],
+    [
+      "runs over a forced line break",
+      "We forget  \nto remember.",
+      "forget to",
+      "doesn't stand in the quote's text letter by letter, \"forget to\".",
     ],
     [
       "is part of a word",
