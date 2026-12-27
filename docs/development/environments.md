@@ -14,7 +14,7 @@ Amplify deploys straight from git.
 | Git | Amplify environment | Backend database | Who can open it |
 | --- | --- | --- | --- |
 | `main` | `production`, deploys on push | Production | Everyone, at `notablia.dev` |
-| Any other branch, and pull requests from it | `preview`, deploys on push and on pull requests | One per git branch, created with all migrations applied and no data | Only the owner (Amplify access control) |
+| Pull requests from any other branch | `preview`, deploys when the pull request is opened and with each push to it | One per git branch, created with all migrations applied and no data | Only the owner (Amplify access control) |
 | Your machine | `aws amplifygen3 local run` | Local PostgreSQL, sign-in and Data API in Docker | You |
 
 ## What to know
@@ -22,6 +22,8 @@ Amplify deploys straight from git.
 - **A new branch starts empty.** Its database has every migration applied but no users and no data. An account from production doesn't sign in to a preview.
 - **Pull requests share their branch's database.** There is no separate backend per pull request.
 - **Previews are removed once their branch or pull request is gone.** Amplify keeps two things per preview: its URLs (one per branch and one per pull request, at most 48 in the environment) and, per git branch, a backend branch with its own database (the Basic plan allows 10 per account). The `Preview cleanup` workflow runs `scripts/preview-cleanup.sh` when a branch is deleted, which GitHub does after every merge, every night, and by hand. It sweeps everything that belongs to a deleted git branch or a closed pull request, because a preview build that finishes after its branch was deleted creates them again. `AWS_PROFILE=notablia scripts/preview-cleanup.sh --dry-run` shows what it would remove.
+- **A branch without a pull request has no preview.** If Amplify also deployed on push, it would build each push to a pull request twice.
+- **Builds have a monthly allowance.** The Basic plan includes 5 vCPU-hours of compute a month, builds included. When they are used up, Amplify refuses every deployment until the 1st of the next month, `deploy --prebuilt` included. GitHub shows only a check that stays queued; the reason stands in CloudTrail, in the `CreateDeployment` events. What was merged meanwhile goes live with the next deployment: a push to `main`, or `aws amplifygen3 deploy -e production` with the owner's go-ahead.
 - **Pull requests from forks never deploy**, because the app has a backend.
 - **Preview backends pause** after 7 days without use on the Basic plan. `aws amplifygen3 backend resume` brings one back.
 - **Production deploys need the owner's go-ahead** when they are started by hand: `aws amplifygen3 deploy -e production`. Without `-e`, the CLI deploys to `preview`.

@@ -128,26 +128,29 @@ function Story({
   const [openKey, setOpenKey] = useState(open);
   const [chosen, setChosen] = useState(filter);
   return (
-    // The field stands at the end of the bar, so its results open to the left.
-    <div className="relative flex min-h-128 justify-end">
-      <div className="w-full max-w-md">
-        <SearchBox
-          open
-          onOpenChange={noop}
-          hasSources={hasSources}
-          onAddSource={noop}
-          query={query}
-          onQueryChange={noop}
-          filter={chosen}
-          courses={courses}
-          onFilterChange={setChosen}
-          list={list}
-          results={results}
-          more={more}
-          onShowMore={noop}
-          chosen={openKey}
-          onChoose={(key) => setOpenKey(key)}
-        />
+    // Room for the results, clear of the page's end, where a shadow isn't drawn alike each time.
+    <div className="min-h-160">
+      {/* The field stands at the end of the bar, so its results open to the left, right below it. */}
+      <div className="relative flex justify-end">
+        <div className="w-full max-w-md">
+          <SearchBox
+            open
+            onOpenChange={noop}
+            hasSources={hasSources}
+            onAddSource={noop}
+            query={query}
+            onQueryChange={noop}
+            filter={chosen}
+            courses={courses}
+            onFilterChange={setChosen}
+            list={list}
+            results={results}
+            more={more}
+            onShowMore={noop}
+            chosen={openKey}
+            onChoose={(key) => setOpenKey(key)}
+          />
+        </div>
       </div>
     </div>
   );
