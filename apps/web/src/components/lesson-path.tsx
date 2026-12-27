@@ -1,6 +1,6 @@
 import type { LessonState } from "@notablia/scheduler";
 import { Check, ChevronLeft, ChevronRight, Lock, RefreshCw } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { Heading } from "@/components/heading";
 import { Section } from "@/components/section";
 import { Text } from "@/components/text";
@@ -19,6 +19,8 @@ export interface PathLesson {
 }
 
 type LessonPathProps = {
+  /** The course's ID: another one starts at its own next lesson. */
+  course: string;
   lessons: readonly PathLesson[];
   finished: number;
   /** The source is paused: the next lesson can't be started (CRS-19). */
@@ -48,19 +50,41 @@ function Mark({ lesson: { state, number } }: { lesson: PathLesson }) {
   );
 }
 
+/** The row itself, scrolled to the lesson at `start` as it appears. */
+function Row({
+  path,
+  start,
+  children,
+}: {
+  path: RefObject<HTMLOListElement | null>;
+  start: number;
+  children: ReactNode;
+}) {
+  useLayoutEffect(() => {
+    const [first, at] = [0, start].map((i) => path.current?.children[i] as HTMLElement | undefined);
+    if (path.current && first && at) path.current.scrollLeft = at.offsetLeft - first.offsetLeft;
+  }, [path, start]);
+  return (
+    // The room around the row keeps focus rings and shadows whole.
+    <ol
+      ref={path}
+      data-scrolls-sideways
+      className="relative -m-2 flex gap-4 overflow-x-auto p-2 motion-safe:scroll-smooth"
+    >
+      {children}
+    </ol>
+  );
+}
+
 /**
  * **Lessons** on the home page: a course's lessons in a row (HOME-11): finished, updated and next ones open,
  * the later ones are locked. It starts one lesson before the next, so the way
  * so far stays in view, and scrolls sideways.
  */
-export function LessonPath({ lessons, finished, paused, choice, onOpen }: LessonPathProps) {
+export function LessonPath({ course, lessons, finished, paused, choice, onOpen }: LessonPathProps) {
   const m = messages.lessons;
   const path = useRef<HTMLOListElement>(null);
   const start = Math.max(0, lessons.findIndex((lesson) => lesson.state === "next") - 1);
-  useLayoutEffect(() => {
-    const [first, at] = [0, start].map((i) => path.current?.children[i] as HTMLElement | undefined);
-    if (path.current && first && at) path.current.scrollLeft = at.offsetLeft - first.offsetLeft;
-  }, [start]);
   const scroll = (direction: 1 | -1) =>
     path.current?.scrollBy({ left: direction * path.current.clientWidth * 0.8 });
   return (
@@ -80,13 +104,8 @@ export function LessonPath({ lessons, finished, paused, choice, onOpen }: Lesson
         </>
       }
     >
-      {paused && <Text tone="muted">{m.paused}</Text>}
-      {/* The room around the row keeps focus rings and shadows whole. */}
-      <ol
-        ref={path}
-        data-scrolls-sideways
-        className="relative -m-2 flex gap-4 overflow-x-auto p-2 motion-safe:scroll-smooth"
-      >
+      {paused && finished < lessons.length && <Text tone="muted">{m.paused}</Text>}
+      <Row key={course} path={path} start={start}>
         {lessons.map((lesson) => {
           const { itemId, title, unit, state } = lesson;
           const opens = state !== "locked" && !(state === "next" && paused);
@@ -120,7 +139,7 @@ export function LessonPath({ lessons, finished, paused, choice, onOpen }: Lesson
             </li>
           );
         })}
-      </ol>
+      </Row>
     </Section>
   );
 }

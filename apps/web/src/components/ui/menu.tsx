@@ -28,13 +28,15 @@ export function Menu({ label, trigger, children }: MenuProps) {
           aria-label={label}
           className="z-20 grid w-72 rounded-lg border border-line bg-surface-raised p-2 text-foreground shadow-md"
           // The button has the focus again before the chosen action runs, so
-          // what the action opens gives it back to the button (HOME-6).
+          // what the action opens gives it back to the button (HOME-6). After
+          // a click elsewhere, the focus stays there.
           onCloseAutoFocus={(event) => {
-            event.preventDefault();
             const action = chosen.current;
+            if (!action) return;
+            event.preventDefault();
             chosen.current = undefined;
             button.current?.focus();
-            action?.();
+            action();
           }}
         >
           <Choose.Provider

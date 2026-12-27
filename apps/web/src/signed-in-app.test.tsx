@@ -21,6 +21,7 @@ import * as files from "./lib/export";
 import * as media from "./lib/media";
 import {
   addWaitingSource,
+  previewFile,
   previewSource,
   removeHostedSource,
   removeSubscription,
@@ -30,12 +31,15 @@ import {
   subscribe,
 } from "./lib/sources";
 import * as start from "./lib/start";
+import * as statistics from "./lib/statistics";
+import * as sync from "./lib/sync";
 import { eventsApi, isLoaded, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
 vi.mock("./lib/sources", async (original) => ({
   ...(await original<typeof import("./lib/sources")>()),
+  previewFile: vi.fn(),
   previewSource: vi.fn(),
   subscribe: vi.fn(),
   addWaitingSource: vi.fn(),
@@ -99,11 +103,11 @@ async function openSearch() {
 
 const field = () => screen.getByLabelText(messages.addSource.feedAddress) as HTMLInputElement;
 
-function renderApp() {
+function renderApp(onSignOut = () => {}) {
   return render(
     <SignedInApp
       user={{ id: "u1", name: "You", email: "you@gmail.com" }}
-      onSignOut={() => {}}
+      onSignOut={onSignOut}
       onInstall={null}
     />,
   );
@@ -164,6 +168,19 @@ async function addNotes(feedId: string, title: string, itemCount = 0, addedAt = 
   );
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const nextPop = () =>
+  new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+
 let online: ReturnType<typeof vi.spyOn>;
 
 /** Focus moves in an effect just after the new screen appears. */
@@ -177,6 +194,7 @@ beforeEach(async () => {
   // The account has no learning events; nothing reaches the network (SYNC-5).
   vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
   vi.spyOn(eventsApi, "save").mockResolvedValue();
+  vi.mocked(previewFile).mockReset();
   vi.mocked(previewSource).mockReset();
   vi.mocked(subscribe).mockReset();
   vi.mocked(setAutoUpdate).mockReset().mockResolvedValue();
@@ -210,7 +228,7 @@ describe("adding a common feed", () => {
     expect(screen.getByRole("heading", { name: messages.addSource.catalog })).toBeDefined();
   }
 
-  it("opens its preview at once, and Add lists it on the start screen (SRC-6, SRC-9, CF-5, CF-7)", async () => {
+  it("opens its preview at once, and Add lists it in Library (SRC-6, SRC-9, CF-5, CF-7)", async () => {
     vi.mocked(previewSource).mockResolvedValue({ ok: true, preview: sample });
     downloadsOnSubscribe();
     await openCatalog();
@@ -455,11 +473,13 @@ describe("the home page and its panel", () => {
       await focused(within(add).getByRole("heading", { name: messages.addSource.title }));
       expect(within(add).queryByRole("button", { name: messages.nav.back })).toBeNull();
       expect(screen.queryByRole("heading", { name: messages.home.firstDay })).toBeNull();
+      add.scrollTop = 90;
       fireEvent.click(within(add).getByRole("button", { name: new RegExp(sample.title) }));
       const preview = screen.getByRole("dialog", { name: messages.addSource.title });
       await within(preview).findByRole("heading", { name: sample.title });
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       await focused(within(preview).getByRole("heading", { name: messages.addSource.title }));
+      expect(preview.scrollTop).toBe(0);
       expect(
         within(preview).getAllByRole("button", { name: messages.nav.back }).length,
       ).toBeGreaterThan(0);
@@ -485,6 +505,103 @@ describe("the home page and its panel", () => {
     history.back();
     await screen.findByRole("heading", { name: messages.home.firstDay });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["address", "file"] as const)(
+    "HOME-4, HOME-5: a late %s check cannot open its preview after leaving Add",
+    async (kind) => {
+      const response = deferred<Awaited<ReturnType<typeof previewSource>>>();
+      renderApp();
+      fireEvent.click(await screen.findByRole("button", { name: messages.home.add }));
+      const dialog = screen.getByRole("dialog", { name: messages.addSource.title });
+      const m = messages.addSource;
+      if (kind === "address") {
+        vi.mocked(previewSource).mockReturnValueOnce(response.promise);
+        fireEvent.change(field(), { target: { value: sample.url } });
+        fireEvent.click(button(m.check));
+        expect(previewSource).toHaveBeenCalledWith(sample.url);
+      } else {
+        vi.mocked(previewFile).mockReturnValueOnce(response.promise);
+        const file = new File(["{}"], "learn.json");
+        fireEvent.click(within(dialog).getByRole("button", { name: m.chooseFile }));
+        const input = document.body.querySelector("input[type=file]");
+        if (!input) throw new Error("Missing file chooser");
+        fireEvent.change(input, { target: { files: [file] } });
+        expect(previewFile).toHaveBeenCalledWith(file);
+      }
+      within(dialog).getByRole("button", { name: m.checking });
+      const popped = nextPop();
+      if (kind === "address") history.back();
+      else {
+        const backdrop = dialog.previousElementSibling;
+        if (!backdrop) throw new Error("Missing panel backdrop");
+        // Radix listens for outside pointer presses after the opening tick.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        await act(async () => {
+          fireEvent.pointerDown(backdrop, { pointerType: "mouse", button: 0 });
+          fireEvent.pointerUp(backdrop, { pointerType: "mouse", button: 0 });
+          fireEvent.click(backdrop);
+        });
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
+      await act(() => popped);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.click(button(messages.home.add));
+      const reopened = within(screen.getByRole("dialog", { name: m.title }));
+      expect(reopened.queryByRole("button", { name: m.checking })).toBeNull();
+      reopened.getByRole("button", { name: m.check });
+      reopened.getByRole("button", { name: m.chooseFile });
+      await act(async () => response.resolve({ ok: true, preview: sample }));
+      reopened.getByRole("heading", { name: m.catalog });
+      expect(reopened.queryByRole("button", { name: messages.nav.back })).toBeNull();
+    },
+  );
+
+  it("HOME-4, HOME-5, SRC-9: closing a pending Add twice closes once and a late success leaves Settings open", async () => {
+    const response = deferred<void>();
+    vi.mocked(subscribe).mockReturnValueOnce(response.promise);
+    vi.mocked(previewSource).mockResolvedValueOnce({ ok: true, preview: sample });
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: messages.home.add }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(sample.title) }));
+    fireEvent.click(await screen.findByRole("button", { name: messages.preview.add }));
+    screen.getByRole("button", { name: messages.preview.adding });
+    const close = button(messages.nav.close);
+    const go = vi.spyOn(history, "go");
+    try {
+      const popped = nextPop();
+      act(() => {
+        fireEvent.click(close);
+        fireEvent.click(close);
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(go.mock.calls).toEqual([[-2]]);
+      await act(() => popped);
+      await openAccount(messages.settings.title);
+      await act(async () => response.resolve());
+      expect(syncSources).toHaveBeenCalled();
+      screen.getByRole("dialog", { name: messages.settings.title });
+      expect(go.mock.calls).toEqual([[-2]]);
+    } finally {
+      go.mockRestore();
+    }
+  });
+
+  it("HOME-3: dismissing the account menu by clicking Search leaves focus in Search", async () => {
+    renderApp();
+    const input = await screen.findByRole("searchbox", { name: messages.search.field });
+    fireEvent.click(button(messages.accountMenu.name));
+    screen.getByRole("dialog", { name: messages.accountMenu.name });
+    const focusAccount = vi.spyOn(button(messages.accountMenu.name), "focus");
+    fireEvent.pointerDown(input, { pointerType: "mouse" });
+    act(() => input.focus());
+    fireEvent.click(input);
+    await screen.findByText(messages.search.noSources);
+    expect(screen.queryByRole("dialog", { name: messages.accountMenu.name })).toBeNull();
+    expect(focusAccount).not.toHaveBeenCalled();
+    await focused(input);
   });
 
   it("HOME-6: restores focus to the account trigger after selecting Settings in its menu", async () => {
@@ -767,10 +884,12 @@ describe("search in the bar", () => {
     renderApp();
     const field = await openSearch();
     await screen.findByText(messages.search.hint);
+    const scroll = vi.spyOn(result("HTTP status codes"), "scrollIntoView");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.keyDown(field, { key: "ArrowDown" });
       expect(document.activeElement).toBe(field);
+      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
       expect(result("HTTP status codes").getAttribute("aria-checked")).toBe("true");
       screen.getByText("403 means Forbidden.");
       vi.advanceTimersByTime(999);
@@ -782,6 +901,7 @@ describe("search in the bar", () => {
       expect(await recorded()).toEqual([]);
       vi.advanceTimersByTime(1);
     } finally {
+      scroll.mockRestore();
       vi.useRealTimers();
     }
     await waitFor(async () => expect(await recorded()).toEqual(["git"]));
@@ -826,6 +946,30 @@ describe("search in the bar", () => {
     expect(screen.queryByRole("radio", { name: /git: undo things/ })).toBeNull();
   });
 
+  it("SEARCH-11, SEARCH-15, HOME-8: Enter on result text never starts a session and Escape preserves the query", async () => {
+    await withNotes();
+    renderApp();
+    const field = await openSearch();
+    fireEvent.change(field, { target: { value: "forbid" } });
+    const text = await screen.findByText("403 means Forbidden.");
+    // Clicking unlinked text can leave no active control, though search is still open.
+    fireEvent.pointerDown(text, { pointerType: "mouse" });
+    act(() => field.blur());
+    fireEvent.click(text);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    screen.getByRole("radiogroup", { name: messages.search.choose });
+    expect(screen.queryByRole("button", { name: messages.session.showAnswer })).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("radiogroup", { name: messages.search.choose })).toBeNull();
+    expect(field.value).toBe("forbid");
+    await focused(field);
+    fireEvent.click(field);
+    expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
+    expect(field.value).toBe("forbid");
+    expect(screen.queryByRole("radiogroup", { name: messages.search.choose })).toBeNull();
+  });
+
   it("keeps the query, filter and chosen result when closed and reopened (SEARCH-15)", async () => {
     await withNotes();
     renderApp();
@@ -849,6 +993,89 @@ describe("search in the bar", () => {
 });
 
 describe("Progress on the home page", () => {
+  it("HOME-2: bar links scroll and focus their section without history, and Progress is current at the end", async () => {
+    await addNotes("f1", "Notes", 1);
+    const at = new Date();
+    await deviceDb().reviews.add({
+      id: "record",
+      skillId: "f1/i0/recall",
+      revision: "sha256:i0",
+      rating: 3,
+      shownAt: at,
+      ratedAt: at,
+      utcOffset: -at.getTimezoneOffset(),
+    });
+    renderApp();
+    const m = messages.home.sections;
+    await screen.findByRole("heading", { name: m.progress });
+    const nav = within(screen.getByRole("navigation", { name: messages.home.onThisPage }));
+    const link = (name: string) => nav.getByRole("link", { name });
+    const library = screen.getByRole("region", { name: m.library });
+    const progress = screen.getByRole("region", { name: m.progress });
+    const scrollLibrary = vi.spyOn(library, "scrollIntoView");
+    const scrollProgress = vi.spyOn(progress, "scrollIntoView");
+    const rect = vi
+      .spyOn(progress, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, window.innerHeight * 0.75));
+    const height = vi
+      .spyOn(Element.prototype, "scrollHeight", "get")
+      .mockReturnValue(window.innerHeight + 300);
+    const push = vi.spyOn(history, "pushState");
+    const before = window.location.href;
+    vi.stubGlobal("scrollY", 300);
+    try {
+      fireEvent.click(link(m.library));
+      expect(scrollLibrary).toHaveBeenCalledOnce();
+      await focused(screen.getByRole("heading", { name: m.library }));
+      fireEvent.scroll(window);
+      expect(link(m.library).getAttribute("aria-current")).toBe("true");
+      expect(link(m.progress).hasAttribute("aria-current")).toBe(false);
+      fireEvent.wheel(window);
+      fireEvent.scroll(window);
+      expect(link(m.progress).getAttribute("aria-current")).toBe("true");
+      expect(link(m.library).hasAttribute("aria-current")).toBe(false);
+      fireEvent.click(link(m.progress));
+      expect(scrollProgress).toHaveBeenCalledOnce();
+      await focused(screen.getByRole("heading", { name: m.progress }));
+      expect(window.location.href).toBe(before);
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      rect.mockRestore();
+      height.mockRestore();
+      push.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("HOME-16: Progress waits for a new Today read on return from a session", async () => {
+    await addNotes("f1", "Notes", 1);
+    const { readStart } = start;
+    const next = deferred<void>();
+    let hold = false;
+    const todayRead = vi.spyOn(start, "readStart").mockImplementation(async (...args) => {
+      if (hold) await next.promise;
+      return readStart(...args);
+    });
+    const progressRead = vi.spyOn(statistics, "readStatistics");
+    try {
+      renderApp();
+      fireEvent.click(await screen.findByRole("button", { name: messages.home.startLearning }));
+      const end = await screen.findByRole("button", { name: messages.session.endSession });
+      progressRead.mockClear();
+      todayRead.mockClear();
+      hold = true;
+      fireEvent.click(end);
+      await screen.findByRole("heading", { name: messages.home.sections.today });
+      await waitFor(() => expect(todayRead).toHaveBeenCalled());
+      expect(progressRead).not.toHaveBeenCalled();
+      hold = false;
+      await act(async () => next.resolve());
+      await waitFor(() => expect(progressRead).toHaveBeenCalled());
+    } finally {
+      todayRead.mockRestore();
+      progressRead.mockRestore();
+    }
+  });
   it("appears after a rating, offline too, and follows events that arrive on the device (STAT-1, STAT-2)", async () => {
     online.mockReturnValue(false);
     await addNotes("f1", "Notes");
@@ -868,6 +1095,48 @@ describe("Progress on the home page", () => {
     });
     expect(await screen.findByText(messages.statistics.historyTotal(1, 1))).toBeDefined();
     screen.getByRole("heading", { name: messages.home.sections.progress });
+  });
+});
+
+describe("ACC-11: sign out while learning", () => {
+  it("shows a failed save warning over a session started while progress was saving", async () => {
+    await addNotes("f1", "Notes", 1);
+    const at = new Date();
+    await deviceDb().reviews.add({
+      id: "unsaved",
+      skillId: "f1/other/recall",
+      revision: "sha256:other",
+      rating: 3,
+      shownAt: at,
+      ratedAt: at,
+      utcOffset: -at.getTimezoneOffset(),
+      unsaved: 1,
+    });
+    const response = deferred<boolean>();
+    const save = vi.spyOn(sync, "saveBeforeSignOut").mockReturnValue(response.promise);
+    const onSignOut = vi.fn();
+    try {
+      renderApp(onSignOut);
+      const account = await screen.findByRole("button", { name: messages.accountMenu.name });
+      fireEvent.click(account);
+      await screen.findByText(messages.sync.saving(1));
+      fireEvent.click(button(messages.signedIn.signOut));
+      await screen.findByText(messages.signedIn.saving);
+      fireEvent.click(button(messages.home.startLearning));
+      const session = await screen.findByRole("button", { name: messages.session.showAnswer });
+      await act(async () => response.resolve(false));
+      const warning = await screen.findByRole("alertdialog", {
+        name: messages.signOutWarning.title,
+      });
+      within(warning).getByText(messages.signOutWarning.body(1));
+      expect(session.isConnected).toBe(true);
+      expect(onSignOut).not.toHaveBeenCalled();
+      fireEvent.click(within(warning).getByRole("button", { name: messages.dialog.cancel }));
+      await screen.findByRole("button", { name: messages.session.showAnswer });
+      expect(onSignOut).not.toHaveBeenCalled();
+    } finally {
+      save.mockRestore();
+    }
   });
 });
 
@@ -1051,7 +1320,7 @@ describe("SYNC-9, SYNC-10: the first load on a device", () => {
   });
 });
 
-describe("the source screen (SRC-20 to SRC-25)", () => {
+describe("the source panel (SRC-20 to SRC-25)", () => {
   async function withSource() {
     await deviceDb().sources.put({
       feedId: "f1",
@@ -1192,6 +1461,44 @@ describe("the source screen (SRC-20 to SRC-25)", () => {
     const library = await screen.findByRole("heading", { name: messages.home.sections.library });
     await waitFor(() => expect(screen.queryByRole("button", { name: /Field notes/ })).toBeNull());
     await focused(library);
+    expect(
+      screen.getByRole("heading", {
+        name: messages.home.sections.library,
+        description: messages.sources.removed("Field notes"),
+      }),
+    ).toBe(library);
+    fireEvent.click(button(messages.home.add));
+    fireEvent.click(button(messages.nav.close));
+    await screen.findByRole("heading", { name: messages.home.sections.library });
+    expect(screen.queryByText(messages.sources.removed("Field notes"))).toBeNull();
+  });
+
+  it("HOME-4, HOME-5, SRC-23: Escape leaves a removal running, without closing Add when it finishes", async () => {
+    const response = deferred<void>();
+    await withSource();
+    await addNotes("other", "Ideas");
+    vi.mocked(removeSubscription).mockReturnValueOnce(response.promise);
+    vi.mocked(syncSources).mockImplementationOnce(async () => {
+      await deviceDb().sources.delete("f1");
+      return 0;
+    });
+    await openSource();
+    fireEvent.click(button(messages.source.remove));
+    const confirm = screen.getByRole("alertdialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", { name: messages.source.removeDialog.confirm }),
+    );
+    expect(removeSubscription).toHaveBeenCalledWith("f1");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const popped = nextPop();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => popped);
+    fireEvent.click(button(messages.home.add));
+    await act(async () => response.resolve());
+    await waitFor(() => expect(syncSources).toHaveBeenCalled());
+    screen.getByRole("dialog", { name: messages.addSource.title });
+    expect(await deviceDb().sources.get("f1")).toBeUndefined();
   });
 
   it("disables every change offline, and says so (SRC-25)", async () => {
@@ -1282,10 +1589,12 @@ describe("updates (UPD-18 to UPD-22)", () => {
     within(card()).getByText(messages.library.update);
   });
 
-  it("updates from the Updates screen, starting over the big changes", async () => {
+  it("UPD-21, HOME-6: updates the final source and goes back to the Today heading", async () => {
     await withUpdate();
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: messages.today.review }));
+    const review = await screen.findByRole("button", { name: messages.today.review });
+    act(() => review.focus());
+    fireEvent.click(review);
     expect(
       await screen.findByRole("heading", { level: 1, name: messages.updates.title }),
     ).toBeDefined();
@@ -1297,6 +1606,9 @@ describe("updates (UPD-18 to UPD-22)", () => {
     await waitFor(() => expect(acceptUpdate).toHaveBeenCalledWith(changes, new Set(["Alpha"])));
     expect(await screen.findByText(messages.updates.upToDate("Notes"))).toBeDefined();
     expect(await screen.findByText(messages.updates.allUpToDate)).toBeDefined();
+    fireEvent.click(button(messages.updates.backToHome));
+    await focused(await screen.findByRole("heading", { name: messages.home.sections.today }));
+    expect(screen.queryByRole("button", { name: messages.today.review })).toBeNull();
   });
 
   it("shows the changes, lets the user keep a big change's progress, and returns once updated", async () => {
@@ -1353,7 +1665,7 @@ describe("updates (UPD-18 to UPD-22)", () => {
     expect(await screen.findByText(messages.updates.failed)).toBeDefined();
   });
 
-  it("updates from the source screen too", async () => {
+  it("updates from the source panel too", async () => {
     await withUpdate();
     renderApp();
     fireEvent.click(await screen.findByRole("button", { name: /Notes/ }));
@@ -1421,15 +1733,16 @@ describe("new sources from agents (HOST-6, HOST-18 to HOST-21, UPD-18)", () => {
     await waitFor(() =>
       expect(screen.queryByText(messages.today.newSources(["Hokusai"]))).toBeNull(),
     );
-    const offer = screen.getByRole("heading", { name: messages.home.firstDay });
+    const title = screen.getByRole("heading", { level: 1, name: messages.home.firstDay });
     const waiting = screen.getByRole("heading", { name: messages.sources.newFromAgent });
-    expect(waiting.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      await screen.findByRole("heading", { name: messages.sources.newFromAgent }),
-    ).toBeDefined();
-    expect(screen.getByRole("button", { name: /Hokusai/ }).textContent).toContain(
-      messages.sources.items(5),
-    );
+    const feed = screen.getByRole("button", {
+      name: new RegExp(`^${messages.home.add}\\s*${sample.title}$`),
+    });
+    expect(title.compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(waiting.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    screen.getByRole("button", {
+      name: new RegExp(`^${hokusai.title}\\s*${messages.sources.items(5)}$`),
+    });
   });
 
   it("Review opens the one source's preview, and Add accepts the version it shows and returns to Library (HOST-19, HOST-20)", async () => {
@@ -1610,7 +1923,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     within(course).getByText(messages.lessons.progress(0, 2));
   }
 
-  it("works through the first lesson from the source screen and records it at the end", async () => {
+  it("works through the first lesson from the source panel and records it at the end", async () => {
     await withCourse();
     await openCourse();
     expect(

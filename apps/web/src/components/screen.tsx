@@ -19,13 +19,20 @@ import { messages } from "@/messages/en";
  */
 export const MoveFocus = createContext(false);
 
-/** Moves focus to the page's level-1 heading when it opens in the panel or from another page (`MoveFocus`). */
+/**
+ * Moves focus to the page's level-1 heading when it opens in the panel or from
+ * another page (`MoveFocus`), and shows the panel from its top.
+ */
 export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
   const inPanel = usePanel() !== null;
-  const moveFocus = useContext(MoveFocus) || inPanel;
+  // Only as it opens: a page that stays, such as the home page behind the panel, keeps its place.
+  const moveFocus = useRef(useContext(MoveFocus) || inPanel);
   useEffect(() => {
-    if (moveFocus) page.current?.querySelector<HTMLElement>("h1")?.focus();
-  }, [moveFocus, page]);
+    if (!moveFocus.current) return;
+    const panel = page.current?.closest("[role=dialog]");
+    if (panel) panel.scrollTop = 0;
+    page.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [page]);
 }
 
 type ScreenProps = {

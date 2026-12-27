@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-/** A list of rows divided by lines, such as the start screen's sources. */
+/** A list of rows divided by lines, such as common feeds in Add something to learn. */
 export function List({ children }: { children: ReactNode }) {
   return <ul className="grid divide-y divide-line">{children}</ul>;
 }

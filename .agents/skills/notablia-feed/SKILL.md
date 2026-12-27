@@ -6,7 +6,7 @@ description: Use when the user asks for a notablia course, a notablia source, a 
 # Writing a notablia feed
 
 notablia is a learning app. It teaches courses in short lessons and brings back what they taught with spaced repetition.
-You write the content as one JSON file, `learn.json`, and the user adds it in the app: **Sources → Add a source → Choose a file**.
+You write the content as one JSON file, `learn.json`, and the user adds it in the app: **Add → Choose a file**.
 notablia checks the file, shows the user a preview, and keeps the source and the user's progress. It runs no AI of its own: you do the writing.
 If you are connected to notablia's MCP server, which offers tools such as `create_source`, you write through the server instead of a file: see [10. Write through notablia's MCP server](#10-write-through-notablias-mcp-server).
 
@@ -88,7 +88,7 @@ Nothing else is allowed, except fields that start with `x-`, which notablia igno
 | A command to type, such as one for git or kubectl | `command`, `memorize`: the user sees `task` and types the command |
 | Things in an order, or each with an explanation, such as the OWASP Top 10 | `list`, `memorize`: the user puts the entries in order, or matches each `detail` to its entry |
 | Two or three things that are easily mixed up | `comparison`, `memorize`: the user decides for each statement which side it is true for |
-| Something to look up, not learn by heart: a table, a list of options, a cheat sheet | `concept`, `reference`: `term` names the sheet, `body` usually holds a table. It never comes up in sessions; the user finds it with Search |
+| Something to look up, not learn by heart: a table, a list of options, a cheat sheet | `concept`, `reference`: `term` names the sheet, `body` usually holds a table. It never comes up in sessions; the user finds it with the search field at the top of the home page |
 | A sentence worth meeting again now and then | `quote`, `resurface` |
 | A word or phrase of another language | `vocab`, `memorize`: learned in both directions, on flip cards and by typing it. How to write one: [Write a word](#write-a-word) |
 | A few minutes of teaching that introduces some of the items above | `lesson`, `study` |
@@ -109,7 +109,7 @@ A topic often wants both: memorize items for the core ideas, and one or two refe
 
 - Bodies are Markdown, of which the app renders paragraphs, emphasis, inline code, code blocks, lists, block quotes, links and tables. Headings, images and HTML show as plain text, so don't use them. A picture has a field of its own: see [Pictures](#pictures).
 - Write in your own words. Never copy a passage from a source, except in a quote.
-- Plain, short sentences, read on a phone.
+- Write plain, short sentences.
 
 ### Commands, lists and comparisons
 
@@ -178,7 +178,7 @@ A course is a source with lessons. Each lesson teaches a few of the source's ite
 ```
 
 - **Titles** say what the lesson is about in a few words; the app shows "Lesson 2 of 12" next to them.
-- **A text step** (`body`, Markdown, at most 10,000 characters) is a paragraph or two, read on a phone. It explains one idea, in other words than the item's body, and names the item's term in **bold**, so the exercise right after it can be answered.
+- **A text step** (`body`, Markdown, at most 10,000 characters) is a paragraph or two. It explains one idea, in other words than the item's body, and names the item's term in **bold**, so the exercise right after it can be answered.
 - **A practice step** (`item`) names an item of the same file whose policy is `memorize` or `resurface`, never a lesson or a reference item. Put it right after the text that explains its item: the user recalls what they just read.
 - **A picture** (`image`, optional) shows above a text step's text: see [Pictures](#pictures).
 - **Alternate** text and practice, and end with a practice step, so a lesson doesn't end on reading.
@@ -208,7 +208,7 @@ The user exports a source from notablia and gives you the file with what to chan
 - **Remove every `revision` field** before you change anything. notablia computes them again.
 - **Keep every ID**, and the order of what is already there. Change only what the user asked for.
 - Add new lessons at the end of the course where you can: a lesson added before ones the user finished becomes their next lesson.
-- Tell the user what you added, changed and removed. In the app, they choose **Update from a file** on the source's screen, and see the changes before they accept them.
+- Tell the user what you added, changed and removed. In the app, they open the source's card in **Library** and select **Update from a file** in its panel. They see the changes before they accept them.
 
 ## 9. Check and hand over
 
@@ -228,7 +228,7 @@ Add a short summary:
 - the lessons in order, each with the items it practises, or the items by kind for a source without lessons
 - the works in `source.credits`
 - what you left out because you couldn't back it up
-- how to add it: in notablia, **Sources → Add a source → Choose a file**; for a changed file, **Update from a file** on the source's screen
+- how to add it: in notablia, **Add → Choose a file**; for a changed file, open the source's card in **Library** and select **Update from a file**
 
 If notablia refuses the file, it names the first error, such as "items[3].term is missing." Fix it and hand over the file again.
 
@@ -242,7 +242,7 @@ Everything you write waits for the user: a new source until they add it in the a
 - **Work in steps** if it helps: each call is stored at once, and the user sees all your steps since they last accepted as one update.
 - **A mistake of your own:** a new source the user hasn't added yet can be deleted with `discard_source`, for example a duplicate. You can't remove a source the user added; tell them to remove it in the app.
 - **Errors:** the tools refuse a result that breaks the format and name the first error, such as "items[3].term is missing." Fix it and call the tool again.
-- **Your summary** is as in section 9, but instead of how to add a file, tell the user where to find it: a new source waits on **Sources** and **Today** in notablia, where they read its preview and select **Add**; a change waits as an update, which they review with **Show changes**.
+- **Your summary** is as in section 9, but instead of how to add a file, tell the user where to find it. For a new source, they can select **Review** or open it under **New from your agent** on the home page, at the top of **Library** if they already have a source. They read the preview and select **Add**. A change waits as an update, which they review with **Show changes**.
 
 ## 11. A vocabulary list
 
@@ -334,14 +334,14 @@ kitchen/colour,colour,Farbe,color,"Wait, which colour was it?","Moment, welche F
 
 Run `node vocabulary.mjs` in the repository. It checks the tables, writes missing IDs into them and builds `learn.json`. If something is wrong, it names each table and row and writes nothing: correct the rows and run it again.
 
-Commit the tables with their new IDs, not `learn.json`. Then tell the user how many words were added, changed and removed, and how to bring them into notablia: the first time with **Sources → Add a source → Choose a file**, later with **Update from a file** on the source's screen, or by pushing, once the repository uploads by itself.
+Commit the tables with their new IDs, not `learn.json`. Then tell the user how many words were added, changed and removed, and how to bring them into notablia: the first time with **Add → Choose a file**, later with **Update from a file** in the source's panel, or by pushing, once the repository uploads by itself.
 
 ### Upload by itself
 
 A repository on GitHub can upload its list with each push, so nobody handles files. It works for any repository that builds a `learn.json`, not only for words. The user's guide: <https://docs.notablia.dev/guide/authors/upload-from-a-repository/>
 
 1. Copy `scripts/upload.mjs` next to `learn.json`, and `scripts/upload.yml` to `.github/workflows/upload.yml`. Without a vocabulary list, replace the build step, and leave `words` out of `git add`.
-2. **The token is a secret.** The user creates it in notablia under **Account → Access tokens**, and saves it on GitHub as the repository's secret `NOTABLIA_TOKEN`. Never ask for it in the chat, never write it into a file, and never commit it.
+2. **The token is a secret.** In notablia, the user selects the button with their initial at the top right, then **Agents and repositories**, then **Create a token** under **Access tokens**. They save the token on GitHub as the repository's secret `NOTABLIA_TOKEN`. Never ask for it in the chat, never write it into a file, and never commit it.
 3. The first upload continues the user's source with the same title, so its progress stays, or adds a new one. Ask whether they already have the list in notablia, and check that `title` in `source.json` is the same there.
 4. The workflow commits `notablia.json`, which names the source, and the IDs of new words. Pull before you change the tables again. Never edit `notablia.json` unless the user moves to another source.
 
@@ -357,7 +357,7 @@ So for a course or another source that you wrote yourself, use `--review`:
    NOTABLIA_TOKEN=… node upload.mjs --review
    ```
 
-- A new source then waits on **Sources** and **Today** until the user adds it, and a change until they accept it. **Update automatically** is off from then on.
+- A new source waits under **New from your agent** on the home page until the user adds it. A change waits until they accept it. **Update automatically** is off from then on.
 - Let the user run the command, or have the token in their environment. The rules for the token above hold.
 - Commit `notablia.json` if the folder is a git repository, and keep it in any case: it names the source for the next upload.
 

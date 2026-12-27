@@ -15,7 +15,7 @@ export const buttonVariants = cva(
         icon: "size-11 border-transparent bg-transparent px-0 text-foreground hover:bg-accent-soft",
         // A way out that shouldn't draw the eye, such as "Can't listen now" below a card's main action.
         quiet: "border-transparent bg-transparent text-muted hover:bg-accent-soft",
-        // A whole row of a list that opens something, such as a source on the Sources screen.
+        // A whole row of a list that opens something, such as a common feed's preview.
         row: "-mx-2 w-full justify-start border-transparent bg-transparent px-2 py-2 text-left font-normal text-foreground hover:bg-accent-soft",
         // A whole card that opens something, such as a source in the library or a lesson.
         card: "h-full w-full flex-col items-stretch justify-start rounded-lg border-line bg-surface p-5 text-left font-normal text-foreground transition-shadow hover:shadow-md",

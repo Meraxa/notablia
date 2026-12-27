@@ -60,7 +60,7 @@ The page behind the panel shows where the user is, and closing it needs no way b
 
 | ID | Rule |
 | --- | --- |
-| HOME-13 | **Library** shows each source as a card, in the order they were added: its sort, its title, a bar with its items known, learning and not started (STAT-11), "3 of 12 lessons" for a course, and "412 of 1,240 known". Labels say "13 today", "Update" and "Paused". A card opens the source's panel ([Sources](./sources.md#the-source-panel)). |
+| HOME-13 | **Library** shows each source as a card, in the order they were added: its sort, its title, a bar with its items known, learning and not started (STAT-11), "3 of 12 lessons" for a course, and "412 of 1,240 known, 96 learning". Labels say "13 today", "Update" and "Paused". A card opens the source's panel ([Sources](./sources.md#the-source-panel)). |
 | HOME-14 | A source's sort is **Course** when it has lessons, otherwise what most of its items are: **Vocabulary** for words, **Quotes** for quotes, **Notes** for everything else. With at least two sorts, a choice above the cards shows one of them. |
 | HOME-15 | The last card is **Add something to learn**, which opens the same panel as **Add** in the bar ([Sources](./sources.md)). |
 

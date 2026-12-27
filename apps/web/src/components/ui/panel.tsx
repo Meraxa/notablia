@@ -17,8 +17,11 @@ type PanelProps = {
   open: boolean;
   /** Close, the Escape key or a click beside the panel (HOME-4). */
   onClose: () => void;
-  /** What takes the focus after closing: what opened the panel, or something else when that is gone (HOME-6). */
-  returnFocus: (opener: HTMLElement | null) => HTMLElement | null;
+  /**
+   * What takes the focus after closing (HOME-6): what opened the panel, or something else when
+   * that is gone (null), from the ID of the section it was in.
+   */
+  returnFocus: (opener: HTMLElement | null, section: string | undefined) => HTMLElement | null;
   /** A `Screen`, whose heading names the panel. */
   children: ReactNode;
 };
@@ -29,9 +32,12 @@ type PanelProps = {
  */
 export function Panel({ open, onClose, returnFocus, children }: PanelProps) {
   const opener = useRef<HTMLElement | null>(null);
+  const section = useRef<string | undefined>(undefined);
   // Before the screen in the panel takes the focus.
   useLayoutEffect(() => {
-    if (open) opener.current = document.activeElement as HTMLElement | null;
+    if (!open) return;
+    opener.current = document.activeElement as HTMLElement | null;
+    section.current = opener.current?.closest("section[id]")?.id;
   }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
@@ -45,7 +51,10 @@ export function Panel({ open, onClose, returnFocus, children }: PanelProps) {
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const back = opener.current;
-            returnFocus(back?.isConnected && back !== document.body ? back : null)?.focus();
+            returnFocus(
+              back?.isConnected && back !== document.body ? back : null,
+              section.current,
+            )?.focus();
           }}
         >
           <Frame.Provider

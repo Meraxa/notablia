@@ -81,3 +81,7 @@ export const missingMedia = (page: Page) =>
     .getByText(messages.source.files(0, 1, "sounds", "arriving").replace(/^.*?\bis\b /, ""), {
       exact: false,
     });
+
+/** A course's line on its card in the library, up to what its items add (CRS-18). */
+export const lessonsLine = (finished: number, total: number) =>
+  messages.library.detail({ finished, total }, null, 0).split(" · ")[0] ?? "";

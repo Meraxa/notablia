@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { messages } from "@/messages/en";
 import { AccountMenu } from "./account-menu";
+import { useSignOut } from "./sign-out-warning";
 
 const trigger = () => screen.getByRole("button", { name: messages.accountMenu.name });
 const signOutItem = () => screen.getByRole("button", { name: messages.signedIn.signOut });
@@ -12,24 +13,44 @@ function openMenu() {
   screen.getByRole("dialog", { name: messages.accountMenu.name });
 }
 
-function renderAccount(props: Partial<ComponentProps<typeof AccountMenu>> = {}) {
+type MenuOverrides = Partial<Omit<ComponentProps<typeof AccountMenu>, "saving" | "onSignOut">>;
+type SignOut = Parameters<typeof useSignOut>[0];
+
+function Account({ unsavedReviews, onSaveProgress, onSignOut, ...props }: MenuOverrides & SignOut) {
+  const leaving = useSignOut({ unsavedReviews, onSaveProgress, onSignOut });
+  return (
+    <>
+      <AccountMenu
+        email="you@gmail.com"
+        sync={{ kind: "saved" }}
+        saving={leaving.saving}
+        onSignOut={leaving.signOut}
+        onInstall={null}
+        onSettings={() => {}}
+        onAgents={() => {}}
+        {...props}
+      />
+      {leaving.warning}
+    </>
+  );
+}
+
+function renderAccount({
+  unsavedReviews = 0,
+  onSaveProgress = vi.fn(async () => true),
+  ...props
+}: MenuOverrides & Partial<Omit<SignOut, "onSignOut">> = {}) {
   const onSignOut = vi.fn();
-  const onSaveProgress = vi.fn(() => Promise.resolve(true));
   const { unmount } = render(
-    <AccountMenu
-      email="you@gmail.com"
-      unsavedReviews={0}
-      sync={{ kind: "saved" }}
+    <Account
+      {...props}
+      unsavedReviews={unsavedReviews}
       onSaveProgress={onSaveProgress}
       onSignOut={onSignOut}
-      onInstall={null}
-      onSettings={() => {}}
-      onAgents={() => {}}
-      {...props}
     />,
   );
   openMenu();
-  return { onSignOut, onSaveProgress, unmount, ...props };
+  return { onSignOut, onSaveProgress, unmount };
 }
 
 describe("Account", () => {
@@ -51,15 +72,17 @@ describe("Account", () => {
     );
     const { onSignOut } = renderAccount({ unsavedReviews: 3, onSaveProgress });
     fireEvent.click(signOutItem());
-    const saving = await screen.findByRole("button", { name: messages.signedIn.saving });
-    expect(saving.getAttribute("aria-disabled")).toBe("true");
-    // It keeps the focus while it is busy, and another press does nothing (DS-12).
-    expect(document.activeElement).toBe(saving);
-    fireEvent.click(saving);
+    const saving = await screen.findByText(messages.signedIn.saving);
+    expect(saving.closest("[role=status]")).toBe(screen.getByRole("status"));
+    expect(document.activeElement).toBe(trigger());
+    openMenu();
+    fireEvent.click(signOutItem());
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
     expect(onSaveProgress).toHaveBeenCalledOnce();
     expect(onSignOut).not.toHaveBeenCalled();
     await act(async () => save(true));
     expect(onSignOut).toHaveBeenCalledOnce();
+    expect(screen.queryByText(messages.signedIn.saving)).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 

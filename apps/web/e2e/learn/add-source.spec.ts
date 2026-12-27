@@ -58,7 +58,7 @@ test.describe
       await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
 
       await expect(librarySource(page, title)).toContainText(
-        messages.library.detail(null, { known: 0, all: 3 }, 3),
+        messages.library.detail(null, { known: 0, learning: 0, all: 3 }, 3),
       );
     });
 

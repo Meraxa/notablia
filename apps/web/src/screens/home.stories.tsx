@@ -131,6 +131,7 @@ const data: StartData = {
   course: works,
   newUsedUp: false,
   answeredToday: false,
+  forecast: months.forecast,
 };
 
 function story(changes: Partial<StartData> = {}, props: Partial<HomeProps> = {}) {
@@ -220,6 +221,33 @@ export const OneSource = story(
   },
   { statistics: null, picture: null },
 );
+
+const TITLES = [
+  "Hokusai's life and work",
+  "Learning science basics",
+  "The French Revolution in twelve short lessons",
+  "Bread",
+  "How the internet finds an address",
+  "Reading an electricity bill",
+  "Chess openings",
+];
+
+/** Many courses and sources, some with long titles. */
+export const Many = story({
+  courses: TITLES.map((title, index) => ({ ...works, feedId: `c${index}`, title })),
+  course: { ...works, feedId: "c0" },
+  sources: Array.from({ length: 34 }, (_, index) =>
+    source({
+      feedId: `s${index}`,
+      title:
+        index === 4
+          ? "Everything I noted about the incident of last November"
+          : `Notes ${index + 1}`,
+      today: index % 3,
+      paused: index === 7,
+    }),
+  ),
+});
 
 /** Several new sources wait, saving fails, and something was removed (HOST-18, HOST-19, SYNC-14, HOME-6). */
 export const Notices = story(

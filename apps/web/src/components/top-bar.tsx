@@ -26,12 +26,15 @@ export function TopBar({ sections, current, onGoTo, search, onAdd, account }: To
   const m = messages.home;
   return (
     <header className="z-10 border-b border-line bg-surface lg:sticky lg:top-0">
-      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:flex-nowrap lg:px-8">
+      <div className="relative mx-auto flex w-full max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:flex-nowrap lg:px-8">
         <p className="font-content text-2xl leading-tight font-semibold text-accent">
           {messages.app.name}
         </p>
         {sections.length > 0 && (
-          <nav aria-label={m.onThisPage} className="flex flex-wrap gap-1">
+          <nav
+            aria-label={m.onThisPage}
+            className="flex flex-wrap gap-1 lg:shrink-0 lg:flex-nowrap"
+          >
             {sections.map((section) => (
               <BarLink
                 key={section}
@@ -48,7 +51,9 @@ export function TopBar({ sections, current, onGoTo, search, onAdd, account }: To
             ))}
           </nav>
         )}
-        <div className="order-last w-full lg:order-none lg:ml-auto lg:max-w-md">{search}</div>
+        <div className="order-last w-full lg:order-none lg:ml-auto lg:max-w-md lg:min-w-0">
+          {search}
+        </div>
         <Button className="ml-auto lg:ml-0" onClick={onAdd}>
           <Plus aria-hidden="true" className="size-5" />
           {m.add}

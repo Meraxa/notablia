@@ -8,7 +8,7 @@ import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
 import { call, connect } from "../agent";
 import { signIn } from "../client";
-import { homeSection, librarySource, openAccountPanel, tokenUsedToday } from "../home";
+import { homeSection, lessonsLine, librarySource, openAccountPanel, tokenUsedToday } from "../home";
 
 const title = "Hokusai";
 const tokenName = "Claude Code on my laptop";
@@ -106,7 +106,7 @@ test("MCP-1 to MCP-3, MCP-7, MCP-10, MCP-19, HOST-17 to HOST-20, HOME-3, HOME-10
   await expect(page.getByText(messages.preview.items(4, { study: 2, memorize: 2 }))).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
-  await expect(librarySource(page, title)).toContainText(messages.sources.lessons(0, 2));
+  await expect(librarySource(page, title)).toContainText(lessonsLine(0, 2));
   await expect(page.getByRole("heading", { name: messages.sources.newFromAgent })).toHaveCount(0);
   await expect(page.getByText(messages.home.nextLesson(1, 2), { exact: true })).toBeVisible();
   await expect(page.getByText(messages.today.newSources([title]))).toHaveCount(0);

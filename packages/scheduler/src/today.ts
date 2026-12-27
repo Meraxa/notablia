@@ -1,5 +1,5 @@
-// What the start screen shows (SCH-8), and when the next review comes, as the
-// start and done screens say it (SCH-8, SCH-13).
+// What Your cards counts in Today (SCH-8), and when the next review comes,
+// as shown in Today and on the session's done screen (SCH-13).
 import { addDays, dayStart, dueCheck, learningDay } from "./days.ts";
 import type { ResetEvent, ReviewEvent } from "./events.ts";
 import { type Interval, interval } from "./intervals.ts";
@@ -23,7 +23,7 @@ export interface Today {
 }
 
 /**
- * The start screen's counts (SCH-8). `newItems` are the items not rated yet,
+ * The counts in Your cards (SCH-8). `newItems` are the items not rated yet,
  * `events` the review log, `quotesLeft` today's quotes left (RES-7) of the
  * user's `quoteCount` quotes. With nothing left today, `nextAt` is the
  * earliest due card, or the next learning day's start when new items, quotes

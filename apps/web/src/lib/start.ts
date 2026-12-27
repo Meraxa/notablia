@@ -1,7 +1,9 @@
 import type { FeedCredit } from "@notablia/feed";
 import {
   type Card,
+  type DayCount,
   dayStart,
+  forecast,
   type ItemStates,
   introducedToday,
   itemStates,
@@ -157,10 +159,12 @@ export interface StartData {
   waiting: WaitingSourceRow[];
   /** The sources with lessons, in the order they were added (CRS-1 to CRS-3). */
   courses: DeviceCourse[];
-  /** The course the Today screen shows (CRS-14), or null. */
+  /** The course shown beside Your cards in Today (CRS-14), or null. */
   course: DeviceCourse | null;
   /** Today's new items are used up (SCH-7, CRS-15). */
   newUsedUp: boolean;
+  /** The cards of the 14 days after today, tomorrow first (STAT-8). */
+  forecast: DayCount[];
   /** A card or a quote was answered today, so nothing left means done (HOME-9). */
   answeredToday: boolean;
 }
@@ -292,8 +296,10 @@ export async function readStart(
     timeZone,
     perDay: settings["quotes-per-day"],
   }).left;
+  // Without paused sources and items a source no longer holds (STAT-8).
+  const scheduled = scheduledCards(active, items, cards);
   const counts = today({
-    cards: scheduledCards(active, items, cards),
+    cards: scheduled,
     newItems,
     events,
     resets,
@@ -319,6 +325,7 @@ export async function readStart(
     courses,
     course: todayCourse(sources, items, studies, now),
     newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],
+    forecast: forecast({ cards: scheduled, now, timeZone }),
     answeredToday:
       events.some((event) => event.ratedAt >= start) ||
       feedback.some((event) => event.givenAt >= start),

@@ -13,8 +13,8 @@ const card = (name: string) => {
 
 describe("Progress figures", () => {
   it("HOME-16, STAT-2: shows the three cards in order", () => {
-    render(<ProgressFigures statistics={months} states={null} />);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((part) => part.textContent)).toEqual([
+    render(<ProgressFigures statistics={firstDays} states={null} />);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((part) => part.textContent)).toEqual([
       m.remembered,
       m.history,
       m.forecast,

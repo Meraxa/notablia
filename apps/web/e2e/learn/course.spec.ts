@@ -19,7 +19,14 @@ import {
   type ServedFeed,
   serveFeed,
 } from "../feeds";
-import { homeSection, librarySource, openSource, ratingButton, startLearning } from "../home";
+import {
+  homeSection,
+  lessonsLine,
+  librarySource,
+  openSource,
+  ratingButton,
+  startLearning,
+} from "../home";
 import { learnAll } from "../learn";
 
 const m = messages.lesson;
@@ -175,9 +182,7 @@ test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18, HOME-7, HO
 
   // Library says how far the course is (CRS-18); its panel lists the
   // lessons with their states, the locked ones disabled (CRS-17).
-  await expect(librarySource(page, SAMPLE.title)).toContainText(
-    messages.sources.lessons(1, lessons.length),
-  );
+  await expect(librarySource(page, SAMPLE.title)).toContainText(lessonsLine(1, lessons.length));
   await openSource(page, SAMPLE.title);
   await expect(
     page.getByRole("dialog").getByText(messages.lessons.progress(1, lessons.length)),

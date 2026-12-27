@@ -10,8 +10,8 @@ const meta = JSON.parse(
 
 const THEMES = { sunrise: "light", midnight: "dark" } as const;
 const WIDTH = 1280;
-/** 1,280 pixels at 400% (WCAG 2.2, 1.4.10). */
-const NARROW = 320;
+/** 1,280 pixels at 400% (WCAG 2.2, 1.4.10), and the least a laptop's window has (HOME-18). */
+const NARROW = [320, 1024];
 const MIN_TARGET = 44;
 
 async function openStory(page: Page, id: string, theme: string, width: number) {
@@ -61,24 +61,28 @@ for (const id of Object.keys(meta.stories)) {
     });
   }
 
-  test(`${id} · narrow`, async ({ page }) => {
-    await openStory(page, id, "light", NARROW);
-    // Only the row of lessons scrolls sideways (HOME-19).
-    const cutOff = await page.evaluate(() => {
-      const wide = document.documentElement.scrollWidth > window.innerWidth;
-      const outside = [...document.querySelectorAll("button, a, input, h1, h2, h3, p")]
-        .filter((el) => !el.closest("[data-scrolls-sideways], .sr-only, [aria-hidden=true]"))
-        .filter((el) => {
-          const { left, right, width } = el.getBoundingClientRect();
-          return width > 0 && (left < -1 || right > window.innerWidth + 1);
-        });
-      return [
-        ...(wide ? ["the page scrolls sideways"] : []),
-        ...outside.map((el) => el.outerHTML.slice(0, 100)),
-      ];
+  for (const width of NARROW) {
+    test(`${id} · narrow · ${width}`, async ({ page }) => {
+      await openStory(page, id, "light", width);
+      // Only the row of lessons scrolls sideways (HOME-19).
+      const cutOff = await page.evaluate(() => {
+        const wide = document.documentElement.scrollWidth > window.innerWidth;
+        const outside = [
+          ...document.querySelectorAll("button, a, input, h1, h2, h3, p, li, strong"),
+        ]
+          .filter((el) => !el.closest("[data-scrolls-sideways], .sr-only, [aria-hidden=true]"))
+          .filter((el) => {
+            const { left, right, width } = el.getBoundingClientRect();
+            return width > 0 && (left < -1 || right > window.innerWidth + 1);
+          });
+        return [
+          ...(wide ? ["the page scrolls sideways"] : []),
+          ...outside.map((el) => el.outerHTML.slice(0, 100)),
+        ];
+      });
+      expect(cutOff, "nothing is cut off in a narrow window (HOME-19)").toEqual([]);
     });
-    expect(cutOff, "nothing is cut off in a narrow window (HOME-19)").toEqual([]);
-  });
+  }
 
   test(`${id} · keyboard`, async ({ page }) => {
     await openStory(page, id, "light", WIDTH);

@@ -57,7 +57,7 @@ const lessonsDone = (finished: number, total: number) =>
 
 const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 
-/** "19 December": a date in the words of the source screen (SRC-20, UPD-13, UPD-23). */
+/** "19 December": a date in the source panel (SRC-20, UPD-13, UPD-23). */
 const day = (date: Date) => dayMonth.format(date);
 
 /** "24 December" for a learning day, YYYY-MM-DD (STAT-13). */
@@ -118,9 +118,8 @@ const policyWords: Readonly<Record<string, string>> = {
 };
 
 /**
- * What an item is by its policy, as a search result says it (SEARCH-11). The
- * filter uses the same words (SEARCH-4): the policies' own names don't fit
- * five side by side on a phone.
+ * Short labels for the policies in search results and the policy filter
+ * (SEARCH-4, SEARCH-11).
  */
 const itemWords = {
   study: "Lesson",
@@ -164,7 +163,7 @@ export const en = {
     // ACC-11: signing out saves what hasn't reached the account first.
     saving: "Saving your progress…",
   },
-  // SYNC-11: where this device's progress stands, on the Account screen.
+  // SYNC-11: where this device's progress stands, in the account menu.
   sync: {
     saved: "All your progress is saved to your account.",
     saving: (count: number) => `Saving ${reviews(count)} to your account…`,
@@ -262,15 +261,20 @@ export const en = {
     all: "All",
     sorts: { course: "Course", vocabulary: "Vocabulary", notes: "Notes", quotes: "Quotes" },
     filters: { course: "Courses", vocabulary: "Vocabulary", notes: "Notes", quotes: "Quotes" },
-    /** "3 of 12 lessons · 412 of 1,240 known", or the number of items without any to memorize. */
+    /** "3 of 12 lessons · 412 of 1,240 known, 96 learning", or the number of items without any to memorize. */
     detail: (
       lessons: { finished: number; total: number } | null,
-      states: { known: number; all: number } | null,
+      states: { known: number; learning: number; all: number } | null,
       itemCount: number,
     ) =>
       [
         ...(lessons ? [lessonsDone(lessons.finished, lessons.total)] : []),
-        states ? `${number(states.known)} of ${number(states.all)} known` : items(itemCount),
+        states
+          ? [
+              `${number(states.known)} of ${number(states.all)} known`,
+              ...(states.learning > 0 ? [`${number(states.learning)} learning`] : []),
+            ].join(", ")
+          : items(itemCount),
       ].join(" · "),
     today: (count: number) => `${number(count)} today`,
     update: "Update",
@@ -288,15 +292,13 @@ export const en = {
   },
   sources: {
     items,
-    /** A course's line under its title (CRS-18). */
-    lessons: lessonsDone,
     removed: (title: string) => `${title} was removed.`,
     /** HOST-18 */
     newFromAgent: "New from your agent",
     /** HOST-21 */
     discarded: (title: string) => `${title} was discarded.`,
   },
-  // The Updates screen (UPD-21).
+  // The Updates panel (UPD-21).
   updates: {
     title: "Updates",
     /** "3 new, 2 changed, 1 removed" */
@@ -367,7 +369,7 @@ export const en = {
       statements: "Statements",
     } as Readonly<Record<string, string>>,
   },
-  // The source screen (docs/architecture/sources.md, "The source screen").
+  // The source panel (docs/architecture/sources.md, "The source panel").
   source: {
     updateAvailable: "Update available",
     about: "About this source",
@@ -730,7 +732,7 @@ export const en = {
     keepGoing: "Keep going",
     backToHome: "Back to the home page",
   },
-  // A course's Lessons card on its source screen (CRS-17, CRS-19).
+  // A course's Lessons card in its source panel (CRS-17, CRS-19).
   lessons: {
     title: "Lessons",
     progress: (finished: number, total: number) =>
@@ -796,7 +798,6 @@ export const en = {
     count: (count: number) => items(count),
     nothing: "Nothing matches your search. Try fewer words or another filter.",
     noSources: "Add a source to search its items.",
-    addSource: "Add a source",
     showMore: "Show more",
     // SEARCH-13: an opened item's status.
     status: {
@@ -821,7 +822,7 @@ export const en = {
     },
     openLesson: "Open lesson",
   },
-  // The Statistics screen (docs/architecture/statistics.md).
+  // Progress on the home page (docs/architecture/statistics.md).
   statistics: {
     // STAT-6
     remembered: "Remembered",

@@ -101,7 +101,7 @@ test("STAT-1, STAT-2, STAT-7, STAT-8, STAT-10, STAT-12, HOME-1, HOME-16: a day o
     // STAT-10: Easy makes an item known, the feed's other items wait.
     const all = SCIENCE.policies.memorize ?? 0;
     await expect(librarySource(page, SCIENCE.title)).toContainText(
-      messages.library.detail(null, { known: 1, all }, SCIENCE.items.length),
+      messages.library.detail(null, { known: 1, learning: good, all }, SCIENCE.items.length),
     );
     await expect(card(page, m.remembered).getByRole("listitem")).toHaveText([
       m.known(1),

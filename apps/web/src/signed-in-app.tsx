@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { MoveFocus } from "@/components/screen";
+import { useSignOut } from "@/components/sign-out-warning";
 import { BAR_SECTIONS, type BarSection, TopBar } from "@/components/top-bar";
 import { Panel } from "@/components/ui/panel";
 import { CreateTokenFlow } from "@/create-token-flow";
@@ -104,7 +105,9 @@ const FULL: ReadonlySet<ScreenName> = new Set(["session", "lesson"]);
  * the browser's history, like **Back** (HOME-5).
  */
 export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
-  const screens = useScreens<ScreenName>("home");
+  // A preview that arrives after the user left its screen is dropped.
+  const request = useRef(0);
+  const screens = useScreens<ScreenName>("home", () => void dropRequest());
   const full = FULL.has(screens.screen);
   // Keep going starts a new session in place of the done screen (SCH-18).
   const [round, setRound] = useState(0);
@@ -114,12 +117,17 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const loaded = useLoaded();
   // Sessions and lessons read their own data; the page is read again once they
   // end, and first once the account's data is there (DEV-19).
-  const data = useStartData(user.id, !loaded || full);
+  const { data, fresh } = useStartData(user.id, !loaded || full);
   const settings = useSettings();
   const unsaved = useUnsavedReviews();
   const online = useOnline();
   const activity = useSyncActivity();
   const problem = useProblem(unsaved.waiting, online);
+  const leaving = useSignOut({
+    unsavedReviews: unsaved.waiting + unsaved.setAside,
+    onSaveProgress: () => saveBeforeSignOut(),
+    onSignOut,
+  });
   const [firstLoad, setFirstLoad] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(() => {
@@ -141,15 +149,16 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // The next lesson's picture follows once it is on the device (CRS-14).
   const picture = usePicture((!full && data?.course?.next?.picture) || null) ?? null;
   // Below the fold, and read once everything above it shows (HOME-16).
-  const statistics = useStatistics(started && !full);
+  const statistics = useStatistics(fresh && !full);
   const sections: readonly BarSection[] = !data?.sources.length
     ? []
     : statistics
       ? BAR_SECTIONS
       : BAR_SECTIONS.filter((section) => section !== "progress");
-  const inView = useSectionInView(sections.length > 0 ? sections : BAR_SECTIONS);
+  const [inView, markSection] = useSectionInView(sections.length > 0 ? sections : BAR_SECTIONS);
   // Kept while Search is closed, until the app closes (SEARCH-15).
-  const [searchState, setSearchState] = useState<SearchState>(INITIAL_SEARCH);
+  const search = useRef<SearchState>(INITIAL_SEARCH);
+  const [searching, setSearching] = useState(false);
 
   const [url, setUrl] = useState("");
   const [checking, setChecking] = useState(false);
@@ -159,9 +168,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const [preview, setPreview] = useState<PreviewState>({ kind: "loading" });
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  // A preview that arrives after the user left its screen is dropped.
-  const request = useRef(0);
-  // The source screen (SRC-20 to SRC-25): which source, a change on its way, why one failed.
+  // The source panel (SRC-20 to SRC-25): which source, a change on its way, why one failed.
   const [sourceId, setSourceId] = useState<string | null>(null);
   const files = useSourceFiles(screens.screen === "source" ? sourceId : null);
   const [changing, setChanging] = useState(false);
@@ -177,9 +184,26 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   const tokens = useAccessTokens(screens.screen === "agents", online);
   const [tokensNotice, setTokensNotice] = useState<string | null>(null);
 
+  /** Drops a check or preview on its way, and gives the next one its number. */
+  function dropRequest(): number {
+    setChecking(false);
+    setCheckingFile(false);
+    return ++request.current;
+  }
+
+  /** Opens a screen; what the last one said goes when it opens from the page. */
+  function open(screen: ScreenName) {
+    if (screens.depth === 0) {
+      setSourcesNotice(null);
+      setUpdatesNotice(null);
+      setTokensNotice(null);
+    }
+    screens.open(screen);
+  }
+
   function openCreateToken() {
     setTokensNotice(null);
-    screens.open("create-token");
+    open("create-token");
   }
 
   /** Revokes a token the user confirmed, says so, and reads the tokens again (MCP-7). */
@@ -200,18 +224,22 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   /** Opens a lesson, which fills the window, from the page, a course's panel or Search (CRS-7). */
   function openLesson(feedId: string, itemId: string) {
     setLesson({ feedId, itemId });
-    screens.open("lesson");
+    setSearching(false);
+    open("lesson");
   }
 
   /** The card or button that opened the panel leaves the page with the next read (HOME-6). */
   const openerGoes = useRef(false);
+  function closeWithOpener() {
+    openerGoes.current = true;
+    screens.home();
+  }
 
   function openSource(feedId: string) {
     setSourceId(feedId);
     setChangeError(null);
     setExportError(null);
-    setSourcesNotice(null);
-    screens.open("source");
+    open("source");
   }
 
   /**
@@ -248,16 +276,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     return data?.sources.find((source) => source.feedId === feedId)?.title ?? "";
   }
 
-  function openUpdates() {
-    setUpdatesNotice(null);
-    screens.open("updates");
-  }
-
   async function openChanges(feedId: string) {
-    const id = ++request.current;
+    const id = dropRequest();
     setChangesFor(feedId);
     setChangesError(null);
-    screens.open("changes");
+    open("changes");
     if (!navigator.onLine) {
       setChangesState({ kind: "offline" });
       return;
@@ -315,12 +338,13 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
 
   async function updateFromChanges() {
     if (changesState.kind !== "ready" || !changesFor) return;
+    const still = screens.still();
     setUpdating(changesFor);
     setChangesError(null);
     const done = await update(changesFor, changesState.changes, startOver);
     setUpdating(null);
-    if (done) screens.back();
-    else setChangesError(messages.updates.failed);
+    if (done && still()) screens.back();
+    if (!done) setChangesError(messages.updates.failed);
   }
 
   /**
@@ -330,8 +354,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function openWaiting(feedId: string) {
     setWaitingId(feedId);
     setAddError(null);
-    setSourcesNotice(null);
-    screens.open("new-source");
+    open("new-source");
     if (navigator.onLine) {
       syncSources().catch(() => {
         // The preview shows what the device has; Add accepts exactly that.
@@ -345,6 +368,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
    * another device added or discarded it meanwhile, the read shows that.
    */
   async function addWaiting(source: WaitingSourceRow) {
+    const still = screens.still();
     setAdding(true);
     setAddError(null);
     try {
@@ -358,12 +382,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       // The next start or "online" event downloads it.
     });
     setAdding(false);
-    openerGoes.current = true;
-    screens.home();
+    if (still()) closeWithOpener();
   }
 
   /** Discards the new source for good, then closes the panel with a notice (HOST-21). */
   async function discardWaiting(source: WaitingSourceRow) {
+    const still = screens.still();
     setDiscarding(true);
     setAddError(null);
     try {
@@ -377,18 +401,17 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       // The next start, visit or "online" event drops it.
     });
     setDiscarding(false);
-    openerGoes.current = true;
-    screens.home();
+    if (still()) closeWithOpener();
     setSourcesNotice(messages.sources.discarded(source.title));
   }
 
   async function removeSource(source: StartSource) {
+    const still = screens.still();
     // A hosted source is removed for good (HOST-13).
     const remove = source.url === null ? removeHostedSource : removeSubscription;
     if (!(await changeSource(() => remove(source.feedId)))) return;
     setSourcesNotice(messages.sources.removed(source.title));
-    openerGoes.current = true;
-    screens.home();
+    if (still()) closeWithOpener();
   }
 
   /**
@@ -397,7 +420,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
    * (HOST-8); any other opens the changes view of its update.
    */
   async function updateFromFile(source: StartSource, file: File) {
-    const id = ++request.current;
+    const id = dropRequest();
+    const still = screens.still();
     setChanging(true);
     setChangeError(null);
     setUpdatesNotice(null);
@@ -408,7 +432,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       });
     }
     setChanging(false);
-    if (id !== request.current) return;
+    if (id !== request.current || !still()) return;
     if (!result.ok) {
       setChangeError(
         result.error === "not-a-feed" ? messages.addSource.fileNotAFeed : failureMessage(result),
@@ -432,16 +456,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     setExporting(false);
   }
 
-  function leave() {
-    request.current++;
-    setChecking(false);
-    setCheckingFile(false);
-    screens.back();
-  }
-
   /** Sends a file the user chose and opens its preview (HOST-2). */
   async function checkFile(file: File) {
-    const id = ++request.current;
+    const id = dropRequest();
     setCheckingFile(true);
     setFileError(null);
     const result = await previewFile(file);
@@ -455,14 +472,14 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     }
     setPreview({ kind: "ready", preview: result.preview, origin: file.name });
     setAddError(null);
-    screens.open("preview");
+    open("preview");
   }
 
   /** Opens the preview of a feed from the catalog at once, without the feed address (CF-5). */
   async function openFeed(feedUrl: string) {
-    const id = ++request.current;
+    const id = dropRequest();
     setAddError(null);
-    screens.open("preview");
+    open("preview");
     if (!navigator.onLine) {
       setPreview({ kind: "failed", message: messages.addSource.offline });
       return;
@@ -482,7 +499,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
       setCheckError(messages.addSource.errors["invalid-url"]);
       return;
     }
-    const id = ++request.current;
+    const id = dropRequest();
     setChecking(true);
     setCheckError(null);
     const result = await previewSource(url);
@@ -494,11 +511,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     }
     setPreview({ kind: "ready", preview: result.preview });
     setAddError(null);
-    screens.open("preview");
+    open("preview");
   }
 
   async function add() {
     if (preview.kind !== "ready") return;
+    const still = screens.still();
     setAdding(true);
     setAddError(null);
     try {
@@ -514,24 +532,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     });
     setAdding(false);
     setUrl("");
-    screens.home();
-  }
-
-  /** Close, Escape or a click beside the panel (HOME-4): a check on its way is dropped. */
-  function closePanel() {
-    request.current++;
-    setChecking(false);
-    setCheckingFile(false);
-    screens.home();
-  }
-
-  function openAgents() {
-    setTokensNotice(null);
-    screens.open("agents");
+    if (still()) screens.home();
   }
 
   /** A link in the bar (HOME-2): scrolls to the section, and its heading takes the focus. */
   function goTo(section: BarSection) {
+    markSection(section);
     document.getElementById(section)?.scrollIntoView();
     document.getElementById(`${section}-title`)?.focus({ preventScroll: true });
   }
@@ -539,9 +545,20 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   function openAdd() {
     setCheckError(null);
     setFileError(null);
-    setSourcesNotice(null);
-    screens.open("add");
+    open("add");
   }
+
+  // A source removed, added or discarded on another device closes its panel
+  // with the next read (SRC-25, HOST-20).
+  const gone =
+    data !== undefined &&
+    ((screens.screen === "source" && !data.sources.some(({ feedId }) => feedId === sourceId)) ||
+      (screens.screen === "new-source" &&
+        !data.waiting.some(({ feedId }) => feedId === waitingId)));
+  const { home } = screens;
+  useEffect(() => {
+    if (gone) home();
+  }, [gone, home]);
 
   if (loaded === undefined) return null;
   // The first load comes before the page (SYNC-9, SYNC-10).
@@ -575,16 +592,15 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             />
           )}
         </main>
+        {leaving.warning}
       </MoveFocus.Provider>
     );
   }
   if (!data) return null;
 
-  const panel = screens.depth > 0 ? panelContent() : null;
   // Back stands before what opened from another content of the panel (HOME-4).
-  function back(leaveWith: () => void = screens.back) {
-    return screens.depth > 1 ? leaveWith : undefined;
-  }
+  const back = screens.depth > 1 ? screens.back : undefined;
+  const panel = screens.depth > 0 ? panelContent() : null;
 
   return (
     <>
@@ -595,8 +611,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         onAdd={openAdd}
         search={
           <SearchInBar
-            state={searchState}
-            onStateChange={setSearchState}
+            kept={search}
+            open={searching}
+            onOpenChange={setSearching}
             onOpenLesson={openLesson}
             onAddSource={openAdd}
           />
@@ -604,13 +621,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         account={
           <AccountMenu
             email={user.email}
-            unsavedReviews={unsaved.waiting + unsaved.setAside}
             sync={syncLine(unsaved, online, activity)}
-            onSaveProgress={() => saveBeforeSignOut()}
-            onSignOut={onSignOut}
+            saving={leaving.saving}
+            onSignOut={leaving.signOut}
             onInstall={onInstall}
-            onSettings={() => screens.open("settings")}
-            onAgents={openAgents}
+            onSettings={() => open("settings")}
+            onAgents={() => open("agents")}
           />
         }
       />
@@ -623,39 +639,40 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             picture={picture}
             problem={problem}
             notice={sourcesNotice}
-            covered={panel !== null}
+            covered={panel !== null || searching}
             onLearn={() => {
               setRound(round + 1);
-              screens.open("session");
+              open("session");
             }}
             onOpenLesson={openLesson}
             onOpenSource={openSource}
             onAdd={openAdd}
-            onReview={openUpdates}
+            onReview={() => open("updates")}
             onLater={() => void putOff()}
             onOpenWaiting={openWaiting}
             onLaterNew={() => void putOffNewSources()}
             catalog={COMMON_FEEDS}
             onOpenFeed={(feedUrl) => void openFeed(feedUrl)}
-            onConnectAgent={openAgents}
+            onConnectAgent={() => open("agents")}
           />
         </MoveFocus.Provider>
       </main>
       <Panel
         open={panel !== null}
-        onClose={closePanel}
-        returnFocus={(opener) => {
+        onClose={screens.home}
+        returnFocus={(opener, section) => {
           const goes = openerGoes.current;
           openerGoes.current = false;
-          return (
-            (goes ? null : opener) ??
-            document.getElementById("library-title") ??
-            document.getElementById("today-title")
+          if (opener && !goes) return opener;
+          const headings = [section, "library", "today"].map((id) =>
+            document.getElementById(`${id}-title`),
           );
+          return headings.find((heading) => heading !== null) ?? null;
         }}
       >
-        <MoveFocus.Provider value={true}>{panel}</MoveFocus.Provider>
+        {panel}
       </Panel>
+      {leaving.warning}
     </>
   );
 
@@ -668,7 +685,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             url={url}
             onUrlChange={setUrl}
             onCheck={() => void check()}
-            onBack={back(leave)}
+            onBack={back}
             checking={checking}
             error={checkError}
             offline={!online}
@@ -682,7 +699,6 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         );
       case "source": {
         const source = data?.sources.find((candidate) => candidate.feedId === sourceId);
-        // A source removed on another device closes its panel with the next read (SRC-25).
         if (!source) return null;
         return (
           <SourceScreen
@@ -691,7 +707,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
             busy={changing || exporting || updating !== null}
             error={changeError}
-            onBack={back()}
+            onBack={back}
             files={files}
             onShowChanges={() => void openChanges(source.feedId)}
             onUpdate={() => void updateOne(source.feedId)}
@@ -719,11 +735,11 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
             updating={updating}
             notice={updatesNotice}
-            onBack={back()}
+            onBack={back}
             onShowChanges={(feedId) => void openChanges(feedId)}
             onUpdate={(feedId) => void updateOne(feedId)}
             onUpdateAll={() => void updateAll()}
-            onClose={closePanel}
+            onClose={screens.home}
           />
         );
       case "changes":
@@ -741,7 +757,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             offline={!online}
             updating={updating !== null}
             error={changesError}
-            onBack={back()}
+            onBack={back}
             onUpdate={() => void updateFromChanges()}
           />
         );
@@ -754,13 +770,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             adding={adding}
             error={addError}
             onAdd={() => void add()}
-            onBack={leave}
+            onBack={screens.back}
             opened={screens.depth > 1}
           />
         );
       case "new-source": {
         const source = data?.waiting.find((candidate) => candidate.feedId === waitingId);
-        // A source added or discarded on another device closes its preview with the next read.
         if (!source) return null;
         return (
           <Preview

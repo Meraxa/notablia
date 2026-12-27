@@ -127,24 +127,26 @@ function Story({
   const [chosen, setChosen] = useState(filter);
   return (
     // The field stands at the end of the bar, so its results open to the left.
-    <div className="ml-auto min-h-128 w-full max-w-md">
-      <SearchBox
-        open
-        onOpenChange={noop}
-        hasSources={hasSources}
-        onAddSource={noop}
-        query={query}
-        onQueryChange={noop}
-        filter={chosen}
-        courses={courses}
-        onFilterChange={setChosen}
-        list={list}
-        results={results}
-        more={more}
-        onShowMore={noop}
-        chosen={openKey}
-        onChoose={(key) => setOpenKey(key)}
-      />
+    <div className="relative flex min-h-128 justify-end">
+      <div className="w-full max-w-md">
+        <SearchBox
+          open
+          onOpenChange={noop}
+          hasSources={hasSources}
+          onAddSource={noop}
+          query={query}
+          onQueryChange={noop}
+          filter={chosen}
+          courses={courses}
+          onFilterChange={setChosen}
+          list={list}
+          results={results}
+          more={more}
+          onShowMore={noop}
+          chosen={openKey}
+          onChoose={(key) => setOpenKey(key)}
+        />
+      </div>
     </div>
   );
 }

@@ -55,7 +55,7 @@ async function rate(feedId: string, itemId: string, at: Date, rating: Rating = R
 
 beforeEach(() => clearAccountData());
 
-describe("SCH-8: the start screen's data", () => {
+describe("SCH-8: the home page's learning data", () => {
   it("lists sources in the order they were added", async () => {
     await addSource("b", "Second", 2, new Date("2026-12-02T00:00:00Z"));
     await addSource("a", "First", 3, new Date("2026-12-01T00:00:00Z"));
@@ -102,6 +102,7 @@ describe("SCH-8: the start screen's data", () => {
       courses: [],
       course: null,
       newUsedUp: false,
+      forecast: expect.arrayContaining([expect.objectContaining({ count: 0 })]),
       answeredToday: false,
     });
   });

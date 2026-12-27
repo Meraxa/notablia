@@ -1,6 +1,4 @@
 import { Bot, CircleHelp, Download, LogOut, Settings } from "lucide-react";
-import { useState } from "react";
-import { SignOutWarning } from "@/components/sign-out-warning";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem, MenuLabel, MenuLink } from "@/components/ui/menu";
@@ -11,12 +9,10 @@ const HELP = "https://docs.notablia.dev/guide/";
 
 type AccountMenuProps = {
   email: string;
-  /** Reviews and feedback on this device that haven't reached the account yet (ACC-11). */
-  unsavedReviews: number;
   /** Where this device's progress stands (SYNC-11). */
   sync: SyncLine;
-  /** Saves the unsaved reviews before signing out; resolves to whether all are saved (ACC-11). */
-  onSaveProgress: () => Promise<boolean>;
+  /** Signing out saves the progress first (ACC-11). */
+  saving: boolean;
   onSignOut: () => void;
   /** Opens the browser's install dialog; null without an offer (APP-2, APP-3). */
   onInstall: (() => void) | null;
@@ -33,40 +29,33 @@ function syncText(line: SyncLine): string {
 /**
  * The account's button at the end of the bar, with its menu (HOME-3): who is
  * signed in and whether the progress is saved, the settings, the agents, and
- * signing out (ACC-6), which saves first and asks only when that fails (ACC-11).
+ * signing out (ACC-6), which first saves the progress and says so (ACC-11).
  */
 export function AccountMenu({
   email,
-  unsavedReviews,
   sync,
-  onSaveProgress,
+  saving,
   onSignOut,
   onInstall,
   onSettings,
   onAgents,
 }: AccountMenuProps) {
-  const [warning, setWarning] = useState(false);
-  const [saving, setSaving] = useState(false);
   const m = messages.accountMenu;
-
-  async function signOut() {
-    if (unsavedReviews === 0) return onSignOut();
-    setSaving(true);
-    const saved = await onSaveProgress();
-    setSaving(false);
-    if (saved) onSignOut();
-    else setWarning(true);
-  }
-
   return (
-    <>
+    <div className="flex items-center gap-3">
+      <div role="status">
+        {saving && (
+          <Text tone="muted" size="sm">
+            {messages.signedIn.saving}
+          </Text>
+        )}
+      </div>
       <Menu
         label={m.name}
         trigger={
           <Button
             variant="icon"
-            aria-label={saving ? messages.signedIn.saving : m.name}
-            aria-disabled={saving || undefined}
+            aria-label={m.name}
             className="rounded-full bg-accent-2-soft uppercase"
           >
             {email.slice(0, 1)}
@@ -97,17 +86,11 @@ export function AccountMenu({
           <CircleHelp aria-hidden="true" className="size-5" />
           {m.help} <span className="sr-only">{messages.nav.opensInNewTab}</span>
         </MenuLink>
-        <MenuItem onSelect={() => void signOut()}>
+        <MenuItem onSelect={onSignOut}>
           <LogOut aria-hidden="true" className="size-5" />
           {messages.signedIn.signOut}
         </MenuItem>
       </Menu>
-      <SignOutWarning
-        open={warning}
-        onOpenChange={setWarning}
-        unsavedReviews={unsavedReviews}
-        onConfirm={onSignOut}
-      />
-    </>
+    </div>
   );
 }

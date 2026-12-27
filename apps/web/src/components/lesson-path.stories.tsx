@@ -33,17 +33,19 @@ const lessons = (finished: number, updated = 0): PathLesson[] =>
 
 /** Two finished, the third is next: the row starts with the lesson before it (HOME-11). */
 export const Default = () => (
-  <LessonPath lessons={lessons(2)} finished={2} paused={false} onOpen={noop} />
+  <LessonPath course="hokusai" lessons={lessons(2)} finished={2} paused={false} onOpen={noop} />
 );
 
 /** Further on, with an updated lesson (CRS-12). */
 export const FurtherOn = () => (
-  <LessonPath lessons={lessons(6, 5)} finished={6} paused={false} onOpen={noop} />
+  <LessonPath course="hokusai" lessons={lessons(6, 5)} finished={6} paused={false} onOpen={noop} />
 );
 
 export const Finished = () => (
-  <LessonPath lessons={lessons(8)} finished={8} paused={false} onOpen={noop} />
+  <LessonPath course="hokusai" lessons={lessons(8)} finished={8} paused={false} onOpen={noop} />
 );
 
 /** Paused: the next lesson can't be started (CRS-19). */
-export const Paused = () => <LessonPath lessons={lessons(2)} finished={2} paused onOpen={noop} />;
+export const Paused = () => (
+  <LessonPath course="hokusai" lessons={lessons(2)} finished={2} paused onOpen={noop} />
+);

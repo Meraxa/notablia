@@ -85,7 +85,7 @@ test("SRC-10, SCH-9, SCH-13, SCH-18, RES-6, DEV-8, HOME-8, HOME-9, HOME-13, HOME
   await expect(librarySource(page, SCIENCE.title)).toContainText(
     messages.library.detail(
       null,
-      { known: 0, all: SCIENCE.policies.memorize ?? 0 },
+      { known: 0, learning: 0, all: SCIENCE.policies.memorize ?? 0 },
       SCIENCE.items.length,
     ),
   );

@@ -36,7 +36,7 @@ function byUnit(lessons: readonly LessonsCardLesson[]) {
 }
 
 /**
- * A course's lessons on its source screen (CRS-17, CRS-19): how many are
+ * A course's lessons in its source panel (CRS-17, CRS-19): how many are
  * finished, **Start** or **Continue** for the next one, and every lesson in
  * order under its unit's title, with its number, title and state. Finished,
  * updated and next lessons open; locked ones, and the next one while the

@@ -61,7 +61,11 @@ export function SourceCard(props: SourceCardProps) {
       )}
       <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted">
-          {m.detail(lessons, states && all > 0 ? { known: states.known, all } : null, itemCount)}
+          {m.detail(
+            lessons,
+            states && all > 0 ? { known: states.known, learning: states.learning, all } : null,
+            itemCount,
+          )}
         </span>{" "}
         <span className="flex flex-wrap gap-1">
           {paused && <Badge>{m.paused}</Badge>}

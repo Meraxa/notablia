@@ -9,6 +9,7 @@ import {
   SOURCE_DEFAULTS,
 } from "./db";
 import { clearAccountData, recordReview } from "./device-data";
+import { readStart } from "./start";
 import { readStatistics } from "./statistics";
 
 const TZ = "Europe/Berlin";
@@ -120,8 +121,8 @@ describe("STAT-8: the forecast", () => {
       await rate(feedId, itemId, yesterday);
       await dueTomorrow(feedId, itemId);
     }
-    expect((await read())?.forecast[0]).toEqual({ day: "2026-12-24", count: 2 });
+    expect((await readStart(now, "user", TZ)).forecast[0]).toEqual({ day: "2026-12-24", count: 2 });
     await deviceDb().sources.update("b", { pausedUntil: PAUSED_INDEFINITELY });
-    expect((await read())?.forecast[0]).toEqual({ day: "2026-12-24", count: 1 });
+    expect((await readStart(now, "user", TZ)).forecast[0]).toEqual({ day: "2026-12-24", count: 1 });
   });
 });

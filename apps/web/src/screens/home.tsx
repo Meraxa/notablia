@@ -1,9 +1,11 @@
 import { Bot, FileUp, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Card } from "@/components/card";
+import { FeedCard } from "@/components/feed-card";
 import { Heading } from "@/components/heading";
 import { DoneCard, LearnCard } from "@/components/learn-card";
 import { LessonPath } from "@/components/lesson-path";
+import { List, ListRowButton } from "@/components/list";
 import { NextLessonCard } from "@/components/next-lesson-card";
 import { Notice } from "@/components/notice";
 import { ProgressFigures } from "@/components/progress-figures";
@@ -77,7 +79,10 @@ function Page(props: HomeProps) {
       <Library {...props} />
       {statistics && (
         <Section id="progress" title={messages.home.sections.progress}>
-          <ProgressFigures statistics={statistics} states={allStates(data.sources)} />
+          <ProgressFigures
+            statistics={{ ...statistics, forecast: data.forecast }}
+            states={allStates(data.sources)}
+          />
         </Section>
       )}
     </>
@@ -147,7 +152,7 @@ function Today(props: HomeProps) {
   }, [nothingLeft, covered, onLearn]);
 
   return (
-    <section id="today" aria-labelledby="today-title" className="grid scroll-mt-24 gap-4">
+    <section id="today" aria-labelledby="today-title" className="grid gap-4">
       <div className="flex flex-wrap items-baseline gap-x-4">
         <Heading level={1} variant="display" id="today-title">
           {m.sections.today}
@@ -214,7 +219,7 @@ function Lessons({ data, onOpenLesson }: Pick<HomeProps, "data" | "onOpenLesson"
   if (!shown) return null;
   return (
     <LessonPath
-      key={shown.feedId}
+      course={shown.feedId}
       lessons={shown.lessons}
       finished={shown.finished}
       paused={shown.paused}
@@ -236,29 +241,29 @@ function Lessons({ data, onOpenLesson }: Pick<HomeProps, "data" | "onOpenLesson"
 /** The new sources from agents, at the top of the library (HOST-18). */
 function FromAgent({
   waiting,
+  level = 3,
   onOpenWaiting,
 }: {
   waiting: readonly WaitingSourceRow[];
+  level?: 2 | 3;
   onOpenWaiting: (feedId: string) => void;
 }) {
   if (waiting.length === 0) return null;
   return (
-    <Card className="gap-3 py-5">
-      <Heading level={3} id="new-from-agent">
+    <Card className="gap-3">
+      <Heading level={level} id="new-from-agent">
         {messages.sources.newFromAgent}
       </Heading>
-      <ul className="flex flex-wrap gap-3">
+      <List>
         {waiting.map((source) => (
-          <li key={source.feedId}>
-            <Button onClick={() => onOpenWaiting(source.feedId)}>
-              {source.title}
-              <span className="font-normal text-muted">
-                {messages.sources.items(source.itemCount)}
-              </span>
-            </Button>
-          </li>
+          <ListRowButton
+            key={source.feedId}
+            title={source.title}
+            detail={messages.sources.items(source.itemCount)}
+            onSelect={() => onOpenWaiting(source.feedId)}
+          />
         ))}
-      </ul>
+      </List>
     </Card>
   );
 }
@@ -273,6 +278,7 @@ function Library({ data, notice, onOpenSource, onOpenWaiting, onAdd }: HomeProps
     <Section
       id="library"
       title={messages.home.sections.library}
+      describedBy={notice ? "library-notice" : undefined}
       beside={
         sorts.length > 1 && (
           <SegmentedControl
@@ -287,7 +293,7 @@ function Library({ data, notice, onOpenSource, onOpenWaiting, onAdd }: HomeProps
         )
       }
     >
-      {notice && <Notice>{notice}</Notice>}
+      {notice && <Notice id="library-notice">{notice}</Notice>}
       <FromAgent waiting={data.waiting} onOpenWaiting={onOpenWaiting} />
       <ul className="grid gap-4 lg:grid-cols-3">
         {data.sources
@@ -350,29 +356,28 @@ function FirstDay(props: HomeProps) {
       className="mx-auto grid w-full max-w-xl gap-6 pt-4"
     >
       <Problems problem={problem} />
-      {notice && <Notice>{notice}</Notice>}
-      <NewSources {...props} />
-      <FromAgent waiting={props.data.waiting} onOpenWaiting={props.onOpenWaiting} />
+      {notice && <Notice id="library-notice">{notice}</Notice>}
       <div className="grid gap-1">
-        <Heading level={1} variant="display" id="today-title">
+        <Heading
+          level={1}
+          variant="display"
+          id="today-title"
+          describedBy={notice ? "library-notice" : undefined}
+        >
           {m.firstDay}
         </Heading>
         <Text tone="muted">{m.firstDayBody}</Text>
       </div>
+      <NewSources {...props} />
+      <FromAgent waiting={props.data.waiting} level={2} onOpenWaiting={props.onOpenWaiting} />
       <ul className="grid gap-4">
         {catalog.map((feed) => (
-          <li
-            key={feed.url}
-            className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg bg-accent-soft p-6"
-          >
-            <div className="flex-1">
-              <Heading variant="title">{feed.title}</Heading>
-              <Text>{feed.description}</Text>
-            </div>
-            <Button variant="primary" onClick={() => onOpenFeed(feed.url)}>
-              {m.add}
-              <span className="sr-only">{feed.title}</span>
-            </Button>
+          <li key={feed.url}>
+            <FeedCard
+              title={feed.title}
+              description={feed.description}
+              onAdd={() => onOpenFeed(feed.url)}
+            />
           </li>
         ))}
       </ul>

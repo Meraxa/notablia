@@ -16,7 +16,6 @@ import { finishLesson, openLesson, rateStep } from "./lesson";
 import { readProgress, statusOf } from "./search";
 import { checkAnswer, openSession, rateShown, showNext } from "./session";
 import { readStart } from "./start";
-import { readStatistics } from "./statistics";
 import { pendingUpdate } from "./updates";
 
 // An item with several skills: a word has two (VOC-1). Everything that reads
@@ -213,13 +212,13 @@ describe("STAT-8, STAT-10: words in the statistics", () => {
     for (const skill of [first("a"), second("a")]) {
       await deviceDb().cards.update(skill, { dueAt: tomorrow });
     }
-    const statistics = await readStatistics(now, TZ);
-    expect((await start(now)).sources[0]?.states).toEqual({
+    const page = await start(now);
+    expect(page.sources[0]?.states).toEqual({
       known: 1,
       learning: 1,
       notStarted: 1,
     });
-    expect(statistics?.forecast[0]).toEqual({ day: "2026-12-29", count: 2 });
+    expect(page.forecast[0]).toEqual({ day: "2026-12-29", count: 2 });
   });
 });
 

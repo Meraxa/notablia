@@ -28,9 +28,21 @@ describe("SRC-6: the preview's count", () => {
   });
 });
 
-describe("CRS-18: a course's row on the Sources screen", () => {
+describe("CRS-18: a course's lesson count in Library", () => {
   it("says how many lessons are finished, or that the course is", () => {
-    expect(messages.sources.lessons(3, 12)).toBe("3 of 12 lessons");
-    expect(messages.sources.lessons(12, 12)).toBe("Course finished");
+    expect(
+      messages.library.detail(
+        { finished: 3, total: 12 },
+        { known: 412, learning: 96, all: 1240 },
+        1240,
+      ),
+    ).toBe("3 of 12 lessons · 412 of 1,240 known, 96 learning");
+    expect(
+      messages.library.detail(
+        { finished: 12, total: 12 },
+        { known: 1240, learning: 0, all: 1240 },
+        1240,
+      ),
+    ).toBe("Course finished · 1,240 of 1,240 known");
   });
 });

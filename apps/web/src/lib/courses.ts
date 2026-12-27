@@ -123,7 +123,7 @@ export function coursesOf(
 }
 
 /**
- * The course the Today screen shows (CRS-14): of the courses with a next
+ * The course shown beside Your cards in Today (CRS-14): of the courses with a next
  * lesson and not paused, the one studied last, or the one added last.
  */
 export function todayCourse(

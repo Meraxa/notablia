@@ -1,6 +1,6 @@
 import { isDirection } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ResultView, SearchBox, type SearchList } from "@/components/search-box";
 import type { StatusLine } from "@/components/search-result";
 import { filesOf, headline, type ShownContent, shownContent, vocabContent } from "@/kinds";
@@ -94,8 +94,10 @@ function shown(entry: SearchEntry): { headline: string; content: ShownContent } 
 }
 
 type SearchInBarProps = {
-  state: SearchState;
-  onStateChange: (state: SearchState) => void;
+  /** Kept by the app while the page is gone, such as during a session (SEARCH-15). */
+  kept: RefObject<SearchState>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onAddSource: () => void;
   /** Opens a lesson full-screen (SEARCH-11, CRS-11). */
   onOpenLesson: (feedId: string, itemId: string) => void;
@@ -110,8 +112,14 @@ const LOOKED_AT_MS = 1000;
  * Opening a result records it in the history (SEARCH-12) and changes nothing
  * else (SEARCH-14).
  */
-export function SearchInBar({ state, onStateChange, onAddSource, onOpenLesson }: SearchInBarProps) {
-  const [open, setOpen] = useState(false);
+export function SearchInBar({
+  kept,
+  open,
+  onOpenChange,
+  onAddSource,
+  onOpenLesson,
+}: SearchInBarProps) {
+  const [state, setState] = useState(kept.current);
   const [used, setUsed] = useState(false);
   const data = useLiveQuery(async () => {
     if (!used) return undefined;
@@ -188,13 +196,17 @@ export function SearchInBar({ state, onStateChange, onAddSource, onOpenLesson }:
 
   const change = (next: Partial<SearchState>) => {
     clearTimeout(looking.current);
-    onStateChange({ ...state, ...next });
+    kept.current = { ...state, ...next };
+    setState(kept.current);
   };
-  const openOrClose = useCallback((next: boolean) => {
-    if (next) setUsed(true);
-    else clearTimeout(looking.current);
-    setOpen(next);
-  }, []);
+  const openOrClose = useCallback(
+    (next: boolean) => {
+      if (next) setUsed(true);
+      else clearTimeout(looking.current);
+      onOpenChange(next);
+    },
+    [onOpenChange],
+  );
 
   return (
     <SearchBox
@@ -202,7 +214,7 @@ export function SearchInBar({ state, onStateChange, onAddSource, onOpenLesson }:
       onOpenChange={openOrClose}
       hasSources={data?.hasSources ?? true}
       onAddSource={() => {
-        setOpen(false);
+        openOrClose(false);
         onAddSource();
       }}
       query={state.query}

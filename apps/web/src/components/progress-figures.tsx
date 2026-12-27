@@ -5,7 +5,7 @@ import { Heading } from "@/components/heading";
 import { ShareBar } from "@/components/share-bar";
 import { Stat } from "@/components/stat";
 import { Text } from "@/components/text";
-import type { StatisticsData } from "@/lib/statistics";
+import type { ProgressData, StatisticsData } from "@/lib/statistics";
 import { messages } from "@/messages/en";
 
 const m = messages.statistics;
@@ -24,7 +24,7 @@ export function ProgressFigures({
   statistics,
   states,
 }: {
-  statistics: StatisticsData;
+  statistics: ProgressData;
   /** All memorize items of the user's sources by how far they are (STAT-11); null without any. */
   states: ItemStates | null;
 }) {
@@ -46,7 +46,7 @@ function Remembered({
   const enough = total >= MIN_RECALLS;
   return (
     <Card className="content-start">
-      <Heading>{m.remembered}</Heading>
+      <Heading level={3}>{m.remembered}</Heading>
       {enough && (
         <Text size="3xl" weight="semibold">
           {m.share(remembered / total)}
@@ -83,7 +83,7 @@ function History({
   const learned = days.filter(({ count }) => count > 0).length;
   return (
     <Card className="content-start">
-      <Heading>{m.history}</Heading>
+      <Heading level={3}>{m.history}</Heading>
       <Text>{cards > 0 ? m.historyTotal(cards, learned) : m.historyEmpty}</Text>
       {cards > 0 && <BarChart bars={barsOf(days)} first={m.day(days[0].day)} last={m.today} />}
       {quotes && <Quotes {...quotes} />}
@@ -95,7 +95,7 @@ function History({
 function Forecast({ days }: { days: readonly DayCount[] }) {
   return (
     <Card className="content-start">
-      <Heading>{m.forecast}</Heading>
+      <Heading level={3}>{m.forecast}</Heading>
       {total(days) > 0 ? (
         <>
           <Text>{m.forecastTotal(days[0].count, total(days.slice(0, 7)))}</Text>

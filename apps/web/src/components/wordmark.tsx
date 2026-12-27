@@ -10,9 +10,9 @@ const wordmarkVariants = cva("font-content font-semibold text-foreground", {
 });
 
 /**
- * The app's name as the heading of a screen, set in the content serif:
- * large on the account card, `sm` in the start screen's header. It takes
- * focus when the start screen opens (`Screen`), so it can be focused, though not with Tab.
+ * The app's name as a heading in the content serif: large on the signed-out
+ * account card and small on standalone pages such as the first load.
+ * It can be focused programmatically, but not with Tab.
  */
 export function Wordmark({ size = "lg" }: { size?: "lg" | "sm" }) {
   return (

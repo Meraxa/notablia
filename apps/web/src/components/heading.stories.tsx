@@ -4,9 +4,6 @@ export default { title: "Components / Heading" };
 
 export const Variants = () => (
   <div className="grid max-w-sm gap-4">
-    <Heading level={1} variant="screen">
-      Add a source
-    </Heading>
     <Heading variant="section">Your sources</Heading>
     <Heading variant="title">How notablia works</Heading>
     <Heading level={3} variant="display">

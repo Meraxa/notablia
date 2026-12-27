@@ -42,7 +42,7 @@ type AddSourceProps = {
 const WRITE_WITH_YOUR_AGENT = "https://docs.notablia.dev/guide/authors/write-with-your-agent/";
 
 /**
- * The Add a source screen: a feed address and Check, which opens the preview,
+ * The Add something to learn panel: a feed address and Check, which opens the preview,
  * then **From a file** with Choose a file (HOST-1), and the feeds from
  * notablia, each opening its preview (CF-4 to CF-6).
  */

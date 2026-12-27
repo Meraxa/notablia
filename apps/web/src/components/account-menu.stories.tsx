@@ -12,11 +12,13 @@ function Story({
   sync = { kind: "saved" },
   onInstall = null,
   open = true,
+  saving = false,
 }: {
   email?: string;
   sync?: SyncLine;
   onInstall?: (() => void) | null;
   open?: boolean;
+  saving?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,9 +28,8 @@ function Story({
     <div ref={box} className="flex justify-end">
       <AccountMenu
         email={email}
-        unsavedReviews={sync.kind === "saved" ? 0 : sync.count}
         sync={sync}
-        onSaveProgress={() => Promise.resolve(true)}
+        saving={saving}
         onSignOut={noop}
         onInstall={onInstall}
         onSettings={noop}
@@ -53,3 +54,6 @@ export const Offline = () => (
     sync={{ kind: "offline", count: 12 }}
   />
 );
+
+/** Signing out saves the progress first (ACC-11). */
+export const Saving = () => <Story open={false} saving />;

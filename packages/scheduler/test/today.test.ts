@@ -24,7 +24,7 @@ function events(count: number, ratedAt: Date): ReviewEvent[] {
   }));
 }
 
-describe("SCH-8: the start screen's counts", () => {
+describe("SCH-8: the counts in Your cards", () => {
   it("counts due cards and today's new items", () => {
     const due = rated("a/recall", at("2026-11-01T10:00:00Z"), [RATINGS.good]);
     const result = today({ cards: [due], newItems: newItems(12), events: [], now, timeZone: TZ });

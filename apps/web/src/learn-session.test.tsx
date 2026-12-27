@@ -212,7 +212,7 @@ describe("a session", () => {
     expect(await deviceDb().reviews.count()).toBe(0);
   });
 
-  it("says so when the cards can't be read, with Back to the start screen", async () => {
+  it("says so when the cards can't be read and lets the user go back to the home page", async () => {
     await addSource(1);
     failing.open = true;
     renderApp();

@@ -311,7 +311,7 @@ describe("CRS-14 to CRS-16: the course on Today", () => {
   });
 });
 
-describe("CRS-18: a course on the Sources screen", () => {
+describe("CRS-18: a course in Library", () => {
   it("counts its finished lessons", async () => {
     await addCourse();
     await finishLesson(answerAll(await open()), now);
