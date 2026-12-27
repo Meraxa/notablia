@@ -12,13 +12,20 @@ type FeedbackButtonsProps = {
   disabled?: boolean;
   /** The **Fine** button, which takes focus when a quote shows. */
   fineRef?: Ref<HTMLButtonElement>;
+  /** The ID of what screen readers read with **Fine**, such as how a question went (QUO-7). */
+  describedBy?: string | undefined;
 };
 
 /**
  * Less often, Fine and More often under a quote, with the question they
  * answer (RES-6). The keys 1 to 3 do the same (`Session`).
  */
-export function FeedbackButtons({ onFeedback, disabled = false, fineRef }: FeedbackButtonsProps) {
+export function FeedbackButtons({
+  onFeedback,
+  disabled = false,
+  fineRef,
+  describedBy,
+}: FeedbackButtonsProps) {
   const m = messages.session;
   return (
     <fieldset className="grid gap-2">
@@ -29,9 +36,13 @@ export function FeedbackButtons({ onFeedback, disabled = false, fineRef }: Feedb
             key={feedback}
             ref={feedback === "fine" ? fineRef : undefined}
             aria-keyshortcuts={String(index + 1)}
+            aria-describedby={feedback === "fine" ? describedBy : undefined}
             className="px-1 leading-tight lg:min-h-16 lg:justify-between lg:px-4"
             disabled={disabled}
-            onClick={() => onFeedback(feedback)}
+            // The second click of a double one was meant for the question before (QUO-5).
+            onClick={(event) => {
+              if (event.detail <= 1) onFeedback(feedback);
+            }}
           >
             {m.feedback[feedback]}
             <span className="hidden lg:inline-flex">

@@ -4,7 +4,6 @@ title: Podcast quotes
 description: Podcast quotes resurface like book quotes, and can play the original clip.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M11d
 ---
 
 # Podcast quotes
@@ -15,6 +14,8 @@ notablia asks "Which episode is this from?" and offers episodes from your own so
 ## Listen to the clip
 
 Some podcast quotes bring a clip: the moment in which the words are said.
+
+![A podcast quote after its question: the quote, Play the clip, the episode with its podcast, and Less often, Fine and More often](./images/quote-clip.png)
 
 - Select **Play the clip** below the quote. **Stop** ends it.
 - If the quote starts with a question, the button appears after your answer, because a voice gives a lot away.

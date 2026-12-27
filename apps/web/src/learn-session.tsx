@@ -14,6 +14,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import type { SpeakStatus } from "@/components/speak-card";
 import type { WordOutcome } from "@/components/word-card";
+import { isAnswer } from "@/kinds/quote/questions";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import { deviceDb } from "@/lib/db";
 import { type LoadedPicture, type Pictures, usePictures } from "@/lib/pictures";
@@ -31,7 +32,7 @@ import {
   type Shown,
   showNext,
 } from "@/lib/session";
-import { playSound, usePlayOnce, useWordPlayer } from "@/lib/sound";
+import { playSound, usePlaying, usePlayOnce, useSoundPlayer } from "@/lib/sound";
 import { type Heard, type Listening, listenFor } from "@/lib/speech";
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
@@ -59,6 +60,8 @@ interface Progress {
   typed: string | null;
   /** The word was to be said, but speech couldn't be recognized (VOC-22). */
   speechFailed: boolean;
+  /** How the question went that a quote started with (QUO-7); nothing is stored for it (QUO-8). */
+  answered: { right: boolean; given: string | null } | null;
   /** The last answer couldn't be stored, and is asked for again (DEV-15). */
   unsaved: boolean;
   busy: boolean;
@@ -80,6 +83,7 @@ const UNTOUCHED: Progress = {
   heard: null,
   typed: null,
   speechFailed: false,
+  answered: null,
   unsaved: false,
   busy: false,
 };
@@ -159,7 +163,8 @@ type LearnSessionProps = {
 export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const pictures = usePictures();
-  const play = useWordPlayer(state.kind === "showing" ? state.step : null);
+  const playing = usePlaying();
+  const play = useSoundPlayer(state.kind === "showing" ? state.step : null);
   usePlayOnce(
     state.kind === "showing" ? heardOn(state.shown) : null,
     state.kind === "showing" ? state.step : null,
@@ -331,12 +336,30 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
 
   const current = showing.shown;
   let shown: SessionShown;
-  if (current.item.kind === "quote") {
-    shown = {
-      kind: "quote",
-      quote: quoteOf(current.item),
-      onFeedback: (choice) => void feedback(choice),
-    };
+  if ("question" in current) {
+    const { item, question } = current;
+    shown =
+      question && !showing.answered
+        ? {
+            kind: "question",
+            text: item.text,
+            work: item.work,
+            question,
+            onAnswer: (given) => {
+              const right = given !== null && isAnswer(question, item.work, given);
+              setState({ ...showing, answered: { right, given } });
+            },
+          }
+        : {
+            kind: "quote",
+            quote: {
+              ...quoteOf(item, play, playing),
+              outcome:
+                question && showing.answered ? { ...showing.answered, ask: question.ask } : null,
+              marked: question?.ask === "phrase" ? question.phrase : null,
+            },
+            onFeedback: (choice) => void feedback(choice),
+          };
   } else if ("exercise" in current && current.asked) {
     const { asked, item } = current;
     const common = {

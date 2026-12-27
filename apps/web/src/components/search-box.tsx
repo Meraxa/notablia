@@ -12,6 +12,7 @@ import type { ShownContent } from "@/kinds";
 import { cn } from "@/lib/cn";
 import type { LoadedPicture } from "@/lib/pictures";
 import type { PolicyFilter } from "@/lib/search";
+import type { Clip } from "@/lib/sound";
 import { messages } from "@/messages/en";
 
 /** A result as Search lists and shows it. */
@@ -28,6 +29,8 @@ export type ResultView = {
   onOpenLesson: (() => void) | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
+  /** A quote's clip; null while it has none on the device (QUO-9). */
+  clip?: Clip | null;
   /** The picture of the chosen result; undefined while it is read, null while it isn't on the device. */
   picture?: LoadedPicture | null | undefined;
 };
@@ -309,6 +312,7 @@ function Results({
               url={result.url}
               onOpenLesson={result.onOpenLesson}
               onPlay={result.onPlay}
+              clip={result.clip}
               picture={result.picture}
             />
           </div>

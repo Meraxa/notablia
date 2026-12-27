@@ -106,6 +106,8 @@ describe("the kinds the app learns (KIND-5)", () => {
       text: "Simplify, *simplify*.",
       work: { type: "book", title: "Walden", author: "Henry David Thoreau" },
       note: null,
+      phrase: null,
+      clip: null,
     });
     expect(quoteContent(concept)).toBeNull();
     expect(vocabContent(word)).toEqual({

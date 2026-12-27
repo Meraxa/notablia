@@ -334,6 +334,7 @@ export const en = {
     startOverFor: (headline: string) => `Start over: ${headline}`,
     /** A changed sound, which has no words of its own (UPD-8). */
     sound: { before: "The recording until now", after: "A new recording" },
+    clip: { before: "The clip until now", after: "A new clip" },
     /** A changed picture: the device has only those of accepted versions (UPD-8, MEDIA-10). */
     image: { before: "The picture until now", after: "A new picture" },
     /** Whether a list's order matters (UPD-8). */
@@ -381,6 +382,8 @@ export const en = {
       boxes: "Boxes",
       arrows: "Arrows",
       hide: "Asks for",
+      phrase: "Key phrase",
+      clip: "Clip",
     } as Readonly<Record<string, string>>,
   },
   // The source panel (docs/architecture/sources.md, "The source panel").
@@ -661,6 +664,20 @@ export const en = {
     // SCH-1: the FSRS grades 1 to 4.
     ratings: { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" },
     interval,
+  },
+  // What a quote asks, and its clip (docs/architecture/quotes.md).
+  quote: {
+    /** QUO-5 */
+    whichWork: { book: "Which book is this from?", podcast: "Which episode is this from?" },
+    /** QUO-6 */
+    whatIsMissing: "What is missing?",
+    /** The gap, for screen readers. */
+    blank: "blank",
+    /** QUO-7 */
+    youChose: (title: string) => `You chose: ${title}`,
+    /** QUO-9, QUO-10 */
+    playClip: "Play the clip",
+    stop: "Stop",
   },
   // What an item from notes shows (docs/architecture/exercises.md).
   note: {

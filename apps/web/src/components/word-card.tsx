@@ -89,8 +89,8 @@ export function WordContent({
   );
 }
 
-/** "Right", or "Not quite" with what was typed; nothing after **I don't know** (VOC-11, EX-8). */
-export function Outcome({ right, typed }: WordOutcome) {
+/** "Right", or "Not quite" with what was typed or `chosen`; nothing after **I don't know** (VOC-11, EX-8, QUO-7). */
+export function Outcome({ right, typed, chosen = false }: WordOutcome & { chosen?: boolean }) {
   const m = messages.word;
   if (!right && typed === null) return null;
   const Icon = right ? Check : X;
@@ -102,7 +102,9 @@ export function Outcome({ right, typed }: WordOutcome) {
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         {right ? m.right : m.notQuite}
       </p>
-      {!right && typed !== null && <Text tone="muted">{m.youTyped(typed)}</Text>}
+      {!right && typed !== null && (
+        <Text tone="muted">{chosen ? messages.quote.youChose(typed) : m.youTyped(typed)}</Text>
+      )}
     </div>
   );
 }

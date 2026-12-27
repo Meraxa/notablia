@@ -37,6 +37,7 @@ import { canName, isNamed } from "@/kinds/concept/answers";
 import type { DiagramShown } from "@/kinds/diagram";
 import type { ListShown } from "@/kinds/list";
 import { type Asked, askFor } from "@/kinds/parts";
+import { type QuoteQuestion, questionFor } from "@/kinds/quote/questions";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
@@ -75,6 +76,8 @@ export interface Learning {
   items: ReadonlyMap<string, SessionItem>;
   /** The current state of every card the session may show, by skill ID. */
   cards: ReadonlyMap<string, Card>;
+  /** How often each quote got feedback with its current text, by `feedbackKey`, which decides what it asks (QUO-1). */
+  feedback: ReadonlyMap<string, number>;
 }
 
 /**
@@ -119,7 +122,13 @@ export type Shown =
       intervals: Record<Rating, Interval>;
       way: Way;
     }
-  | { pick: Pick; item: SessionItem & { kind: "quote" }; intervals: null };
+  | {
+      pick: Pick;
+      item: SessionItem & { kind: "quote" };
+      intervals: null;
+      /** What it asks before it shows everything; null when it comes to read. */
+      question: QuoteQuestion | null;
+    };
 
 /** One skill of the item as a session shows it, or null when this app doesn't learn it (KIND-5). */
 export function sessionItem(row: ItemRow, skillId: string, source: string): SessionItem | null {
@@ -212,7 +221,19 @@ export async function openSession(
     }),
     items,
     cards: new Map(cards.map((card) => [card.cardId, card])),
+    feedback: timesEach(feedback.map(feedbackKey)),
   };
+}
+
+/** A quote as the user saw it: a changed one comes to read first again (QUO-1). */
+const feedbackKey = ({ skillId, revision }: { skillId: string; revision: string }) =>
+  `${skillId}\n${revision}`;
+
+/** How often each of the values is there. */
+function timesEach(values: readonly string[]): ReadonlyMap<string, number> {
+  const times = new Map<string, number>();
+  for (const value of values) times.set(value, (times.get(value) ?? 0) + 1);
+  return times;
 }
 
 /** The card to show now, or null when the session is done (SCH-9 to SCH-11). */
@@ -220,7 +241,18 @@ export function showNext(learning: Learning, now: Date): Shown | null {
   const pick = nextCard(learning.session, now);
   const item = pick && learning.items.get(pick.skillId);
   if (!pick || !item) return null;
-  if (item.kind === "quote") return { pick, item, intervals: null };
+  if (item.kind === "quote") {
+    const works = [...learning.items.values()].flatMap((other) =>
+      other.kind === "quote" ? [other.work] : [],
+    );
+    const question = questionFor(
+      item,
+      item.skillId,
+      learning.feedback.get(feedbackKey(item)) ?? 0,
+      works,
+    );
+    return { pick, item, intervals: null, question };
+  }
   const card = learning.cards.get(pick.skillId) ?? learning.scheduler.newCard(pick.skillId, now);
   const intervals = {} as Record<Rating, Interval>;
   for (const { rating, intervalMs } of learning.scheduler.preview(card, now)) {

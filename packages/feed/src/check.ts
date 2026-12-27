@@ -5,6 +5,7 @@ import { checkDiagram } from "./diagram-check.ts";
 import { isLearnable, isPracticeStep, type LearnableItem } from "./kinds/index.ts";
 import { isLicense } from "./licenses.ts";
 import { normalizeTerm } from "./normalize.ts";
+import { checkQuote } from "./quote-check.ts";
 import { contentHash, revision } from "./revision.ts";
 import { feedSchema } from "./schema.ts";
 
@@ -207,7 +208,7 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
       return { ok: false, problem: { kind: "invalid", message } };
     }
     const known = item as LearnableItem;
-    const problem = known.kind === "diagram" ? checkDiagram(known) : checkEntries(known);
+    const problem = problemOf(known);
     if (problem) {
       const message = `items[${index}]${problem}`;
       return { ok: false, problem: { kind: "invalid", message } };
@@ -225,6 +226,12 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
     skipped: feed.items.length - learnable.length,
     contentHash: await contentHash(feed),
   };
+}
+
+/** What the schema can't check of an item: the problem's sentence, without the item's position. */
+function problemOf(item: LearnableItem): string | undefined {
+  if (item.kind === "diagram") return checkDiagram(item);
+  return item.kind === "quote" ? checkQuote(item) : checkEntries(item);
 }
 
 /** The first two texts that are the same after normalizing, as the sentence that says so. */

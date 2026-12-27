@@ -1,7 +1,7 @@
 import type { ItemImage, NoteShown } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
 import type { SessionItem } from "@/lib/session";
-import type { WordPlayer } from "@/lib/sound";
+import { clipOf, type SoundPlayer } from "@/lib/sound";
 import type { SessionCard, SessionQuote } from "@/screens/session";
 
 // An item of a session or a lesson, as the screens show it.
@@ -23,7 +23,7 @@ export function imageOf(image: ItemImage | null, picture: LoadedPicture | null) 
 /** A card to recall: an item from notes, or a word in one direction, which `play` plays (VOC-17). */
 export function cardOf(
   item: Exclude<SessionItem, { kind: "quote" }>,
-  play: WordPlayer,
+  play: SoundPlayer,
   picture: LoadedPicture | null,
 ): SessionCard {
   const { source, url } = item;
@@ -40,6 +40,11 @@ export function cardOf(
       };
 }
 
-export function quoteOf(item: SessionItem & { kind: "quote" }): SessionQuote {
-  return { source: item.source, text: item.text, work: item.work, note: item.note, url: item.url };
+/** A quote in full, with its clip, which `play` plays (QUO-9). */
+export function quoteOf(
+  { source, text, work, note, url, clip }: SessionItem & { kind: "quote" },
+  play: SoundPlayer,
+  playing: string | null,
+): SessionQuote {
+  return { source, text, work, note, url, clip: clipOf(clip, play, playing) };
 }

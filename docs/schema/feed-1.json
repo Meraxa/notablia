@@ -864,6 +864,16 @@
           "minLength": 1,
           "maxLength": 2000
         },
+        "phrase": {
+          "description": "The words that matter most, which the app sometimes leaves out for the user to fill in: at most 6 words, copied from the text letter by letter, that stand in it exactly once. Plain text, without Markdown signs.",
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "clip": {
+          "description": "The moment of the podcast in which the quote is said, as a sound the user can play. Only for a podcast. Its file comes with an upload; leave it out of a file the user adds in the app and of what an agent writes through the MCP server.",
+          "$ref": "#/$defs/media"
+        },
         "url": {
           "description": "The page the item comes from, for the Open in source link.",
           "$ref": "#/$defs/https"
