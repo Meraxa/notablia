@@ -117,6 +117,7 @@ AWS_REGION=eu-central-1 node vocabulary.mjs --sounds
 Commit the new files, and the next upload sends them.
 
 What you can do with sounds is described in [Listen to words and say them](../content/listen-and-speak.md).
+Pictures work the same way: see [Add pictures](./add-pictures.md).
 
 ## What you see in notablia
 
