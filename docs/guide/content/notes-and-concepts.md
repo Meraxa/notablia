@@ -4,15 +4,12 @@ title: Notes and concepts
 description: Concepts from your notes come back as flip cards, and ask you to name them from their explanation.
 status: draft
 tags: [guide, content]
-x-notablia-planned: M11b
 ---
 
 # Notes and concepts
 
 A concept is a term with its explanation, such as "Reverse proxy" and what it does.
 Most of what agents and your notes bring to notablia is a concept.
-
-You can try both exercises in the [prototype](../../prototypes/M11b/index.html).
 
 ## Recall the explanation
 
@@ -22,6 +19,8 @@ The first time, and now and then after that, a concept comes as a flip card: you
 
 Later, notablia sometimes turns the question around: you see the explanation and type what it is called.
 Where the explanation names the term, it shows "…" instead.
+
+![A concept card: the explanation of gRPC, with "…" where its name stands, a field "What is it called?", I don't know and Check](./images/concept-name.png)
 
 1. Read the explanation and type the term.
 2. Select **Check**, or press Enter. If you can't think of it, select **I don't know**.
