@@ -274,7 +274,7 @@ Boxes and the arrows between them, which the app draws ([Diagrams](./diagrams.md
 | `title` | yes | What the diagram shows, the front of its card. Plain text, at most 200 characters. |
 | `type` | yes | `flow`: boxes from top to bottom. `sequence`: two to four sides next to each other, and what they send each other. |
 | `boxes` | yes | 2 to 12 names, no two the same. Plain text, each at most 40 characters. In a `sequence`, the 2 to 4 sides. |
-| `arrows` | yes | 2 to 16 arrows, in a `sequence` at most 8 (FEED-20). There, they stand in the order they happen. |
+| `arrows` | yes | 2 to 16 arrows, in a `sequence` at most 12 (FEED-20). There, they stand in the order they happen. |
 | `arrows[].from`, `arrows[].to` | yes | Two different boxes, as `boxes` has them. |
 | `arrows[].text` | in a `sequence` | What stands on the arrow. Plain text, at most 40 characters. |
 | `hide` | no | 3 to 12 labels the exercise asks for (DIA-7): names of boxes or texts on arrows, each with one right place (FEED-21). Leave out boxes that could be swapped, such as two equal servers. Without it, all boxes of a `flow` and all texts of a `sequence`. |
