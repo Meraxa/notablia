@@ -47,4 +47,4 @@ globalThis.ResizeObserver ??= class {
 };
 
 // Nor does it scroll; tests of code without a page have no elements at all.
-if (typeof HTMLElement !== "undefined") HTMLElement.prototype.scrollIntoView ??= () => {};
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};

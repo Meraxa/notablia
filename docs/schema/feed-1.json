@@ -199,7 +199,7 @@
           "$ref": "#/$defs/id"
         },
         "kind": {
-          "description": "What the item is: concept, command, list, comparison, vocab, quote, lesson.",
+          "description": "What the item is: concept, command, list, comparison, diagram, vocab, quote, lesson.",
           "type": "string",
           "minLength": 1
         },
@@ -279,6 +279,23 @@
           },
           "then": {
             "$ref": "#/$defs/comparison"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["kind", "policy"],
+            "properties": {
+              "kind": {
+                "const": "diagram"
+              },
+              "policy": {
+                "enum": ["memorize", "reference"]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/diagram"
           }
         },
         {
@@ -578,6 +595,110 @@
         },
         "note": {
           "description": "Anything worth knowing about the difference. Markdown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "url": {
+          "description": "The page the item comes from, for the Open in source link.",
+          "$ref": "#/$defs/https"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "diagram": {
+      "description": "Boxes and the arrows between them, which the app draws: a flow from top to bottom, such as the way of a request, or a sequence of what two to four sides send each other. The user puts hidden labels back into their places. Never Mermaid or a picture.",
+      "type": "object",
+      "required": ["id", "kind", "policy", "title", "type", "boxes", "arrows", "revision"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "diagram"
+        },
+        "policy": {
+          "description": "The item's policy: memorize or reference.",
+          "enum": ["memorize", "reference"]
+        },
+        "title": {
+          "description": "What the diagram shows, the front of its card. Plain text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "description": "flow: boxes from top to bottom, with arrows from one to the next. sequence: two to four sides next to each other, and what they send each other in turn.",
+          "type": "string",
+          "enum": ["flow", "sequence"]
+        },
+        "boxes": {
+          "description": "The names of the boxes, no two the same; the box where a flow starts comes first. In a sequence, the 2 to 4 sides.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "description": "A box's name, two or three words. Plain text.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "arrows": {
+          "description": "The arrows; in a sequence at most 12, in the order they happen. A flow has at most 8 rows of at most 4 boxes, and at most 3 arrows that go back or skip a row (FEED-20).",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "description": "An arrow from one box to another.",
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "description": "The box it starts at, exactly as boxes has it.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "to": {
+                "description": "The box it leads to, exactly as boxes has it.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "text": {
+                "description": "What stands on it. Plain text. Every arrow of a sequence needs one.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        },
+        "hide": {
+          "description": "The labels the exercise asks for, names of boxes or texts on arrows, each with one right place (FEED-21). Without it, all boxes of a flow, or all texts of a sequence.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "description": "A label, exactly as it stands in the diagram.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "note": {
+          "description": "Anything worth knowing about the diagram. Markdown.",
           "type": "string",
           "minLength": 1,
           "maxLength": 2000

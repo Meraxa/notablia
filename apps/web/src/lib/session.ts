@@ -243,6 +243,8 @@ function exercisesFor({ headline, content }: SessionItem & { kind: "note" }): Ex
     }
     case "comparison":
       return ["match"];
+    case "diagram":
+      return [];
   }
 }
 

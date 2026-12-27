@@ -1,6 +1,6 @@
 import type { NoteShown } from "@/kinds";
 import { NoteContent } from "./note-content";
-import { COMMAND, COMPARISON, LIST } from "./note-content.sample";
+import { COMMAND, COMPARISON, FLOW, LIST } from "./note-content.sample";
 
 export default { title: "Components / Note content" };
 
@@ -51,6 +51,9 @@ export const PlainList = story({
   })),
   note: "The four properties of a **database transaction**.",
 });
+
+/** A diagram with its note beside it (DIA-13). */
+export const Diagram = story(FLOW.content);
 
 /** A comparison of two things. */
 export const Comparison = story(COMPARISON.content);

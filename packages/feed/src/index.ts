@@ -24,15 +24,19 @@ export {
   type VersionItem,
   wordSimilarity,
 } from "./compare.ts";
+export { askedLabels, type FlowRows, flowRows, withNormalizedLabels } from "./diagram.ts";
 export { exportFeed, exportFileName, type StoredVersion } from "./export.ts";
 export { fillRevisions } from "./file.ts";
 export {
+  type Arrow,
   type CommandContent,
   type CommandItem,
   type ComparisonContent,
   type ComparisonItem,
   type ConceptContent,
   type ConceptItem,
+  type DiagramContent,
+  type DiagramItem,
   isLearnable,
   isPracticeStep,
   isTextStep,

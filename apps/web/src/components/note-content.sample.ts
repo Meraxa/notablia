@@ -1,6 +1,6 @@
-import type { NoteShown } from "@/kinds";
+import { type NoteShown, noteOf } from "@/kinds";
 
-// Items from notes for stories, one of each kind M11b adds.
+// Items from notes for stories and tests, one of each kind.
 
 type Sample<Kind extends NoteShown["kind"]> = {
   headline: string;
@@ -54,3 +54,107 @@ export const COMPARISON: Sample<"comparison"> = {
     note: null,
   },
 };
+
+/** A diagram from its fields in a feed, as the app reads them. */
+function diagram(headline: string, fields: Record<string, unknown>): Sample<"diagram"> {
+  const note = noteOf({ kind: "diagram", content: { title: headline, ...fields } });
+  if (note?.content.kind !== "diagram") throw new Error("not a diagram");
+  return { headline, content: note.content };
+}
+
+/** Arrows from lines such as "A > B: text". */
+const arrows = (...lines: string[]) =>
+  lines.map((line) => {
+    const [ends = "", text] = line.split(": ");
+    const [from, to] = ends.split(" > ");
+    return { from, to, ...(text === undefined ? {} : { text }) };
+  });
+
+export const FLOW = diagram("A request to a web application", {
+  type: "flow",
+  boxes: ["Browser", "CDN", "Reverse proxy", "App server 1", "App server 2", "Database"],
+  arrows: arrows(
+    "Browser > CDN: HTTPS",
+    "CDN > Reverse proxy: only what it doesn't have",
+    "Reverse proxy > App server 1",
+    "Reverse proxy > App server 2",
+    "App server 1 > Database",
+    "App server 2 > Database",
+  ),
+  hide: ["CDN", "Reverse proxy", "Database"],
+  note: "The reverse proxy **spreads the requests** over the servers.",
+});
+
+export const HANDSHAKE = diagram("TCP three-way handshake", {
+  type: "sequence",
+  boxes: ["Client", "Server"],
+  arrows: arrows("Client > Server: SYN", "Server > Client: SYN-ACK", "Client > Server: ACK"),
+});
+
+export const CIRCLE = diagram("The cycle of test-driven development", {
+  type: "flow",
+  boxes: ["Red", "Green", "Refactor"],
+  arrows: arrows(
+    "Red > Green: write just enough code",
+    "Green > Refactor: clean up",
+    "Refactor > Red: write the next failing test",
+  ),
+});
+
+/** Four boxes next to each other, and an arrow that goes back (FEED-20). */
+export const WIDEST_FLOW = diagram("What an order sets off", {
+  type: "flow",
+  boxes: [
+    "Order placed",
+    "Message queue",
+    "Payment",
+    "Warehouse",
+    "Newsletter",
+    "Archive",
+    "Shipping",
+  ],
+  arrows: arrows(
+    "Order placed > Message queue: event",
+    "Message queue > Payment: charge",
+    "Message queue > Warehouse: pack",
+    "Message queue > Newsletter: thank",
+    "Message queue > Archive: every event",
+    "Payment > Shipping: paid",
+    "Warehouse > Shipping: packed",
+    "Payment > Message queue: try again",
+  ),
+  hide: ["Payment", "Warehouse", "Newsletter", "Archive"],
+});
+
+/** Eight rows (FEED-20). */
+export const HIGHEST_FLOW = diagram("From a commit to production", {
+  type: "flow",
+  boxes: ["Commit", "Pull request", "Checks", "Review", "Merge", "Build", "Preview", "Production"],
+  arrows: arrows(
+    "Commit > Pull request: push",
+    "Pull request > Checks: starts",
+    "Checks > Review: all pass",
+    "Review > Merge: approved",
+    "Review > Commit: changes asked for",
+    "Merge > Build: on main",
+    "Build > Preview: deploys",
+    "Preview > Production: looks right",
+  ),
+  hide: ["Checks", "Review", "Build", "Preview"],
+});
+
+/** Four sides, and a word too long for its box (DIA-5). */
+export const LONG_EXCHANGE = diagram("Sign in with OAuth 2.0 (authorization code)", {
+  type: "sequence",
+  boxes: ["Browser", "App", "Authorizationserver", "API"],
+  arrows: arrows(
+    "Browser > App: Sign in",
+    "App > Browser: Redirect to the auth server",
+    "Browser > Authorizationserver: Password and consent",
+    "Authorizationserver > Browser: Redirect with a code",
+    "Browser > App: Code",
+    "App > Authorizationserver: Code and client secret",
+    "Authorizationserver > App: Access token",
+    "App > API: Request with the token",
+  ),
+});

@@ -6,6 +6,7 @@ import { type ItemRow, skillId } from "@/lib/db";
 import { type CommandShown, command } from "./command";
 import { type ComparisonShown, comparison } from "./comparison";
 import { type ConceptShown, concept } from "./concept";
+import { type DiagramShown, diagram } from "./diagram";
 import type { ItemImage, UsedFiles } from "./files";
 import type { AppKind } from "./kind";
 import {
@@ -33,8 +34,8 @@ export type {
   VocabContent,
 };
 
-/** What an item from notes shows under its headline: a concept, a command, a list or a comparison. */
-export type NoteShown = ConceptShown | CommandShown | ListShown | ComparisonShown;
+/** What an item from notes shows under its headline: a concept, a command, a list, a comparison or a diagram. */
+export type NoteShown = ConceptShown | CommandShown | ListShown | ComparisonShown | DiagramShown;
 
 /** What an item shows under its headline, as on its card: in Search and the changes view. */
 export type ShownContent = NoteShown | QuoteShown | LessonShown | VocabShown;
@@ -44,7 +45,10 @@ export type ShownContent = NoteShown | QuoteShown | LessonShown | VocabShown;
  * on the device and is left out until an app that knows it starts (KIND-5).
  */
 const KINDS: ReadonlyMap<string, AppKind<unknown, ShownContent>> = new Map(
-  [concept, command, list, comparison, vocab, quote, lesson].map((kind) => [kind.kind, kind]),
+  [concept, command, list, comparison, diagram, vocab, quote, lesson].map((kind) => [
+    kind.kind,
+    kind,
+  ]),
 );
 
 /** Whether this app learns the item (KIND-5): it can show it, and Search finds it (SEARCH-1). */

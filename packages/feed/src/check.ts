@@ -1,6 +1,7 @@
-// Checks a feed against format 1 (FEED-1 to FEED-7, FEED-14 to FEED-18).
+// Checks a feed against format 1 (FEED-1 to FEED-7, FEED-14 to FEED-21).
 // docs/architecture/feed-format.md
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
+import { checkDiagram } from "./diagram-check.ts";
 import { isLearnable, isPracticeStep, type LearnableItem } from "./kinds/index.ts";
 import { isLicense } from "./licenses.ts";
 import { normalizeTerm } from "./normalize.ts";
@@ -206,9 +207,9 @@ export async function checkFeed(json: unknown): Promise<FeedCheck> {
       return { ok: false, problem: { kind: "invalid", message } };
     }
     const known = item as LearnableItem;
-    const problem = checkEntries(known);
+    const problem = known.kind === "diagram" ? checkDiagram(known) : checkEntries(known);
     if (problem) {
-      const message = `items[${index}].${problem}`;
+      const message = `items[${index}]${problem}`;
       return { ok: false, problem: { kind: "invalid", message } };
     }
     learnable.push(known);
@@ -247,6 +248,11 @@ const MIN_PER_SIDE = 2;
  * twice. Returns the first problem's sentence, without the item's position.
  */
 function checkEntries(item: LearnableItem): string | undefined {
+  const problem = entryProblem(item);
+  return problem && `.${problem}`;
+}
+
+function entryProblem(item: LearnableItem): string | undefined {
   if (item.kind === "list") {
     return (
       repeated(item.entries.map(({ text }, at) => [`entries[${at}].text`, text])) ??

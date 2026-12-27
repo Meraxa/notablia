@@ -115,6 +115,21 @@ function agentFile(): {
           { text: "Is made with a brush alone", side: "Painting" },
         ],
       },
+      {
+        id: "how-a-print-is-made",
+        kind: "diagram",
+        policy: "memorize",
+        title: "Who does what for a print?",
+        type: "sequence",
+        boxes: ["Artist", "Carver", "Printer"],
+        arrows: [
+          { from: "Artist", to: "Carver", text: "the drawing" },
+          { from: "Carver", to: "Printer", text: "the blocks", "x-days": 5 },
+          { from: "Printer", to: "Artist", text: "a proof" },
+        ],
+        hide: ["the drawing", "the blocks", "a proof"],
+        note: "The publisher pays them all.",
+      },
     ],
   };
 }

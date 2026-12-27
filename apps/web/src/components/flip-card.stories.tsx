@@ -1,6 +1,6 @@
 import type { NoteShown } from "@/kinds";
 import { FlipCard } from "./flip-card";
-import { COMMAND, COMPARISON, LIST } from "./note-content.sample";
+import { COMMAND, COMPARISON, FLOW, LIST } from "./note-content.sample";
 import { PRINT_ALT, PRINT_PICTURE } from "./picture.sample";
 
 /** A concept's content, with a picture if it has a description. */
@@ -100,5 +100,12 @@ export const List = () => (
 export const Comparison = () => (
   <div className="grid max-w-xl gap-6">
     <FlipCard source="Domain-driven design" {...COMPARISON} url={null} revealed />
+  </div>
+);
+
+/** A diagram, with its note beside it (DIA-13). */
+export const Diagram = () => (
+  <div className="grid max-w-xl gap-6">
+    <FlipCard source="Technical notes" {...FLOW} url="https://example.com" revealed />
   </div>
 );
