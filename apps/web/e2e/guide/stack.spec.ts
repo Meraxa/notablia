@@ -21,7 +21,9 @@ import {
   HEARD_AND_SAID,
   READ_AND_TYPED,
   replaceSpeechRecognition,
+  SHOWN,
   say,
+  uploadWithPictures,
   uploadWithSounds,
   VOCABULARY,
   wordReviews,
@@ -34,8 +36,8 @@ import {
 // "Settings", "Add a source by URL", "Add a source from a file", "Learn
 // offline and on several devices", "Keep your content up to date", "Pause or
 // remove a source", "Add content with an agent", "Statistics", "Vocabulary",
-// "Listen to words and say them", "Upload a source from a private repository"
-// and "Download your progress". The test users sign in through the backend client (ACC-14); the
+// "Listen to words and say them", "Pictures", "Upload a source from a private
+// repository" and "Download your progress". The test users sign in through the backend client (ACC-14); the
 // feeds are served here, picked as files, uploaded, or written through the MCP
 // server.
 
@@ -633,13 +635,9 @@ test("words on flip cards, typed and in Search", async ({ page }) => {
   await shoot(page, "word-search", { folder: "content", area: "screen" });
 });
 
-test("words heard and said, uploaded by a repository", async ({ context, page }) => {
-  const w = messages.word;
-  await context.grantPermissions(["microphone"]);
-  await replaceSpeechRecognition(page);
-  await page.goto("/");
-  expect(await signIn(page, "E2E_REPOSITORY")).toBeNull();
-  const token = await page.evaluate(async () => {
+/** An access token for a repository of the signed-in user. */
+function repositoryToken(page: Page) {
+  return page.evaluate(async () => {
     const url = "/src/lib/backend.ts"; // a URL on the dev server, loaded in the page
     const { backend } = (await import(url)) as typeof import("../../src/lib/backend");
     const { data, error } = await backend().rpc("create_access_token", {
@@ -649,6 +647,15 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
     if (error) throw new Error(error.message);
     return data as string;
   });
+}
+
+test("words heard and said, uploaded by a repository", async ({ context, page }) => {
+  const w = messages.word;
+  await context.grantPermissions(["microphone"]);
+  await replaceSpeechRecognition(page);
+  await page.goto("/");
+  expect(await signIn(page, "E2E_REPOSITORY")).toBeNull();
+  const token = await repositoryToken(page);
   const feedId = await uploadWithSounds(token);
   await saveEvents(page, await wordReviews(feedId, HEARD_AND_SAID));
   await page.reload();
@@ -708,6 +715,31 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
     await expect(good).toBeHidden();
   }
   expect([...left], "every way shown").toEqual([]);
+});
+
+test("pictures with a word and in a lesson", async ({ page }) => {
+  await page.goto("/");
+  expect(await signIn(page, "E2E_SOUNDS")).toBeNull();
+  const feedId = await uploadWithPictures(await repositoryToken(page));
+  await saveEvents(page, await wordReviews(feedId, SHOWN));
+  await page.reload();
+  await expect(page.getByText(/^1 /).first()).toBeVisible({ timeout: 15_000 });
+
+  const picture = page.locator("img");
+  await page.getByRole("button", { name: messages.nav.sources, exact: true }).click();
+  await page.getByRole("button", { name: /^Hokusai's prints/ }).click();
+  await expect(page.getByText(/on this device/)).toHaveCount(0);
+  await page.getByRole("button", { name: messages.lessons.start }).click();
+  await expect(picture).toBeVisible();
+  await shoot(page, "lesson-picture", { folder: "content", area: "screen" });
+  await page.getByRole("button", { name: messages.lesson.leave }).click();
+  await page.getByRole("button", { name: messages.lesson.leaveDialog.leave, exact: true }).click();
+
+  await page.getByRole("button", { name: messages.nav.today, exact: true }).click();
+  await page.getByRole("button", { name: messages.today.learn, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Brettspiel" })).toBeVisible();
+  await expect(picture).toBeVisible();
+  await shoot(page, "word-picture", { folder: "content", area: "screen" });
 });
 
 test("a new device, the status line, the progress file and what can't be saved", async ({

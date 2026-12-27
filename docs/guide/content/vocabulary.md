@@ -44,6 +44,7 @@ Listening needs a sound in your list, and speaking a browser that recognizes spe
 
 A flip card works as for any other item: recall the other side, select **Show answer**, and rate yourself with **Again**, **Hard**, **Good** or **Easy** (see [Answer exercises and rate yourself](../learning/answer-and-rate.md)).
 Turned over, it also shows an example sentence and a note, if the list has them.
+A word can also have a picture, which shows with its translation: see [Pictures](./pictures.md).
 
 ![A session with the card "thorough", from English to German, turned over: "gründlich", an example sentence in both languages and a note, above Again, Hard, Good and Easy](./images/word-flip.png)
 

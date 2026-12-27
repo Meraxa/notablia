@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
-<title>A board game</title>
-<rect width="320" height="240" fill="#cfe3d6"/>
-<rect x="68" y="28" width="184" height="184" rx="8" fill="#5b2f1d"/>
-<rect x="80" y="40" width="40" height="40" fill="#f3dfb8"/><rect x="120" y="40" width="40" height="40" fill="#8c4a2f"/><rect x="160" y="40" width="40" height="40" fill="#f3dfb8"/><rect x="200" y="40" width="40" height="40" fill="#8c4a2f"/><rect x="80" y="80" width="40" height="40" fill="#8c4a2f"/><rect x="120" y="80" width="40" height="40" fill="#f3dfb8"/><rect x="160" y="80" width="40" height="40" fill="#8c4a2f"/><rect x="200" y="80" width="40" height="40" fill="#f3dfb8"/><rect x="80" y="120" width="40" height="40" fill="#f3dfb8"/><rect x="120" y="120" width="40" height="40" fill="#8c4a2f"/><rect x="160" y="120" width="40" height="40" fill="#f3dfb8"/><rect x="200" y="120" width="40" height="40" fill="#8c4a2f"/><rect x="80" y="160" width="40" height="40" fill="#8c4a2f"/><rect x="120" y="160" width="40" height="40" fill="#f3dfb8"/><rect x="160" y="160" width="40" height="40" fill="#8c4a2f"/><rect x="200" y="160" width="40" height="40" fill="#f3dfb8"/>
-<circle cx="140" cy="100" r="13" fill="#c0392b"/><circle cx="220" cy="140" r="13" fill="#24476b"/><circle cx="100" cy="180" r="13" fill="#24476b"/>
-</svg>

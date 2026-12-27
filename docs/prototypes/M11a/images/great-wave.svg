@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
-<title>A huge wave over a boat, with a mountain in the distance</title>
-<rect width="480" height="320" fill="#ecdfc3"/><path d="M250 236 312 172l62 64z" fill="#41617e"/><path d="M294 191l18-19 19 19-10 6-9-6-9 7z" fill="#fff"/>
-<path d="M0 320V120C40 40 150 14 214 84c-34-12-66 0-70 30-4 40 48 92 116 112 60 18 130 6 220-20v114z" fill="#24476b"/>
-<path d="M0 320v-60c70-40 130 10 210 14 90 4 160-40 270-20v66z" fill="#356a96"/>
-<path d="M214 84q-16-34-52-44 14 14 8 22-20-20-50-20 20 10 16 20-26-8-52 6 40-4 62 8 36-6 68 8z" fill="#fdfaf2"/>
-<path d="M176 262q50 26 120 4l-10 14q-50 14-100 0z" fill="#c9a266"/>
-</svg>

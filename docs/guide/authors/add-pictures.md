@@ -4,7 +4,6 @@ title: Add pictures
 description: Give words, concepts and lessons a picture, at the right size, and upload it with your source.
 status: draft
 tags: [guide, authors, pictures]
-x-notablia-planned: M11a
 ---
 
 # Add pictures
