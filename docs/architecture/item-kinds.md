@@ -43,7 +43,7 @@ An item is made of shared fields and the content of its kind.
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
 | `lesson` | A lesson of a course: text, with exercises of other items of the same feed along the way | study | `study` | M7b |
 | `vocab` | A word or phrase with its translation ([Vocabulary](./vocabulary.md)) | memorize | `understand`, `produce` | M10a |
-| `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11 | worked out with M11 | M11 |
+| `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11b | worked out with M11b | M11b |
 
 A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once its milestone is worked out.
 
@@ -70,7 +70,7 @@ It defines:
 - **the schema of its content:** the JSON Schema of the kind's fields, with a description of each field written for source authors and agents
 - **its policies:** the policies an item of the kind may have
 - **its revision:** which fields make up the revision and how each is normalized ([Revisions](./feed-format.md#revisions))
-- **its media fields:** which fields hold media, and whether each is an image or a sound ([Media](./media.md))
+- **its media fields:** which fields hold media, those of a lesson's steps included, and whether each is an image or a sound ([Media](./media.md))
 - **its skills:** the names of the skills an item of the kind is learned through
 - **its tested fields:** the fields a learner recalls or reads, which decide whether a change is a big change ([Content updates](./content-updates.md))
 - **its TypeScript types**, for everything that reads the kind

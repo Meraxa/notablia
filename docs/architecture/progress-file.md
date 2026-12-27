@@ -20,7 +20,7 @@ It is their own copy: notablia's database has no backup ([Infrastructure](./infr
 | PROG-2 | The app makes the file from the local database only, so it works offline (DEV-1). It holds every learning event on the device, also those not saved to the account yet and those set aside (SYNC-13). |
 | PROG-3 | The file is JSON, named after the day on the device, such as `notablia-progress-2026-12-26.json`. It holds the format's number, when it was made, the user's sources with their ID, title and address, the settings the user changed, and the events, oldest first. |
 | PROG-4 | Each event has the fields that `save_learning_events` takes ([Data model](./data-model.md)), with the same names and values. So the events can be stored in an account again, without being converted. |
-| PROG-5 | The file holds no email address, no access token, no content of an item, no sounds and no search history. |
+| PROG-5 | The file holds no email address, no access token, no content of an item, no sounds or pictures and no search history. |
 
 ## The format
 

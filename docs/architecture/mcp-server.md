@@ -152,12 +152,13 @@ A function URL changes when the function is created again, and every agent would
 - **One token, one level of access.** There are no read-only tokens or tokens for one source: the user decides what to accept in the app anyway.
 - **The token sits in the agent's configuration.** Claude Code and opencode write it to their own configuration files, Codex to `config.toml`. Revoking and expiry limit the damage of a leaked file.
 - **Big sources are big answers.** `get_source` answers with a whole feed, which can fill a small agent's context; there is no tool that reads single items yet. A feed whose answer passes the function URL's 6 MB gets "This source is too big to read here. The user can export it in the app." instead.
-- **No new media.** An agent can keep a word's sound, but not send one (MEDIA-13). M11 decides whether that changes.
+- **No new media.** An agent can keep a source's sounds and pictures, but not send new ones (MEDIA-13). For a course with pictures, it writes a folder and uploads it for the user's review (UP-13, [Media](./media.md#who-prepares-media)).
 
 ## Not chosen
 
 | Option | Why not |
 | --- | --- |
+| A tool that takes a picture | The file would pass through the agent's context as Base64 text: a small picture of 50 KB is about 67,000 characters. The upload tool sends it directly. |
 | OAuth sign-in instead of tokens | Whether Amplify's managed sign-in can act as an OAuth server is untested, and coding agents accept a token in a header. How Claude's apps connect, with OAuth or a token in a request header, is decided later ([Vision](../vision.md#open-questions), question 5). |
 | Drafts that the agent publishes | More state, and an agent that forgets to publish leaves the user with nothing. Every write is visible at once instead (MCP-16). |
 | Only whole feeds, like a file | A typo fix would cost the agent the whole course again. `update_source` takes small changes. |

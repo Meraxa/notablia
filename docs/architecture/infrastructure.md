@@ -79,7 +79,7 @@ If production's data were lost, for example through a faulty migration, this is 
 
 - **Progress:** each signed-in device holds every learning event (SYNC-5), and the user can save them as a file from which they can be stored again ([Progress file](./progress-file.md)).
 - **Sources:** a feed comes back from its address, an uploaded source from its repository, and any other source without an address only from an export (HOST-11).
-- **Sounds:** the media bucket is separate from the database and stays. A repository uploads what is missing.
+- **Sounds and pictures:** the media bucket is separate from the database and stays. A repository uploads what is missing.
 
 So a migration that changes or deletes rows is the moment to download the progress first.
 

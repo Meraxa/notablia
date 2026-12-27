@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
+<title>A kettle</title>
+<rect width="320" height="240" fill="#f3e3cf"/>
+<path d="M96 200 108 96q52-34 104 0l12 104z" fill="#3f7f86"/><path d="M106 120 62 92l-10 14 48 46z" fill="#3f7f86"/>
+<path d="M112 84q48-62 96 0" fill="none" stroke="#2b2b2b" stroke-width="10" stroke-linecap="round"/><circle cx="160" cy="72" r="9" fill="#2b2b2b"/>
+<path d="M48 78q-14-16 0-30t0-28" fill="none" stroke="#a59c8d" stroke-width="6" stroke-linecap="round"/><rect x="80" y="200" width="160" height="12" rx="6" fill="#2b2b2b"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
+<title>A lighthouse at night</title>
+<rect width="320" height="240" fill="#20324f"/>
+<path d="M172 62 320 20v70z" fill="#f7e08a" opacity=".55"/><path d="M148 62 0 30v56z" fill="#f7e08a" opacity=".35"/>
+<path d="M140 80h40l12 120h-64z" fill="#f4f1ea"/><path d="M137 112h46l3 28h-52zM132 164h56l3 28h-62z" fill="#c0392b"/>
+<rect x="142" y="48" width="36" height="32" fill="#f7e08a"/><path d="M136 48h48l-24-22z" fill="#c0392b"/>
+<path d="M60 240c20-34 60-44 100-42s80 10 100 42z" fill="#3a3f47"/><rect y="222" width="320" height="18" fill="#2f5d7c"/>
+</svg>

@@ -9,5 +9,6 @@
 * [Podcast quotes](./podcast-quotes.md) - Podcast quotes resurface like book quotes, and can play the original clip.
 * [Vocabulary](./vocabulary.md) - Words come back in both directions, to recall, type, hear or say, and never in both directions on the same day.
 * [Listen to words and say them](./listen-and-speak.md) - Hear a word and recall what it means, or say it and let notablia check what it heard.
-* [Images, sounds and diagrams](./images-sounds-diagrams.md) - Items with pictures, audio and diagrams, including diagrams with hidden labels.
+* [Pictures](./pictures.md) - Words, concepts and lessons can come with a picture, which also shows offline.
+* [Diagrams](./diagrams.md) - Diagrams hide their labels, and you recall what belongs there.
 * [Reference items](./reference-items.md) - Reference items are never scheduled; you look them up with Search, which finds every item on your device, also offline.

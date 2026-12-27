@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
+<title>An umbrella in the rain</title>
+<rect width="320" height="240" fill="#dbe4ee"/>
+<path d="M40 30v24M90 60v24M250 24v24M285 80v24M30 130v24M290 160v24M70 190v24" stroke="#6f8fb0" stroke-width="5" stroke-linecap="round"/>
+<path d="M160 48a90 90 0 0 1 90 90q-22-18-45 0-22-18-45 0-23-18-45 0-23-18-45 0a90 90 0 0 1 90-90z" fill="#b8481c"/>
+<path d="M160 132v66a16 16 0 0 1-32 0" fill="none" stroke="#3d3320" stroke-width="7" stroke-linecap="round"/>
+</svg>

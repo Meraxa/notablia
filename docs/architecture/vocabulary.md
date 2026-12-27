@@ -88,6 +88,21 @@ A word's sound is a file its source brings along ([Media](./media.md)).
 
 **Why no sound by itself on other cards (VOC-17):** the owner learns in places where a phone that starts to speak is unwelcome.
 
+## Pictures
+
+A word's picture shows what it means, like its translation does.
+
+| ID | Rule |
+| --- | --- |
+| VOC-29 | A word with a picture on the device shows it wherever its translation is shown, above it: before the card is turned over from German to English, and after that from English to German. An opened search result shows it too. Without the translation, such as on the front of a card from English to German or on a listening card, there is no picture. Screen readers skip it, because the translation next to it says the same. |
+| VOC-30 | On a typing card, the picture is smaller (MEDIA-16), so that the translation and the text field stay in sight above a phone's keyboard, whose Enter key checks the answer (VOC-9). Once the answer is checked, it has its full size. |
+
+**Why with the translation (VOC-29):** next to the English word, the picture would give its meaning away.
+Next to the German one, it ties the English word to a thing instead of to another word.
+It never says more than the translation: where that leaves something open, such as which kind of "Bank" is meant, the translation has to say it, because not everyone sees the picture.
+
+**Why no setting:** a picture takes nothing away from the card, and a list without pictures looks as before.
+
 ## Speaking
 
 The browser turns speech into text (`SpeechRecognition`), and notablia compares the text.
@@ -124,6 +139,8 @@ vocabulary/
     work.csv
   sounds/
     kitchen/        one file per word, named by its ID
+  images/
+    kitchen/        the same for pictures
   vocabulary.mjs    builds learn.json
   upload.mjs        uploads it (Uploads)
   notablia.json     the source it is uploaded to
@@ -146,22 +163,23 @@ vocabulary/
 | VOC-14 | The feed holds one `vocab` item with the policy `memorize` for each row: the tables by file name, and the rows of each in order. `source.json` gives the feed's `source` fields, and with `language` and `translationLanguage` the languages of every word. |
 | VOC-15 | A row without an ID gets one from its table and its word, such as `kitchen/board-game`, with a number if it is taken. The tool writes it into the table, so the word keeps its ID and its progress when it is corrected later. It changes nothing else in a table. |
 | VOC-16 | The build stops without writing anything, neither a feed nor an ID, when a row misses its word or its translation, two rows have the same ID or the same word and translation, or something breaks a limit of the format ([Feed format](./feed-format.md#word)): the form of an ID, the length of a text, 10,000 words or 5 MB. It names every table and row that is wrong, counting rows as a spreadsheet does. |
-| VOC-27 | A word has a sound when `sounds/` holds a file with its ID as the path and `.mp3`, `.m4a`, `.ogg` or `.webm` as the ending, such as `sounds/kitchen/board-game.mp3`. The tool computes its hash for the feed (MEDIA-1). Two files for one word stop the build, and so does an empty file, one over 4 MB, or more than 200 MB together (MEDIA-4, UP-7). A file without a word or with another ending is named and left out. |
+| VOC-27 | A word has a sound when `sounds/` holds a file with its ID as the path and `.mp3`, `.m4a`, `.ogg` or `.webm` as the ending, such as `sounds/kitchen/board-game.mp3`. The tool computes its hash for the feed (MEDIA-1). Two files for one word stop the build, and so does an empty file, one over 4 MB, or more than 300 MB of sounds and pictures together (MEDIA-4, UP-7). A file without a word or with another ending is named and left out. |
 | VOC-28 | `node vocabulary.mjs --sounds` makes a file for each word without one: Amazon Polly speaks the word, without text in parentheses, through the AWS CLI, with the voice `voice` of `source.json`, or for English without it the American voice Joanna. It uses the most natural engine Polly offers for the voice in the CLI's region: generative, neural or standard. It says beforehand how many sounds and characters that is, and asks; `--yes` answers beforehand, and where nobody can answer, it makes none without it. If Polly fails, the sounds made so far stay, and the next run makes the rest. Without `--sounds`, the tool never calls anything outside the repository. |
+| VOC-31 | A word has a picture when `images/` holds a file with its ID as the path and `.avif`, `.webp`, `.png`, `.jpg` or `.jpeg` as the ending, such as `images/kitchen/board-game.webp`. The rules of VOC-27 hold for it too, except that a picture is at most 2 MB (MEDIA-3). When the pictures are larger than 100 KB on average, the tool says how large they are and names the guide's page on making them smaller; it changes no file. |
 
 **Why tables:** a spreadsheet program edits them, git shows a changed word as one changed line, and an agent adds rows without touching the rest.
 
 **Why the tool ships with the skill:** the vision gives exact work to scripts and judgment to the agent ([Vision](../vision.md#authoring-you-type-agents-wire)).
 An agent that wrote thousands of items by hand would drop some and invent IDs.
 
-The repository uploads the built file with its sounds by itself ([Uploads](./uploads.md)), or the user adds it like any other, without sounds ([Hosted sources](./hosted-sources.md)).
+The repository uploads the built file with its sounds and pictures by itself ([Uploads](./uploads.md)), or the user adds it like any other, without them ([Hosted sources](./hosted-sources.md)).
 
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check valid and invalid words and their revisions, and the tool: both separators, quoted cells, filled-in IDs that stay, and each reason to stop (VOC-13 to VOC-16).
 - Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
 - Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
-- Unit tests of the app check the draw with and without a sound, a connection, speech recognition and the hour of a pause (VOC-6, VOC-19, VOC-22), and a speaking card with a simulated recognition: right, misheard once and twice, silence, another right word and a refused microphone (VOC-21 to VOC-25). Unit tests of the tool check the files of `sounds/` and the words sent to Polly, with a stand-in for the AWS CLI (VOC-27, VOC-28).
+- Unit tests of the app check on which side of each card the picture shows (VOC-29, VOC-30), the draw with and without a sound, a connection, speech recognition and the hour of a pause (VOC-6, VOC-19, VOC-22), and a speaking card with a simulated recognition: right, misheard once and twice, silence, another right word and a refused microphone (VOC-21 to VOC-25). Unit tests of the tool check the files of `sounds/` and `images/`, and the words sent to Polly, with a stand-in for the AWS CLI (VOC-27, VOC-28, VOC-31).
 - The owner tries speaking on an Android phone once, because no test can speak.
 - An end-to-end test learns two words over two days in a production build, the second day offline: each comes in its first direction only, on the next day in the second one, and a word is typed wrong, comes back after the app was closed, and is typed right. Back online, every rating reaches the account (VOC-1 to VOC-4, VOC-6, VOC-9 to VOC-11). Its source has a fixed ID, so the drawn directions and ways are the same in every run.
 
@@ -170,6 +188,7 @@ The repository uploads the built file with its sounds by itself ([Uploads](./upl
 - **A slip of the finger counts as forgotten.** The card comes back within minutes, and FSRS shortens its interval. `accept` holds spellings that are right, not typical mistakes.
 - **Speaking depends on the browser's maker.** Chrome sends the recording to Google, other browsers have no recognition, and nobody promises how good it is. The other ways always work.
 - **Typing is harder than a flip card,** and both rate the same card, so FSRS sees more scatter than with one way.
+- **A picture helps where life doesn't.** Recalling a word from its translation and a picture is a little easier than finding it in a conversation. Listening and the other direction come without it.
 - **A long list takes long.** Each direction counts towards **New items per day** (SCH-7): 6,000 words are 12,000 new items, more than three years at 10 a day.
 
 ## Not chosen
@@ -187,4 +206,6 @@ The repository uploads the built file with its sounds by itself ([Uploads](./upl
 | Recognizing speech on the device only (`processLocally`) | Few devices have the language pack yet. It would remove the connection and Google, so it is worth another look later. |
 | Typing what one hears | It tests spelling and hearing at once, for a direction that asks for the meaning. |
 | Recording the way in the review event | Nothing uses it yet, and the event format and the database would have to change for it. |
+| The picture alone as the question | Many pictures fit several words: a handshake can be "to greet", "agreement" or "colleague". |
+| A picture found or drawn by notablia for words without one | It needs a paid service and a check that each picture fits. An agent can add pictures to the repository. |
 | Asking the first time by typing | A new word would always start with a wrong answer. |
