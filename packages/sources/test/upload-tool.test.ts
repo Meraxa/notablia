@@ -266,6 +266,25 @@ describe("MEDIA-1, UP-4: pictures", () => {
   });
 });
 
+describe("UP-6: a list with more files than one question takes", () => {
+  it("asks in several, and sends only what is missing", async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 5001 }, (_, n) => [`w${n}`, mp3(`sound ${n}`)]),
+    );
+    const last = files.w5000 as Uint8Array;
+    const has = Object.values(files).filter((file) => file !== last);
+    const store = memoryStore({ files: has.map((file) => [sha(file), file.length]) });
+    const { url, requests } = await serve(store);
+    expect((await repository(files).run(url, ["--new"])).status).toBe(0);
+    expect(requests).toEqual([
+      "POST /upload/files",
+      "POST /upload/files",
+      `PUT /upload/files/${sha(last)}`,
+      "POST /upload",
+    ]);
+  });
+});
+
 describe("UP-13: --review", () => {
   it("asks for the user's review, and says what it waits for", async () => {
     const store = memoryStore({ hosted: [mine()] });

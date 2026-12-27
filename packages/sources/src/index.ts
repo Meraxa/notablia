@@ -30,6 +30,7 @@ export {
 export {
   type DataApiClient,
   dataApiStore,
+  HASHES_PER_REQUEST,
   MAX_REQUEST_BYTES,
   PAGE_SIZE,
   type SelectOptions,

@@ -25,6 +25,8 @@ const TOKEN = process.env.NOTABLIA_TOKEN?.trim() ?? "";
 const MAX_SOUND_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const AT_ONCE = 4;
+/** Files notablia is asked about at once: with sounds and pictures, a list can have more. */
+const ASKED_AT_ONCE = 5000;
 const TRIES = 3;
 
 const number = (value) => value.toLocaleString("en");
@@ -175,9 +177,14 @@ async function findSource(title, options) {
 /** Sends the files notablia doesn't have yet, and says what it sent, such as "12 sounds" (UP-4). */
 async function sendFiles(files) {
   if (files.size === 0) return null;
-  const { missing } = await send("POST", "/files", {
-    body: JSON.stringify({ files: [...files.keys()] }),
-  });
+  const hashes = [...files.keys()];
+  const missing = [];
+  for (let at = 0; at < hashes.length; at += ASKED_AT_ONCE) {
+    const answer = await send("POST", "/files", {
+      body: JSON.stringify({ files: hashes.slice(at, at + ASKED_AT_ONCE) }),
+    });
+    missing.push(...answer.missing);
+  }
   if (missing.length === 0) return null;
   const onlySounds = missing.every((sha256) => !files.get(sha256)?.image);
   const what = count(missing.length, onlySounds ? "sound" : "file");

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type DataApiClient,
   dataApiStore,
+  HASHES_PER_REQUEST,
   MAX_REQUEST_BYTES,
   PAGE_SIZE,
   type SelectOptions,
@@ -511,6 +512,28 @@ describe("files in the Data API store", () => {
       "delete a,b",
       "forget_media",
     ]);
+  });
+
+  it("DATA-11, UP-6: asks for more files than one request takes in several", async () => {
+    const hashes = Array.from({ length: HASHES_PER_REQUEST + 1 }, (_, n) =>
+      n.toString(16).padStart(64, "0"),
+    );
+    const asked: string[][] = [];
+    const { client } = fakeClient(() => null);
+    const store = dataApiStore(
+      {
+        ...client,
+        rpc: async (_fn, args) => {
+          const { p_hashes } = args as { p_hashes: string[] };
+          asked.push(p_hashes);
+          expect(Buffer.byteLength(JSON.stringify(args))).toBeLessThan(MAX_REQUEST_BYTES);
+          return { data: Object.fromEntries(p_hashes.map((hash) => [hash, 7])), error: null };
+        },
+      },
+      NO_FILES,
+    );
+    expect([...(await store.userMedia("u1", hashes)).keys()]).toEqual(hashes);
+    expect(asked.map(({ length }) => length)).toEqual([HASHES_PER_REQUEST, 1]);
   });
 
   it("cleans up a backend that doesn't keep files yet", async () => {

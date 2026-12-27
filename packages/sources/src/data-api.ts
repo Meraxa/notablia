@@ -53,6 +53,9 @@ export const PAGE_SIZE = 1000;
 /** A little less than the 1 MiB the Data API takes in a signed request (DATA-11). */
 export const MAX_REQUEST_BYTES = 1_000_000;
 
+/** Hashes in one request, about 340 KB; a feed's items can name more files than that (MEDIA-1). */
+export const HASHES_PER_REQUEST = 5000;
+
 /**
  * The most UTF-16 units of a part. In a request, a unit takes at most 3
  * bytes: as UTF-8, or as a quotation mark or backslash escaped once more.
@@ -404,11 +407,18 @@ export function dataApiStore(client: DataApiClient, files: MediaFiles): Store {
     },
 
     async userMedia(userId, hashes) {
-      const sizes = await call(
-        "user_media",
-        client.rpc("user_media", { p_owner: userId, p_hashes: hashes }),
-      );
-      return new Map(Object.entries(sizes as Record<string, number>));
+      const sizes = new Map<string, number>();
+      for (let at = 0; at < hashes.length; at += HASHES_PER_REQUEST) {
+        const p_hashes = hashes.slice(at, at + HASHES_PER_REQUEST);
+        const has = await call(
+          "user_media",
+          client.rpc("user_media", { p_owner: userId, p_hashes }),
+        );
+        for (const [sha256, bytes] of Object.entries(has as Record<string, number>)) {
+          sizes.set(sha256, bytes);
+        }
+      }
+      return sizes;
     },
 
     async storeMedia(userId, { sha256, type, bytes }, limit) {
