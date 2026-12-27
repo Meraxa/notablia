@@ -18,7 +18,7 @@ The backend's source function, with the MCP server for hosted sources, the app a
 ## Format 1
 
 An item is made of shared fields and the content of its kind ([Item kinds](./item-kinds.md)).
-Format 1 learns four kinds so far: the **concept**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
+Format 1 learns seven kinds so far: the **concept**, the **command**, the **list** and the **comparison**, with the policy **memorize** or **reference**, the **word**, with the policy **memorize**, the **quote**, with the policy **resurface**, and the **lesson** of a course, with the policy **study**.
 Later milestones add kinds, policies and fields to format 1 without changing what is already there (KIND-6): M4b reference items, M7b lessons, M10a words, M10b their sounds, M11a pictures, M11b lists, comparisons and commands, M11c diagrams, M11d podcast clips.
 
 ```json
@@ -77,7 +77,8 @@ A field that holds an image or a sound holds a media object ([Media](./media.md#
 | --- | --- | --- |
 | `term` | yes | The concept's name, the front of its flip card. Plain text, at most 200 characters. |
 | `body` | yes | The explanation, the back of its flip card. Markdown, at most 10,000 characters. |
-| `image` | no | A picture that belongs to the explanation: a media object with `alt` ([Media](./media.md#the-media-object)). It shows above the `body`, so it never gives the answer away. |
+| `image` | no | A picture that belongs to the explanation: a media object with `alt` ([Media](./media.md#the-media-object)). It shows above the `body`, after the card is turned over (EX-5), so it never gives the answer away. |
+| `accept` | no | Other names that count as right when the term is typed (EX-7), at most 10. Plain text, each at most 200 characters. |
 
 Policies: `memorize`, or `reference` for a cheat sheet that is only looked up ([Search](./search.md)). A reference concept's `term` names the sheet and its `body` usually holds a table or a list.
 
@@ -155,6 +156,98 @@ Its revision covers `kind`, `text`, `work.type`, `work.title`, `work.author` and
 
 M11d adds what the other quote exercises need, such as the key phrase and the podcast clip, as optional fields.
 
+### Command
+
+A command to type, such as one for git or kubectl ([Exercises](./exercises.md#typing-commands-and-terms)).
+
+```json
+{
+  "id": "git/undo-commit",
+  "kind": "command",
+  "policy": "memorize",
+  "task": "Undo the last commit, but keep its changes staged",
+  "command": "git reset --soft HEAD~1",
+  "accept": ["git reset --soft HEAD^"],
+  "note": "`HEAD~1` is the commit before the last one.",
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `task` | yes | What the command does, the front of its card. Plain text, at most 200 characters. |
+| `command` | yes | The command, on one line. Plain text, at most 500 characters. `<file>` stands for something the user fills in (EX-6). Write a redirection with a space, `sort < names.txt`, so it isn't taken for one. |
+| `accept` | no | Other commands that count as right, at most 10, each at most 500 characters. |
+| `note` | no | Anything worth knowing about it. Markdown, at most 2,000 characters. |
+
+Policies: `memorize`, `reference`. Its tested fields are `task` and `command`.
+Its revision covers `kind`, `task`, `command`, `accept` and `note`: `task` normalized like `term`, `note` like `body`, `command` and `accept` only without spaces at their ends, a missing `note` as an empty string and a missing `accept` as an empty list.
+
+### List
+
+Things that belong together, in an order or with a detail each, such as the OWASP Top 10 ([Exercises](./exercises.md#ordering-and-choosing)).
+
+```json
+{
+  "id": "owasp-top-10",
+  "kind": "list",
+  "policy": "memorize",
+  "title": "OWASP Top 10 (2025)",
+  "ordered": true,
+  "entries": [
+    { "text": "Broken Access Control", "detail": "Users reach data or functions they have no permission for" },
+    { "text": "Security Misconfiguration", "detail": "Insecure defaults, incomplete setups, or error messages that say too much" },
+    { "text": "Software Supply Chain Failures", "detail": "Vulnerable or manipulated dependencies" }
+  ],
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | What the list holds, the front of its card. Plain text, at most 200 characters. |
+| `ordered` | no | `true` when the order matters. It is then practised, and the entries show with their numbers. |
+| `entries` | yes | 3 to 20 entries. No two have the same `text` or the same `detail`. |
+| `entries[].text` | yes | The entry. Plain text, at most 200 characters. |
+| `entries[].detail` | no | What tells it from the others. Plain text, at most 300 characters. It must not name the entry. |
+| `note` | no | Anything worth knowing about the list. Markdown, at most 2,000 characters. |
+
+Policies: `memorize`, `reference`. Its tested fields are `title` and `entries`.
+Its revision covers `kind`, `title`, `ordered`, `entries` and `note`: each entry as the list of its `text` and `detail`, both normalized like `term`, a missing `ordered` as `false`, a missing `detail` or `note` as an empty string.
+
+### Comparison
+
+Two or three things that are easily mixed up, with statements that are true for one of them ([Exercises](./exercises.md#ordering-and-choosing)).
+
+```json
+{
+  "id": "entity-value-object",
+  "kind": "comparison",
+  "policy": "memorize",
+  "title": "Entity or value object?",
+  "sides": ["Entity", "Value object"],
+  "statements": [
+    { "text": "Two with the same attributes are still different", "side": "Entity" },
+    { "text": "Can't be changed once it is created", "side": "Value object" },
+    { "text": "An order in a shop", "side": "Entity" },
+    { "text": "A date range", "side": "Value object" }
+  ],
+  "revision": "sha256:…"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | What is compared, the front of its card. Plain text, at most 200 characters. |
+| `sides` | yes | 2 or 3 names, no two the same. Plain text, each at most 60 characters. |
+| `statements` | yes | 4 to 12 statements, at least two for each side (FEED-18). No two have the same `text`. |
+| `statements[].text` | yes | A statement that is true for exactly one side and doesn't name it. Plain text, at most 200 characters. |
+| `statements[].side` | yes | The side it is true for, as `sides` has it. |
+| `note` | no | Anything worth knowing about the difference. Markdown, at most 2,000 characters. |
+
+Policies: `memorize`, `reference`. Its tested fields are `title`, `sides` and `statements`.
+Its revision covers `kind`, `title`, `sides`, `statements` and `note`: each statement as the list of its `text` and `side`, all normalized like `term`, a missing `note` as an empty string.
+
 ### Lesson
 
 A lesson of a course: a few minutes of text, with exercises of the feed's other items along the way ([Courses and lessons](./courses.md)).
@@ -212,6 +305,7 @@ A step's `type` lets an older app recognize a step it doesn't know and leave it 
 | FEED-15 | `source.credits` holds at most 20 works. Each has a `title`, and can have an `author`, a `url` that uses `https`, and a `license` (FEED-14). |
 | FEED-16 | A practice step names an item of the same feed that is not a lesson and whose policy is `memorize` or `resurface`. No item is practised by more than one practice step in the feed. A step that names an item notablia doesn't learn yet (FEED-5) is left out of its lesson; every other mismatch refuses the feed. |
 | FEED-17 | A step whose `type` notablia doesn't know yet is part of the lesson and its revision, but the app leaves it out of the lesson until it knows the type (KIND-5). Only its `type` is checked. A new step type is an addition to format 1 (KIND-6). |
+| FEED-18 | A comparison's statements name only its `sides`, and each side has at least two. No two of its sides or statements, and no two entries of a list, have the same text, and no two entries the same detail, compared after normalizing. |
 
 **Why license fields:** a source based on someone else's work must credit it and state its own license.
 The OWASP Top 10, for example, may be adapted only with credit and under the same license, CC BY-SA 4.0.
@@ -250,7 +344,7 @@ For a concept, the learning content is its `kind`, `term` and `body`, normalized
 
 Other kinds follow the same pattern: text fields normalized like `term` or `body`, and the JSON of `kind` and the fields in the kind's order hashed.
 A media object takes part as its `sha256` and, for an image, its `alt` (MEDIA-5).
-The `image` of a word or a concept comes last, as the list `[sha256, alt]`, with `alt` normalized like `term`, or `[sha256]` for a word, and only when there is one: items without a picture keep the revision they had before the field existed, and a picture can't be mistaken for a sound.
+The `image` of a word or a concept comes last, as the list `[sha256, alt]`, with `alt` normalized like `term`, or `[sha256]` for a word, and only when there is one. A concept's `accept` stands before it, as an object `{ "accept": […] }` with each name normalized like `term`, also only when it isn't empty: items without a picture keep the revision they had before the field existed, and a picture can't be mistaken for a sound.
 
 Re-wrapping a paragraph changes its line breaks, and so its revision. The backend doesn't parse Markdown, so it can't tell a soft line break from a meaningful one.
 
@@ -303,7 +397,7 @@ Three reference concepts hold tables to look up: **The four ratings at a glance*
 
 ## How the rules are checked
 
-- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-17) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
+- Unit tests in `packages/feed` check the schema with valid and invalid feeds (FEED-1 to FEED-5, FEED-7, FEED-11, FEED-14 to FEED-18) and the revisions, including that reformatting keeps a revision, code keeps its whitespace and a changed word doesn't keep it (FEED-6).
 - A unit test in `packages/feed` generates the schema and compares it with `docs/schema/feed-1.json` (FEED-12, FEED-13).
 - Unit tests of the app's Markdown renderer check what it renders and that HTML, images and `javascript:` links come out as plain text, including schemes disguised with capitals, whitespace or character references, such as `JavaScript:` and `java&#9;script:` (FEED-8 to FEED-10).
 - A test in `apps/docs` checks the sample feed.

@@ -43,7 +43,9 @@ An item is made of shared fields and the content of its kind.
 | `quote` | A quote from a book or a podcast | resurface | `resurface` | M4a |
 | `lesson` | A lesson of a course: text, with exercises of other items of the same feed along the way | study | `study` | M7b |
 | `vocab` | A word or phrase with its translation ([Vocabulary](./vocabulary.md)) | memorize | `understand`, `produce` | M10a |
-| `list`, `comparison`, `command` | A list or table, a comparison, a command | worked out with M11b | worked out with M11b | M11b |
+| `command` | A command and what it does ([Exercises](./exercises.md)) | memorize, reference | `recall` | M11b |
+| `list` | Entries in an order, or with a detail each | memorize, reference | `recall` | M11b |
+| `comparison` | Two or three things, with statements that are true for one of them | memorize, reference | `recall` | M11b |
 
 A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once its milestone is worked out.
 

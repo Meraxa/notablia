@@ -152,10 +152,10 @@ Words, concepts and lessons can show pictures, words and quotes can have sounds,
 | Item kind | Example | Exercises |
 | --- | --- | --- |
 | Quote | Book or podcast notes (each with its own guide page) | Resurface card; "which book is this from?" with wrong answers taken from other sources; fill in the key phrase; listen to the podcast clip |
-| Concept | A `##` section in a notes page | Flip card; type the term; multiple choice |
-| List or table | OWASP Top 10 | Put in order; match pairs |
-| Comparison | Complex vs. complicated | Match each statement to the right side |
-| Command | git, kubectl | Type the command |
+| Concept | A `##` section in a notes page | Flip card; type the term |
+| List or table | OWASP Top 10 | Flip card; put in order; match each detail to its entry |
+| Comparison | Complex vs. complicated | Flip card; match each statement to its side |
+| Command | git, kubectl | Flip card; type the command |
 | Vocab | Vocabulary repo | Flip in both directions; type the word; listen to it and recall its meaning; say it. One of them is picked at random each time ([Vocabulary](./architecture/vocabulary.md)) |
 
 A session is a short round of cards, 20 by default, and **Keep going** starts another.
@@ -174,7 +174,7 @@ A course teaches a topic the way a language app teaches a language: in short les
 - **A course is a source with lessons.** It is written like any other source: by an agent with a skill in a repository, by an agent through the MCP server, or as a file an agent hands the user. notablia's own [common feeds](./architecture/common-feeds.md) can be courses too; the sample feed is a short course on how notablia works.
 - **Lessons come in order.** A course is linear: its lessons follow the order of the feed, and consecutive lessons can share a unit title. The next lesson is always clear.
 - **A lesson takes a few minutes.** It is text, with practice of the course's items along the way. The exercises come from each item's kind, as everywhere else. A text can show a picture.
-- **Sessions are simple, lessons are flexible.** A session is predictable: each item comes back as its kind's card, on its schedule. Only words vary in how they are practised. A lesson is where teaching happens, and it grows more immersive over time, like a Babbel lesson: new kinds of steps, such as multiple choice with an explanation for each answer, filling a gap, matching, ordering or short scenarios, are added to lessons one at a time, without changing sessions.
+- **Sessions are simple, lessons are flexible.** A session is predictable: each item comes back as its kind's card, on its schedule. Its exercise varies, such as typing a word or putting a list in order ([Exercises](./architecture/exercises.md)). A lesson is where teaching happens, and it grows more immersive over time, like a Babbel lesson: new kinds of steps, such as multiple choice with an explanation for each answer, filling a gap, matching, ordering or short scenarios, are added to lessons one at a time, without changing sessions.
 - **Lessons open the door to spaced repetition.** An item a lesson practises isn't a new item until the lesson is finished, and the answer in the lesson is its first rating. Items no lesson practises come as new items, as they do today.
 - **Lessons are separate from sessions.** The Today screen offers the next lesson ("Continue Hokusai · Lesson 3 of 12") next to **Learn**. Sessions then review what the lessons taught.
 - **Progress is visible.** Each course shows how many lessons are done, and [Statistics](./architecture/statistics.md) shows how much of it the user knows. Rewards come later, to keep the habit going.

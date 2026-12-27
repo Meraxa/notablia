@@ -18,9 +18,12 @@ Each item the app learns (KIND-5) has a name, which results are sorted by, and s
 
 | Kind | Name | Searchable text |
 | --- | --- | --- |
-| `concept` | `term` | `term`, the plain text of `body`, the source's title |
+| `concept` | `term` | `term`, each entry of `accept`, the plain text of `body`, the source's title |
 | `vocab` | `word` | `word`, `translation`, each entry of `accept`, the plain text of `example`, `exampleTranslation` and `note`, the source's title |
 | `quote` | `work.title` | the plain text of `text`, `work.title`, `work.author`, the plain text of `note`, the source's title |
+| `command` | `task` | `task`, `command`, each entry of `accept`, the plain text of `note`, the source's title |
+| `list` | `title` | `title`, each entry's `text` and `detail`, the plain text of `note`, the source's title |
+| `comparison` | `title` | `title`, `sides`, each statement's `text`, the plain text of `note`, the source's title |
 | `lesson` | `title` | `title`, `unit`, the plain text of each text step's `body`, the source's title |
 
 The plain text of a Markdown field is its text without Markdown syntax, so `**git**` is found as `git` and a table's cells as words.
