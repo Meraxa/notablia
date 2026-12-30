@@ -21,7 +21,7 @@ type DoneProps = {
   next: NextReview | null;
   scope?: {
     source: LearningSource;
-    mixed: number;
+    other: number;
     offered: number | null;
     onExtra: (count: number) => void;
   };
@@ -37,8 +37,9 @@ type DoneProps = {
 export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneProps) {
   const m = messages.done;
   const scoped = messages.sourceLearning;
+  const offered = scope?.offered;
   const label =
-    scope?.offered != null ? scoped.extra(scope.offered, scope.source.sort === "vocabulary") : null;
+    scope && offered != null ? scoped.extra(offered, scope.source.sort === "vocabulary") : null;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
   useEnter(waiting === null ? onBack : onKeepGoing);
@@ -50,44 +51,42 @@ export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneP
       <Heading level={1} variant="display">
         {scope ? scoped.done(scope.source.title) : waiting === null ? m.title : m.sessionDone}
       </Heading>
-      <Text>{m.wentThrough(shown)}</Text>
-      {scope && waiting === null && <Text tone="muted">{scoped.nothing(scope.source.title)}</Text>}
-      {scope && scope.mixed > 0 && <Text tone="muted">{scoped.mixedWaiting(scope.mixed)}</Text>}
-      {scope && scope.offered !== null && label ? (
+      {shown > 0 && <Text>{m.wentThrough(shown)}</Text>}
+      {waiting !== null ? (
+        <Text tone="muted">{scope ? scoped.ready(waiting) : m.waiting(waiting)}</Text>
+      ) : (
+        <>
+          {scope && <Text tone="muted">{label ? scoped.extraNote : scoped.nothing}</Text>}
+          {next && <Text tone="muted">{m.nextReview(next)}</Text>}
+        </>
+      )}
+      {scope && scope.other > 0 && <Text tone="muted">{scoped.otherWaiting(scope.other)}</Text>}
+      {waiting !== null ? (
         <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={onKeepGoing}>
+            {m.keepGoing}
+            <Key>{messages.keys.enter}</Key>
+          </Button>
+          <Button onClick={onBack}>{m.backToHome}</Button>
+        </div>
+      ) : scope && offered != null && label ? (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={onBack}>
+            {m.backToHome}
+            <Key>{messages.keys.enter}</Key>
+          </Button>
           <Button
-            variant="primary"
             aria-label={scoped.extraFor(label, scope.source.title)}
-            onClick={() => {
-              if (scope.offered !== null) scope.onExtra(scope.offered);
-            }}
+            onClick={() => scope.onExtra(offered)}
           >
             {label}
           </Button>
-          <Button onClick={onBack}>
-            {m.backToHome}
-            <Key>{messages.keys.enter}</Key>
-          </Button>
         </div>
-      ) : waiting === null ? (
-        <>
-          {next && <Text tone="muted">{m.nextReview(next)}</Text>}
-          <Button variant="primary" className="mt-2" onClick={onBack}>
-            {m.backToHome}
-            <Key>{messages.keys.enter}</Key>
-          </Button>
-        </>
       ) : (
-        <>
-          <Text tone="muted">{m.waiting(waiting)}</Text>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <Button variant="primary" onClick={onKeepGoing}>
-              {m.keepGoing}
-              <Key>{messages.keys.enter}</Key>
-            </Button>
-            <Button onClick={onBack}>{m.backToHome}</Button>
-          </div>
-        </>
+        <Button variant="primary" className="mt-2" onClick={onBack}>
+          {m.backToHome}
+          <Key>{messages.keys.enter}</Key>
+        </Button>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 type LearnFrameProps = {
   /** What leaves it, such as "End session". */
@@ -32,7 +33,7 @@ export function LearnFrame({ leave, onLeave, progress, state, title, children }:
           {state}
         </div>
         {title && (
-          <div className={title.hidden ? "invisible order-last w-full" : "order-last w-full"}>
+          <div className={cn("order-last w-full pt-2", title.hidden && "invisible")}>
             <Text size="sm" tone="muted">
               {title.name}
             </Text>

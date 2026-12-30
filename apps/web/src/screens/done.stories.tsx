@@ -11,17 +11,18 @@ function oneSource(
   waiting: DoneProps["waiting"],
   next: DoneProps["next"],
   offered: number | null,
-  mixed: number,
+  other: number,
+  shown = 5,
 ) {
   return () => (
     <Page>
       <Done
-        shown={5}
+        shown={shown}
         waiting={waiting}
         next={next}
         scope={{
           source: { feedId: "words", title: "English vocabulary", sort: "vocabulary" },
-          mixed,
+          other,
           offered,
           onExtra: noop,
         }}
@@ -32,10 +33,11 @@ function oneSource(
   );
 }
 
-export const OneSourceKeepGoing = oneSource(3, null, null, 8);
+export const OneSourceKeepGoing = oneSource(3, null, null, 5);
 export const OneSourceExtra = oneSource(null, null, 1, 4);
 export const OneSourceNextReview = oneSource(null, { when: "tomorrow" }, null, 0);
 export const OneSourceNothing = oneSource(null, null, null, 0);
+export const OneSourceAlreadyDone = oneSource(null, null, null, 0, 0);
 
 // As in the app, the done screen is centered in the height of the page.
 const Page = ({ children }: { children: ReactNode }) => (

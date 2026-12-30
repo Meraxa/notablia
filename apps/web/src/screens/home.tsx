@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { WaitingLine } from "@/components/waiting-line";
 import type { CatalogFeed } from "@/lib/catalog";
+import { cn } from "@/lib/cn";
 import type { WaitingSourceRow } from "@/lib/db";
 import type { Problem } from "@/lib/failures";
 import { SOURCE_SORTS, type SourceSort } from "@/lib/library";
@@ -160,7 +161,11 @@ function Today(props: HomeProps) {
         <Text tone="muted">{m.date(now)}</Text>
       </div>
       <Problems problem={problem} />
-      <div className={next ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+      <div
+        className={
+          next ? cn("grid gap-4 lg:grid-cols-2", !nothingLeft && "items-start") : "grid gap-4"
+        }
+      >
         {nothingLeft ? (
           <DoneCard
             title={data.answeredToday ? m.done : m.nothingNow}

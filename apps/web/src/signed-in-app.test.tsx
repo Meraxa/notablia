@@ -625,13 +625,14 @@ describe("Today and Library", () => {
     const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
     today.getByRole("heading", { name: messages.home.cards(4) });
     today.getByText(messages.home.whatTheyAre(0, 4, 0));
-    const rows = today.getAllByRole("listitem");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]?.textContent).toContain("3 Big notes");
-    expect(rows[1]?.textContent).toContain("1 Small notes");
+    expect(today.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
+      "3 Big notesLearn",
+      "1 Small notesLearn",
+    ]);
     today.getByRole("button", { name: messages.sourceLearning.learnFor("Big notes") });
     today.getByRole("button", { name: messages.sourceLearning.learnFor("Small notes") });
     const learn = today.getByRole("button", { name: messages.home.startLearning });
+    expect(today.getAllByRole("button")[0]).toBe(learn);
     const add = button(messages.home.add);
     act(() => add.focus());
     fireEvent.keyDown(add, { key: "Enter" });
@@ -647,6 +648,24 @@ describe("Today and Library", () => {
     fireEvent.keyDown(document.body, { key: "Enter" });
     await screen.findByRole("button", { name: messages.session.showAnswer });
     expect(screen.queryByRole("region", { name: messages.home.sections.today })).toBeNull();
+  });
+
+  it("HOME-22: shows five sources and lets the user open and close the rest", async () => {
+    await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        addNotes(`s${index}`, `Notes ${index}`, 1, new Date(2026, 11, 1 + index)),
+      ),
+    );
+    renderApp();
+    const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
+    const last = messages.sourceLearning.learnFor("Notes 5");
+    expect(today.getAllByRole("listitem")).toHaveLength(5);
+    expect(today.queryByRole("button", { name: last })).toBeNull();
+    fireEvent.click(today.getByRole("button", { name: messages.home.showSources(6) }));
+    expect(today.getAllByRole("listitem")).toHaveLength(6);
+    today.getByRole("button", { name: last });
+    fireEvent.click(today.getByRole("button", { name: messages.home.hideSources }));
+    expect(today.queryByRole("button", { name: last })).toBeNull();
   });
 
   it("SRC-27, HOME-22: the panel can start a source with no mixed count", async () => {
@@ -1369,7 +1388,8 @@ describe("the source panel (SRC-20 to SRC-25)", () => {
     const opener = library.getByRole("button", { name: /Field notes/ });
     act(() => opener.focus());
     fireEvent.click(opener);
-    await screen.findByRole("dialog", { name: "Field notes" });
+    const panel = await screen.findByRole("dialog", { name: "Field notes" });
+    await within(panel).findByText(messages.source.by("notablia"));
   }
 
   it("HOME-4, SRC-20: opens from its Library card and closes back to it without Back", async () => {
@@ -1945,7 +1965,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     renderApp();
     fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
     const course = await screen.findByRole("dialog", { name: "How notablia works" });
-    within(course).getByText(messages.lessons.progress(0, 2));
+    await within(course).findByText(messages.lessons.progress(0, 2));
   }
 
   it("works through the first lesson from the source panel and records it at the end", async () => {
@@ -2075,7 +2095,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
       within(dialog).getByRole("button", { name: messages.lesson.leaveDialog.leave }),
     );
     const course = await screen.findByRole("dialog", { name: "How notablia works" });
-    within(course).getByText(messages.lessons.progress(0, 2));
+    await within(course).findByText(messages.lessons.progress(0, 2));
     expect(await deviceDb().studyEvents.count()).toBe(0);
   });
 });

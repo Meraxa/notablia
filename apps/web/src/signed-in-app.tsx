@@ -110,7 +110,9 @@ function SourceWithLearning({
   ...props
 }: ComponentProps<typeof SourceScreen> & { account: string }) {
   const view = useSourceLearning(account, props.source.paused ? null : props.source.feedId);
-  return <SourceScreen {...props} learning={view} />;
+  return (
+    <SourceScreen {...props} learning={view} loadingLearning={!props.source.paused && !view} />
+  );
 }
 
 /** What fills the window instead of opening over the page (CRS-7). */

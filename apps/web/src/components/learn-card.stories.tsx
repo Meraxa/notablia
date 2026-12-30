@@ -29,6 +29,24 @@ export const OneCard = () => (
   />
 );
 
+export const LongTitlesAndMoreSources = () => (
+  <LearnCard
+    due={22}
+    newToday={0}
+    quotes={null}
+    bySource={Array.from({ length: 22 }, (_, i) => ({
+      feedId: `source-${i}`,
+      title:
+        i === 0
+          ? "Field notes on software architecture, operations and long-running systems"
+          : `Reference and review notes ${i}`,
+      count: 1,
+      onLearn: noop,
+    }))}
+    onLearn={noop}
+  />
+);
+
 export const Done = () => <DoneCard title="Done for today" lines={["Next review tomorrow."]} />;
 
 export const AllPaused = () => (

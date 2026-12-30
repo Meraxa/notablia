@@ -235,6 +235,8 @@ export const en = {
       return new Intl.ListFormat("en-GB").format(parts);
     },
     startLearning: "Start learning",
+    showSources: (count: number) => `Show all ${number(count)} sources`,
+    hideSources: "Show fewer sources",
     // HOME-9
     done: "Done for today",
     nothingNow: "Nothing to learn right now",
@@ -783,8 +785,13 @@ export const en = {
       `Learn ${count} more new ${words ? (count === 1 ? "word" : "words") : count === 1 ? "item" : "items"}`,
     extraFor: (label: string, title: string) => `${label} from ${title}`,
     done: (title: string) => `Session done: ${title}`,
-    nothing: (title: string) => `Nothing else ready from ${title}.`,
-    mixedWaiting: (count: number) => `${cards(count)} still waiting across all sources.`,
+    ready: (count: number) =>
+      `${number(count)} more ${count === 1 ? "is" : "are"} ready in this source.`,
+    nothing: "Nothing else is ready in this source.",
+    extraNote: "Today's new items are used up. Extra ones add more to your reviews.",
+    otherWaiting: (count: number) =>
+      `${cards(count)} ${count === 1 ? "is" : "are"} waiting in your other sources.`,
+    loading: "Loading what's ready to learn…",
   },
   done: {
     title: "Done for today",

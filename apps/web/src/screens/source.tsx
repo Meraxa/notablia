@@ -35,6 +35,7 @@ type SourceScreenProps = {
   /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
   files?: SourceFiles | null;
   learning?: SourceLearning;
+  loadingLearning?: boolean;
   onLearn: (extraCount?: number) => void;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
@@ -100,6 +101,7 @@ export function SourceScreen({
   onBack,
   files = null,
   learning,
+  loadingLearning = false,
   onLearn,
   onShowChanges,
   onUpdate,
@@ -122,6 +124,18 @@ export function SourceScreen({
     learning?.kind === "extra" ? learn.extra(learning.count, source.sort === "vocabulary") : null;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  if (loadingLearning) {
+    return (
+      <Screen title={source.title} onBack={onBack}>
+        <Card>
+          <Text tone="muted">{learn.loading}</Text>
+        </Card>
+      </Screen>
+    );
+  }
+  const mainLesson = course?.next != null && !course.paused;
+  const mainUpdate = !mainLesson && source.update !== null && !offline;
+  const learningVariant = mainLesson || mainUpdate ? "secondary" : "primary";
   // An export's error belongs where it was asked for: the screen or the dialog.
   const toggleRemoving = (open: boolean) => {
     setRemoving(open);
@@ -186,7 +200,7 @@ export function SourceScreen({
               {messages.updates.showChanges}
             </Button>
             <Button
-              variant="primary"
+              variant={mainUpdate ? "primary" : "secondary"}
               className="flex-1"
               disabled={offline}
               aria-disabled={busy || undefined}
@@ -227,22 +241,27 @@ export function SourceScreen({
         learning &&
         (learning.kind === "ready" ? (
           <Button
-            variant="primary"
+            variant={learningVariant}
             aria-label={learn.learnFor(source.title)}
             onClick={() => onLearn()}
           >
             {learn.learn}
           </Button>
         ) : learning.kind === "extra" && extraLabel ? (
-          <Button
-            variant="primary"
-            aria-label={learn.extraFor(extraLabel, source.title)}
-            onClick={() => onLearn(learning.count)}
-          >
-            {extraLabel}
-          </Button>
+          <Card>
+            <Text tone="muted">{learn.extraNote}</Text>
+            <Button
+              variant={learningVariant}
+              aria-label={learn.extraFor(extraLabel, source.title)}
+              onClick={() => onLearn(learning.count)}
+            >
+              {extraLabel}
+            </Button>
+          </Card>
         ) : learning.kind === "none" && learning.next ? (
-          <Text tone="muted">{messages.done.nextReview(learning.next)}</Text>
+          <Card>
+            <Text tone="muted">{messages.done.nextReview(learning.next)}</Text>
+          </Card>
         ) : null)}
 
       <Card>

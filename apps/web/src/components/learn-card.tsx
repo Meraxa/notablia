@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Heading } from "@/components/heading";
 import { Key } from "@/components/key";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { messages } from "@/messages/en";
 
 type LearnCardProps = {
@@ -14,9 +16,13 @@ type LearnCardProps = {
   onLearn: () => void;
 };
 
-/** **Your cards** (HOME-8): how many wait today, what they are and where they come from, and **Start learning**. */
+const SHOWN_SOURCES = 5;
+
+/** **Your cards** (HOME-8, HOME-22): the mixed action first, with one action per source below it. */
 export function LearnCard({ due, newToday, quotes, bySource, onLearn }: LearnCardProps) {
   const m = messages.home;
+  const [expanded, setExpanded] = useState(false);
+  const hasMore = bySource.length > SHOWN_SOURCES;
   return (
     <section className="grid content-start gap-2 rounded-lg bg-accent-soft p-7">
       <Text size="sm" weight="semibold">
@@ -24,24 +30,43 @@ export function LearnCard({ due, newToday, quotes, bySource, onLearn }: LearnCar
       </Text>
       <Heading variant="display">{m.cards(due + newToday + (quotes ?? 0))}</Heading>
       <Text>{m.whatTheyAre(due, newToday, quotes ?? 0)}</Text>
-      <ul className="grid gap-1 text-sm">
-        {bySource.map(({ feedId, title, count, onLearn: learnSource }) => (
-          <li key={feedId} className="flex items-center justify-between gap-3">
-            <span className="wrap-anywhere">
-              <strong className="font-semibold">{count}</strong> {title}
-            </span>
-            <Button aria-label={messages.sourceLearning.learnFor(title)} onClick={learnSource}>
-              {messages.sourceLearning.learn}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-4 pt-4">
-        <Button variant="primary" className="min-h-13 px-7 text-lg" onClick={onLearn}>
-          {m.startLearning} <Key>{messages.keys.enter}</Key>
-        </Button>
+      <Button
+        variant="primary"
+        className="my-2 min-h-13 justify-self-start px-7 text-lg"
+        onClick={onLearn}
+      >
+        {m.startLearning} <Key>{messages.keys.enter}</Key>
+      </Button>
+      <div className="grid w-full max-w-lg gap-1">
+        <SourceRows sources={hasMore ? bySource.slice(0, SHOWN_SOURCES) : bySource} />
+        {hasMore && (
+          <Disclosure
+            open={expanded}
+            onOpenChange={setExpanded}
+            summary={expanded ? m.hideSources : m.showSources(bySource.length)}
+          >
+            {expanded && <SourceRows sources={bySource.slice(SHOWN_SOURCES)} />}
+          </Disclosure>
+        )}
       </div>
     </section>
+  );
+}
+
+function SourceRows({ sources }: { sources: LearnCardProps["bySource"] }) {
+  return (
+    <ul className="grid gap-1 text-sm">
+      {sources.map(({ feedId, title, count, onLearn }) => (
+        <li key={feedId} className="flex items-center justify-between gap-3">
+          <span className="wrap-anywhere">
+            <strong className="font-semibold">{count}</strong> {title}
+          </span>
+          <Button aria-label={messages.sourceLearning.learnFor(title)} onClick={onLearn}>
+            {messages.sourceLearning.learn}
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

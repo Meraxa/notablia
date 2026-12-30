@@ -26,6 +26,30 @@ async function openStory(page: Page, id: string, theme: string, width: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+test("screens--home--many · HOME-8, HOME-22: Tab reaches mixed learning first and the lesson doesn't stretch", async ({
+  page,
+}) => {
+  await openStory(page, "screens--home--many", "light", WIDTH);
+  const today = page.getByRole("region", { name: "Today", exact: true });
+  const start = today.getByRole("button", { name: "Start learning", exact: true });
+  const picture = today.locator("img");
+  await expect(picture).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(start).toBeFocused();
+  const startTop = (await start.boundingBox())?.y;
+  const pictureHeight = (await picture.boundingBox())?.height;
+  const sources = today.getByRole("listitem");
+  await expect(sources).toHaveCount(5);
+  await today.getByRole("button", { name: /^Show all \d+ sources$/ }).click();
+  await expect(today.getByRole("button", { name: "Show fewer sources" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  expect(await sources.count()).toBeGreaterThan(5);
+  expect((await start.boundingBox())?.y).toBe(startTop);
+  expect((await picture.boundingBox())?.height).toBe(pictureHeight);
+});
+
 /** The focused control: one, with a visible focus ring (DS-12) and big enough to touch (DS-13). */
 async function expectUsable(page: Page, reach: string) {
   const focused = page.locator(":focus");

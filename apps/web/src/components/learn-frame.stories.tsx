@@ -23,5 +23,6 @@ function frame(title?: ComponentProps<typeof LearnFrame>["title"]) {
 }
 
 export const Default = frame();
-export const OneSource = frame({ name: "English vocabulary", hidden: false });
-export const HiddenTitle = frame({ name: "English vocabulary", hidden: true });
+const longTitle = "Field notes on software architecture, operations and long-running systems";
+export const OneSource = frame({ name: longTitle, hidden: false });
+export const HiddenTitle = frame({ name: longTitle, hidden: true });

@@ -115,7 +115,7 @@ type State =
       source: LearningSource;
       extra: ExtraRequest | undefined;
       availability: SourceLearning;
-      mixed: number;
+      other: number;
     }
   | { kind: "failed" };
 
@@ -143,13 +143,15 @@ async function advance(
         readSourceLearning(source.details.feedId, now, account, timeZone, extra),
         readStart(now, account, timeZone),
       ]);
+      const ownMixed =
+        mixed.sources.find(({ feedId }) => feedId === source.details.feedId)?.today ?? 0;
       return {
         kind: "source-done",
         shown: session.shown,
         source: source.details,
         extra,
         availability,
-        mixed: mixed.due + mixed.newToday + (mixed.quotes ?? 0),
+        other: mixed.due + mixed.newToday + (mixed.quotes ?? 0) - ownMixed,
       };
     }
     // At its size with more left today, the session offers Keep going (SCH-13, SCH-18).
@@ -244,7 +246,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
   if (state.kind === "loading") return null;
   if (state.kind === "failed") return <SessionFailed onBack={onLeave} />;
   if (state.kind === "source-done") {
-    const { source, availability, extra, mixed, shown } = state;
+    const { source, availability, extra, other, shown } = state;
     return (
       <Done
         shown={shown}
@@ -252,7 +254,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
         next={availability.kind === "none" ? availability.next : null}
         scope={{
           source,
-          mixed,
+          other,
           offered: availability.kind === "extra" ? availability.count : null,
           onExtra: (count) => onKeepGoing({ source, extra: { kind: "offer", count } }),
         }}
