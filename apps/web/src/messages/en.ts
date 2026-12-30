@@ -388,6 +388,26 @@ export const en = {
       clip: "Clip",
     } as Readonly<Record<string, string>>,
   },
+  // Browsing one source (SRC-28 to SRC-39).
+  sourceItems: {
+    title: "Items",
+    filter: "Filter",
+    state: "Learning state",
+    states: { all: "All", notStarted: "Not started", learning: "Learning", known: "Known" },
+    stateCount: (label: string, count: number) => `${label} (${count.toLocaleString("en")})`,
+    quote: "Quote",
+    reference: "Reference",
+    unsupported: "This version of notablia can't show this source's items yet.",
+    none: "Nothing matches your filter. Try fewer words.",
+    noneInState: "Nothing matches your filter. Try fewer words or choose All.",
+    emptyState: "No items here yet.",
+    previous: "Previous",
+    next: "Next",
+    previousKey: "←",
+    nextKey: "→",
+    position: (number: number, total: number) =>
+      `${number.toLocaleString("en")} of ${total.toLocaleString("en")}`,
+  },
   // The source panel (docs/architecture/sources.md, "The source panel").
   source: {
     updateAvailable: "Update available",
@@ -866,6 +886,7 @@ export const en = {
     },
     /** A result's source and what it is: "Security notes · Reference" (SEARCH-11). */
     detail: (source: string, policy: keyof typeof itemWords) => `${source} · ${itemWords[policy]}`,
+    policy: (policy: keyof typeof itemWords) => itemWords[policy],
     // SEARCH-8, SEARCH-9: the lists before a query.
     recent: "Recently opened",
     referenceItems: "Reference items",

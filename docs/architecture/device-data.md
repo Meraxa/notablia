@@ -30,7 +30,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |
 | `resetEvents` | Every reset of a skill (UPD-11), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `markEvents` | Every mark of a skill and every taking back (SCH-25, SCH-30), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
-| `searchHistory` | The 10 items last opened in Search, with when (SEARCH-12); never sent to the account | feed ID and item ID |
+| `searchHistory` | The 10 items last opened in Search or in the list of a source, with when (SEARCH-12, SRC-38); never sent to the account | feed ID and item ID |
 | `removedSources` | The hosted sources removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
 | `sync` | One row: the highest event number read (SYNC-5, SYNC-15), whether the device has loaded the account's data (SYNC-9), and whether the first load still has to compute the cards (DEV-19) | – |
@@ -43,7 +43,7 @@ Dexie's schema versions upgrade it when the app changes.
 
 | ID | Rule |
 | --- | --- |
-| DEV-1 | Learning needs no connection. The learning sections of the home page, search, sessions, the done screen, lessons, learning from a source's panel, and **Settings** read and write only the local database. This includes extra new items for one source (SCH-24). |
+| DEV-1 | Learning needs no connection. The learning sections of the home page, search, the list of a source's items, sessions, the done screen, lessons, learning from a source's panel, and **Settings** read and write only the local database. This includes extra new items for one source (SCH-24). |
 | DEV-2 | A rating writes its review event and the card's new state in one transaction, before the next card shows. Closing the app in the middle of a session loses at most the card on screen. A lesson writes its answers only when it is finished (CRS-5): closing the app in the middle of one drops them (CRS-10). |
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents`, `studyEvents` and `markEvents` tables only grow. No rating, feedback, reset, finished lesson or mark is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote, a reset or a mark counts as not saved to the account until the backend has confirmed it (SYNC-1). The sync line in the account menu (SYNC-11) and the sign-out warning (ACC-11) count these. |
@@ -85,6 +85,9 @@ Waiting for the backend at every start would also make every start as slow as th
 | **Start learning**, until the first card shows | 1 second |
 | An answer or a mark, until the next card shows | 100 ms |
 | A letter typed in search, until its results show | 100 ms |
+| Opening a source panel, until its existing content shows (SRC-34) | No slower than opening the panel without the list |
+| Opening a source panel, until the first item rows show (SRC-34) | 1 second |
+| A letter typed in its filter, until the matching rows show (SRC-34) | 100 ms, including the first keystroke |
 | **Progress** | 2 seconds |
 | The first load of a device, without the time on the network | 20 seconds |
 | The progress file (PROG-1) | 5 seconds |
@@ -120,7 +123,7 @@ Everything that records learning is stored so that it can sync.
 - An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build that reaches the local stack sign in, add a common feed without lessons, go offline, restart the app and run a session (DEV-1, DEV-9). Another one adds a second source from outside the app during a session, and checks that the download arrives and the session goes on with its own cards (DEV-7).
 - Unit tests check that an answer the device can't store keeps the card (DEV-15), which events Today and a session read (DEV-17), and that an interrupted first load ends with the same cards as one in one go (DEV-19).
-- `pnpm --filter @notablia/web measure:speed` fills a production build with the amounts of DEV-16, slows Chromium's processor down 4 times to stand in for a slow laptop, and prints each time next to its limit. It runs when called, not in CI, where times vary too much to decide about a pull request.
+- `pnpm --filter @notablia/web measure:speed` fills a production build with the amounts of DEV-16, slows Chromium's processor down 4 times to stand in for a slow laptop, and prints each time next to its limit. For browsing, one source holds the 6,250 words, with sounds and pictures on the device. Measure the existing panel content against the baseline before browsing, the first rows from a cold open, and the first and later filter keystrokes. It runs when called, not in CI, where times vary too much to decide about a pull request.
 - An end-to-end test of a first run checks that the browser was asked to keep the storage (DEV-8).
 
 ## Trade-offs

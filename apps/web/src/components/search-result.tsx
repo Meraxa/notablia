@@ -1,18 +1,19 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref } from "@/components/markdown";
 import { NoteContent } from "@/components/note-content";
-import { Notice } from "@/components/notice";
 import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
-import { Button } from "@/components/ui/button";
 import { WordContent } from "@/components/word-card";
 import { isNote, type ShownContent } from "@/kinds";
 import type { LoadedPicture } from "@/lib/pictures";
 import type { Clip } from "@/lib/sound";
 import { messages } from "@/messages/en";
+
+/** The ID of an opened item's status, which can take the focus. */
+export const SEARCH_RESULT_STATUS = "search-result-status";
 
 /** Where an item, or one direction of a word, stands. */
 export interface StatusLine {
@@ -24,8 +25,8 @@ export interface StatusLine {
 type SearchResultProps = {
   /** A concept's term, a command's task, a word, or the first words of a quote. */
   headline: string;
-  /** The source's title. */
-  source: string;
+  /** The source's title; left out where it stands above the result already, as in its panel (SRC-36). */
+  source?: string;
   policy: "memorize" | "resurface" | "reference" | "study";
   /** What the result shows, such as a concept's explanation, a list's entries or a lesson's unit. */
   content: ShownContent;
@@ -33,10 +34,11 @@ type SearchResultProps = {
   status: readonly StatusLine[];
   /** The page the item comes from; shown only when it uses https (FEED-7). */
   url: string | null;
-  /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
-  onOpenLesson?: (() => void) | null;
-  /** Takes a marked item back (SCH-31); null for every other one. */
-  onLearnAgain?: (() => Promise<void>) | null | undefined;
+  /** Actions supplied by the view, such as **Learn again** or **Open lesson** in Search. */
+  actions?: ReactNode;
+  /** Position in the source list, read with the headline on focus. */
+  describedBy?: string;
+  headingLevel?: 2 | 3;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
   /** A quote's clip; null while it has none on the device (QUO-9). */
@@ -58,50 +60,28 @@ export function SearchResult({
   content,
   status,
   url,
-  onOpenLesson = null,
-  onLearnAgain = null,
+  actions,
+  describedBy,
+  headingLevel = 3,
   onPlay = null,
   clip = null,
   picture,
 }: SearchResultProps) {
   const href = url ? httpsHref(url) : null;
-  const schedule = useRef<HTMLFieldSetElement>(null);
   const statusId = useId();
-  const takenBack = useRef(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // The button goes with the mark, so the new status takes the focus (SCH-31).
-  useEffect(() => {
-    if (onLearnAgain || !takenBack.current) return;
-    takenBack.current = false;
-    schedule.current?.focus();
-  }, [onLearnAgain]);
-
-  async function takeBack() {
-    if (!onLearnAgain || busy) return;
-    takenBack.current = true;
-    setFailed(false);
-    setBusy(true);
-    try {
-      await onLearnAgain();
-    } catch {
-      takenBack.current = false;
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <article className="grid content-start gap-4">
       <div className="grid gap-1">
         <Text tone="muted" size="sm">
-          {messages.search.detail(source, policy)}
+          {source === undefined
+            ? messages.search.policy(policy)
+            : messages.search.detail(source, policy)}
         </Text>
         <Heading
-          level={3}
+          level={headingLevel}
           variant="title"
           id="search-result"
+          describedBy={describedBy}
           lang={content.kind === "vocab" ? content.word.language : undefined}
         >
           {headline}
@@ -116,7 +96,13 @@ export function SearchResult({
         <QuoteContent text={content.text} work={content.work} note={content.note} clip={clip} />
       )}
       {content.kind === "lesson" && content.unit && <Text>{content.unit}</Text>}
-      <fieldset ref={schedule} aria-labelledby={statusId} tabIndex={-1} className="min-w-0">
+      {/* Takes the focus when a control below goes with the status it changed, such as **Learn again**. */}
+      <fieldset
+        id={SEARCH_RESULT_STATUS}
+        aria-labelledby={statusId}
+        tabIndex={-1}
+        className="min-w-0"
+      >
         <div id={statusId}>
           {status.map(({ id, text }) => (
             <Text key={id} tone="muted" size="sm">
@@ -125,13 +111,7 @@ export function SearchResult({
           ))}
         </div>
       </fieldset>
-      {onLearnAgain && (
-        <Button aria-disabled={busy || undefined} onClick={() => void takeBack()}>
-          {messages.search.learnAgain}
-        </Button>
-      )}
-      {failed && <Notice>{messages.session.markUnsaved}</Notice>}
-      {onOpenLesson && <Button onClick={onOpenLesson}>{messages.search.openLesson}</Button>}
+      {actions}
       {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
     </article>
   );

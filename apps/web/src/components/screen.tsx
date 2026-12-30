@@ -21,14 +21,15 @@ export const MoveFocus = createContext(false);
 
 /**
  * Moves focus to the page's level-1 heading when it opens in the panel or from
- * another page (`MoveFocus`), and shows the panel from its top.
+ * another page (`MoveFocus`), and shows the panel from its top. Content that
+ * took the focus before the page was painted keeps it, and its place.
  */
 export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
   const inPanel = usePanel() !== null;
   // Only as it opens: a page that stays, such as the home page behind the panel, keeps its place.
   const moveFocus = useRef(useContext(MoveFocus) || inPanel);
   useEffect(() => {
-    if (!moveFocus.current) return;
+    if (!moveFocus.current || page.current?.contains(document.activeElement)) return;
     const panel = page.current?.closest("[role=dialog]");
     if (panel) panel.scrollTop = 0;
     page.current?.querySelector<HTMLElement>("h1")?.focus();
@@ -58,7 +59,8 @@ export function Screen({ title, onBack, children }: ScreenProps) {
   );
   return (
     <div ref={frame} className="mx-auto grid w-full max-w-lg content-start gap-4">
-      <header className="sticky top-0 z-10 flex min-h-20 items-center gap-2 bg-background">
+      {/* A little wider than the cards, so their shadows don't show beside it when they scroll behind it. */}
+      <header className="sticky top-0 z-10 -mx-1 flex min-h-20 items-center gap-2 bg-background px-1">
         {onBack && (
           <Button variant="icon" aria-label={messages.nav.back} onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-6" />

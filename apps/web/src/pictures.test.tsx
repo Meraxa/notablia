@@ -1,7 +1,7 @@
 // Where pictures show: on the cards of words and concepts, in lessons and in
 // Search (docs/architecture/vocabulary.md, VOC-29, VOC-30, and media.md, MEDIA-10).
 import { createScheduler, firstDirection, RATINGS, rateAndRecord } from "@notablia/scheduler";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SOURCE_DEFAULTS, skillId } from "./lib/db";
 import { clearAccountData, recordReview } from "./lib/device-data";
@@ -242,6 +242,18 @@ describe("a concept's picture", () => {
     await arrives();
     await waitFor(() => expect(shown()?.getAttribute("alt")).toBe(ALT));
     expect(screen.queryByText(ALT)).toBeNull();
+  });
+
+  it("is on an item opened from its source's list, not on its row (SRC-29, SRC-36)", async () => {
+    await arrives();
+    await open(print);
+    const library = await screen.findByRole("region", { name: messages.home.sections.library });
+    fireEvent.click(within(library).getByRole("button", { name: /Words/ }));
+    const row = await screen.findByRole("button", { name: /^The Great Wave/ });
+    expect(row.querySelector("img")).toBeNull();
+    fireEvent.click(row);
+    await screen.findByText("A print by Hokusai.");
+    await waitFor(() => expect(shown()?.getAttribute("alt")).toBe(ALT));
   });
 });
 

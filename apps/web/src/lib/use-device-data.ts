@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { deviceDb } from "./db";
 import { type UnsavedReviews, unsavedReviews } from "./device-data";
 import { type Problem, problemOf } from "./failures";
-import { readSourceLearning } from "./session";
+import { readSourcePanel } from "./session";
 import { readSettings, type Settings } from "./settings";
 import { deviceTimeZone, readStart, type StartData } from "./start";
 import { readStatistics, type StatisticsData } from "./statistics";
@@ -60,16 +60,16 @@ export function useStartData(
  * "none", SRC-21), so the panel's content doesn't give way to the loading
  * card again when it is paused or resumed (DS-12).
  */
-export function useSourceLearning(account: string, feedId: string) {
+export function useSourcePanel(account: string, feedId: string) {
   const minute = useMinute();
   return useLiveQuery(
-    () => readSourceLearning(feedId, new Date(), account),
+    () => readSourcePanel(feedId, new Date(), account),
     [account, feedId, minute],
   );
 }
 
 /** True once what `started` put on the page is painted; false again without it. */
-function usePainted(started: boolean): boolean {
+export function usePainted(started: boolean): boolean {
   const [painted, setPainted] = useState(false);
   useEffect(() => {
     if (!started) return;

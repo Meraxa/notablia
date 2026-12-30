@@ -8,10 +8,14 @@ tags: [architecture, search, offline]
 
 # Search
 
-Search finds every item the app learns, whatever its policy, and is the only way to reach reference items ([Item kinds](./item-kinds.md#policies)).
+Search finds every item the app learns, whatever its policy, whatever its source.
 It reads only the local database, so it works offline like the rest of learning ([Device data](./device-data.md), DEV-1).
-The field in the bar is the only search field (HOME-2). The `/` key brings focus to it.
+The field in the bar searches across sources (HOME-2). The `/` key brings focus to it.
 [Reference items](../guide/content/reference-items.md) in the user guide describes what users see.
+
+The list of a source's items ([Sources](./sources.md#the-list-of-items)) also includes its reference items.
+Search and that list share normalization, matching, row headlines, page size and the component that shows the opened item's content and status text.
+Search uses a choice of results beside the detail; the source list uses rows that open a panel detail. It keeps feed order instead of SEARCH-5 and shows the item's state at the end of its row and, for a word, its translation (SRC-29). Each view owns its navigation and any view-specific actions.
 
 ## What is searched
 
@@ -30,6 +34,7 @@ Each item the app learns (KIND-5) has a name, which results are sorted by, and s
 
 The plain text of a Markdown field is its text without Markdown syntax, so `**git**` is found as `git` and a table's cells as words.
 Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its searchable text and how it looks as a result (KIND-2).
+The list of a source's items is built from the same modules, so an item is named and searched the same way in both.
 
 ## Rules
 
@@ -58,7 +63,7 @@ Each kind's module in the app (`apps/web/src/kinds/`) gives its name, its search
 | ID | Rule |
 | --- | --- |
 | SEARCH-11 | The results show the list on the left and the chosen result on the right. Each result in the list shows the item's name or, for a quote, its first line, with the source's title and what the item is, in the filter's words: "Lesson", "Card", "Quote" or "Reference" (SEARCH-4). The first result is chosen by default. A click chooses a result, and the Up and Down arrow keys choose another while focus stays in the field. The chosen result shows its content as on its card, its status (SEARCH-13) and **Open in source**. A chosen lesson shows its title, its unit and its status, with **Open lesson** while it is finished or next (CRS-11), instead of its steps. |
-| SEARCH-12 | A result counts as opened when the user clicks it, presses Enter, or stays on it for a second after the arrow keys chose it. The first result, which is chosen by itself, doesn't count. Opening a result records it in the device's search history with the time. The history keeps the 10 most recently opened items, each once. An item that is no longer on the device drops out of it. The list doesn't reorder while it is shown; it shows the new order the next time it appears. |
+| SEARCH-12 | A result counts as opened when the user clicks it, presses Enter, or stays on it for a second after the arrow keys chose it. The first result, which is chosen by itself, doesn't count. Opening a result records it in the device's search history with the time. Opening an item in a source's list can write to the same history (SRC-38). It keeps the 10 most recently opened items, each once. An item that is no longer on the device drops out of it. The list doesn't reorder while it is shown; it shows the new order the next time it appears. |
 | SEARCH-13 | An opened item shows one line of status from its policy. An item marked **Never ask again** (SCH-26) shows "Never asked again" instead, a word once for both directions, with **Learn again** (SCH-31). **Memorize:** "New, not learned yet" without a card; "Due now" when its card is due (SCH-5); otherwise when it is due, in the words of SCH-13 ("Next review in 10 min", "Next review tomorrow", "Next review in 8 days"). A word shows one such line for each direction, with its name: "English to German: Next review in 8 days", "German to English: New, not learned yet". **Resurface:** "Hasn't come back yet" without a resurface event; otherwise when it was last shown, by learning day ("Came back today", "Came back yesterday", "Came back 3 days ago"). **Reference:** "For reference, never in sessions". **Study:** "Lesson 3 of 12" with "Finished", "Updated", "Next" or "Later" (CRS-2, CRS-12). A memorize or resurface item gated by a lesson (CRS-4): "Comes with the lesson How a card comes back". |
 | SEARCH-14 | Choosing a result, searching and closing the results record no learning event and change no card, draw or count. Only **Learn again** does (SCH-31). |
 | SEARCH-15 | Escape closes the results. The query, the filter and the chosen result stay when the results close and reopen, until the app is closed. |
@@ -75,7 +80,7 @@ Syncing it would add a table and sync work for a list that is quickly rebuilt.
 
 - The device keeps the history in its `searchHistory` table ([Device data](./device-data.md)). It is not an event (DEV-12) and is never sent to the account.
 - Signing out deletes it with everything else (ACC-10).
-- The searchable text of each item is built in memory when the search results first open, and again when a download changes the items (DEV-6). Nothing is stored for it.
+- Search and the source list share searchable words in memory. An entry is made when a view first needs it, and rebuilt only if the item's searchable text or its source's title changes (DEV-6). Opening one source doesn't prepare entries for the others. Nothing is stored for it.
 
 ## How the rules are checked
 
@@ -83,6 +88,7 @@ Syncing it would add a table and sync work for a list that is quickly rebuilt.
 - A unit test searches 10,000 generated items and checks the time of one query (SEARCH-6).
 - Ladle stories show the search field and its results in every state in both themes. Axe and keyboard checks cover the announced count, choosing a result without moving focus out of the field, and closing with Escape (SEARCH-7, SEARCH-11, SEARCH-15).
 - An end-to-end test adds the sample feed, goes offline, searches for a reference item, opens it, and finds it under **Recently opened** after a restart (SEARCH-8, SEARCH-11, SEARCH-12, DEV-1).
+- The source panel's tests check the shared matching and history, including openings from both views (SRC-30, SRC-38).
 
 ## Not chosen
 

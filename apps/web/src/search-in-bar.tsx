@@ -1,10 +1,9 @@
-import { isDirection } from "@notablia/scheduler";
 import { useLiveQuery } from "dexie-react-hooks";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ResultView, SearchBox, type SearchList } from "@/components/search-box";
-import type { StatusLine } from "@/components/search-result";
-import { filesOf, headline, type ShownContent, shownContent, vocabContent } from "@/kinds";
+import { filesOf, headline, type ShownContent, shownContent } from "@/kinds";
 import { deviceDb, type HistoryRow } from "@/lib/db";
+import { statusLines } from "@/lib/item-status-text";
 import { usePicture } from "@/lib/pictures";
 import {
   browse,
@@ -14,9 +13,9 @@ import {
   readHistory,
   readProgress,
   recordOpened,
+  SEARCH_OPEN_DELAY,
   SEARCH_PAGE,
   type SearchEntry,
-  type SkillStatus,
   search,
   searchIndex,
   statusOf,
@@ -25,7 +24,6 @@ import {
 import { clipOf, usePlaying, useSoundPlayer } from "@/lib/sound";
 import { deviceTimeZone } from "@/lib/start";
 import { syncAfterAnswer } from "@/lib/sync";
-import { messages } from "@/messages/en";
 
 /** What Search keeps while it is closed (SEARCH-15). */
 export interface SearchState {
@@ -43,42 +41,6 @@ export const INITIAL_SEARCH: SearchState = {
   openKey: null,
   shown: SEARCH_PAGE,
 };
-
-function skillText(status: SkillStatus): string {
-  const m = messages.search.status;
-  if (status.state === "new") return m.new;
-  if (status.state === "due") return m.due;
-  return m.later(status.next);
-}
-
-/** An item's status, one line, or one for each direction of a word (SEARCH-13). */
-function statusLines(status: ItemStatus, entry: SearchEntry): StatusLine[] {
-  const m = messages.search.status;
-  const line = (text: string) => [{ id: "item", text }];
-  if ("gatedBy" in status) return line(m.gated(status.gatedBy));
-  if ("marked" in status) return line(m.marked);
-  switch (status.policy) {
-    case "study":
-      return line(
-        m.lesson(status.lesson.number, status.total, messages.lessons.states[status.lesson.state]),
-      );
-    case "reference":
-      return line(m.reference);
-    case "resurface":
-      return line(status.daysAgo === null ? m.notBack : m.cameBack(status.daysAgo));
-    case "memorize": {
-      const word = vocabContent(entry.item);
-      return status.skills.map((skill) => {
-        const id = skill.skillId;
-        const name = id.slice(id.lastIndexOf("/") + 1);
-        const text = skillText(skill);
-        return word && isDirection(name)
-          ? { id, text: m.direction(messages.word.direction(name, word), text) }
-          : { id, text };
-      });
-    }
-  }
-}
 
 /**
  * Whether a lesson can be opened: a finished one to read again, or the next
@@ -105,9 +67,6 @@ type SearchInBarProps = {
   /** Opens a lesson full-screen (SEARCH-11, CRS-11). */
   onOpenLesson: (feedId: string, itemId: string) => void;
 };
-
-/** How long a result the arrow keys reached is looked at before it counts as opened (SEARCH-12). */
-const LOOKED_AT_MS = 1000;
 
 /**
  * Search in the bar at the top: the items on the device, searched as the user
@@ -184,7 +143,7 @@ export function SearchInBar({
               key: entry.key,
               source: entry.source,
               policy: entry.item.policy as ResultView["policy"],
-              status: statusLines(status, entry),
+              status: statusLines(status, entry.item),
               url: entry.item.url,
               onOpenLesson:
                 !("marked" in status) && status.policy === "study" && opens(status)
@@ -245,7 +204,7 @@ export function SearchInBar({
         if (!entry) return;
         const record = () => void recordOpened(entry.item, new Date());
         if (opened) record();
-        else looking.current = setTimeout(record, LOOKED_AT_MS);
+        else looking.current = setTimeout(record, SEARCH_OPEN_DELAY);
       }}
     />
   );

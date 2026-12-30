@@ -1,6 +1,9 @@
+import { SourceItemsCard } from "@/components/source-items-card";
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
 import type { SourceLearning } from "@/lib/session";
+import { browseRows } from "@/lib/source-items";
+import { wordRow } from "@/lib/source-items.sample";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
 import { InPanel } from "./in-panel.sample";
@@ -50,6 +53,7 @@ function story(
     files?: SourceFiles;
     learning?: SourceLearning;
     loadingLearning?: boolean;
+    showItems?: boolean;
   } = {},
 ) {
   return () => (
@@ -63,6 +67,7 @@ function story(
         onBack={noop}
         learning={extra.learning}
         loadingLearning={extra.loadingLearning}
+        items={extra.showItems ? <VocabularyItems /> : null}
         onLearn={noop}
         onShowChanges={noop}
         onUpdate={noop}
@@ -309,6 +314,40 @@ const fromRepository: Partial<StartSource> = {
   policyCounts: { memorize: 6096 },
   autoUpdate: true,
 };
+
+const vocabulary = browseRows(
+  Array.from({ length: 6000 }, (_, i) => wordRow(i)),
+  new Map(),
+);
+const browseVocabulary = { ...fromRepository, itemCount: 6000, policyCounts: { memorize: 6000 } };
+
+function VocabularyItems() {
+  return (
+    <SourceItemsCard
+      kind="list"
+      text=""
+      state="all"
+      counts={{ ...vocabulary.counts, all: vocabulary.rows.length }}
+      rows={vocabulary.rows}
+      limit={50}
+      onText={noop}
+      onState={noop}
+      onOpen={noop}
+      onMore={noop}
+    />
+  );
+}
+
+/** SRC-28: Items and its filter show under the settings when the panel opens on a laptop. */
+export const BrowseVocabulary = story(
+  { ...browseVocabulary, url: "https://example.com/vocabulary/learn.json", origin: null },
+  { showItems: true, learning: { kind: "ready", count: 6 } },
+);
+
+export const BrowseRepository = story(
+  { ...browseVocabulary, lastUpdate: { at: now, added: 12, changed: 1, removed: 0 } },
+  { showItems: true, learning: { kind: "ready", count: 6 } },
+);
 
 /** When it was last uploaded, and Update automatically, on, with Export (UP-9, UP-11). */
 export const FromARepository = story({

@@ -267,7 +267,42 @@ export async function readSourceLearning(
   extra?: ExtraRequest,
   db: DeviceDb = deviceDb(),
 ): Promise<SourceLearning> {
-  const result = await planSource(await readInputs(db), feedId, now, timeZone, account, db, extra);
+  return learningFrom(await readInputs(db), feedId, now, account, timeZone, db, extra);
+}
+
+/**
+ * What a source's panel shows, read once: what can be learned (SRC-27), and
+ * the items, cards and marked skills of the device it was planned from, which
+ * its list of items uses instead of reading them again (SRC-34).
+ */
+export async function readSourcePanel(
+  feedId: string,
+  now: Date,
+  account: string,
+  timeZone = deviceTimeZone(),
+  db: DeviceDb = deviceDb(),
+): Promise<{
+  learning: SourceLearning;
+  items: readonly ItemRow[];
+  cards: readonly Card[];
+  marked: ReadonlySet<string>;
+}> {
+  const inputs = await readInputs(db);
+  const [, items, cards, , , , marks] = inputs;
+  const learning = await learningFrom(inputs, feedId, now, account, timeZone, db);
+  return { learning, items, cards, marked: markedSkills(marks) };
+}
+
+async function learningFrom(
+  inputs: SessionInputs,
+  feedId: string,
+  now: Date,
+  account: string,
+  timeZone: string,
+  db: DeviceDb,
+  extra?: ExtraRequest,
+): Promise<SourceLearning> {
+  const result = await planSource(inputs, feedId, now, timeZone, account, db, extra);
   const readiness = result?.readiness;
   if (readiness && readiness.kind !== "none") return readiness;
   return {

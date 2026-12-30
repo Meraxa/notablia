@@ -56,7 +56,7 @@ A kind's content fields are listed in [Feed format](./feed-format.md#kinds) once
 | --- | --- | --- |
 | `memorize` | Scheduled with FSRS until recalled ([Scheduling](./scheduling.md)) | M3 |
 | `resurface` | Comes back now and then, without right or wrong ([Resurfacing](./scheduling.md#resurfacing)) | M4a |
-| `reference` | Never scheduled, only found by [Search](./search.md) | M4b |
+| `reference` | Never scheduled; found by [Search](./search.md) and in the list of its source ([Sources](./sources.md#the-list-of-items)) | M4b |
 | `study` | Worked through once, in the course's order; the items a lesson practises wait for it ([Courses and lessons](./courses.md)) | M7b |
 
 "Off" is not a policy in a feed: content that isn't learning material is simply not in it ([Vision](../vision.md#learning-policies)).

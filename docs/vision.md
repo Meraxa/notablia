@@ -139,7 +139,7 @@ Five principles hold the picture together:
 | Study | Must be worked through once, in order | The next lesson waits on the home page; a finished lesson can be read again | Lessons |
 | Memorize | Must be recalled | Spaced repetition with FSRS | Definitions, OWASP Top 10, commands, vocabulary |
 | Resurface | Should come back now and then | A few random items per day, weighted by time since last seen and "more/less often" feedback; no right or wrong | Book and podcast quotes |
-| Reference | Look something up | Never scheduled, only searchable | Cheat sheets |
+| Reference | Look something up | Never scheduled; found in Search or in its source | Cheat sheets |
 | Off | Not learning material | Not included in the feed | Hikes, journal entries |
 
 Each content type has a default policy, which can be overridden per page or per item.

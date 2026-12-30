@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // Every Ladle story, in both themes, at laptop width (HOME-18, DS-10, DS-12, DS-13, DS-16),
 // and in a window as narrow as the page enlarged to 400% (HOME-19).
@@ -48,6 +48,44 @@ test("screens--home--many · HOME-8, HOME-22: Tab reaches mixed learning first a
   expect(await sources.count()).toBeGreaterThan(5);
   expect((await start.boundingBox())?.y).toBe(startTop);
   expect((await picture.boundingBox())?.height).toBe(pictureHeight);
+});
+
+for (const story of ["browse-vocabulary", "browse-repository"]) {
+  test(`screens--source--${story} · SRC-28: Items and its filter show without scrolling`, async ({
+    page,
+  }) => {
+    await openStory(page, `screens--source--${story}`, "light", WIDTH);
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("heading", { name: "Items", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(panel.getByRole("textbox", { name: "Filter" })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("screens--source-item--last-wide-diagram · SRC-39: arrows scroll the diagram", async ({
+  page,
+}) => {
+  await openStory(page, "screens--source-item--last-wide-diagram", "light", 320);
+  const diagram = page.locator('[data-scrolls-sideways][tabindex="0"]');
+  await expect(diagram).toHaveCount(1);
+  expect(
+    await diagram.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeGreaterThan(0);
+  await diagram.focus();
+  await diagram.press("ArrowRight");
+  await expect.poll(() => diagram.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(diagram).toBeFocused();
+});
+
+test("screens--source-item--word-with-media · HOME-19, SRC-37: Next stays beside Previous at 320 pixels", async ({
+  page,
+}) => {
+  await openStory(page, "screens--source-item--word-with-media", "light", 320);
+  const top = async (locator: Locator) => (await locator.boundingBox())?.y ?? 0;
+  const previous = await top(page.getByRole("button", { name: "Previous" }));
+  expect(await top(page.getByRole("button", { name: "Next" }))).toBe(previous);
+  expect(await top(page.getByText("12 of 384"))).toBeLessThan(previous);
 });
 
 /** The focused control: one, with a visible focus ring (DS-12) and big enough to touch (DS-13). */

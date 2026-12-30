@@ -13,7 +13,7 @@
 * [Hosted sources](./hosted-sources.md) - Sources whose feed notablia keeps itself because they have no address - how one is added from a file or written by an agent, updated, exported and removed for good, the limits that bound them, and the notablia-feed skill that writes them.
 * [Uploads](./uploads.md) - How a private repository uploads its feed and its sounds by itself - the upload tool, the access token, the two steps of an upload, which source it updates, and what the user sees in the app.
 * [MCP server](./mcp-server.md) - How coding agents write sources into notablia - access tokens in the panel Agents and repositories, the MCP server at mcp.notablia.dev and its tools, how each write becomes a version the user reviews, and the limits that bound it.
-* [Sources](./sources.md) - How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription and the errors a user can see - and how a source is paused and removed.
+* [Sources](./sources.md) - How a source is added by URL, how its items are browsed in its panel, and how it is paused and removed.
 * [Content updates](./content-updates.md) - How notablia finds new versions of a user's sources, compares them with the accepted copy, flags big changes, and accepts updates by hand or automatically.
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 * [Courses and lessons](./courses.md) - How a source with lessons becomes a course - the order of its lessons, how a lesson hands its items to spaced repetition, the lesson screen, finished and updated lessons, and where courses show in the app.

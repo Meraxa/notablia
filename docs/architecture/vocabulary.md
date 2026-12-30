@@ -83,7 +83,7 @@ A word's sound is a file its source brings along ([Media](./media.md)).
 
 | ID | Rule |
 | --- | --- |
-| VOC-17 | A word with a sound on the device has a button **Play** wherever its text is shown: next to it on both sides of its cards and on the result of a typing or speaking card, and below it in an opened search result. Selecting it with the mouse leaves the focus where it is, so the card's keys still work. The sound plays only when the user selects it, except on a listening card. A new sound stops the one that plays, and so does leaving the card. |
+| VOC-17 | A word with a sound on the device has a button **Play** on both sides of its cards, on the result of a typing or speaking card, and below the word in Search or in the source panel when the item is opened (SRC-36), not in a row. Selecting it with the mouse leaves the focus where it is, so the card's keys still work. The sound plays only when the user selects it, except on a listening card. A new sound stops the one that plays, and so does leaving the card or opened item. |
 | VOC-18 | A listening card shows the source's title, the direction and **Play**, but not the word, not even as the button's name for screen readers, and plays the word once when it appears. If the browser refuses that, the user selects **Play**. **Show answer** turns it over: the word and all of VOC-8, and the user rates it like a flip card. |
 | VOC-19 | **Can't listen now**, below **Show answer**, draws another way for the card. Until an hour has passed, this device draws no listening, also after the app was closed. A word whose sound isn't on the device yet draws another way too (MEDIA-10). |
 
@@ -97,7 +97,7 @@ A word's picture shows what it means, like its translation does.
 
 | ID | Rule |
 | --- | --- |
-| VOC-29 | A word with a picture on the device shows it wherever its translation is shown, above it: before the card is turned over from German to English, and after that from English to German. An opened search result shows it too. Without the translation, such as on the front of a card from English to German or on a listening card, there is no picture. Screen readers skip it, because the translation next to it says the same. |
+| VOC-29 | A word with a picture on the device shows it above its translation: before the card is turned over from German to English, and after that from English to German. Search and the source panel show it when the item is opened (SRC-36); a list row shows the translation without a picture (SRC-29). Without the translation, such as on the front of a card from English to German or on a listening card, there is no picture. Screen readers skip it, because the translation next to it says the same. |
 | VOC-30 | On a typing card, the picture is smaller (MEDIA-16) so everything fits without scrolling. Enter checks the answer (VOC-9). Once the answer is checked, the picture has its full size. |
 
 **Why with the translation (VOC-29):** next to the English word, the picture would give its meaning away.

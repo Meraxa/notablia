@@ -17,7 +17,7 @@ To see what's in one source and which items you know already, open its list. The
 
 The list starts with 50 items. **Show more** adds the next 50. Each row shows the item's name or the beginning of a quote. A word also shows its translation.
 
-At the end of the row, items you memorize are marked **Not started**, **Learning** or **Known**, just as they're counted on the source's card in **Library** ([Statistics](../learning/statistics.md)). A row marked **Quote** or **Reference** has no learning state.
+At the end of the row, items you memorize are marked **Not started**, **Learning** or **Known**, just as they're counted on the source's card in **Library** ([Statistics](../learning/statistics.md)). Items you marked **Never ask again** count as **Known**. A row marked **Quote** or **Reference** has no learning state.
 A course's lessons stay in the **Lessons** card at the top ([Work through a course](../learning/courses.md)).
 
 ## Narrow the list
@@ -33,7 +33,7 @@ Choose **All** to include quotes and reference items again. A source with nothin
 ## Read an item
 
 Select a row. The panel now shows the item as on its card: a concept's explanation with its picture, a word with its translation, example and **Play**, or a quote with its book or podcast.
-Below the content is its status, such as "Next review in 8 days" or "Came back 3 days ago". If the item links to the original, **Open in source** opens it in a new tab.
+Below the content is its status, such as "Next review in 8 days", "Came back 3 days ago" or "Never asked again". To learn a marked item again, look it up in [Search](../content/reference-items.md). If the item links to the original, **Open in source** opens it in a new tab.
 
 Use **Previous** and **Next** to read the matches one after another, even past the first 50. Between those buttons stands your place, such as "12 of 384".
 
