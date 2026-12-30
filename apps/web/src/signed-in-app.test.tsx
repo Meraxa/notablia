@@ -1,4 +1,4 @@
-import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
+import { createScheduler, RATINGS, rateAndRecord, recordStudy } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -2074,6 +2074,64 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     fireEvent.click(button(messages.lesson.done));
     const course = await screen.findByRole("dialog", { name: "How notablia works" });
     await within(course).findByText(messages.lessons.progress(1, 2));
+  });
+
+  it("starts over with a course: its lessons and items are new, a marked item stays (SRC-47 to SRC-49, CRS-20)", async () => {
+    await withCourse();
+    const at = new Date(Date.now() - 60_000);
+    const study = recordStudy({
+      ...{ skillId: "c/one/study", revision: "sha256:one", studiedAt: at, utcOffset: 60 },
+    });
+    await deviceDb().studyEvents.add(study);
+    const scheduler = await createScheduler();
+    await deviceDb().cards.bulkPut(
+      ["c/spacing/recall", "c/rating/recall"].map((skill) =>
+        scheduler.rate(scheduler.newCard(skill, at), 3, at),
+      ),
+    );
+    await recordMarks([{ skills: ["c/rating/recall"], revision: "sha256:rating" }], "mark", at);
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
+    const course = await screen.findByRole("dialog", { name: "How notablia works" });
+    await within(course).findByText(messages.lessons.progress(1, 2));
+
+    // Offline, this still works, and nothing else on the source does (SRC-25).
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event("offline")));
+    fireEvent.click(await screen.findByRole("button", { name: messages.startOver.action }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Start over with How notablia works?",
+      description:
+        "1 item loses its schedule and is new again. 1 finished lesson is unfinished again, so you start from the first one. 1 item you marked Never ask again stays as it is. This can't be undone.",
+    });
+    expect(document.activeElement).toBe(
+      within(question).getByRole("button", { name: messages.dialog.cancel }),
+    );
+    const bulkDelete = vi.spyOn(deviceDb().cards, "bulkDelete");
+    bulkDelete.mockRejectedValueOnce(new DOMException("", "QuotaExceededError"));
+    fireEvent.click(within(question).getByRole("button", { name: messages.startOver.action }));
+    await screen.findByText(messages.session.markUnsaved);
+    expect(await deviceDb().resetEvents.count()).toBe(0);
+
+    fireEvent.click(button(messages.startOver.action));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: messages.startOver.action,
+      }),
+    );
+    await screen.findByText(messages.startOver.source.done("How notablia works"));
+    await focused(screen.getByRole("heading", { name: "How notablia works", level: 1 }));
+    await within(course).findByText(messages.lessons.progress(0, 2));
+    within(course).getByRole("button", { name: messages.lessons.start });
+    expect(screen.queryByRole("button", { name: messages.startOver.action })).toBeNull();
+    expect((await deviceDb().cards.toArray()).map(({ cardId }) => cardId)).toEqual([
+      "c/rating/recall",
+    ]);
+    expect(await deviceDb().marked.count()).toBe(1);
+    expect((await deviceDb().resetEvents.toArray()).map(({ skillId }) => skillId).sort()).toEqual([
+      "c/one/study",
+      "c/spacing/recall",
+    ]);
   });
 
   it("stays open when the device can't store it, and is finished with the next try (DEV-15)", async () => {

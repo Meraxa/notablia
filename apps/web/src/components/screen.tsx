@@ -41,6 +41,8 @@ type ScreenProps = {
   title: string;
   /** **Back**, for what opened from another content of the panel (HOME-4). */
   onBack?: (() => void) | undefined;
+  /** The ID of a notice that says what just happened, read with the title when it takes the focus. */
+  describedBy?: string | undefined;
   /** What stands in the top line, which stays in view, such as a selection's actions (SRC-45). */
   bar?: ReactNode;
   /** The bar says something in the title's place, which then only names the panel. */
@@ -53,12 +55,19 @@ type ScreenProps = {
  * (HOME-4): its name, with **Back** before it when it opened from another
  * content of the panel, **Close**, and its cards below.
  */
-export function Screen({ title, onBack, bar, titleHidden = false, children }: ScreenProps) {
+export function Screen({
+  title,
+  onBack,
+  describedBy,
+  bar,
+  titleHidden = false,
+  children,
+}: ScreenProps) {
   const frame = useRef<HTMLDivElement>(null);
   const panel = usePanel();
   useFocusOnOpen(frame);
   const heading = (
-    <Heading level={1} variant="display" hidden={titleHidden}>
+    <Heading level={1} variant="display" hidden={titleHidden} describedBy={describedBy}>
       {title}
     </Heading>
   );

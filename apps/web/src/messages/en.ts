@@ -980,6 +980,32 @@ export const en = {
       ]
         .filter(Boolean)
         .join(" "),
+    /** SRC-48 */
+    source: {
+      title: (title: string) => `Start over with ${title}?`,
+      text: ({
+        schedules,
+        lessons,
+        marks,
+      }: {
+        schedules: number;
+        lessons: number;
+        marks: number;
+      }) =>
+        [
+          schedules > 0 &&
+            `${losesSchedule(schedules)} and ${schedules === 1 ? "is" : "are"} new again.`,
+          lessons > 0 &&
+            `${lessons === 1 ? "1 finished lesson is" : `${number(lessons)} finished lessons are`} unfinished again, so you start from the first one.`,
+          marks > 0 &&
+            `${items(marks)} you marked Never ask again ${marks === 1 ? "stays as it is" : "stay as they are"}.`,
+          "This can't be undone.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      busy: "Starting over…",
+      done: (title: string) => `You start over with ${title}.`,
+    },
   },
   // Progress on the home page (docs/architecture/statistics.md).
   statistics: {
