@@ -41,7 +41,7 @@ Search results open below the field, with the selected item's content beside the
 ![The home page: the bar with Today, Library, the search field, Add and the account button, and the next lesson beside Your cards with 2 quotes, Learn for the source, and Start learning](./images/home.png)
 
 The counts include what you've done on your other devices once they sync. On a new device, notablia loads your sources and progress before showing the page.
-The card lists each source with cards in the mixed plan, starting with the one that has the most.
+Below **Start learning**, the card lists the first five sources with cards in the mixed plan, starting with the one that has the most. Select **Show all 22 sources** (with your total) to see the rest.
 The counts update as you learn. **New items per day** and **Quotes per day** set the limits in [Settings](../account/settings.md).
 
 **Start learning** mixes reviews, new items and quotes from all your sources. **Learn** beside a source starts a session of just that source.
