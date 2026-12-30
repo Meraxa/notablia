@@ -18,6 +18,7 @@ import {
   today,
 } from "@notablia/scheduler";
 import { quoteContent, schedules, skillsOf } from "@/kinds";
+import { ofSkills } from "./bulk";
 import { coursesOf, type DeviceCourse, gatedOn, readLessonEvents, todayCourse } from "./courses";
 import {
   type DeviceDb,
@@ -284,9 +285,7 @@ export async function readResetsOf(
   events: readonly ReviewEvent[],
   db: DeviceDb = deviceDb(),
 ): Promise<ResetEvent[]> {
-  if (events.length === 0) return [];
-  const rated = [...new Set(events.map((event) => event.skillId))];
-  return db.resetEvents.where("skillId").anyOf(rated).toArray();
+  return ofSkills(db.resetEvents, new Set(events.map((event) => event.skillId)));
 }
 
 /**

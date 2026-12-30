@@ -193,6 +193,13 @@ export async function uploads(mark: Unsaved | null, db: DeviceDb): Promise<Uploa
   ].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+/**
+ * Dexie takes a write of 50 rows or more for a change of the whole table. Every
+ * open page would then read its data again for each part of an upload, and show
+ * nothing new until the last one (SYNC-17).
+ */
+const NOTED_AT_ONCE = 49;
+
 /** Notes events as set aside, or as saved without a note. */
 async function note(events: readonly Upload[], unsaved: Unsaved | undefined, db: DeviceDb) {
   const tables = {
@@ -209,7 +216,10 @@ async function note(events: readonly Upload[], unsaved: Unsaved | undefined, db:
         // Undefined takes the note away; an event deleted meanwhile stays deleted.
         own === kind ? [{ key: id, changes: { unsaved } }] : [],
       );
-      if (changed.length > 0) await (table as typeof db.reviews).bulkUpdate(changed);
+      for (let i = 0; i < changed.length; i += NOTED_AT_ONCE) {
+        const some = changed.slice(i, i + NOTED_AT_ONCE);
+        await (table as typeof db.reviews).bulkUpdate(some);
+      }
     }
   });
 }

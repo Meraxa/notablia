@@ -1,4 +1,5 @@
 import { compareMoments, type MarkEvent } from "@notablia/scheduler";
+import { deleteRows } from "./bulk";
 import type { DeviceDb, MarkedRow, MarkRow } from "./db";
 
 // The one place that writes `markEvents`: it keeps the last decision on each
@@ -50,16 +51,26 @@ export function lastDecisions(events: Iterable<MarkEvent>): MarkedRow[] {
   return [...last.values()];
 }
 
-/** Adds events, the user's own or another device's, in whatever order they happened (SYNC-6). */
-export async function addMarks(events: readonly MarkRow[], db: DeviceDb): Promise<void> {
+/**
+ * Adds events, the user's own or another device's, in whatever order they
+ * happened (SYNC-6). `decided` are the last decisions on their skills, when
+ * the caller has read them in the same transaction.
+ */
+export async function addMarks(
+  events: readonly MarkRow[],
+  db: DeviceDb,
+  decided?: ReadonlyMap<string, MarkedRow>,
+): Promise<void> {
   if (events.length === 0) return;
   await db.transaction("rw", db.markEvents, db.marked, db.takenBack, async () => {
-    await db.markEvents.bulkAdd(events);
+    const writes: Promise<unknown>[] = [db.markEvents.bulkAdd(events)];
     const last = lastDecisions(events);
-    const known = await readDecisions(
-      last.map(({ skillId }) => skillId),
-      db,
-    );
+    const known =
+      decided ??
+      (await readDecisions(
+        last.map(({ skillId }) => skillId),
+        db,
+      ));
     for (const [kind, own, other] of [
       ["mark", db.marked, db.takenBack],
       ["unmark", db.takenBack, db.marked],
@@ -72,9 +83,10 @@ export async function addMarks(events: readonly MarkRow[], db: DeviceDb): Promis
         const before = known.get(skillId);
         return before && before.kind !== kind ? [skillId] : [];
       });
-      if (rows.length > 0) await own.bulkPut(rows);
-      if (moved.length > 0) await other.bulkDelete(moved);
+      if (rows.length > 0) writes.push(own.bulkPut(rows));
+      if (moved.length > 0) writes.push(deleteRows(other, moved));
     }
+    await Promise.all(writes);
   });
 }
 

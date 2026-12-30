@@ -8,6 +8,7 @@ import {
   replay,
   type Scheduler,
 } from "@notablia/scheduler";
+import { deleteRows, ofSkills } from "./bulk";
 import {
   closeDeviceDb,
   type DeviceDb,
@@ -154,6 +155,7 @@ export async function recordMarks(
     await addMarks(
       events.map((event) => ({ ...event, unsaved: WAITING })),
       db,
+      decided,
     );
     return events;
   });
@@ -188,10 +190,14 @@ export async function recordResets(
         const own = skills.filter((skillId) => marked.has(skillId));
         return own.length > 0 ? [{ skills: own, revision }] : [];
       });
-      if (back.length > 0) await recordMarks(back, "unmark", at, db);
-      // Not saved to the account until the backend confirms it (SYNC-1).
-      await db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING })));
-      await db.cards.bulkDelete(skillIds);
+      // Handed over at once, so the database stores the first ones while the
+      // others are made: with thousands of items, that saves a second.
+      await Promise.all([
+        // Not saved to the account until the backend confirms it (SYNC-1).
+        db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING }))),
+        deleteRows(db.cards, skillIds),
+        back.length > 0 && recordMarks(back, "unmark", at, db),
+      ]);
     },
   );
   return events;
@@ -220,8 +226,8 @@ export async function rebuildCards(
 ): Promise<Card[]> {
   if (skillIds.length === 0) return [];
   const [reviews, resets] = await Promise.all([
-    db.reviews.where("skillId").anyOf(skillIds).toArray(),
-    db.resetEvents.where("skillId").anyOf(skillIds).toArray(),
+    ofSkills(db.reviews, skillIds),
+    ofSkills(db.resetEvents, skillIds),
   ]);
   const reviewsOf = bySkill(reviews);
   const resetsOf = bySkill(resets);

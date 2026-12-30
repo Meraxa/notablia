@@ -163,7 +163,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // The next lesson's picture follows once it is on the device (CRS-14).
   const picture = usePicture((!full && data?.course?.next?.picture) || null) ?? null;
   // Below the fold, and read once everything above it shows (HOME-16).
-  const statistics = useStatistics(fresh && !full);
+  const statistics = useStatistics(fresh && !full, screens.depth > 0);
   const sections: readonly BarSection[] = !data?.sources.length
     ? []
     : statistics

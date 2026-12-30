@@ -77,7 +77,7 @@ Waiting for the backend at every start would also make every start as slow as th
 | --- | --- |
 | DEV-16 | The app stays fast with 6,250 words, which make up to 12,500 cards, and 50,000 ratings. All times below hold with 12,500 mark events and 12,500 reset events as well, which is every word marked once and started over once. |
 | DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read the day's ratings and the earlier ratings needed to tell when a skill was introduced and which direction is next (VOC-4). Earlier ratings of fully marked items aren't needed for either. Feedback on quotes, finished lessons and the resets of lessons are read whole. Marks and the resets of items can be as many as the cards: of the marks, they read only which skills are marked (`marked`, DEV-20), and resets only for the skills whose ratings they read. A running session keeps the marks and the earlier ratings it already read, rather than reading them again between cards (SCH-27). |
-| DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute. |
+| DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute and not when events are only noted as saved. While the panel is open, it waits until the panel is closed. |
 | DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
 
 | What | At most |

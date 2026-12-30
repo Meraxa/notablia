@@ -21,6 +21,12 @@ export interface StatisticsData {
 /** What **Progress** shows: the log's numbers, and those the page already has. */
 export type ProgressData = StatisticsData & Pick<StartData, "forecast">;
 
+/** How many events **Progress** is made of, by sort: another number means there is something new. */
+export async function countEvents(db: DeviceDb = deviceDb()): Promise<string> {
+  const counts = [db.reviews.count(), db.resurfaceEvents.count(), db.resetEvents.count()];
+  return (await Promise.all(counts)).join(" ");
+}
+
 /**
  * The statistics, counted from the local database only (STAT-1), or null
  * before the first rating or feedback (STAT-2). Every event counts, also

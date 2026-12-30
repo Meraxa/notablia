@@ -10,6 +10,7 @@ import {
   studiesSinceResets,
 } from "@notablia/scheduler";
 import { type LessonContent, learns, lessonContent, schedules, skillsOf } from "@/kinds";
+import { ofSkills } from "./bulk";
 import { type DeviceDb, deviceDb, type ItemRow, isPaused, type SourceRow, studySkill } from "./db";
 
 // Courses on the device: their lessons in order (CRS-1, CRS-2), how far the
@@ -33,8 +34,7 @@ export async function readLessonEvents(db: DeviceDb, feedId?: string): Promise<L
     ? db.studyEvents.toArray()
     : db.studyEvents.where("skillId").startsWith(`${feedId}/`).toArray());
   if (studies.length === 0) return { studies, resets: [] };
-  const lessons = [...new Set(studies.map((event) => event.skillId))];
-  const resets = await db.resetEvents.where("skillId").anyOf(lessons).toArray();
+  const resets = await ofSkills(db.resetEvents, new Set(studies.map((event) => event.skillId)));
   return { studies: studiesSinceResets(studies, resets), resets };
 }
 

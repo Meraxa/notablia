@@ -42,7 +42,7 @@ import {
 } from "@/lib/source-items";
 import { deviceTimeZone } from "@/lib/start";
 import { canStartSourceOver, sourceLoss, startSourceOver } from "@/lib/start-over";
-import { syncAfterAnswer, syncEventsNow } from "@/lib/sync";
+import { syncAfterAnswer } from "@/lib/sync";
 import { usePainted, useSourcePanel } from "@/lib/use-device-data";
 import { messages } from "@/messages/en";
 import { SourceScreen } from "@/screens/source";
@@ -145,7 +145,7 @@ export function SourceInPanel({
       await startSourceOver(feedId, new Date());
       toTop.current = true;
       setStartOver("done");
-      void syncEventsNow();
+      syncAfterAnswer();
     } catch {
       setStartOver("failed");
     }
@@ -367,7 +367,7 @@ function OpenedSourceItem({
                     loss: lossOf([item], progress),
                     onStartOver: async () => {
                       await startItemsOver([item], new Date());
-                      void syncEventsNow();
+                      syncAfterAnswer();
                     },
                   }
                 : null

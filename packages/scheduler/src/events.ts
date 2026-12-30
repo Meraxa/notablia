@@ -97,16 +97,10 @@ export function isAfter(event: ReviewEvent, reset: ResetEvent): boolean {
 
 /** A UUIDv7 (RFC 9562): 48 bits of Unix milliseconds, then random bits. */
 export function uuidv7(now: Date = new Date()): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let ms = now.getTime();
-  for (let i = 5; i >= 0; i--) {
-    bytes[i] = ms % 256;
-    ms = Math.floor(ms / 256);
-  }
-  bytes[6] = 0x70 | ((bytes[6] ?? 0) & 0x0f);
-  bytes[8] = 0x80 | ((bytes[8] ?? 0) & 0x3f);
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  // The platform's random UUID, with the time and version 7 in front: made in
+  // one call, since starting over makes thousands of them (DEV-21).
+  const time = now.getTime().toString(16).padStart(12, "0");
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`;
 }
 
 /** Rates a card and records the event that says so (SCH-15). */

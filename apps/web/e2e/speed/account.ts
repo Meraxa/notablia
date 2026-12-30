@@ -14,8 +14,14 @@ export const BUILDS = {
 
 /** The amounts of DEV-16. */
 export const WORDS = 6250;
+/** The words with a rating; the rest are new. */
+export const LEARNED = WORDS - 50;
 export const EVENTS = 50_000;
-export const MARKS = 2_500;
+/** Every word was started over once before it was learned, half of them after a mark. */
+export const RESETS = 2 * WORDS;
+/** The words marked now, in both directions. */
+const MARKED = 2_500;
+export const MARKS = 2 * WORDS + MARKED;
 
 export const SPEED_SOURCE = "English vocabulary";
 
@@ -92,7 +98,7 @@ declare global {
  */
 export async function serveAccount(page: Page, browseMedia = false): Promise<void> {
   await page.addInitScript(
-    ({ backend, sessionKey, words, events, marks, title, media }) => {
+    ({ backend, sessionKey, words, learned, events, marked, title, media }) => {
       const DAY = 24 * 60 * 60_000;
       const FEED = "11111111-1111-4111-8111-111111111111";
       const VERSION = "22222222-2222-4222-8222-222222222222";
@@ -129,8 +135,8 @@ export async function serveAccount(page: Page, browseMedia = false): Promise<voi
 
       function makeEvents() {
         // 50 words are new, and 50 are known in one direction only.
-        const skills = Array.from({ length: words - 50 }, (_, i) =>
-          i < words - 100
+        const skills = Array.from({ length: learned }, (_, i) =>
+          i < learned - 50
             ? [`word-${i}/understand`, `word-${i}/produce`]
             : [`word-${i}/understand`],
         ).flat();
@@ -147,15 +153,28 @@ export async function serveAccount(page: Page, browseMedia = false): Promise<voi
           all.push({ skill: skills[i * 7] ?? "", at });
         }
         all.sort((a, b) => a.at - b.at);
-        const records = all.map(({ skill, at }, i) => {
+        const both = Array.from({ length: words }, (_, i) => [
+          `word-${i}/understand`,
+          `word-${i}/produce`,
+        ]).flat();
+        const half = both.slice(0, words);
+        const before = [
+          { kind: "mark", skills: half },
+          { kind: "unmark", skills: half },
+          { kind: "reset", skills: both },
+        ].flatMap(({ kind, skills }, day) =>
+          skills.map((skill, i) => ({ kind, skill, at: now - (734 - day) * DAY + i })),
+        );
+        const ratings = all.map((rating) => ({ kind: "review", ...rating }));
+        const records = [...before, ...ratings].map(({ kind, skill, at }, i) => {
           const time = new Date(at).toISOString();
           return {
             number: i + 1,
             id: `01900000-0000-7000-8000-${i.toString(16).padStart(12, "0")}`,
-            kind: "review",
+            kind,
             skill_id: `${FEED}/${skill}`,
             revision: REVISION,
-            rating: (i % 9 === 0 ? 1 : 3) as number | null,
+            rating: kind === "review" ? (i % 9 === 0 ? 1 : 3) : null,
             feedback: null,
             shown_at: time,
             answered_at: time,
@@ -163,7 +182,7 @@ export async function serveAccount(page: Page, browseMedia = false): Promise<voi
           };
         });
         const markedAt = new Date(now - DAY).toISOString();
-        for (let i = 0; i < marks; i++) {
+        for (let i = 0; i < marked; i++) {
           const index = records.length;
           records.push({
             number: index + 1,
@@ -270,8 +289,9 @@ export async function serveAccount(page: Page, browseMedia = false): Promise<voi
       backend: BACKEND,
       sessionKey: `${SESSION_STORAGE_KEY}:session`,
       words: WORDS,
+      learned: LEARNED,
       events: EVENTS,
-      marks: MARKS,
+      marked: MARKED,
       title: SPEED_SOURCE,
       media: browseMedia ? { sound: soundFile.sha256, picture: pictureFile.sha256 } : null,
     },

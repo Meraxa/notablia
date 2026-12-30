@@ -12,7 +12,7 @@ import {
   withAll,
 } from "@/lib/selection";
 import type { BrowseCounts, BrowseRow } from "@/lib/source-items";
-import { syncAfterAnswer, syncEventsNow } from "@/lib/sync";
+import { syncAfterAnswer } from "@/lib/sync";
 import { SelectItemsScreen } from "@/screens/select-items";
 
 type ListProps = Pick<
@@ -82,13 +82,10 @@ export function SelectInPanel({
     setFailed(false);
     setSaving(items.length);
     try {
-      if (change === "reset") {
-        await startItemsOver(items, new Date());
-        void syncEventsNow();
-      } else {
-        await markItems(items, change, new Date());
-        syncAfterAnswer();
-      }
+      if (change === "reset") await startItemsOver(items, new Date());
+      else await markItems(items, change, new Date());
+      // Not at once: thousands of events going up would hold up the list (DEV-16).
+      syncAfterAnswer();
       after();
     } catch {
       setFailed(true);

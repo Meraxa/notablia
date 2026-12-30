@@ -7,7 +7,7 @@ import { type Problem, problemOf } from "./failures";
 import { readSourcePanel } from "./session";
 import { readSettings, type Settings } from "./settings";
 import { deviceTimeZone, readStart, type StartData } from "./start";
-import { readStatistics, type StatisticsData } from "./statistics";
+import { countEvents, readStatistics, type StatisticsData } from "./statistics";
 import { isLoaded, onSyncActivity, type SyncActivity, syncActivity } from "./sync";
 
 const NONE: UnsavedReviews = { waiting: 0, setAside: 0 };
@@ -92,12 +92,45 @@ export function usePainted(started: boolean): boolean {
  * (STAT-1), but not read again every minute (DEV-18); null before the first
  * rating or feedback (STAT-2), undefined while it loads. It is read once
  * `started`, when everything above it was read, and that is painted, so it
- * never holds that up (HOME-16).
+ * never holds that up (HOME-16). While the panel is open (`covered`), it stays as
+ * it was read last, so it doesn't hold up what is done there.
  */
-export function useStatistics(started: boolean): StatisticsData | null | undefined {
+export function useStatistics(
+  started: boolean,
+  covered = false,
+): StatisticsData | null | undefined {
   const painted = usePainted(started);
   const day = learningDay(useMinute(), deviceTimeZone());
-  return useLiveQuery(() => (painted ? readStatistics(new Date()) : undefined), [day, painted]);
+  // Events never change, so their number says when there is something to read.
+  // A live query of the whole log would read it again for each part of an
+  // upload, which only notes that its events are saved (SYNC-17).
+  const events = useLiveQuery(
+    async () => (painted ? `${day}: ${await countEvents()}` : undefined),
+    [day, painted],
+  );
+  const [data, setData] = useState<StatisticsData | null>();
+  const shown = useRef<string>(undefined);
+  useEffect(() => {
+    if (events === undefined) shown.current = undefined;
+    if (events === undefined || covered || events === shown.current) return;
+    let current = true;
+    readStatistics(new Date()).then(
+      (read) => {
+        if (!current) return;
+        shown.current = events;
+        setData(read);
+      },
+      // Thrown while rendering, as a live query does.
+      (error) =>
+        setData(() => {
+          throw error;
+        }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [events, covered]);
+  return data;
 }
 
 /** What has failed for more than a day, for Today (SYNC-14); `waiting` as in `useUnsavedReviews`. */
