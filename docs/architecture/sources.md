@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Sources
-description: How a source is added by URL - the source function that fetches and checks the feed, the preview, the subscription and the errors a user can see - and how a source is paused and removed.
+description: How a source is added by URL, how its items are browsed in its panel, and how it is paused and removed.
 status: draft
 tags: [architecture, sources, lambda, feed]
 ---
@@ -9,7 +9,7 @@ tags: [architecture, sources, lambda, feed]
 # Sources
 
 A source is a feed a user subscribes to by its URL, or a feed notablia keeps for the user because it has no address, such as one added from a file ([Hosted sources](./hosted-sources.md)).
-[Add a source by URL](../guide/sources/add-a-source.md) and [Pause or remove a source](../guide/sources/pause-or-remove.md) describe what users see.
+[Add a source by URL](../guide/sources/add-a-source.md), [Browse the items of a source](../guide/sources/browse-items.md) and [Pause or remove a source](../guide/sources/pause-or-remove.md) describe what users see.
 How a source's new versions reach the user is in [Content updates](./content-updates.md).
 The feed itself is described in [Feed format](./feed-format.md), the tables in [Data model](./data-model.md).
 
@@ -117,12 +117,61 @@ It shows, from top to bottom:
 - **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10); for one from a repository, with a hint of its own (UP-11)
 - for a hosted source, **Export** (HOST-11), next to **Update from a file** for one from a file or an agent (HOST-7)
 - **Pause** or **Resume**, and **Remove**
+- **Items**: the source's items in the order of the source, with a filter and, where there are items to memorize, a choice by state (SRC-28 to SRC-39)
 
 A course keeps its **Lessons** card first (CRS-17).
 
 | ID | Rule |
 | --- | --- |
 | SRC-27 | The panel offers **Learn** if the source has anything ready for a session of its own (SCH-19, SCH-20), even when it has no cards in the mixed plan. This includes a learning or relearning card due within 20 minutes (SCH-11). Otherwise it offers extra new items in place of **Learn** when SCH-21 applies, with "Today's new items are used up. Extra ones add more to your reviews." The panel has one main action: **Start** or **Continue** when the next lesson is open, otherwise **Update** when available, otherwise the learning action. In the panel and on the done screen, **Learn** and the extra offer have an accessible name that includes the visible label and the source's title (HOME-22). With neither, the panel shows no learning button and gives the source's next review if there is one. Its cards wait for the learning plan so they don't move when it arrives. Paused sources get neither learning button (SRC-21). Learning is available offline; a connection is only needed to change the source (SRC-25). |
+
+### The list of items
+
+The list shares its matching, row headlines and opened content with [Search](./search.md), but keeps the source's order and opens an item in the panel.
+It works offline (DEV-1). The list writes nothing; opening an item can update the existing local search history (SRC-38), but adds no event, table, migration or dependency.
+
+| ID | Rule |
+| --- | --- |
+| SRC-28 | **Items** is the last part of the panel, below the settings. It lists the items the app can show from the accepted version (KIND-5), in their stored feed order. **Show more** adds 50 to the first 50 (SEARCH-7) until all matches show. The course's **Lessons** card stays first and is the only part of the panel that lists lessons (CRS-17). Unknown kinds or policies are left out, as in Search (SEARCH-1). |
+| SRC-29 | A row shows the item's name, or the beginning of a quote, in the content font as in Search. Below the name, a word shows its translation. Name and translation are cut after two lines each. Instead of the source's title, the row shows at its end **Not started**, **Learning** or **Known** for an item to memorize (STAT-10), or **Quote** or **Reference** for an item without a learning state. Rows show no pictures and play no sounds. |
+| SRC-30 | The labelled field **Filter** narrows the list as the user types, using Search's matching (SEARCH-2, SEARCH-3) over [the same texts](./search.md#what-is-searched). An empty field matches all items in the chosen state. Changing the text or the state shows the first 50 matches again without changing their order or taking focus from the control just used. |
+| SRC-31 | The state choice is **All**, **Not started**, **Learning** and **Known**. **All** counts every listable item; the other numbers count the source's items to memorize exactly as its **Library** card does (STAT-10, STAT-11), regardless of the text filter. A word counts once. Quotes and reference items only show under **All**. Without items to memorize, there is no state choice. |
+| SRC-32 | Directly above the rows, below the state choice, a count gives all matches for the text and state, not just the rows shown. A polite announcement gives the new count when it changes (SEARCH-7), but not when the list appears, such as after **Back**, so it doesn't talk over what takes the focus. With no matches, the list shows and announces in the count's place what helps: under **All** or without a state choice "Nothing matches your filter. Try fewer words.", with a state and a text "Nothing matches your filter. Try fewer words or choose All.", and with a state and nothing to search for "No items here yet." |
+| SRC-33 | A course with only supported lessons has no **Items** part. If there are no rows to browse and the source has items of an unknown kind or policy (KIND-5), **Items** says "This version of notablia can't show this source's items yet.", without a filter or state choice. If there are listable items, the list shows those. |
+| SRC-34 | The panel shows its existing content without waiting for any browse work. Once it shows, **Items** takes the accepted items of this source by stored position, and the cards and marks of their skills to classify and count them (STAT-10, SCH-26), from what the panel read to decide what can be learned (SRC-27). It reads nothing more from the device for its rows, no media either. Once the list first shows, its searchable words are prepared in memory (or reused) as in [Search](./search.md#storage). A keystroke uses that data, without reading storage, folding every item's text again or rendering more rows than are shown. Only an opened item needs its rendered card content, status and local media (SEARCH-13, MEDIA-10, MEDIA-16). The list's data stays available for **Back**, without another read. DEV-16 measures the panel, first rows and filtering separately. |
+| SRC-35 | The open panel follows the device. Synced progress, marks included (SCH-30), updates row states, their counts, membership in the selected state and the opened item's status; it doesn't rebuild searchable text. The 4:00 learning day (SCH-4) can change the opened item's status but doesn't change row states or their counts. A pause or resume changes learning controls, not browsing. An accepted update replaces the rows together in the new feed order (DEV-6, UPD-16); an item the list can still show stays open by ID and shows its new content, even when it no longer matches. The text, state and page limit stay; if the state choice is no longer available, the list uses **All**. While the list is visible, live changes don't move focus unless the focused control or row disappears, in which case focus goes to **Filter**, or the nearest remaining heading if it is gone. If the opened item's ID is removed or now identifies a lesson or an unsupported item (SRC-28), the panel returns to the list as with **Back** (SRC-36); if the source itself is removed, the panel closes (HOME-6). A newly opened source panel starts with a clear filter, **All** and the first 50. |
+
+**Why the panel and not a page with the item beside the list:** Search has more room that way, because its list spans every source.
+Here the list is one step from **Library**, and **Back** returns to the place the user left (SRC-36).
+
+**Why Items is last:** its list grows with every **Show more** and would push the settings away.
+When the panel opens on a laptop, at least the heading **Items** and its **Filter** show, so the user sees that there is a list.
+
+**Why keep feed order and separate the counts:** leafing through a source means seeing it as its author wrote it.
+The state choices still agree with **Library**, while the count above the rows answers what the current filter leaves.
+
+### An opened item
+
+The panel and Search use one opened-item component (`search-result.tsx`) for card content, status text and **Open in source**.
+Any actions specific to a view are supplied by that view, not by the shared content.
+
+| ID | Rule |
+| --- | --- |
+| SRC-36 | Selecting a row replaces the list with the item and **Back** (HOME-4). Above its name stands "Card", "Quote" or "Reference", without the source's title, which is the panel's name. The item shows its card content, including sound and picture when available on the device (MEDIA-10), the status text of SEARCH-13 and **Open in source** when it has an HTTPS link (FEED-7). A marked item says "Never asked again" here too; **Learn again** is offered in Search (SCH-31). **Back** and browser Back restore the same text, state, page limit and scroll position, and focus the original row, not the last item read. On a live change (SRC-35), keep the original row in view if it is still rendered; otherwise focus **Items**, or the source heading if the part is gone. Looking at an item records no learning event and changes no card, draw or learning count (SEARCH-14). |
+| SRC-37 | Below the panel's name stand **Previous**, the item's place (such as "12 of 384") and **Next**. In a narrow window the place has a line of its own above the two buttons (HOME-19). They step through all current matches, including ones beyond the rows shown, without changing how many rows **Back** restores. If the opened item no longer matches, it stays between the matches before and after it in feed order for stepping and for the place shown, but isn't added back to the list. A button is disabled if there is no match in its direction. Stepping doesn't add a history entry: either **Back** goes directly to the list (HOME-5). |
+| SRC-38 | Opening from a row updates **Recently opened** immediately. Stepping updates it only after the user stays on the item for one second, without leaving it or the panel. It uses the same device-only history as Search (SEARCH-12). Moving focus in the list, filtering and showing more rows don't update it. |
+
+**Why use the same history:** opening an item to look at it is the same act in the list and in Search.
+Waiting one second when stepping keeps a quick pass through a source from pushing out the items the user meant to read.
+
+### Keyboard and focus
+
+| ID | Rule |
+| --- | --- |
+| SRC-39 | In **Items**, Tab and Shift+Tab reach **Filter**, the state choice, each visible row and **Show more**, in order. The state choice uses the arrow keys as a radio group. Rows are buttons; Enter or Space opens one. **Show more** puts focus on the first new row. Opening or stepping shows the item from the top and focuses its name, with the place announced. Left and Right step only from that heading or the step buttons, never from a field, link or scrollable content. Up and Down keep their usual behavior. |
+
+**Why the arrow keys are local:** the state choice, the text field and a wide diagram each need their own keys.
+The item heading allows repeated stepping without taking those keys away; the buttons also work without the shortcuts.
 
 ## Pause and remove
 
@@ -152,6 +201,11 @@ Deleting an account deletes the progress (M13).
 - Unit tests of the app check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22). They check the pause's end moments, the panel's offline state and what **Your cards** says when every source is paused (SRC-20, SRC-25, SRC-26). The app leaves paused items out where it gathers what the scheduler gets, since only it knows each item's source.
 - An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
 - Unit tests and stories show the panel with **Learn** (also without a mixed count), with the extra offer, with only a next review, with nothing to learn or schedule, and while paused or offline (SRC-27).
+- Unit tests of the app check the rows of every kind and policy, their order and **Show more** (SRC-28, SRC-29), that the filter matches as Search does on the same items and keeps the order (SRC-30), the choice, its numbers and when it is left out (SRC-31), the count above the rows and the text with nothing left (SRC-32), and when the part is left out or says that it can't show the items (SRC-33).
+- Tests with `fake-indexeddb` check that the list follows the panel's existing content, no reads on keystrokes, no learning writes, and what is reused after a card or item change. Tests with a fixed clock check syncing progress and a mark, a pause and resume, crossing 4:00, and accepting an update that reorders, changes or removes items, including the open item (UPD-16, SRC-34, SRC-35).
+- Interaction tests check that both Back controls restore the original row, scroll position and page limit after stepping past the rendered rows, including the fallback when the row is gone. They check that stepping skips no match, stops at both ends and adds no history entry. A test with a clock checks immediate and delayed history writes, including leaving before one second (HOME-5, SRC-36 to SRC-38).
+- Stories in both themes show the list with every kind, each state, no matches, no state choice and unsupported items, and opened words, quotes and diagrams with and without local media where applicable (QUO-9, VOC-17, VOC-29). At 1,280 × 800, the stories of the panel for a vocabulary and for a source from a repository show **Items** and **Filter** without scrolling (SRC-28). Axe and keyboard tests check tab order, paging and live-update focus, and that the step keys don't intercept typing, radio controls or scrolling a diagram. A screen reader check covers the match count, the empty message and the opened item's name and place (SRC-32, SRC-35, SRC-39).
+- An end-to-end test opens a source offline, filters it, chooses a state, opens a row with Enter, steps with the arrow keys and returns to the same row with browser Back. It finds opened items under **Recently opened** after a restart (DEV-1, SRC-28 to SRC-39).
 
 ## Trade-offs
 

@@ -72,7 +72,7 @@ The diagram keeps its place and size from the question to the result, so only wh
 
 ## In Search and in updates
 
-- The chosen search result shows the whole diagram with its note below it. [Search](./search.md) finds it by its title, its boxes and the texts on its arrows.
+- The chosen search result, and an item opened from the list of its source ([Sources](./sources.md#an-opened-item)), show the whole diagram with its note below it. [Search](./search.md) finds it by its title, its boxes and the texts on its arrows.
 - The changes view shows its boxes and arrows in words, before and after (UPD-8).
 
 ## How the rules are checked

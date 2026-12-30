@@ -40,6 +40,49 @@ export const Buttons = () => (
   </div>
 );
 
+/** Items to learn, with their state or kind, also beside long texts (SRC-29). */
+export const Content = () => (
+  <div className="max-w-sm">
+    <List>
+      <ListRowButton
+        content
+        title="thorough"
+        titleLang="en"
+        description={<span lang="de">gründlich</span>}
+        detail="Not started"
+        onSelect={noop}
+      />
+      <ListRowButton
+        content
+        title="to put something off"
+        titleLang="en"
+        description={
+          <span lang="de">
+            etwas aufschieben, verschieben, auf einen späteren Zeitpunkt verlegen, zum Beispiel
+            einen Termin, eine Entscheidung, eine unangenehme Aufgabe
+          </span>
+        }
+        detail="Learning"
+        onSelect={noop}
+      />
+      <ListRowButton
+        content
+        title="The best time to read a book again is when you believe that you know what it says. The second best time is when you notice that you don't."
+        detail="Quote"
+        onSelect={noop}
+      />
+      <ListRowButton
+        content
+        title="Donaudampfschifffahrtsgesellschaftskapitänsmütze"
+        titleLang="de"
+        description={<span lang="en">a Danube steamship company captain's hat</span>}
+        detail="Known"
+        onSelect={noop}
+      />
+    </List>
+  </div>
+);
+
 /** Rows with a description, such as the catalog of common feeds; offline they can't be selected (CF-4, CF-6). */
 export const WithDescriptions = () => (
   <div className="max-w-sm">

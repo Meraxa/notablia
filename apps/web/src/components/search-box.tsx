@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Heading } from "@/components/heading";
 import { Key } from "@/components/key";
+import { LearnAgain } from "@/components/learn-again";
 import { SearchResult, type StatusLine } from "@/components/search-result";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -312,8 +313,14 @@ function Results({
               content={result.content}
               status={result.status}
               url={result.url}
-              onOpenLesson={result.onOpenLesson}
-              onLearnAgain={result.onLearnAgain}
+              actions={
+                <>
+                  <LearnAgain onLearnAgain={result.onLearnAgain ?? null} />
+                  {result.onOpenLesson && (
+                    <Button onClick={result.onOpenLesson}>{m.openLesson}</Button>
+                  )}
+                </>
+              }
               onPlay={result.onPlay}
               clip={result.clip}
               picture={result.picture}

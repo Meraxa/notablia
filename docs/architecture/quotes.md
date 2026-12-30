@@ -47,7 +47,7 @@ A quote can have a sound: the moment of the podcast in which it is said.
 
 | ID | Rule |
 | --- | --- |
-| QUO-9 | A quote whose clip is on the device has **Play the clip** wherever the whole quote shows: on its card, once it is answered, in a lesson and in an opened search result. It plays only when the user selects it. |
+| QUO-9 | A quote whose clip is on the device has **Play the clip** wherever the whole quote shows: on its card, once it is answered, in a lesson, and in an opened search result or item of a source's list ([Sources](./sources.md#an-opened-item)). It plays only when the user selects it. |
 | QUO-10 | While a clip plays, the button is **Stop**. Another sound stops it (VOC-17), and so does leaving the card or whatever else pauses it, such as a key of the keyboard. Playing it again starts from the beginning. |
 | QUO-11 | A quote whose clip isn't on the device yet comes without the button (MEDIA-10). The clips of today's quotes are among the first files a device downloads (MEDIA-14). |
 

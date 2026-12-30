@@ -145,36 +145,44 @@ export interface ItemStates {
   notStarted: number;
 }
 
+export type ItemState = keyof ItemStates;
+
 /**
- * Counts a source's memorize items, each given by its skills, by state
- * (STAT-10): known when every skill is marked or has a card in review with at
- * least 21 days from the last review to the next, learning with any other
- * rated card, not started without one.
+ * The state of a memorize item, given by its skills (STAT-10): known when every
+ * skill is marked or has a card in review with at least 21 days from the last
+ * review to the next, learning with any other rated card, not started without
+ * one. A word with two skills counts once.
  */
+export function itemState(
+  skillIds: readonly string[],
+  cards: ReadonlyMap<string, Card>,
+  marked?: ReadonlySet<string>,
+): ItemState {
+  let started = 0;
+  let known = 0;
+  for (const skillId of skillIds) {
+    if (marked?.has(skillId)) {
+      started++;
+      known++;
+      continue;
+    }
+    const card = cards.get(skillId);
+    if (!card || card.scheduleStatus === "new") continue;
+    started++;
+    if (!isLearning(card) && card.scheduledDays >= KNOWN_DAYS) known++;
+  }
+  if (started === 0) return "notStarted";
+  return known === skillIds.length ? "known" : "learning";
+}
+
+/** Counts a source's memorize items by state (STAT-10). */
 export function itemStates(
   items: readonly (readonly string[])[],
   cards: ReadonlyMap<string, Card>,
   marked?: ReadonlySet<string>,
 ): ItemStates {
   const states: ItemStates = { known: 0, learning: 0, notStarted: 0 };
-  for (const skillIds of items) {
-    let started = 0;
-    let known = 0;
-    for (const skillId of skillIds) {
-      if (marked?.has(skillId)) {
-        started++;
-        known++;
-        continue;
-      }
-      const card = cards.get(skillId);
-      if (!card || card.scheduleStatus === "new") continue;
-      started++;
-      if (!isLearning(card) && card.scheduledDays >= KNOWN_DAYS) known++;
-    }
-    if (started === 0) states.notStarted++;
-    else if (known === skillIds.length) states.known++;
-    else states.learning++;
-  }
+  for (const skillIds of items) states[itemState(skillIds, cards, marked)]++;
   return states;
 }
 

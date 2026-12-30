@@ -106,7 +106,7 @@ Starting it over would bring it back for good, against what the mark says.
 | UPD-13 | Each accepted update records on the subscription when, and how many items were new, changed and removed, which the source's panel shows ("Updated 12 December: 3 new, 2 changed, 1 removed."). |
 | UPD-14 | Accepting needs a connection. Without one, **Update** and **Update all** are disabled, and the panel says "You're offline. Updating needs a connection." |
 | UPD-15 | Accepting on one device switches every device of the user, each at its next read of the subscriptions (DEV-5). A session that runs keeps its cards (DEV-7). |
-| UPD-16 | After an update, new items join the new items in feed order (SCH-6). Changed items keep their cards, marks and events, unless they were started over, and show their new content from the next session on; a changed policy follows KIND-8. Removed items leave sessions, Today's counts and Search, but their cards, marks and events stay: an item that comes back with the same ID in the same source has its progress and its mark back, so a marked one is left out again (SCH-26). |
+| UPD-16 | After an update, new items join the new items in feed order (SCH-6). Changed items keep their cards, marks and events, unless they were started over, and show their new content from the next session on; a changed policy follows KIND-8. Search and the source list follow the accepted version on the device (DEV-6, SRC-35). Removed items leave sessions and Today's counts too, but their cards, marks and events stay: an item that comes back with the same ID in the same source has its progress and its mark back, so a marked one is left out again (SCH-26). |
 
 ### Updating automatically
 

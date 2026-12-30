@@ -1,13 +1,82 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { SESSION_STORAGE_KEY } from "../../src/lib/device-data";
 
 /** The made-up backend address of the measured build. */
 export const BACKEND = "https://backend.test";
 
+/** Where the measured build is served, and the one in `SPEED_BUILD` to compare it with. */
+export const BUILDS = {
+  this: "http://localhost:4175",
+  other: process.env.SPEED_BUILD ? "http://localhost:4176" : null,
+};
+
 /** The amounts of DEV-16. */
 export const WORDS = 6250;
 export const EVENTS = 50_000;
 export const MARKS = 2_500;
+
+export const SPEED_SOURCE = "English vocabulary";
+
+/** Shared local media; the list must open without reading either file. */
+const silent = Buffer.alloc(46);
+silent.write("RIFF", 0);
+silent.writeUInt32LE(38, 4);
+silent.write("WAVEfmt ", 8);
+silent.writeUInt32LE(16, 16);
+silent.writeUInt16LE(1, 20);
+silent.writeUInt16LE(1, 22);
+silent.writeUInt32LE(8000, 24);
+silent.writeUInt32LE(16000, 28);
+silent.writeUInt16LE(2, 32);
+silent.writeUInt16LE(16, 34);
+silent.write("data", 36);
+silent.writeUInt32LE(2, 40);
+const picture = readFileSync(
+  new URL("../../src/components/picture.sample-word.webp", import.meta.url),
+);
+const file = (bytes: Buffer, type: string) => ({
+  sha256: createHash("sha256").update(bytes).digest("hex"),
+  data: bytes.toString("base64"),
+  type,
+});
+const soundFile = file(silent, "audio/wav");
+const pictureFile = file(picture, "image/webp");
+
+export async function keepBrowseMedia(page: Page) {
+  await page.evaluate(
+    async (files) => {
+      const cache = await caches.open("notablia-media");
+      for (const { sha256, data, type } of files) {
+        const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+        await cache.put(
+          `/media/${sha256}`,
+          new Response(bytes, { headers: { "content-type": type } }),
+        );
+      }
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("notablia");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const transaction = db.transaction("media", "readwrite");
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => {
+            db.close();
+            reject(transaction.error);
+          };
+          const media = transaction.objectStore("media");
+          for (const { sha256 } of files) media.put({ sha256 });
+        };
+      });
+    },
+    [soundFile, pictureFile],
+  );
+}
 
 declare global {
   interface Window {
@@ -21,9 +90,9 @@ declare global {
  * reviewed over two years, a few words new or known in one direction only.
  * The page answers the app's requests itself, so no time goes to a network.
  */
-export async function serveAccount(page: Page): Promise<void> {
+export async function serveAccount(page: Page, browseMedia = false): Promise<void> {
   await page.addInitScript(
-    ({ backend, sessionKey, words, events, marks }) => {
+    ({ backend, sessionKey, words, events, marks, title, media }) => {
       const DAY = 24 * 60 * 60_000;
       const FEED = "11111111-1111-4111-8111-111111111111";
       const VERSION = "22222222-2222-4222-8222-222222222222";
@@ -49,6 +118,7 @@ export async function serveAccount(page: Page): Promise<void> {
               translationLanguage: "de",
               example: `Do you know the example number ${i} of this board game?`,
               exampleTranslation: `Kennst du das Beispiel Nummer ${i} zu diesem Brettspiel?`,
+              ...(media && { sound: { sha256: media.sound }, image: { sha256: media.picture } }),
             },
           },
         }));
@@ -114,7 +184,7 @@ export async function serveAccount(page: Page): Promise<void> {
       }
 
       const version = {
-        title: "English vocabulary",
+        title,
         author: null,
         homepage: null,
         description: null,
@@ -202,6 +272,8 @@ export async function serveAccount(page: Page): Promise<void> {
       words: WORDS,
       events: EVENTS,
       marks: MARKS,
+      title: SPEED_SOURCE,
+      media: browseMedia ? { sound: soundFile.sha256, picture: pictureFile.sha256 } : null,
     },
   );
 }

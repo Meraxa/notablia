@@ -269,6 +269,16 @@ describe("STAT-10: known, learning and not started", () => {
       notStarted: 1,
     });
   });
+
+  it("VOC-32: counts a word marked in one direction only by the other one", () => {
+    const word = ["w/understand", "w/produce"];
+    const marked = new Set(["w/understand"]);
+    const other = (rating: Rating) =>
+      new Map([["w/produce", rated("w/produce", daysAgo(1), [rating])]]);
+    expect(itemStates([word], new Map(), marked)).toEqual(learning);
+    expect(itemStates([word], other(good), marked)).toEqual(learning);
+    expect(itemStates([word], other(easy), marked)).toEqual(known);
+  });
 });
 
 describe("STAT-12: quotes", () => {

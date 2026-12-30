@@ -1,11 +1,4 @@
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { MoveFocus } from "@/components/screen";
 import { useSignOut } from "@/components/sign-out-warning";
@@ -57,7 +50,6 @@ import {
   useLoaded,
   useProblem,
   useSettings,
-  useSourceLearning,
   useStartData,
   useStatistics,
   useSyncActivity,
@@ -72,9 +64,9 @@ import { FirstLoad } from "@/screens/first-load";
 import { Home } from "@/screens/home";
 import { Preview, type PreviewState } from "@/screens/preview";
 import { Settings } from "@/screens/settings";
-import { SourceScreen } from "@/screens/source";
 import { Updates } from "@/screens/updates";
 import { INITIAL_SEARCH, SearchInBar, type SearchState } from "@/search-in-bar";
+import { SourceInPanel } from "@/source-in-panel";
 
 /** The home page alone, what the panel over it shows (HOME-4), or what fills the window. */
 type ScreenName =
@@ -85,6 +77,7 @@ type ScreenName =
   | "session"
   | "lesson"
   | "source"
+  | "source-item"
   | "updates"
   | "changes"
   | "create-token"
@@ -102,19 +95,6 @@ type SignedInAppProps = {
 function failureMessage(failure: PreviewFailure): string {
   const text = messages.addSource.errors[failure.error];
   return "detail" in failure ? `${text} ${failure.detail}` : text;
-}
-
-/**
- * Plan this panel only while it is open (SRC-27, DEV-16), also while the
- * source is paused: its cards wait for the plan only when the panel opens,
- * so resuming keeps its content, and the focus, in place (DS-12).
- */
-function SourceWithLearning({
-  account,
-  ...props
-}: ComponentProps<typeof SourceScreen> & { account: string }) {
-  const view = useSourceLearning(account, props.source.feedId);
-  return <SourceScreen {...props} learning={view} loadingLearning={!view} />;
 }
 
 /** What fills the window instead of opening over the page (CRS-7). */
@@ -588,7 +568,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // with the next read (SRC-25, HOST-20).
   const gone =
     data !== undefined &&
-    ((screens.screen === "source" && !data.sources.some(({ feedId }) => feedId === sourceId)) ||
+    (((screens.screen === "source" || screens.screen === "source-item") &&
+      !data.sources.some(({ feedId }) => feedId === sourceId)) ||
       (screens.screen === "new-source" &&
         !data.waiting.some(({ feedId }) => feedId === waitingId)));
   const { home } = screens;
@@ -732,12 +713,17 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             fileError={fileError}
           />
         );
-      case "source": {
+      case "source":
+      case "source-item": {
         const source = data?.sources.find((candidate) => candidate.feedId === sourceId);
         if (!source) return null;
         return (
-          <SourceWithLearning
+          <SourceInPanel
+            key={source.feedId}
             account={user.id}
+            showingItem={screens.screen === "source-item"}
+            onOpenItem={() => open("source-item")}
+            onBackFromItem={screens.back}
             source={source}
             now={new Date()}
             offline={!online}

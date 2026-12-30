@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
@@ -36,6 +36,8 @@ type SourceScreenProps = {
   files?: SourceFiles | null;
   learning?: SourceLearning;
   loadingLearning?: boolean;
+  /** The source's items, after the settings (SRC-28). */
+  items?: ReactNode;
   onLearn: (extraCount?: number) => void;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
@@ -102,6 +104,7 @@ export function SourceScreen({
   files = null,
   learning,
   loadingLearning = false,
+  items,
   onLearn,
   onShowChanges,
   onUpdate,
@@ -338,6 +341,8 @@ export function SourceScreen({
         {exportError && <Notice>{exportError}</Notice>}
         {offline && <Notice>{m.offline}</Notice>}
       </Card>
+
+      {items}
 
       <PauseDialog
         open={pausing}

@@ -32,7 +32,7 @@ A file that your agent wrote needs no address: you add the file itself ([Add a s
    Otherwise select **Back** and correct the address.
 
 The panel closes and the new source appears in **Library**.
-Its reference items never come up in sessions. Find them in the search field at the top (see [Reference items](../content/reference-items.md)).
+Its reference items never come up in sessions. [Browse the source](./browse-items.md) to read them in order, or find them in [Search](../content/reference-items.md) at the top.
 Its items to memorize join your sessions in the order the author wrote them. In mixed sessions, your sources take turns with new items up to **New items per day**, 10 by default (see [Settings](../account/settings.md)).
 To learn just this source, open its card in **Library** and select **Learn** (see [Learn one source](../learning/run-a-session.md#learn-one-source)).
 

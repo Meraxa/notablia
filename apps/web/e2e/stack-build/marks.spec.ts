@@ -2,7 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import {
   accountPopover,
+  closePanel,
   openAccountMenu,
+  openSource,
   ratingButton,
   searchField,
   searchResult,
@@ -108,6 +110,17 @@ test("SCH-27, SCH-30, SCH-31, VOC-32: devices mark and rate each other's words o
       await searchWord(page, word);
       await expect(page.getByText(messages.search.status.marked, { exact: true })).toBeVisible();
     }
+    await page.keyboard.press("Escape");
+    // The source's list has the marks of both devices (SRC-29, SRC-31).
+    const list = messages.sourceItems;
+    await openSource(page, "Numbers");
+    const panel = page.getByRole("dialog", { name: "Numbers", exact: true });
+    await panel.getByRole("radio", { name: list.stateCount(list.states.known, 2) }).click();
+    await expect(panel.locator("button[id^=source-item-]")).toHaveText([/^one/, /^two/]);
+    await panel.getByRole("button", { name: /^one\b/ }).click();
+    await expect(panel.getByText(messages.search.status.marked, { exact: true })).toBeVisible();
+    await closePanel(page);
+    await searchWord(page, "one");
     await page.getByRole("button", { name: messages.search.learnAgain }).click();
     await expect(page.getByRole("button", { name: messages.search.learnAgain })).toHaveCount(0);
     await expect(page.locator(":focus")).toContainText(/Next review/);

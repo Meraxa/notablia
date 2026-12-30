@@ -134,6 +134,7 @@ test("a source is added and two of its items are learned", async ({ page }) => {
   // New items come in feed order: Alpha, then Beta (SCH-6).
   for (const term of ["Alpha", "Beta"]) {
     await expect(page.getByRole("heading", { name: term })).toBeVisible();
+    await expect(page.getByRole("button", { name: messages.session.showAnswer })).toBeFocused();
     await page.keyboard.press("Space");
     await expect(ratingButton(page, 3)).toBeFocused();
     await page.keyboard.press("3");

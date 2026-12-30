@@ -21,6 +21,9 @@ export type PolicyFilter = "all" | "study" | "memorize" | "resurface" | "referen
 /** How many results a list shows at first, and how many more **Show more** adds (SEARCH-7). */
 export const SEARCH_PAGE = 50;
 
+/** Time spent on an item reached by stepping before recording it (SEARCH-12, SRC-38). */
+export const SEARCH_OPEN_DELAY = 1000;
+
 /** How many recently opened items the device keeps (SEARCH-12). */
 export const HISTORY_SIZE = 10;
 
@@ -54,26 +57,46 @@ export function entryKey(feedId: string, itemId: string): string {
   return `${feedId}/${itemId}`;
 }
 
+type SearchTerms = Pick<SearchEntry, "name" | "nameWords" | "words">;
+type SearchSource = Pick<SourceRow, "feedId" | "title">;
+
+type CachedTerms = { revision: string; kind: string; policy: string; terms: SearchTerms | null };
+const termsBySource = new Map<string, { title: string; entries: Map<string, CachedTerms> }>();
+
+/** In-memory terms shared by Search and Items, independent of progress and feed order. */
+export function searchTerms(source: SearchSource, item: ItemRow): SearchTerms | null {
+  let cache = termsBySource.get(source.feedId);
+  if (!cache || cache.title !== source.title) {
+    cache = { title: source.title, entries: new Map() };
+    termsBySource.set(source.feedId, cache);
+  }
+  const { itemId, revision, kind, policy } = item;
+  const cached = cache.entries.get(itemId);
+  if (cached?.revision === revision && cached.kind === kind && cached.policy === policy) {
+    return cached.terms;
+  }
+  const found = learns(item) ? searchable(item) : null;
+  const terms = found && {
+    name: found.name,
+    nameWords: wordsOf(found.name),
+    words: [...new Set(wordsOf([...found.text, source.title].join(" ")))],
+  };
+  cache.entries.set(itemId, { revision, kind, policy, terms });
+  return terms;
+}
+
 /** Every item the app learns, of the sources on the device, ready to search (SEARCH-1). */
 export function searchIndex(
-  sources: readonly SourceRow[],
+  sources: readonly SearchSource[],
   items: readonly ItemRow[],
 ): SearchEntry[] {
-  const titles = new Map(sources.map((source) => [source.feedId, source.title]));
+  const byFeed = new Map(sources.map((source) => [source.feedId, source]));
   return items.flatMap((item) => {
-    const source = titles.get(item.feedId);
-    const found = source !== undefined && learns(item) ? searchable(item) : null;
-    if (source === undefined || !found) return [];
-    return [
-      {
-        key: entryKey(item.feedId, item.itemId),
-        item,
-        source,
-        name: found.name,
-        nameWords: wordsOf(found.name),
-        words: [...new Set(wordsOf([...found.text, source].join(" ")))],
-      },
-    ];
+    const source = byFeed.get(item.feedId);
+    const terms = source && searchTerms(source, item);
+    return source && terms
+      ? [{ ...terms, key: entryKey(item.feedId, item.itemId), item, source: source.title }]
+      : [];
   });
 }
 
@@ -89,7 +112,7 @@ export function byName(a: SearchEntry, b: SearchEntry): number {
 }
 
 /** Whether each query word starts a word of `words` (SEARCH-3). */
-function matches(query: readonly string[], words: readonly string[]): boolean {
+export function matches(query: readonly string[], words: readonly string[]): boolean {
   return query.every((q) => words.some((word) => word.startsWith(q)));
 }
 

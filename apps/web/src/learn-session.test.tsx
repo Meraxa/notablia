@@ -117,6 +117,13 @@ async function focused(element: Element) {
   await waitFor(() => expect(document.activeElement).toBe(element));
 }
 
+/** The text once it is painted: a key counts from then on, for a user as well (DEV-15). */
+async function painted(text: string) {
+  const found = await screen.findByText(text);
+  await act(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+  return found;
+}
+
 beforeEach(async () => {
   failing.open = false;
   failing.start = false;
@@ -234,7 +241,7 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
     failOnce();
     act(() => markButton().focus());
     fireEvent.click(markButton());
-    await screen.findByText(m.markUnsaved);
+    await painted(m.markUnsaved);
     expect(document.activeElement).toBe(markButton());
     fireEvent.click(markButton());
     await showing("Term 1");
@@ -243,7 +250,7 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
     const undo = screen.getByRole("button", { name: m.undo });
     act(() => undo.focus());
     fireEvent.click(undo);
-    await screen.findByText(m.markUnsaved);
+    await painted(m.markUnsaved);
     expect(document.activeElement).toBe(undo);
     // With the key, the focus is where the next answer is given.
     act(() => screen.getByRole("button", { name: m.showAnswer }).focus());
@@ -299,7 +306,7 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
     const db = deviceDb();
     vi.spyOn(db.markEvents, "bulkAdd").mockRejectedValueOnce(full());
     chord();
-    await screen.findByText(m.markUnsaved);
+    await painted(m.markUnsaved);
     await showing("Term 0");
     expect(screen.getByText(m.left(2))).toBeDefined();
     expect(await db.markEvents.count()).toBe(0);
@@ -489,7 +496,7 @@ describe("DEV-15: an answer the device can't store", () => {
     const good = screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) });
     vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
     fireEvent.click(good);
-    const note = await screen.findByText(m.unsaved);
+    const note = await painted(m.unsaved);
     expect(note.getAttribute("role")).toBe("status");
     // The same card, turned over, with nothing counted.
     expect(screen.getByRole("heading", { level: 1, name: "Term 0" })).toBeDefined();
@@ -515,7 +522,7 @@ describe("DEV-15: an answer the device can't store", () => {
       vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
       key("3");
       await waitFor(() => expect(screen.queryByText(m.unsaved)).toBeNull());
-      await screen.findByText(m.unsaved);
+      await painted(m.unsaved);
     }
     // A full disk closes the connection; the next answer opens a new one.
     const before = deviceDb();
@@ -546,7 +553,7 @@ describe("quotes in a session", () => {
     await focused(await screen.findByRole("button", { name: m.feedback.fine }));
     vi.spyOn(deviceDb().resurfaceEvents, "add").mockRejectedValueOnce(full());
     key("3");
-    await screen.findByText(m.unsaved);
+    await painted(m.unsaved);
     expect(screen.getByText("Everywhere means nowhere.")).toBeDefined();
     key("1");
     await screen.findByRole("heading", { level: 1, name: messages.done.title });
@@ -707,7 +714,7 @@ describe("a quote that starts with a question (QUO-1 to QUO-8)", () => {
     await screen.findByText(w.right);
     vi.spyOn(deviceDb().resurfaceEvents, "add").mockRejectedValueOnce(full());
     key("2");
-    await screen.findByText(m.unsaved);
+    await painted(m.unsaved);
     expect(screen.getByText(w.right)).toBeDefined();
     expect(await finish("2")).toEqual(["fine"]);
   });
@@ -1079,7 +1086,7 @@ describe("putting in order and matching (EX-9 to EX-13)", () => {
     vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
     choose("Entry 2");
     for (const text of texts(3)) choose(text);
-    await screen.findByText(m.unsaved);
+    await painted(m.unsaved);
     expect(screen.getByText(e.first)).toBeDefined();
     await focused(choices()[0] as HTMLElement);
     for (const text of texts(3)) choose(text);
@@ -1188,7 +1195,7 @@ describe("typing a word (VOC-9 to VOC-12)", () => {
     const field = await openTyping();
     vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
     type(field, "Mistake");
-    await screen.findByText(m.unsaved);
+    await painted(m.unsaved);
     expect(field.value).toBe("Mistake");
     await focused(field);
     expect(await ratings()).toEqual([RATINGS.good]);
@@ -1404,7 +1411,7 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
     const first = await speak();
     vi.spyOn(deviceDb().reviews, "add").mockRejectedValueOnce(full());
     first.hear("mistake");
-    await screen.findByText(m.unsaved);
+    await painted(m.unsaved);
     expect(screen.queryByText("mistake")).toBeNull();
     expect(await ratings()).toEqual([RATINGS.good]);
 
