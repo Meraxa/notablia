@@ -1,7 +1,8 @@
 import { Dexie } from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDeviceDb, DATABASE_NAME, deviceDb, SOURCE_DEFAULTS, utcOffset } from "./db";
+import { closeDeviceDb, DATABASE_NAME, deviceDb, SOURCE_DEFAULTS, utcOffset, WAITING } from "./db";
 import { clearAccountData } from "./device-data";
+import { type EventsApi, fetchEvents, uploads } from "./sync";
 
 beforeEach(() => clearAccountData());
 afterEach(() => {
@@ -178,6 +179,95 @@ describe("UP-9: upgrading a database from version 12", () => {
     await v12.table("sources").put({ feedId: "file", url: null, origin: "file" });
     v12.close();
     expect((await deviceDb().sources.get("file"))?.uploadedAt).toBeNull();
+  });
+});
+
+describe("DEV-20, SYNC-16: upgrading a database from version 17", () => {
+  it("keeps a pending rating and rereads once, recovering a mark the old app passed over", async () => {
+    closeDeviceDb();
+    const old = new Dexie(DATABASE_NAME);
+    old.version(17).stores({
+      sources: "feedId, addedAt",
+      items: "[feedId+itemId], feedId",
+      reviews: "id, skillId, ratedAt, unsaved",
+      resurfaceEvents: "id, skillId, givenAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      studyEvents: "id, skillId, studiedAt, unsaved",
+      cards: "cardId",
+      settings: "name",
+      searchHistory: "[feedId+itemId], openedAt",
+      removedSources: "feedId",
+      waitingSources: "feedId",
+      sync: "key",
+      media: "sha256",
+      pausedWays: "way",
+      seenHints: "hint",
+      failures: "what",
+    });
+    const date = new Date("2026-12-06T10:00:00Z");
+    const rating = {
+      id: "local-rating",
+      skillId: "f/a/recall",
+      revision: "sha256:a",
+      rating: 3,
+      ratedAt: date,
+      shownAt: date,
+      utcOffset: 60,
+      unsaved: WAITING,
+    };
+    const { unsaved: _, ...saved } = { ...rating, id: "remote-rating", skillId: "f/b/recall" };
+    await old.table("reviews").bulkAdd([rating, saved]);
+    await old.table("cards").add({ cardId: saved.skillId, dueAt: date });
+    await old.table("sync").add({ key: "events", fetched: 2, loaded: true });
+    old.close();
+
+    const db = deviceDb();
+    const remote = {
+      number: 2,
+      id: "remote-mark",
+      kind: "mark",
+      skill_id: rating.skillId,
+      revision: rating.revision,
+      rating: null,
+      feedback: null,
+      shown_at: date.toISOString(),
+      answered_at: date.toISOString(),
+      utc_offset: 60,
+    };
+    // Another device started an item over after rating it; the old app passed over the reset.
+    const reset = {
+      ...remote,
+      number: 1,
+      id: "remote-reset",
+      kind: "reset",
+      skill_id: saved.skillId,
+      answered_at: "2026-12-06T11:00:00Z",
+    };
+    const fetch = vi.fn<EventsApi["fetch"]>(async (after) => (after < 2 ? [reset, remote] : []));
+    const api = { fetch, save: vi.fn<EventsApi["save"]>() };
+    await fetchEvents(api, db);
+    expect(await db.markEvents.get(remote.id)).toMatchObject({
+      kind: "mark",
+      skillId: rating.skillId,
+    });
+    expect(await db.reviews.get(rating.id)).toEqual(rating);
+    expect(await db.cards.toArray()).toEqual([]);
+    expect(await uploads(WAITING, db)).toEqual([
+      {
+        id: rating.id,
+        kind: "review",
+        skill_id: rating.skillId,
+        revision: rating.revision,
+        rating: 3,
+        feedback: null,
+        shown_at: date.toISOString(),
+        answered_at: date.toISOString(),
+        utc_offset: 60,
+      },
+    ]);
+    closeDeviceDb();
+    await fetchEvents(api);
+    expect(fetch.mock.calls.map(([after]) => after)).toEqual([0, 2]);
   });
 });
 

@@ -1,6 +1,7 @@
 import {
   createScheduler,
   type Feedback,
+  type MarkEvent,
   type Rating,
   type ResetEvent,
   type ResurfaceEvent,
@@ -141,6 +142,21 @@ function studyUpload(event: StudyEvent): Upload {
   };
 }
 
+function markUpload(event: MarkEvent): Upload {
+  const at = event.markedAt.toISOString();
+  return {
+    id: event.id,
+    kind: event.kind,
+    skill_id: event.skillId,
+    revision: event.revision,
+    rating: null,
+    feedback: null,
+    shown_at: at,
+    answered_at: at,
+    utc_offset: event.utcOffset,
+  };
+}
+
 function feedbackUpload(event: ResurfaceEvent): Upload {
   return {
     id: event.id,
@@ -159,11 +175,12 @@ function feedbackUpload(event: ResurfaceEvent): Upload {
 export async function uploads(mark: Unsaved | null, db: DeviceDb): Promise<Upload[]> {
   const read = <T extends { id: string; unsaved?: Unsaved }>(table: EntityTable<T, "id">) =>
     mark === null ? table.toArray() : table.where("unsaved").equals(mark).toArray();
-  const [reviews, feedback, resets, studies] = await Promise.all([
+  const [reviews, feedback, resets, studies, marks] = await Promise.all([
     read(db.reviews),
     read(db.resurfaceEvents),
     read(db.resetEvents),
     read(db.studyEvents),
+    read(db.markEvents),
   ]);
   // UUIDv7 IDs sort by when the events were made.
   return [
@@ -171,13 +188,14 @@ export async function uploads(mark: Unsaved | null, db: DeviceDb): Promise<Uploa
     ...feedback.map(feedbackUpload),
     ...resets.map(resetUpload),
     ...studies.map(studyUpload),
+    ...marks.map(markUpload),
   ].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
 /** Marks events as set aside, or as saved without a mark. */
 async function markEvents(events: readonly Upload[], mark: Unsaved | undefined, db: DeviceDb) {
   const ids = events.map((event) => event.id);
-  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents, db.markEvents];
   await db.transaction("rw", tables, async () => {
     const change = (event: { unsaved?: Unsaved }) => {
       if (mark === undefined) delete event.unsaved;
@@ -187,6 +205,7 @@ async function markEvents(events: readonly Upload[], mark: Unsaved | undefined, 
     await db.resurfaceEvents.where("id").anyOf(ids).modify(change);
     await db.resetEvents.where("id").anyOf(ids).modify(change);
     await db.studyEvents.where("id").anyOf(ids).modify(change);
+    await db.markEvents.where("id").anyOf(ids).modify(change);
   });
 }
 
@@ -239,7 +258,7 @@ export async function uploadEvents(
 const RATINGS = new Set<number>([1, 2, 3, 4]);
 const FEEDBACK = new Set<string>(["less", "fine", "more"]);
 
-/** An account event as the device keeps it; null for a kind this app doesn't know. */
+/** An account event as stored locally: undefined for an unknown kind, null for an unusable value. */
 function toDevice(
   event: AccountEvent,
 ):
@@ -247,30 +266,51 @@ function toDevice(
   | { feedback: ResurfaceEvent }
   | { reset: ResetEvent }
   | { study: StudyEvent }
-  | null {
+  | { mark: MarkEvent }
+  | null
+  | undefined {
   const common = {
     id: event.id,
     skillId: event.skill_id,
     revision: event.revision,
-    shownAt: new Date(event.shown_at),
     utcOffset: event.utc_offset,
   };
   const at = new Date(event.answered_at);
-  if (event.kind === "review" && event.rating !== null && RATINGS.has(event.rating)) {
-    return { review: { ...common, rating: event.rating as Rating, ratedAt: at } };
+  switch (event.kind) {
+    case "review":
+      return event.rating !== null && RATINGS.has(event.rating)
+        ? {
+            review: {
+              ...common,
+              rating: event.rating as Rating,
+              shownAt: new Date(event.shown_at),
+              ratedAt: at,
+            },
+          }
+        : null;
+    case "resurface":
+      return event.feedback !== null && FEEDBACK.has(event.feedback)
+        ? {
+            feedback: {
+              ...common,
+              feedback: event.feedback as Feedback,
+              shownAt: new Date(event.shown_at),
+              givenAt: at,
+            },
+          }
+        : null;
+    case "reset":
+      return { reset: { ...common, resetAt: at } };
+    case "study":
+      return { study: { ...common, studiedAt: at } };
+    case "mark":
+    case "unmark":
+      return event.rating === null && event.feedback === null
+        ? { mark: { ...common, kind: event.kind, markedAt: at } }
+        : null;
+    default:
+      return undefined;
   }
-  if (event.kind === "resurface" && event.feedback !== null && FEEDBACK.has(event.feedback)) {
-    return { feedback: { ...common, feedback: event.feedback as Feedback, givenAt: at } };
-  }
-  if (event.kind === "reset") {
-    const { shownAt: _shownAt, ...reset } = common;
-    return { reset: { ...reset, resetAt: at } };
-  }
-  if (event.kind === "study") {
-    const { shownAt: _shownAt, ...study } = common;
-    return { study: { ...study, studiedAt: at } };
-  }
-  return null;
 }
 
 /**
@@ -323,29 +363,39 @@ async function rebuildAllCards(scheduler: Scheduler, db: DeviceDb) {
  * SYNC-6). Events the device already has, such as its own, change nothing. On
  * the first load, the cards wait for the last page (DEV-19).
  */
-async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db: DeviceDb) {
-  const last = page.at(-1);
-  if (!last) return;
+async function mergePage(
+  page: readonly AccountEvent[],
+  held: boolean,
+  scheduler: Scheduler,
+  db: DeviceDb,
+) {
   const tables = [
     db.reviews,
     db.resurfaceEvents,
     db.resetEvents,
     db.studyEvents,
+    db.markEvents,
     db.cards,
     db.sync,
   ];
-  await db.transaction("rw", tables, async () => {
+  return db.transaction("rw", tables, async () => {
+    const state = await readState(db);
+    let fetched = state.fetched;
     const reviews: ReviewEvent[] = [];
     const feedback: ResurfaceEvent[] = [];
     const resets: ResetEvent[] = [];
     const studies: StudyEvent[] = [];
+    const marks: MarkEvent[] = [];
     for (const event of page) {
       const device = toDevice(event);
+      if (device === undefined) held = true;
+      if (!held) fetched = Math.max(fetched, event.number);
       if (!device) continue;
       if ("review" in device) reviews.push(device.review);
       else if ("feedback" in device) feedback.push(device.feedback);
       else if ("reset" in device) resets.push(device.reset);
-      else studies.push(device.study);
+      else if ("study" in device) studies.push(device.study);
+      else marks.push(device.mark);
     }
     const knownReviews = await db.reviews.bulkGet(reviews.map((event) => event.id));
     const newReviews = reviews.filter((_, i) => knownReviews[i] === undefined);
@@ -357,15 +407,16 @@ async function mergePage(page: readonly AccountEvent[], scheduler: Scheduler, db
     await db.resetEvents.bulkAdd(newResets);
     const knownStudies = await db.studyEvents.bulkGet(studies.map((event) => event.id));
     await db.studyEvents.bulkAdd(studies.filter((_, i) => knownStudies[i] === undefined));
-    const state = await readState(db);
-    const fetched = Math.max(state.fetched, last.number);
+    const knownMarks = await db.markEvents.bulkGet(marks.map((event) => event.id));
+    await db.markEvents.bulkAdd(marks.filter((_, i) => knownMarks[i] === undefined));
     if (!state.loaded) {
       await db.sync.put({ ...state, fetched, cardsOutdated: true });
-      return;
+      return held;
     }
     const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
     for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
-    await db.sync.put({ ...state, fetched });
+    if (fetched !== state.fetched) await db.sync.put({ ...state, fetched });
+    return held;
   });
 }
 
@@ -379,14 +430,16 @@ export async function fetchEvents(
   db: DeviceDb = deviceDb(),
 ): Promise<void> {
   let scheduler: Scheduler | undefined;
+  let cursor = (await readState(db)).fetched;
+  let held = false;
   for (;;) {
-    const { fetched } = await readState(db);
-    const page = await api.fetch(fetched, FETCH_PAGE);
-    if (page.length > 0) {
-      scheduler ??= await createScheduler();
-      await mergePage(page, scheduler, db);
-    }
+    const page = await api.fetch(cursor, FETCH_PAGE);
+    const last = page.at(-1);
+    if (!last) break;
+    scheduler ??= await createScheduler();
+    held = await mergePage(page, held, scheduler, db);
     if (page.length < FETCH_PAGE) break;
+    cursor = last.number;
   }
   if ((await readState(db)).cardsOutdated) {
     await rebuildAllCards(scheduler ?? (await createScheduler()), db);

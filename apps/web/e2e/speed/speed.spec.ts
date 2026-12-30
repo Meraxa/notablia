@@ -4,10 +4,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { openAccountPanel, ratingButton, searchField, sectionLink } from "../home";
-import { EVENTS, serveAccount, WORDS } from "./account";
+import { EVENTS, MARKS, serveAccount, WORDS } from "./account";
 
 const SLOWDOWN = 4;
-const TIMES = 5;
+const TIMES = 15;
 
 const m = messages.session;
 const LEARN = messages.home.startLearning;
@@ -39,38 +39,55 @@ function painted(page: Page, names: string[]): Promise<number> {
   );
 }
 
-/** Milliseconds from a click on the first button whose name starts with `name` until one of `then` is painted. */
-function clickUntil(page: Page, name: string, then: string[]): Promise<number> {
+/** Milliseconds from a click to a painted next control (and a new notice for a mark). */
+function clickUntil(page: Page, name: string, then: string[], mark = false): Promise<number> {
   return page.evaluate(
-    ({ name, then }) =>
+    ({ name, then, mark }) =>
       new Promise<number>((resolve, reject) => {
         const buttons = () => [...document.querySelectorAll("button")];
         const label = (button: Element) => button.textContent?.trim() ?? "";
         const target = buttons().find((button) => label(button).startsWith(name));
-        if (!target) return reject(new Error(`no button ${name}`));
+        if (!target) throw new Error(`no button ${name}`);
+        const notice = () =>
+          [...document.querySelectorAll("main [role=status]")].find((element) =>
+            element.textContent?.startsWith("You won't be asked"),
+          )?.textContent;
+        const before = mark ? notice() : undefined;
         const observer = new MutationObserver(() => {
-          if (!buttons().some((button) => then.includes(label(button)))) return;
+          if (mark && (!notice() || notice() === before)) return;
+          if (!buttons().some((button) => then.some((wanted) => label(button).startsWith(wanted))))
+            return;
           observer.disconnect();
+          clearTimeout(timeout);
           requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - start)));
         });
         observer.observe(document, { childList: true, subtree: true, characterData: true });
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(
+            new Error(
+              `${name} didn't reach ${then.join(" or ")}: ${buttons().map(label).join(" | ")}`,
+            ),
+          );
+        }, 5000);
         const start = performance.now();
         target.click();
       }),
-    { name, then },
+    { name, then, mark },
   );
 }
 
 const has = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).isVisible();
 
-test(`DEV-16: ${WORDS} words and ${EVENTS} events`, async ({ page, context }) => {
+test(`DEV-16: ${WORDS} words, ${EVENTS} ratings and ${MARKS} marks`, async ({ page, context }) => {
   const ms = (value: number) => `${Math.round(value)} ms`.padStart(10);
   const report = (what: string, limit: number, times: number[]) => {
     const sorted = [...times].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
     const verdict = median <= limit ? "ok  " : "OVER";
     console.log(`${verdict} ${what.padEnd(40)}${ms(median)}${ms(sorted.at(-1) ?? 0)}${ms(limit)}`);
+    console.log(`  n=${times.length}: ${times.map(Math.round).join(", ")}`);
   };
   console.log(`\n${"".padEnd(45)}    median   slowest     limit`);
 
@@ -114,6 +131,20 @@ test(`DEV-16: ${WORDS} words and ${EVENTS} events`, async ({ page, context }) =>
   }
   report("Start learning, until the first card", 1000, learn);
   report("An answer, until the next card", 100, answers);
+
+  await clickUntil(page, LEARN, CARD);
+  // A build to compare with may not have it yet.
+  if (await page.getByRole("button", { name: m.neverAskAgain }).isVisible()) {
+    const marks: number[] = [];
+    for (let i = 0; i < TIMES; i++) {
+      marks.push(await clickUntil(page, m.neverAskAgain, CARD, true));
+    }
+    report("A mark, until the next card", 100, marks);
+  }
+  await page.getByRole("button", { name: m.endSession }).click();
+  await painted(page, [LEARN]);
+  // The home page takes the focus when it is back, before the search field does.
+  await page.waitForTimeout(3000);
 
   const field = searchField(page);
   await field.click();

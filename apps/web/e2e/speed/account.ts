@@ -7,6 +7,7 @@ export const BACKEND = "https://backend.test";
 /** The amounts of DEV-16. */
 export const WORDS = 6250;
 export const EVENTS = 50_000;
+export const MARKS = 2_500;
 
 declare global {
   interface Window {
@@ -22,7 +23,7 @@ declare global {
  */
 export async function serveAccount(page: Page): Promise<void> {
   await page.addInitScript(
-    ({ backend, sessionKey, words, events }) => {
+    ({ backend, sessionKey, words, events, marks }) => {
       const DAY = 24 * 60 * 60_000;
       const FEED = "11111111-1111-4111-8111-111111111111";
       const VERSION = "22222222-2222-4222-8222-222222222222";
@@ -84,13 +85,29 @@ export async function serveAccount(page: Page): Promise<void> {
             kind: "review",
             skill_id: `${FEED}/${skill}`,
             revision: REVISION,
-            rating: i % 9 === 0 ? 1 : 3,
+            rating: (i % 9 === 0 ? 1 : 3) as number | null,
             feedback: null,
             shown_at: time,
             answered_at: time,
             utc_offset: 60,
           };
         });
+        const markedAt = new Date(now - DAY).toISOString();
+        for (let i = 0; i < marks; i++) {
+          const index = records.length;
+          records.push({
+            number: index + 1,
+            id: `01900000-0000-7000-8000-${index.toString(16).padStart(12, "0")}`,
+            kind: "mark",
+            skill_id: `${FEED}/word-${Math.floor(i / 2)}/${i % 2 === 0 ? "understand" : "produce"}`,
+            revision: REVISION,
+            rating: null,
+            feedback: null,
+            shown_at: markedAt,
+            answered_at: markedAt,
+            utc_offset: 60,
+          });
+        }
         for (let i = 0; i < records.length; i += PAGE) {
           pages.events.push(JSON.stringify(records.slice(i, i + PAGE)));
         }
@@ -184,6 +201,7 @@ export async function serveAccount(page: Page): Promise<void> {
       sessionKey: `${SESSION_STORAGE_KEY}:session`,
       words: WORDS,
       events: EVENTS,
+      marks: MARKS,
     },
   );
 }

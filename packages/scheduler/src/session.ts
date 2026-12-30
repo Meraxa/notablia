@@ -119,6 +119,26 @@ export function recordQuote(session: Session, pick: Pick): Session {
   };
 }
 
+/** Replaces new items with the new daily plan and drops marked cards without counting them (SCH-27). */
+export function replanSession(
+  session: Session,
+  newItems: readonly string[],
+  marked: ReadonlySet<string>,
+): Session {
+  let remaining: Map<string, Card> | undefined;
+  for (const id of session.learning.keys()) {
+    if (!marked.has(id)) continue;
+    remaining ??= new Map(session.learning);
+    remaining.delete(id);
+  }
+  return {
+    ...session,
+    newItems,
+    reviews: session.reviews.filter((id) => !marked.has(id)),
+    learning: remaining ?? session.learning,
+  };
+}
+
 /** The session after a card was rated: `card` is its state after the rating. */
 export function recordRating(session: Session, pick: Pick, card: Card): Session {
   const learning = new Map(session.learning);

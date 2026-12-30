@@ -33,6 +33,7 @@ The share appears once 20 cards have come back.
 
 The cards you went through on each of the last 30 days, with the total and the number of days you learned.
 Each time a card came up counts, and so do quotes and the exercises in lessons.
+Marking an item **Never ask again** doesn't count as a card.
 A day starts at 4:00, so a session after midnight still counts for the evening before.
 
 ## Coming up
@@ -42,7 +43,7 @@ The cards that come due on each of the next 14 days, starting tomorrow.
 
 It counts the cards you've already started, each one once.
 New items come on top, and so do cards you forget, because they come back sooner.
-Paused sources are left out until you resume them.
+Paused sources are left out until you resume them, and so are items you marked **Never ask again**.
 
 ## Everything you learn
 
@@ -50,13 +51,13 @@ Under **Remembered**, a bar shows how far you are with the items you memorize ac
 
 | Count | Means |
 | --- | --- |
-| **Known** | The item comes back after 21 days or more |
+| **Known** | The item comes back after 21 days or more, or you marked it **Never ask again** |
 | **Learning** | You've started the item, and it still comes back more often |
 | **Not started** | A new item, or one that waits for its lesson |
 
 ![The Library cards for How notablia works and Learning science basics, with a progress bar and a count of known items on each card](./images/statistics-sources.png)
 
-A word counts as one item, and is known once it is known in both directions ([Vocabulary](../content/vocabulary.md)).
+A word counts as one item, and is known once it is known in both directions or marked **Never ask again** ([Vocabulary](../content/vocabulary.md)).
 A known item that you forget goes back to learning.
 Quotes and reference items aren't counted, because there is nothing to recall.
 For a course, its card in **Library** also shows how many lessons you've finished (see [Work through a course](./courses.md)).

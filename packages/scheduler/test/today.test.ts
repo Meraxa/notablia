@@ -48,6 +48,21 @@ describe("SCH-8: the counts in Your cards", () => {
     expect(result.skills).toEqual(newItems(3).map(({ skillId }) => skillId));
   });
 
+  it("SCH-26: counts no marked card or new item, nor names one as what comes next", () => {
+    const due = rated("a/recall", at("2026-11-01T10:00:00Z"), [RATINGS.good]);
+    const soon = rated("b/recall", now, [RATINGS.again]);
+    const fresh = newItems(2);
+    const marked = new Set(["a/recall", "b/recall", ...fresh.map(({ skillId }) => skillId)]);
+    const input = { cards: [due, soon], newItems: fresh, events: [], now, timeZone: TZ };
+    expect(today({ ...input, marked })).toEqual({
+      due: 0,
+      newToday: 0,
+      quotes: 0,
+      skills: [],
+      nextAt: undefined,
+    });
+  });
+
   it("with nothing left today, gives the earliest due card", () => {
     const card = rated("a/recall", now, [RATINGS.again]); // back in a minute
     const result = today({ cards: [card], newItems: [], events: [], now, timeZone: TZ });

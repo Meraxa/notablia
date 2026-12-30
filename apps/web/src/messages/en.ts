@@ -287,7 +287,7 @@ export const en = {
     addHint: "A ready-made course, a file, an address or your agent",
   },
   // HOME-20: the names of keys.
-  keys: { enter: "Enter", space: "Space" },
+  keys: { enter: "Enter", space: "Space", ctrlEnter: "Ctrl+Enter", cmdEnter: "Cmd+Enter" },
   // HOME-3
   accountMenu: {
     name: "Account and settings",
@@ -649,6 +649,11 @@ export const en = {
     /** DEV-15 */
     unsaved:
       "This answer couldn't be saved on this device. Check that it has free space, and answer again.",
+    markUnsaved:
+      "This change couldn't be saved on this device. Check that it has free space, and try again.",
+    neverAskAgain: "Never ask again",
+    wontBeAsked: (name: string) => `You won't be asked “${name}” again.`,
+    undo: "Undo",
     endSession: "End session",
     left: (count: number) => `${number(count)} left`,
     /** The bar of the session (HOME-21), for screen readers. */
@@ -873,6 +878,7 @@ export const en = {
     // SEARCH-13: an opened item's status.
     status: {
       new: "New, not learned yet",
+      marked: "Never asked again",
       due: "Due now",
       later: nextReviewLine,
       notBack: "Hasn't come back yet",
@@ -892,6 +898,7 @@ export const en = {
       gated: (lesson: string) => `Comes with the lesson ${lesson}`,
     },
     openLesson: "Open lesson",
+    learnAgain: "Learn again",
   },
   // Progress on the home page (docs/architecture/statistics.md).
   statistics: {

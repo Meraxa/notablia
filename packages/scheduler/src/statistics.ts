@@ -115,10 +115,11 @@ export function history(input: {
  */
 export function forecast(input: {
   cards: readonly Card[];
+  marked?: ReadonlySet<string>;
   now: Date;
   timeZone: string;
 }): DayCount[] {
-  const { cards, now, timeZone } = input;
+  const { cards, marked, now, timeZone } = input;
   const tomorrow = addDays(learningDay(now, timeZone), 1);
   const days = Array.from({ length: FORECAST_DAYS }, (_, index) => ({
     day: addDays(tomorrow, index),
@@ -130,7 +131,7 @@ export function forecast(input: {
     dayStart(addDays(tomorrow, index), timeZone).getTime(),
   );
   for (const card of cards) {
-    if (card.scheduleStatus === "new") continue;
+    if (card.scheduleStatus === "new" || marked?.has(card.cardId)) continue;
     const entry = days[starts.findLastIndex((start) => card.dueAt.getTime() >= start)];
     if (entry) entry.count++;
   }
@@ -146,25 +147,31 @@ export interface ItemStates {
 
 /**
  * Counts a source's memorize items, each given by its skills, by state
- * (STAT-10): known when every skill's card is in review with at least 21 days
- * from the last review to the next, learning with any other rated card, not
- * started without one.
+ * (STAT-10): known when every skill is marked or has a card in review with at
+ * least 21 days from the last review to the next, learning with any other
+ * rated card, not started without one.
  */
 export function itemStates(
   items: readonly (readonly string[])[],
   cards: ReadonlyMap<string, Card>,
+  marked?: ReadonlySet<string>,
 ): ItemStates {
   const states: ItemStates = { known: 0, learning: 0, notStarted: 0 };
   for (const skillIds of items) {
-    let rated = 0;
+    let started = 0;
     let known = 0;
     for (const skillId of skillIds) {
+      if (marked?.has(skillId)) {
+        started++;
+        known++;
+        continue;
+      }
       const card = cards.get(skillId);
       if (!card || card.scheduleStatus === "new") continue;
-      rated++;
+      started++;
       if (!isLearning(card) && card.scheduledDays >= KNOWN_DAYS) known++;
     }
-    if (rated === 0) states.notStarted++;
+    if (started === 0) states.notStarted++;
     else if (known === skillIds.length) states.known++;
     else states.learning++;
   }

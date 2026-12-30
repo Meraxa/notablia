@@ -18,13 +18,21 @@ import { SignedInApp } from "./signed-in-app";
 const m = messages.session;
 
 // Lets a test make reading the device's data fail.
-const failing = vi.hoisted(() => ({ open: false, start: false }));
+const failing = vi.hoisted(() => ({
+  open: false,
+  start: false,
+  holdRating: null as Promise<void> | null,
+}));
 vi.mock("./lib/session", async (original) => {
   const actual = await original<typeof import("./lib/session")>();
   return {
     ...actual,
     openSession: (...args: Parameters<typeof actual.openSession>) =>
       failing.open ? Promise.reject(new Error("unreadable")) : actual.openSession(...args),
+    rateShown: async (...args: Parameters<typeof actual.rateShown>) => {
+      if (failing.holdRating) await failing.holdRating;
+      return actual.rateShown(...args);
+    },
   };
 });
 vi.mock("./lib/start", async (original) => {
@@ -112,12 +120,194 @@ async function focused(element: Element) {
 beforeEach(async () => {
   failing.open = false;
   failing.start = false;
+  failing.holdRating = null;
   await clearAccountData();
   await markLoaded();
   // The account has no learning events; nothing reaches the network (SYNC-5).
   vi.spyOn(eventsApi, "fetch").mockResolvedValue([]);
   vi.spyOn(eventsApi, "save").mockResolvedValue();
   history.replaceState(null, "");
+});
+
+describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
+  const chord = (target: Element | Window = window, repeat = false) =>
+    fireEvent.keyDown(target, { key: "Enter", ctrlKey: true, repeat });
+  /** The line about the item marked last, which screen readers announce. */
+  const expectLine = (term: string) =>
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+      m.wontBeAsked(term),
+    );
+  const markButton = () => screen.getByRole("button", { name: m.neverAskAgain });
+  /** Half a second passes, in which a new card ignores clicks on Never ask again. */
+  function settle() {
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + 500);
+  }
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("ignores links and held keys, undoes a revealed card twice, and doesn't offer Undo on Done", async () => {
+    await addSource(2);
+    renderApp();
+    await learn();
+    key(" ");
+    const link = screen.getByRole("link", { name: new RegExp(m.openInSource) });
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
+    act(() => link.focus());
+    expect(chord(link)).toBe(true);
+    chord(window, true);
+    expect(await deviceDb().markEvents.count()).toBe(0);
+    for (let i = 0; i < 2; i++) {
+      chord();
+      await showing("Term 1");
+      const undo = await screen.findByRole("button", { name: m.undo });
+      expectLine("Term 0");
+      fireEvent.click(undo);
+      const good = await screen.findByRole("button", { name: new RegExp(`^${m.ratings[3]}`) });
+      await focused(good);
+      expect(screen.getByRole("heading", { name: "Term 0" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
+    }
+    chord();
+    await showing("Term 1");
+    chord();
+    await focused(await screen.findByRole("heading", { name: messages.home.nothingNow }));
+    expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
+    expect(await deviceDb().reviews.count()).toBe(0);
+  });
+
+  it("undoes several marks one after the other, until a card is answered", async () => {
+    await addSource(4);
+    renderApp();
+    await learn();
+    chord();
+    await showing("Term 1");
+    chord();
+    await showing("Term 2");
+    expectLine("Term 1");
+    fireEvent.click(screen.getByRole("button", { name: m.undo }));
+    // Nothing was answered since the first mark, so its line is back.
+    await showing("Term 1");
+    expectLine("Term 0");
+    fireEvent.click(screen.getByRole("button", { name: m.undo }));
+    await showing("Term 0");
+    expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
+    const kinds = async () => (await deviceDb().markEvents.toArray()).map(({ kind }) => kind);
+    expect((await kinds()).sort()).toEqual(["mark", "mark", "unmark", "unmark"]);
+
+    chord();
+    await showing("Term 1");
+    key(" ");
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
+    expectLine("Term 0");
+    key("4");
+    await showing("Term 2");
+    expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
+  });
+
+  it("ignores a click on a card that just came, which was meant for the one before, but not the key", async () => {
+    await addSource(4);
+    renderApp();
+    await learn();
+    settle();
+    fireEvent.click(markButton());
+    await showing("Term 1");
+    vi.restoreAllMocks();
+    fireEvent.click(markButton());
+    expect(markButton().getAttribute("aria-disabled")).toBeNull();
+    chord();
+    await showing("Term 2");
+    expect(await deviceDb().markEvents.count()).toBe(2);
+    settle();
+    fireEvent.click(markButton());
+    await showing("Term 3");
+  });
+
+  it("DEV-15: leaves the focus on Never ask again and Undo when they couldn't be stored", async () => {
+    await addSource(3);
+    renderApp();
+    await learn();
+    key(" ");
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
+    settle();
+    const { markEvents } = deviceDb();
+    const failOnce = () => vi.spyOn(markEvents, "bulkAdd").mockRejectedValueOnce(full());
+    failOnce();
+    act(() => markButton().focus());
+    fireEvent.click(markButton());
+    await screen.findByText(m.markUnsaved);
+    expect(document.activeElement).toBe(markButton());
+    fireEvent.click(markButton());
+    await showing("Term 1");
+
+    failOnce();
+    const undo = screen.getByRole("button", { name: m.undo });
+    act(() => undo.focus());
+    fireEvent.click(undo);
+    await screen.findByText(m.markUnsaved);
+    expect(document.activeElement).toBe(undo);
+    // With the key, the focus is where the next answer is given.
+    act(() => screen.getByRole("button", { name: m.showAnswer }).focus());
+    failOnce();
+    chord();
+    await waitFor(() => expect(markButton().getAttribute("aria-disabled")).toBeNull());
+    await focused(screen.getByRole("button", { name: m.showAnswer }));
+  });
+
+  it("takes Cmd+Enter on a Mac, and only there", async () => {
+    await addSource(3);
+    renderApp();
+    await learn();
+    const command = () => fireEvent.keyDown(window, { key: "Enter", metaKey: true });
+    expect(command()).toBe(true);
+    expect(markButton().getAttribute("aria-keyshortcuts")).toBe("Control+Enter");
+    within(markButton()).getByText(messages.keys.ctrlEnter);
+
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    chord();
+    await showing("Term 1");
+    expect(markButton().getAttribute("aria-keyshortcuts")).toBe("Meta+Enter");
+    within(markButton()).getByText(messages.keys.cmdEnter);
+    expect(command()).toBe(false);
+    await showing("Term 2");
+    expect(await deviceDb().markEvents.count()).toBe(2);
+  });
+
+  it("doesn't mark while the answer is being stored", async () => {
+    await addSource(2);
+    renderApp();
+    await learn();
+    key(" ");
+    let finish = () => {};
+    failing.holdRating = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    key("4");
+    const mark = screen.getByRole("button", { name: m.neverAskAgain });
+    await waitFor(() => expect(mark.getAttribute("aria-disabled")).toBe("true"));
+    chord();
+    fireEvent.click(mark);
+    expect(await deviceDb().markEvents.count()).toBe(0);
+    finish();
+    await showing("Term 1");
+    expect(await deviceDb().markEvents.count()).toBe(0);
+  });
+
+  it("DEV-15: keeps the same card and count when the device is full, then retries", async () => {
+    await addSource(2);
+    renderApp();
+    await learn();
+    const db = deviceDb();
+    vi.spyOn(db.markEvents, "bulkAdd").mockRejectedValueOnce(full());
+    chord();
+    await screen.findByText(m.markUnsaved);
+    await showing("Term 0");
+    expect(screen.getByText(m.left(2))).toBeDefined();
+    expect(await db.markEvents.count()).toBe(0);
+    chord();
+    await showing("Term 1");
+    expect(screen.queryByText(m.markUnsaved)).toBeNull();
+    expect(await db.reviews.count()).toBe(0);
+  });
 });
 
 describe("a session", () => {
@@ -568,6 +758,15 @@ describe("typing a command or a term (EX-5 to EX-8)", () => {
   const ratings = async () =>
     (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
 
+  it("SCH-29: Ctrl+Enter in a command field doesn't submit what was typed", async () => {
+    const field = await openCommand();
+    fireEvent.change(field, { target: { value: "git reset --soft HEAD~1" } });
+    expect(fireEvent.keyDown(field, { key: "Enter", ctrlKey: true })).toBe(false);
+    await screen.findByRole("heading", { name: messages.home.nothingNow });
+    expect(await ratings()).toEqual([RATINGS.good]);
+    expect(await deviceDb().markEvents.count()).toBe(1);
+  });
+
   it("rates the right command Good and goes on with Continue", async () => {
     type(await openCommand(), "$ git reset  --soft HEAD~1");
     await focused(await screen.findByRole("button", { name: w.continue }));
@@ -688,6 +887,31 @@ describe("putting in order and matching (EX-9 to EX-13)", () => {
   const ratings = async () =>
     (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
 
+  it.each([
+    ["order", () => openList(4)],
+    ["match", openComparison],
+    [
+      "fill",
+      () =>
+        openDue(idFor(["flip", "fill"], "fill"), "diagram", {
+          title: "TCP",
+          type: "sequence",
+          boxes: ["Client", "Server"],
+          arrows: [
+            { from: "Client", to: "Server", text: "SYN" },
+            { from: "Server", to: "Client", text: "ACK" },
+          ],
+        }),
+    ],
+  ])("SCH-29: Ctrl+Enter marks a card to %s before it is answered", async (_, open) => {
+    await open();
+    await screen.findByRole("group");
+    fireEvent.keyDown(document.activeElement ?? window, { key: "Enter", ctrlKey: true });
+    await screen.findByRole("heading", { name: messages.home.nothingNow });
+    expect(await ratings()).toEqual([RATINGS.good]);
+    expect(await deviceDb().markEvents.count()).toBe(1);
+  });
+
   it("puts a list in order: each entry gets its place, and no mistake is Good", async () => {
     await openList(4);
     await screen.findByText(e.first);
@@ -782,6 +1006,17 @@ describe("putting in order and matching (EX-9 to EX-13)", () => {
     await waitFor(() => expect(screen.getAllByText(e.mistakes(2)).length).toBeGreaterThan(0));
     expect(screen.getAllByText(e.wrong)).toHaveLength(2);
     expect(await ratings()).toEqual([RATINGS.good, RATINGS.again]);
+  });
+
+  it("SCH-29: Ctrl+Enter marks a card that waits for Continue after a mistake", async () => {
+    await openComparison();
+    await screen.findByRole("group");
+    // The first dog among the statements goes wrong.
+    while (!screen.queryByRole("button", { name: w.continue })) choose("Cat");
+    // Enter would go on wherever the focus is; the chord marks.
+    fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
+    await screen.findByRole("heading", { name: messages.home.nothingNow });
+    expect(await deviceDb().markEvents.count()).toBe(1);
   });
 
   it("fills a diagram's empty places, and says which one is asked (DIA-7 to DIA-12)", async () => {
@@ -905,6 +1140,18 @@ describe("typing a word (VOC-9 to VOC-12)", () => {
   };
   const ratings = async () =>
     (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("SCH-29, VOC-32: Ctrl+Enter in a vocabulary field marks both ways without rating", async () => {
+    const field = await openTyping();
+    fireEvent.change(field, { target: { value: "mistake" } });
+    expect(fireEvent.keyDown(field, { key: "Enter", ctrlKey: true })).toBe(false);
+    await screen.findByRole("heading", { name: messages.home.nothingNow });
+    expect(await ratings()).toEqual([RATINGS.good]);
+    expect((await deviceDb().markEvents.toArray()).map(({ skillId }) => skillId).sort()).toEqual([
+      `f1/${asked}/produce`,
+      `f1/${asked}/understand`,
+    ]);
+  });
 
   it("asks for the word and keeps the keyboard from helping", async () => {
     const field = await openTyping();
@@ -1117,6 +1364,16 @@ describe("saying a word (VOC-21 to VOC-26)", () => {
   }
   const ratings = async () =>
     (await deviceDb().reviews.orderBy("ratedAt").toArray()).map((event) => event.rating);
+
+  it("SCH-29: Ctrl+Enter marks a word while it is being listened to", async () => {
+    await addWord();
+    await open();
+    await speak();
+    fireEvent.keyDown(document.activeElement ?? window, { key: "Enter", ctrlKey: true });
+    await screen.findByRole("heading", { name: messages.home.nothingNow });
+    expect(await ratings()).toEqual([RATINGS.good]);
+    expect(await deviceDb().markEvents.count()).toBe(2);
+  });
 
   it("rates a right answer Good, whichever alternative it is, and says who listens only until then (VOC-21, VOC-23)", async () => {
     await addWord();

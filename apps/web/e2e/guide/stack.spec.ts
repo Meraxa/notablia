@@ -38,6 +38,7 @@ import {
 } from "../home";
 import { quoteFeedback, quotesFeed, RECALL, WALDEN, WISE } from "../quotes";
 import { uploadSource } from "../repository";
+import { admin, must } from "../stack-build/days";
 import { saveEvents, weeksOfLearning } from "./month";
 import { COMMAND, COMPARISON, CONCEPT, DIAGRAM, NOTES, noteReviews, RISKS, STEPS } from "./notes";
 import { offerInstall, shoot } from "./shoot";
@@ -75,6 +76,14 @@ let example: ServedFeed;
 
 test.beforeAll(async () => {
   sample = await serveFeed(SAMPLE.body);
+  // EX-2 draws by skill ID: keep Spaced repetition a flip on its first review
+  // so the guide always captures a session card with Show answer.
+  must(
+    await admin.from("feeds").upsert({
+      id: "8595e1bc-47ee-4ed1-bf24-700000000000",
+      url: sample.url,
+    }),
+  );
   science = await serveFeed(SCIENCE.body);
   const items = [];
   for (const [position, term] of [
@@ -334,6 +343,15 @@ test("a source added by URL", async ({ page }) => {
   await learn.click();
   await expect(page.locator("main header")).toContainText("Notes on security");
   await shoot(page, "one-source", { folder: "learning", area: "screen" });
+
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(messages.session.wontBeAsked("Threat model"))).toBeVisible();
+  await shoot(page, "never-ask-again", { folder: "learning", area: "screen" });
+  await page.getByRole("button", { name: messages.session.endSession }).click();
+  await searchField(page).fill("threat model");
+  await searchResult(page, "Threat model").click();
+  await expect(page.getByRole("button", { name: messages.search.learnAgain })).toBeVisible();
+  await shoot(page, "search-marked", { folder: "content", area: "screen" });
 });
 
 /**

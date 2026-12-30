@@ -1,7 +1,9 @@
+import { useEffect, useId, useRef, useState } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref } from "@/components/markdown";
 import { NoteContent } from "@/components/note-content";
+import { Notice } from "@/components/notice";
 import { PlayButton } from "@/components/play-button";
 import { QuoteContent } from "@/components/quote-card";
 import { Text } from "@/components/text";
@@ -33,6 +35,8 @@ type SearchResultProps = {
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson?: (() => void) | null;
+  /** Takes a marked item back (SCH-31); null for every other one. */
+  onLearnAgain?: (() => Promise<void>) | null | undefined;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
   /** A quote's clip; null while it has none on the device (QUO-9). */
@@ -55,11 +59,39 @@ export function SearchResult({
   status,
   url,
   onOpenLesson = null,
+  onLearnAgain = null,
   onPlay = null,
   clip = null,
   picture,
 }: SearchResultProps) {
   const href = url ? httpsHref(url) : null;
+  const schedule = useRef<HTMLFieldSetElement>(null);
+  const statusId = useId();
+  const takenBack = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The button goes with the mark, so the new status takes the focus (SCH-31).
+  useEffect(() => {
+    if (onLearnAgain || !takenBack.current) return;
+    takenBack.current = false;
+    schedule.current?.focus();
+  }, [onLearnAgain]);
+
+  async function takeBack() {
+    if (!onLearnAgain || busy) return;
+    takenBack.current = true;
+    setFailed(false);
+    setBusy(true);
+    try {
+      await onLearnAgain();
+    } catch {
+      takenBack.current = false;
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <article className="grid content-start gap-4">
       <div className="grid gap-1">
@@ -84,13 +116,21 @@ export function SearchResult({
         <QuoteContent text={content.text} work={content.work} note={content.note} clip={clip} />
       )}
       {content.kind === "lesson" && content.unit && <Text>{content.unit}</Text>}
-      <div>
-        {status.map(({ id, text }) => (
-          <Text key={id} tone="muted" size="sm">
-            {text}
-          </Text>
-        ))}
-      </div>
+      <fieldset ref={schedule} aria-labelledby={statusId} tabIndex={-1} className="min-w-0">
+        <div id={statusId}>
+          {status.map(({ id, text }) => (
+            <Text key={id} tone="muted" size="sm">
+              {text}
+            </Text>
+          ))}
+        </div>
+      </fieldset>
+      {onLearnAgain && (
+        <Button aria-disabled={busy || undefined} onClick={() => void takeBack()}>
+          {messages.search.learnAgain}
+        </Button>
+      )}
+      {failed && <Notice>{messages.session.markUnsaved}</Notice>}
       {onOpenLesson && <Button onClick={onOpenLesson}>{messages.search.openLesson}</Button>}
       {href && <ExternalLink href={href}>{messages.session.openInSource}</ExternalLink>}
     </article>

@@ -1,6 +1,7 @@
 import type { FeedCredit } from "@notablia/feed";
 import type {
   Card,
+  MarkEvent,
   ResetEvent,
   ResurfaceEvent,
   ReviewEvent,
@@ -188,10 +189,13 @@ export type ResetRow = ResetEvent & { unsaved?: Unsaved };
 /** A finished lesson as the device keeps it, marked like a rating (CRS-9, SYNC-1). */
 export type StudyRow = StudyEvent & { unsaved?: Unsaved };
 
+/** A mark or its taking back, with its upload state (DEV-20, SYNC-1). */
+export type MarkRow = MarkEvent & { unsaved?: Unsaved };
+
 /** Where sync stands on this device (SYNC-5, SYNC-9). */
 export interface SyncRow {
   key: "events";
-  /** The highest event number fetched from the account. */
+  /** The highest event number read without passing an unknown kind (SYNC-15). */
   fetched: number;
   /** Whether the device has loaded the account's data. */
   loaded: boolean;
@@ -243,6 +247,7 @@ export type DeviceDb = Dexie & {
   resurfaceEvents: EntityTable<FeedbackRow, "id">;
   resetEvents: EntityTable<ResetRow, "id">;
   studyEvents: EntityTable<StudyRow, "id">;
+  markEvents: EntityTable<MarkRow, "id">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
@@ -401,6 +406,13 @@ function open(): DeviceDb {
     .stores({ failures: "what" })
     .upgrade(async (tx) => {
       await tx.table("media").clear();
+    });
+  // Version 18: marks and their takings back (DEV-20). Reread events older
+  // apps passed over, without changing the existing logs or pending uploads (SYNC-16).
+  db.version(18)
+    .stores({ markEvents: "id, skillId, markedAt, unsaved" })
+    .upgrade(async (tx) => {
+      await tx.table("sync").update("events", { fetched: 0 });
     });
   return db;
 }

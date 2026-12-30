@@ -8,6 +8,7 @@ import {
   introducedToday,
   itemStates,
   learningDay,
+  markedSkills,
   type NewItem,
   type NextReview,
   nextReview,
@@ -86,6 +87,7 @@ export function startSources(
   cards: readonly Card[] = [],
   /** The skills of today's cards and quotes. */
   waiting: Iterable<string> = [],
+  marked?: ReadonlySet<string>,
 ): StartSource[] {
   const lessons = new Map(
     courses.map((course) => [
@@ -136,7 +138,7 @@ export function startSources(
     lessons: lessons.get(source.feedId) ?? null,
     sort: sortOf(kinds.get(source.feedId) ?? {}),
     states: memorized.has(source.feedId)
-      ? itemStates(memorized.get(source.feedId) ?? [], cardOf)
+      ? itemStates(memorized.get(source.feedId) ?? [], cardOf, marked)
       : null,
     today: today.get(source.feedId) ?? 0,
   }));
@@ -251,14 +253,24 @@ export async function readDayEvents(
   now: Date,
   timeZone: string,
   db: DeviceDb = deviceDb(),
+  marked?: ReadonlySet<string>,
+  /** Earlier ratings are fixed while this day's session is open (SYNC-7). */
+  earlier?: Map<string, ReviewEvent[]>,
 ): Promise<ReviewEvent[]> {
   const start = dayStart(learningDay(now, timeZone), timeZone);
   return db.transaction("r", db.reviews, async () => {
     const ratedToday = await db.reviews.where("ratedAt").aboveOrEqual(start).toArray();
-    const skills = [...skillsToPlanWith(ratedToday, newItems)];
-    // One request each, all at once: `anyOf` would step through the events one by one.
-    const histories = skills.map((id) => db.reviews.where("skillId").equals(id).toArray());
-    return (await Promise.all(histories)).flat();
+    // Read today's events once, and fetch only older ratings for planning the selected skills.
+    const histories = [...skillsToPlanWith(ratedToday, newItems, marked)].map(async (id) => {
+      const known = earlier?.get(id);
+      if (known) return known;
+      const own = (await db.reviews.where("skillId").equals(id).toArray()).filter(
+        (event) => event.ratedAt < start,
+      );
+      earlier?.set(id, own);
+      return own;
+    });
+    return ratedToday.concat(...(await Promise.all(histories)));
   });
 }
 
@@ -273,20 +285,23 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, feedback, resets, studies, settings, waiting] = await Promise.all([
-    db.sources.orderBy("addedAt").toArray(),
-    db.items.toArray(),
-    db.cards.toArray(),
-    db.resurfaceEvents.toArray(),
-    db.resetEvents.toArray(),
-    db.studyEvents.toArray(),
-    readSettings(db),
-    db.waitingSources.toArray(),
-  ]);
+  const [sources, items, cards, feedback, resets, studies, settings, waiting, marks] =
+    await Promise.all([
+      db.sources.orderBy("addedAt").toArray(),
+      db.items.toArray(),
+      db.cards.toArray(),
+      db.resurfaceEvents.toArray(),
+      db.resetEvents.toArray(),
+      db.studyEvents.toArray(),
+      readSettings(db),
+      db.waitingSources.toArray(),
+      db.markEvents.toArray(),
+    ]);
+  const marked = markedSkills(marks);
   const active = activeSources(sources, now);
   const gated = gatedOn(sources, items, studies);
   const newItems = newItemsOf(active, items, cards, gated);
-  const events = await readDayEvents(newItems, now, timeZone, db);
+  const events = await readDayEvents(newItems, now, timeZone, db, marked);
   const quotes = quotesOf(active, items, gated);
   const left = quotesForToday({
     quotes,
@@ -303,6 +318,7 @@ export async function readStart(
     newItems,
     events,
     resets,
+    marked,
     now,
     timeZone,
     newPerDay: settings["new-per-day"],
@@ -312,7 +328,7 @@ export async function readStart(
   const courses = coursesOf(sources, items, studies, now);
   const start = dayStart(learningDay(now, timeZone), timeZone);
   return {
-    sources: startSources(sources, items, now, courses, cards, [...counts.skills, ...left]),
+    sources: startSources(sources, items, now, courses, cards, [...counts.skills, ...left], marked),
     due: counts.due,
     newToday: counts.newToday,
     quotes: quotes.length > 0 ? counts.quotes : null,
@@ -324,8 +340,8 @@ export async function readStart(
     waiting: waiting.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
     courses,
     course: todayCourse(sources, items, studies, now),
-    newUsedUp: introducedToday(events, now, timeZone, resets) >= settings["new-per-day"],
-    forecast: forecast({ cards: scheduled, now, timeZone }),
+    newUsedUp: introducedToday(events, now, timeZone, resets, marked) >= settings["new-per-day"],
+    forecast: forecast({ cards: scheduled, marked, now, timeZone }),
     answeredToday:
       events.some((event) => event.ratedAt >= start) ||
       feedback.some((event) => event.givenAt >= start),

@@ -14,12 +14,14 @@ import {
   giveFeedback,
   isRight,
   type Learning,
+  markShown,
   openSession,
   rateShown,
   ratingFor,
   readSourceLearning,
   type Shown,
   showNext,
+  undoMark,
 } from "./session";
 import { changeSetting } from "./settings";
 import { readStart } from "./start";
@@ -107,6 +109,74 @@ async function rateAll(learning: Learning, rating: Rating, from: Date) {
 }
 
 beforeEach(() => clearAccountData());
+
+describe("SCH-27, SCH-28: marking and replanning a live round", () => {
+  it("replaces a rated extra item and undo restores its learning step, even if allowance was zero", async () => {
+    await addSource("f", "Notes", 4, start);
+    const db = deviceDb();
+    await changeSetting("new-per-day", 0);
+    const source = { feedId: "f", title: "Notes", sort: "notes" as const };
+    const open = () =>
+      openSession(scheduler, start, TZ, ACCOUNT, db, {
+        source,
+        extra: { kind: "offer", count: 1 },
+      });
+    let learning = await open();
+    const first = showNext(learning, start);
+    if (!first) throw new Error("expected the first extra item");
+    learning = await rateShown(learning, first, RATINGS.again, { shownAt: start, ratedAt: start });
+    const at = minutes(start, 2);
+    const repeat = showNext(learning, at);
+    if (!repeat) throw new Error("expected the learning card");
+    expect(repeat.pick).toEqual({ skillId: first.pick.skillId, kind: "learning" });
+
+    const marked = await markShown(learning, repeat, at);
+    expect(marked.session.shown).toBe(1);
+    expect(showNext(marked, at)?.pick).toEqual({ skillId: "f/i1/recall", kind: "new" });
+    const undone = await undoMark(learning, marked, repeat, minutes(start, 3));
+    expect(showNext(undone, at)?.pick).toEqual(repeat.pick);
+
+    const markedAgain = await markShown(undone, repeat, minutes(start, 4));
+    const undoneAgain = await undoMark(undone, markedAgain, repeat, minutes(start, 5));
+    expect(showNext(undoneAgain, at)?.pick).toEqual(repeat.pick);
+    expect(await db.reviews.count()).toBe(1);
+    expect(await readStart(at, ACCOUNT, TZ)).toMatchObject({ newToday: 0, answeredToday: true });
+  });
+
+  it("reads the day's ratings again after a mark, and no items, cards, settings or quotes (DEV-7)", async () => {
+    await addSource("f", "Notes", 3, start);
+    const db = deviceDb();
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    const first = showNext(learning, start);
+    if (!first) throw new Error("expected a card");
+    const reads = [db.items, db.cards, db.settings, db.resurfaceEvents, db.resetEvents, db.sources]
+      .flatMap((table) => [vi.spyOn(table, "toArray"), vi.spyOn(table, "get")])
+      .concat([vi.spyOn(db.items, "bulkGet"), vi.spyOn(db.cards, "bulkGet")] as never[]);
+    const ratings = vi.spyOn(db.reviews, "where");
+    await markShown(learning, first, start);
+    for (const read of reads) expect(read).not.toHaveBeenCalled();
+    expect(ratings).toHaveBeenCalledWith("ratedAt");
+  });
+
+  it("empties a source and doesn't count its last card as answered (SCH-13, SCH-23)", async () => {
+    await addSource("f", "Notes", 1, start);
+    const db = deviceDb();
+    const source = { feedId: "f", title: "Notes", sort: "notes" as const };
+    const learning = await openSession(scheduler, start, TZ, ACCOUNT, db, { source });
+    const first = showNext(learning, start);
+    if (!first) throw new Error("expected one card");
+    const marked = await markShown(learning, first, start);
+    expect(showNext(marked, start)).toBeNull();
+    expect(marked.session.shown).toBe(0);
+    expect(await readSourceLearning("f", start, ACCOUNT, TZ)).toEqual({ kind: "none", next: null });
+    expect(await readStart(start, ACCOUNT, TZ)).toMatchObject({
+      due: 0,
+      newToday: 0,
+      answeredToday: false,
+      next: null,
+    });
+  });
+});
 
 describe("SCH-9: a session's cards", () => {
   it("starts with today's new items: the sources in turn, each in feed order, at most 10 (SCH-6)", async () => {

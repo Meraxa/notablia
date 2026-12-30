@@ -35,6 +35,41 @@ export interface ResetEvent {
   utcOffset: number;
 }
 
+/** A decision to stop or resume asking for a skill, separate from its card (SCH-30). */
+export interface MarkEvent {
+  id: string;
+  kind: "mark" | "unmark";
+  skillId: string;
+  revision: string;
+  markedAt: Date;
+  utcOffset: number;
+}
+
+export function recordMark(input: Omit<MarkEvent, "id">): MarkEvent {
+  return { id: uuidv7(input.markedAt), ...input };
+}
+
+/** The last decision for each skill wins, regardless of arrival order (SCH-30, SYNC-6). */
+export function markedSkills(events: readonly MarkEvent[]): ReadonlySet<string> {
+  const latest = new Map<string, MarkEvent>();
+  for (const event of events) {
+    const last = latest.get(event.skillId);
+    if (!last || compareMoments(event.markedAt, event.id, last.markedAt, last.id) > 0) {
+      latest.set(event.skillId, event);
+    }
+  }
+  const marked = new Set<string>();
+  for (const event of latest.values()) {
+    if (event.kind === "mark") marked.add(event.skillId);
+  }
+  return marked;
+}
+
+/** An item is marked when all of its skills are marked (VOC-32). */
+export function isItemMarked(skills: readonly string[], marked?: ReadonlySet<string>): boolean {
+  return marked !== undefined && skills.length > 0 && skills.every((id) => marked.has(id));
+}
+
 /** Records starting a skill over (UPD-11). */
 export function recordReset(input: Omit<ResetEvent, "id">): ResetEvent {
   return { id: uuidv7(input.resetAt), ...input };

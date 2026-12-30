@@ -17,7 +17,7 @@
 * [Content updates](./content-updates.md) - How notablia finds new versions of a user's sources, compares them with the accepted copy, flags big changes, and accepts updates by hand or automatically.
 * [Data model](./data-model.md) - The PostgreSQL tables behind sources and subscriptions, who can read and write them, and how long they are kept.
 * [Courses and lessons](./courses.md) - How a source with lessons becomes a course - the order of its lessons, how a lesson hands its items to spaced repetition, the lesson screen, finished and updated lessons, and where courses show in the app.
-* [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, and how a session is put together.
+* [Scheduling](./scheduling.md) - How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, how a session is put together, and how an item is set aside as never asked again.
 * [Home page](./home.md) - The one page of the signed-in app, made for a laptop - the bar at the top, Today, the lessons, the library and the progress, and the panel that everything else opens in.
 * [Exercises](./exercises.md) - How concepts, commands, lists and comparisons are practised - a flip card first, then naming, typing, ordering and choosing, how answers are compared, and how notablia rates them.
 * [Diagrams](./diagrams.md) - How a diagram is described as boxes and arrows, how the app draws it, and how its hidden labels are asked for and rated.
@@ -28,4 +28,4 @@
 * [Search](./search.md) - How the app searches the items on the device - what matches, in which order results come, what an opened result shows, and the history of recently opened items.
 * [Device data](./device-data.md) - What the app keeps on the device so learning works offline, how it gets there, and how the app starts from it.
 * [Progress file](./progress-file.md) - What the file with a copy of the user's progress holds, how the app makes it on the device, and how its answers can be stored in an account again.
-* [Sync](./sync.md) - How reviews, feedback on quotes and resets reach the account and every other device, how a new device loads them, and what the user sees of it.
+* [Sync](./sync.md) - How reviews, feedback on quotes, resets and marks reach the account and every other device, how a new device loads them, what happens to events an app can't read, and what the user sees of it.

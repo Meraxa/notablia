@@ -1,7 +1,9 @@
 import {
   type Card,
   isDue,
+  isItemMarked,
   learningDay,
+  markedSkills,
   type NextReview,
   nextReview,
   type ResurfaceEvent,
@@ -9,6 +11,7 @@ import {
 import { learns, searchable, skillsOf } from "@/kinds";
 import { coursesOf, type DeviceLesson, gatingLessons } from "./courses";
 import { type DeviceDb, deviceDb, type HistoryRow, type ItemRow, type SourceRow } from "./db";
+import { recordMarks } from "./device-data";
 
 // Search over the items on the device (docs/architecture/search.md).
 
@@ -143,6 +146,7 @@ export type SkillStatus =
 export type ItemStatus =
   /** One entry for each skill, two for a word (VOC-1). */
   | { policy: "memorize"; skills: SkillStatus[] }
+  | { marked: true }
   | { policy: "resurface"; daysAgo: number | null }
   | { policy: "reference" }
   /** A lesson: its number in its course and its state (CRS-2, CRS-12). */
@@ -160,18 +164,20 @@ export interface Progress {
   lastShown: ReadonlyMap<string, Date>;
   lessons: ReadonlyMap<string, { lesson: DeviceLesson; total: number; paused: boolean }>;
   gates: ReadonlyMap<string, string>;
+  marked?: ReadonlySet<string>;
 }
 
 export async function readProgress(
   now: Date = new Date(),
   db: DeviceDb = deviceDb(),
 ): Promise<Progress> {
-  const [cards, events, sources, items, studies] = await Promise.all([
+  const [cards, events, sources, items, studies, marks] = await Promise.all([
     db.cards.toArray(),
     db.resurfaceEvents.toArray(),
     db.sources.toArray(),
     db.items.toArray(),
     db.studyEvents.toArray(),
+    db.markEvents.toArray(),
   ]);
   const lessons = new Map<string, { lesson: DeviceLesson; total: number; paused: boolean }>();
   for (const course of coursesOf(sources, items, studies, now)) {
@@ -188,6 +194,7 @@ export async function readProgress(
     lastShown: lastShown(events),
     lessons,
     gates: gatingLessons(sources, items, studies),
+    marked: markedSkills(marks),
   };
 }
 
@@ -209,12 +216,13 @@ export function statusOf(
   now: Date,
   timeZone: string,
 ): ItemStatus {
+  const skillIds = skillsOf(item);
+  if (isItemMarked(skillIds, progress.marked)) return { marked: true };
   if (item.policy === "reference") return { policy: "reference" };
   if (item.policy === "study") {
     const found = progress.lessons.get(entryKey(item.feedId, item.itemId));
     if (found) return { policy: "study", ...found };
   }
-  const skillIds = skillsOf(item);
   // A lesson gates every skill of an item it practises (VOC-5).
   const gatedBy = skillIds[0] && progress.gates.get(skillIds[0]);
   if (gatedBy !== undefined && (item.policy === "memorize" || item.policy === "resurface")) {
@@ -234,6 +242,11 @@ export function statusOf(
     return { skillId, state: "later", next: nextReview(card.dueAt, now, timeZone) };
   });
   return { policy: "memorize", skills };
+}
+
+/** Takes back every skill of the item (SCH-31, VOC-32). */
+export function learnAgain(item: ItemRow, at: Date, db: DeviceDb = deviceDb()) {
+  return recordMarks(skillsOf(item), "unmark", item.revision, at, db);
 }
 
 /** Records that an item was opened, keeping the 10 most recent, each once (SEARCH-12). */

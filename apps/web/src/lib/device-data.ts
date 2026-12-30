@@ -1,4 +1,12 @@
-import { type Card, type ResetEvent, type ReviewEvent, recordReset } from "@notablia/scheduler";
+import {
+  type Card,
+  type MarkEvent,
+  markedSkills,
+  type ResetEvent,
+  type ReviewEvent,
+  recordMark,
+  recordReset,
+} from "@notablia/scheduler";
 import {
   closeDeviceDb,
   type DeviceDb,
@@ -111,6 +119,32 @@ export async function recordReview(
 }
 
 /**
+ * Writes an item's decisions together; a failed write leaves every skill as it
+ * was (DEV-20). They always count: one that the clock puts before the latest
+ * of these skills, which a device whose clock is ahead can make, gets the time
+ * just after it (SCH-30).
+ */
+export async function recordMarks(
+  skills: readonly string[],
+  kind: MarkEvent["kind"],
+  revision: string,
+  at: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<MarkEvent[]> {
+  // A single bulkAdd outside a transaction can partially succeed.
+  return db.transaction("rw", db.markEvents, async () => {
+    const earlier = await db.markEvents.where("skillId").anyOf(skills).toArray();
+    const latest = Math.max(...earlier.map((event) => event.markedAt.getTime()));
+    const markedAt = new Date(Math.max(at.getTime(), latest + 1));
+    const events = skills.map((skillId) =>
+      recordMark({ skillId, kind, revision, markedAt, utcOffset: utcOffset(at) }),
+    );
+    await db.markEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING })));
+    return events;
+  });
+}
+
+/**
  * Starts skills over (UPD-11): records a reset event for each, with the
  * item's new revision, and deletes its card, in one transaction, so the skill
  * is new again. Earlier events stay (DEV-3). Resolves to the events.
@@ -123,7 +157,17 @@ export async function recordResets(
   const events = skills.map(({ skillId, revision }) =>
     recordReset({ skillId, revision, resetAt: at, utcOffset: utcOffset(at) }),
   );
-  await db.transaction("rw", db.resetEvents, db.cards, async () => {
+  await db.transaction("rw", db.resetEvents, db.cards, db.markEvents, async () => {
+    const marked = markedSkills(
+      await db.markEvents
+        .where("skillId")
+        .anyOf(skills.map(({ skillId }) => skillId))
+        .toArray(),
+    );
+    // Reset a marked item by first taking its marks back (UPD-11).
+    for (const { skillId, revision } of skills) {
+      if (marked.has(skillId)) await recordMarks([skillId], "unmark", revision, at, db);
+    }
     // Not saved to the account until the backend confirms it (SYNC-1).
     await db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: 1 as const })));
     await db.cards.bulkDelete(events.map((event) => event.skillId));
@@ -147,6 +191,7 @@ export async function unsavedReviews(db: DeviceDb = deviceDb()): Promise<Unsaved
       db.resurfaceEvents.where("unsaved").equals(mark).count(),
       db.resetEvents.where("unsaved").equals(mark).count(),
       db.studyEvents.where("unsaved").equals(mark).count(),
+      db.markEvents.where("unsaved").equals(mark).count(),
     ]);
     return counts.reduce((sum, count) => sum + count, 0);
   };

@@ -7,20 +7,27 @@ import {
   type Interval,
   interval,
   isDirection,
+  type MarkEvent,
+  markedSkills,
+  type NewItem,
   type NextReview,
   nextCard,
   nextReview,
+  otherDirection,
   planDay,
+  planSessionNewItems,
   planSourceDay,
   quotesForToday,
   RATINGS,
   type Rating,
   type ResetEvent,
   type ResurfaceEvent,
+  type ReviewEvent,
   rateAndRecord,
   recordFeedback,
   recordQuote,
   recordRating,
+  replanSession,
   type Scheduler,
   type Session,
   type Pick as SessionPick,
@@ -50,7 +57,7 @@ import { type QuoteQuestion, questionFor } from "@/kinds/quote/questions";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow, utcOffset } from "./db";
-import { recordReview } from "./device-data";
+import { recordMarks, recordReview } from "./device-data";
 import { hasFile } from "./media-files";
 import { readSettings, type Settings } from "./settings";
 import { canRecognizeSpeech } from "./speech";
@@ -104,6 +111,15 @@ export interface Learning {
   items: ReadonlyMap<string, SessionItem>;
   /** The current state of every card the session may show, by skill ID. */
   cards: ReadonlyMap<string, Card>;
+  /** The beginning-of-session inputs that don't change on a replan (DEV-7). */
+  plan: {
+    fresh: readonly NewItem[];
+    earlier: Map<string, ReviewEvent[]>;
+    resets: readonly ResetEvent[];
+    marks: readonly MarkEvent[];
+    newPerDay: number;
+    now: Date;
+  };
   /** How often each quote got feedback with its current text, by `feedbackKey`, which decides what it asks (QUO-1). */
   feedback: ReadonlyMap<string, number>;
   source?: { details: LearningSource; batch?: ExtraBatch; usingBatch?: boolean };
@@ -182,6 +198,7 @@ type SessionInputs = [
   ResurfaceEvent[],
   ResetEvent[],
   StudyEvent[],
+  MarkEvent[],
   Settings,
 ];
 
@@ -193,19 +210,21 @@ async function readInputs(db: DeviceDb): Promise<SessionInputs> {
     db.resurfaceEvents.toArray(),
     db.resetEvents.toArray(),
     db.studyEvents.toArray(),
+    db.markEvents.toArray(),
     readSettings(db),
   ]);
 }
 
 /** One planner for the source panel, starting a round, and deciding what follows it. */
 async function planSource(
-  [all, rows, stored, feedback, resets, studies, settings]: SessionInputs,
+  [all, rows, stored, feedback, resets, studies, marks, settings]: SessionInputs,
   feedId: string,
   now: Date,
   timeZone: string,
   account: string,
   db: DeviceDb,
   extra?: ExtraRequest,
+  earlier?: Map<string, ReviewEvent[]>,
 ) {
   const sources = activeSources(all, now);
   const source = sources.find((row) => row.feedId === feedId);
@@ -213,7 +232,8 @@ async function planSource(
   const gated = gatedOn(all, rows, studies);
   const own = [source];
   const fresh = newItemsOf(own, rows, stored, gated);
-  const events = await readDayEvents(fresh, now, timeZone, db);
+  const marked = markedSkills(marks);
+  const events = await readDayEvents(fresh, now, timeZone, db, marked, earlier);
   const quotes = quotesForToday({
     quotes: quotesOf(sources, rows, gated),
     events: feedback,
@@ -222,11 +242,13 @@ async function planSource(
     timeZone,
     perDay: settings["quotes-per-day"],
   });
-  return planSourceDay({
-    cards: scheduledCards(own, rows, stored).filter((card) => !gated.has(card.cardId)),
+  const allCards = scheduledCards(own, rows, stored).filter((card) => !gated.has(card.cardId));
+  const result = planSourceDay({
+    cards: allCards,
     newItems: fresh,
     events,
     resets,
+    marked,
     quotes: quotes.left.filter((id) => id.startsWith(`${feedId}/`)),
     size: settings["session-size"],
     newPerDay: settings["new-per-day"],
@@ -234,6 +256,7 @@ async function planSource(
     timeZone,
     extra,
   });
+  return { ...result, allCards, fresh };
 }
 
 export async function readSourceLearning(
@@ -266,7 +289,9 @@ export async function openSession(
   request?: SourceSessionRequest,
 ): Promise<Learning> {
   const data = await readInputs(db);
-  const [all, rows, stored, feedback, resets, studies, settings] = data;
+  const [all, rows, stored, feedback, resets, studies, marks, settings] = data;
+  const earlier = new Map<string, ReviewEvent[]>();
+  const planInputs = { resets, marks, earlier, newPerDay: settings["new-per-day"], now };
   // A paused source's items stay out of the session (SRC-21).
   const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
@@ -292,6 +317,7 @@ export async function openSession(
       account,
       db,
       request.extra,
+      earlier,
     );
     return {
       scheduler,
@@ -307,7 +333,8 @@ export async function openSession(
         }),
       source: { details: request.source, batch: plan?.batch, usingBatch: plan?.usingBatch },
       items,
-      cards: new Map(plan?.cards.map((card) => [card.cardId, card])),
+      cards: new Map(plan?.allCards.map((card) => [card.cardId, card])),
+      plan: { ...planInputs, fresh: plan?.fresh ?? [] },
       feedback: timesEach(feedback.map(feedbackKey)),
     };
   }
@@ -316,14 +343,17 @@ export async function openSession(
   const fresh = newItemsOf(sources, rows, stored, gated);
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
+  const allCards = stored.filter((card) => {
+    const item = items.get(card.cardId);
+    return item !== undefined && item.kind !== "quote";
+  });
+  const marked = markedSkills(marks);
   const { cards, newItems } = planDay({
-    cards: stored.filter((card) => {
-      const item = items.get(card.cardId);
-      return item !== undefined && item.kind !== "quote";
-    }),
+    cards: allCards,
     newItems: fresh,
-    events: await readDayEvents(fresh, now, timeZone, db),
+    events: await readDayEvents(fresh, now, timeZone, db, marked, earlier),
     resets,
+    marked,
     now,
     timeZone,
     newPerDay: settings["new-per-day"],
@@ -350,7 +380,8 @@ export async function openSession(
       timeZone,
     }),
     items,
-    cards: new Map(cards.map((card) => [card.cardId, card])),
+    cards: new Map(allCards.map((card) => [card.cardId, card])),
+    plan: { ...planInputs, fresh },
     feedback: timesEach(feedback.map(feedbackKey)),
   };
 }
@@ -568,11 +599,93 @@ export async function rateShown(
   cards.set(card.cardId, card);
   const { source } = learning;
   const batch = source?.batch;
-  const updated = { ...learning, session: recordRating(learning.session, shown.pick, card), cards };
-  if (source?.usingBatch && batch && shown.pick.kind === "new") {
-    updated.source = { ...source, batch: { ...batch, remaining: batch.remaining - 1 } };
+  const isNew = shown.pick.kind === "new";
+  const plan = isNew
+    ? {
+        ...learning.plan,
+        fresh: learning.plan.fresh.filter(({ skillId }) => skillId !== card.cardId),
+      }
+    : learning.plan;
+  const updated = {
+    ...learning,
+    session: recordRating(learning.session, shown.pick, card),
+    cards,
+    plan,
+  };
+  if (source?.usingBatch && batch && isNew) {
+    updated.source = {
+      ...source,
+      batch: {
+        ...batch,
+        remaining: batch.remaining - 1,
+        introduced: [...(batch.introduced ?? []), card.cardId],
+      },
+    };
   }
   return updated;
+}
+
+function skillsForMark(shown: Shown): string[] {
+  const { skillId } = shown.pick;
+  const other = otherDirection(skillId);
+  return other ? [skillId, other] : [skillId];
+}
+
+/** Persist the mark and replan as one operation; nothing moves if it can't be stored (DEV-15). */
+export async function markShown(
+  learning: Learning,
+  shown: Shown,
+  at: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Learning> {
+  const { plan, timeZone, source } = learning;
+  const skills = skillsForMark(shown);
+  return db.transaction("rw", db.markEvents, db.reviews, async () => {
+    const added = await recordMarks(skills, "mark", shown.item.revision, at, db);
+    const marks = [...plan.marks, ...added];
+    const marked = markedSkills(marks);
+    const events = await readDayEvents(plan.fresh, plan.now, timeZone, db, marked, plan.earlier);
+    let batch = source?.batch;
+    if (batch?.introduced) {
+      const introduced = batch.introduced.filter((id) => !marked.has(id));
+      batch = {
+        ...batch,
+        introduced,
+        remaining: batch.remaining + batch.introduced.length - introduced.length,
+      };
+    }
+    const { newItems, usingBatch } = planSessionNewItems(
+      {
+        cards: learning.cards,
+        newItems: plan.fresh,
+        events,
+        marked,
+        resets: plan.resets,
+        newPerDay: plan.newPerDay,
+        now: plan.now,
+        timeZone,
+      },
+      batch,
+    );
+    return {
+      ...learning,
+      plan: { ...plan, marks },
+      session: replanSession(learning.session, newItems, marked),
+      ...(source && { source: { ...source, batch, usingBatch } }),
+    };
+  });
+}
+
+/** With no intervening answer, undo restores the exact pre-mark queues and batch (SCH-28). */
+export async function undoMark(
+  before: Learning,
+  after: Learning,
+  shown: Shown,
+  at: Date,
+  db: DeviceDb = deviceDb(),
+): Promise<Learning> {
+  const events = await recordMarks(skillsForMark(shown), "unmark", shown.item.revision, at, db);
+  return { ...before, plan: { ...before.plan, marks: [...after.plan.marks, ...events] } };
 }
 
 /**

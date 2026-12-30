@@ -90,13 +90,15 @@ A session of just your list can use all the new items you have left for today.
 When you're done, notablia can offer [**Learn 10 more new words**](../learning/run-a-session.md#learn-extra-new-items).
 Even then, the two directions of a word never come up on the same day.
 
-If you already know a word, rate it **Easy** when it comes up as a flip card.
-It then stays away for about two months.
+If you already know a word, don't rate it **Easy**: it would keep coming back.
+Press Ctrl+Enter, on a Mac Cmd+Enter, or select **Never ask again** instead, and it never comes up again, in either direction ([Run a session](../learning/run-a-session.md#never-ask-again)).
+A word you mark doesn't use up **New items per day**; the next new word takes its place.
 
 ## Look a word up
 
 [Search](./reference-items.md) finds a word by the word itself, its translation, its example sentence and its note.
 An opened word shows when each direction comes back, such as "English to German: Next review in 8 days".
+A word you marked **Never ask again** says "Never asked again", with **Learn again** to bring it back.
 
 ![Search below the field on the home page: thorough selected in the results, with its translation, example sentence, note and review status for each direction beside the list](./images/word-search.png)
 

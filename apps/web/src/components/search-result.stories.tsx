@@ -105,6 +105,19 @@ export const OpenWord = () => (
   />
 );
 
+/** A marked word has one status and can be taken back (SCH-31). */
+export const MarkedWord = () => (
+  <Story
+    headline="thorough"
+    source="English vocabulary"
+    policy="memorize"
+    content={word}
+    status={[{ id: "item", text: "Never asked again" }]}
+    onLearnAgain={() => Promise.resolve()}
+    url={null}
+  />
+);
+
 /** A word with a sound on the device, opened: Play (VOC-17). */
 export const OpenWordWithSound = () => (
   <Story

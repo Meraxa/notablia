@@ -320,3 +320,53 @@ test("DATA-4: signed out, events can't be read or saved", async () => {
   expect((await anon.from("learning_events").select()).error?.code).toBe("42501");
   expect((await save(anon, [review("2026-12-06T10:00:00Z")])).code).toBeDefined();
 });
+
+test("SCH-25, SYNC-2: marked events coexist with the old app's reads and uploads", async () => {
+  const decision = {
+    ...study("2026-12-01T10:00:00Z"),
+    skill_id: `${feedId}/item-1/recall`,
+    kind: "mark",
+  };
+  const unmark = {
+    ...decision,
+    id: randomUUID(),
+    kind: "unmark",
+    shown_at: "2026-12-01T10:01:00Z",
+    answered_at: "2026-12-01T10:01:00Z",
+  };
+  expect(await save(owner.client, [decision, unmark])).toEqual({ stored: 2, code: undefined });
+  for (const kind of ["mark", "unmark"]) {
+    for (const invalid of [{ rating: 3 }, { feedback: "fine" }]) {
+      expect(
+        await save(owner.client, [{ ...decision, id: randomUUID(), kind, ...invalid }]),
+      ).toMatchObject({ code: "22023" });
+    }
+  }
+  const time = "2026-12-01T11:00:00Z";
+  const old = [review(time), feedback(time), reset(time), study(time)];
+  expect(await save(owner.client, old)).toEqual({ stored: 4, code: undefined });
+  const { data, error } = await owner.client
+    .from("learning_events")
+    .select(
+      "number, id, kind, skill_id, revision, rating, feedback, shown_at, answered_at, utc_offset",
+    )
+    .in("id", [decision.id, unmark.id, ...old.map(({ id }) => id)])
+    .order("number");
+  expect(error).toBeNull();
+  const rows = data as Array<{
+    id: string;
+    kind: string;
+    rating: number | null;
+    feedback: string | null;
+  }>;
+  expect(
+    rows
+      .filter(({ kind }) => ["review", "resurface", "reset", "study"].includes(kind))
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual(old.map(({ id }) => id).sort());
+  expect(rows.filter(({ kind }) => kind === "mark" || kind === "unmark")).toMatchObject([
+    { id: decision.id, kind: "mark", rating: null, feedback: null },
+    { id: unmark.id, kind: "unmark", rating: null, feedback: null },
+  ]);
+});

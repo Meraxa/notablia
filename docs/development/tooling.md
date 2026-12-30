@@ -58,7 +58,7 @@ The tests serve their feeds themselves, the common feeds too: the app's previews
 
 Git hooks are managed by lefthook (`lefthook.yml`) and installed by `pnpm install`.
 
-`measure:speed` prints how long the app takes with the amounts of DEV-16, next to the limits ([Device data](../architecture/device-data.md#speed)). It needs neither the local stack nor Docker, takes about two minutes, and isn't part of CI. Compare results only from the same machine.
+`measure:speed` prints how long the app takes with the amounts of DEV-16, next to the limits ([Device data](../architecture/device-data.md#speed)). It needs neither the local stack nor Docker, takes about three minutes, and isn't part of CI. Compare results only from the same machine, with nothing else running. To compare with another version of the app, build that version with the same made-up backend (`AMPLIFY_BACKEND_URL=https://backend.test`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.speed`) and name its folder in `SPEED_BUILD`.
 
 ## CI
 

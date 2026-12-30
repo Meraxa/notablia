@@ -150,25 +150,25 @@ Signed-in users execute it. It runs with its owner's rights and writes only the 
 
 ### `learning_events`
 
-A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedback on a quote (RES-6) and every reset of a skill (UPD-11), from every device.
+A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedback on a quote (RES-6), every reset of a skill (UPD-11) and every mark of a skill and its taking back (SCH-25, SCH-30), from every device.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `owner_id` | `text` | The user; primary key together with `number`. Deleted with the user |
 | `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
 | `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
-| `kind` | `text` | `review`, `resurface`, `reset` or `study` (CRS-9) |
+| `kind` | `text` | `review`, `resurface`, `reset`, `study` (CRS-9), `mark` or `unmark` (SCH-25) |
 | `skill_id` | `text` | The skill (SCH-15) or quote (RES-6): `<feed ID>/<item ID>/<skill>` (KIND-7), at most 198 characters |
 | `revision` | `text` | The item's revision when it was answered, `sha256:…` (FEED-6) |
 | `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty otherwise |
 | `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty otherwise |
-| `shown_at` | `timestamptz` | When the card or quote was shown, or the reset made, by the device's clock (SYNC-4) |
-| `answered_at` | `timestamptz` | When it was rated, the feedback given or the reset made, by the device's clock (SYNC-4) |
+| `shown_at` | `timestamptz` | When the card or quote was shown, or the reset made, or the item marked or taken back, by the device's clock (SYNC-4) |
+| `answered_at` | `timestamptz` | When it was rated, the feedback given, the reset made or the item marked or taken back, by the device's clock (SYNC-4) |
 | `utc_offset` | `smallint` | The device's offset from UTC then, in minutes east of UTC, −720 to 840 (DEV-13) |
 | `stored_at` | `timestamptz` | When the backend stored it |
 
 `save_learning_events(events)` stores up to 500 events of the caller in one transaction and returns their count.
-It skips events whose ID the user already has and events that name a skill of a feed that no longer exists (SYNC-2, HOST-14), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4).
+It skips events whose ID the user already has and events that name a skill of a feed that no longer exists (SYNC-2, HOST-14), refuses the whole request when an event can't be read, including a skill ID or a revision of the wrong form, and moves times later than now to now (SYNC-4). A `mark` or `unmark` event, like a `reset` or a `study` event, has neither a rating nor a feedback, and both its times are when it happened (SCH-25).
 It numbers the new events after the highest number the user's events ever had (`learning_event_numbers`), in the order they happened, and takes a lock per user first, so two uploads of the same user are stored one after the other (SYNC-3).
 Signed-in users execute it. It runs with its owner's rights and writes only the caller's rows (`auth.uid()`), because users have no other write access to the table (DATA-9).
 Devices read the table through the Data API, ordered by `number` (SYNC-5); the primary key serves that order.

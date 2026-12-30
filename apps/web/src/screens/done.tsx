@@ -19,6 +19,8 @@ type DoneProps = {
   waiting: number | null;
   /** With nothing left today, when the next card is due; null without any. */
   next: NextReview | null;
+  /** No answers today: marking or opening an empty round didn't finish a day (SCH-13). */
+  nothingNow?: boolean;
   scope?: {
     source: LearningSource;
     other: number;
@@ -34,12 +36,27 @@ type DoneProps = {
  * more are waiting today, with **Keep going**, or that the day is done and
  * when the next review is. Both offer **Back to the home page**.
  */
-export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneProps) {
+export function Done({
+  shown,
+  waiting,
+  next,
+  nothingNow = false,
+  scope,
+  onKeepGoing,
+  onBack,
+}: DoneProps) {
   const m = messages.done;
   const scoped = messages.sourceLearning;
   const offered = scope?.offered;
   const label =
     scope && offered != null ? scoped.extra(offered, scope.source.sort === "vocabulary") : null;
+  const title = scope
+    ? scoped.done(scope.source.title)
+    : waiting !== null
+      ? m.sessionDone
+      : nothingNow
+        ? messages.home.nothingNow
+        : m.title;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
   useEnter(waiting === null ? onBack : onKeepGoing);
@@ -49,7 +66,7 @@ export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneP
       className="mx-auto grid w-full max-w-md content-center justify-items-center gap-3 py-12 text-center"
     >
       <Heading level={1} variant="display">
-        {scope ? scoped.done(scope.source.title) : waiting === null ? m.title : m.sessionDone}
+        {title}
       </Heading>
       {shown > 0 && <Text>{m.wentThrough(shown)}</Text>}
       {waiting !== null ? (

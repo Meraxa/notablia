@@ -27,7 +27,7 @@ On the home page, the items you just learned wait for their next review, a few m
 Select **Start learning**.
 The session fills the screen:
 
-![A session filling the window: End session, 2 left, a Spaced repetition card from How notablia works, and Show answer](./images/session.png)
+![A session filling the window: End session, 2 left, a Spaced repetition card from How notablia works, Show answer and Never ask again](./images/session.png)
 
 ## Recall, then turn the card over
 

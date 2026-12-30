@@ -110,6 +110,9 @@ test("QUO-1 to QUO-11: quotes ask for their book and their phrase, show everythi
     left.delete(start);
     await cards[start]?.();
     await expect(button(page, m.feedback.fine)).toBeFocused();
+    await page.keyboard.press("Control+Enter");
+    await expect(shown.filter({ hasText: start })).toBeVisible();
+    await expect(button(page, m.neverAskAgain)).toHaveCount(0);
     await page.keyboard.press("3");
     await expect(shown.filter({ hasText: start })).toHaveCount(0);
   }
