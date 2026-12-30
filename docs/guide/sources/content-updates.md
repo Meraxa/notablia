@@ -67,6 +67,7 @@ The **Update** label stays on the source's card in **Library**.
 | Changed | Keeps its progress, and shows its new text the next time it comes up. |
 | Changed a lot | Starts over, unless you keep its progress (see below). |
 | Removed | Leaves your sessions and search results. Its progress is kept: if the author brings it back, its progress comes back too. |
+| Marked **Never ask again** | Keeps its mark, however much its text changed. **Start over** takes the mark off (see below). |
 | Moved between [learning policies](../content/learning-policies.md) | Follows its new policy. An item that becomes a reference item leaves your sessions and keeps its progress for when it comes back. |
 
 ### Big changes
@@ -83,6 +84,9 @@ It comes back with your new items, and its old answers stay in your history.
 
 **Update** and **Update all** in the **Updates** panel start the big changes over. The panel says how many, for example "1 big change starts over."
 To keep their progress, open **Show changes** first.
+
+An item you marked **Never ask again** is never started over by itself, however much its text changed: you said you know it, so it keeps its mark and stays out of your sessions.
+If you switch **Start over** on for it, it loses its mark and comes back as new.
 
 ## Update automatically
 

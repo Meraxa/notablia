@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Sync
-description: How reviews, feedback on quotes and resets reach the account and every other device, how a new device loads them, and what the user sees of it.
+description: How reviews, feedback on quotes, resets and marks reach the account and every other device, how a new device loads them, what happens to events an app can't read, and what the user sees of it.
 status: draft
 tags: [architecture, sync, offline, events]
 ---
@@ -9,7 +9,7 @@ tags: [architecture, sync, offline, events]
 # Sync
 
 A user learns offline on one laptop and continues on another where they left off.
-Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15), each feedback on a quote (RES-6) and each reset of a skill (UPD-11).
+Everything that records learning is an event in a log that only grows ([Device data](./device-data.md), DEV-12): each rating (SCH-15), each feedback on a quote (RES-6), each reset of a skill (UPD-11) and each mark of a skill and its taking back (SCH-25, SCH-30).
 This page describes how those events reach the account and the user's other devices.
 [Learn offline and on several devices](../guide/learning/offline-and-devices.md) in the user guide describes what users see.
 
@@ -17,7 +17,7 @@ This page describes how those events reach the account and the user's other devi
 
 | Data | How it reaches other devices |
 | --- | --- |
-| Reviews, feedback on quotes and resets | As events, by the rules on this page |
+| Reviews, feedback on quotes, resets and marks | As events, by the rules on this page |
 | Sources, their accepted versions, pauses and **Update automatically** | Through the account's subscriptions, which every device reads (DEV-5) |
 | Updates put off with **Later** | Not at all: each device keeps its own (UPD-20) |
 | Settings | Per setting, the most recent change winning (SET-4, SET-5) |
@@ -40,15 +40,17 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-5 | A device fetches the user's events numbered above the highest number it has seen, in order and in pages of 1,000, and remembers the highest number. It never fetches by time. |
-| SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction. A skill's events are replayed in the order they happened, then by ID. The first load of a device computes the cards only once, after its last page (DEV-19). |
+| SYNC-5 | A device fetches the user's events numbered above the highest number it has read, in order and in pages of 1,000, and remembers that number (SYNC-15). It never fetches by time. |
+| SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction; a skill's mark follows its events (SCH-30). A skill's events are replayed in the order they happened, then by ID. The first load of a device computes the cards only once, after its last page (DEV-19). |
 | SYNC-7 | The app doesn't fetch while a session or a lesson runs, so a session keeps its cards and its quotes, like a download (DEV-7), and a lesson its order (CRS-2). It uploads during a session, and fetches when the session or the lesson ends. |
+| SYNC-15 | The device remembers as read the number of the last event it could add to its logs. An event it can't read, because the running app doesn't know its kind yet (APP-7), holds that number at the event before it. The run goes on with the pages after it, so the later events arrive as before. The next sync fetches from the held number again, and the event is read once an update has taught the app its kind. |
+| SYNC-16 | The first version of the app with SYNC-15 reads the account's whole log once more, from number 1: earlier versions passed over a reset (UPD-11) or a study event (CRS-9) that another device made, for good. |
 
 ### When
 
 | ID | Rule |
 | --- | --- |
-| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating or a feedback, once an accepted update started items over (UPD-11), when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
+| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating, a feedback or a mark (SCH-25), once an accepted update started items over (UPD-11), when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
 
 ### A new device
 
@@ -61,7 +63,7 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-11 | The account menu shows one line below the email address (HOME-3): "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote and a reset count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
+| SYNC-11 | The account menu shows one line below the email address (HOME-3): "All your progress is saved to your account." when the backend has confirmed every event; "Saving 12 reviews to your account…" while a sync uploads; "You're offline. 12 reviews will be saved to your account when you're back online." without a connection; "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." after a failed upload. When only events set aside are left (SYNC-13), it says "2 reviews can't be saved to your account. They count only on this device." A feedback on a quote, a reset and a mark count as reviews in these lines. There is no **Sync now**: syncing needs nothing from the user. |
 | SYNC-12 | Apart from SYNC-14, sync status stays in the account menu: it adds no counts to **Today** and says nothing when a card was also reviewed on another device. **Sign out** in the account menu saves first (ACC-11). |
 | SYNC-14 | When saving has failed for more than a day, **Today** says so above **Your cards** and the next lesson (HOME-10): "Your progress hasn't been saved to your account since 24 December. 42 reviews are only on this device." When only reading the user's sources (DEV-5) has failed for more than a day, it says "Your sources haven't been updated since 24 December." Both end with "notablia keeps trying while it's open." The day counts from the first failure after the last success, also while the app is closed. The line shows only while the last try failed, never without a connection, and goes away by itself with the next success; until then, the app reads the sources again every 5 minutes, as it saves (SYNC-8). Events set aside don't bring it up. |
 
@@ -82,6 +84,11 @@ Two devices learning offline at the same time can each introduce new items befor
 
 **Why SYNC-7:** a session that drops or adds cards while it runs would change its count of cards left under the user's eyes.
 Both reviews of a card that was reviewed on two devices count, in the order they happened.
+
+**Why the number is held at an event the app can't read (SYNC-15):** a device can run an older version of the app for days (APP-7), and fetch an event of a kind that version doesn't know.
+Passing over it and moving on would lose it for good: a word marked on the laptop would keep coming up on the other device, also after the app there was updated.
+Holding the number costs one more read of the unknown events at each sync, which are few until the app updates.
+The same happened to resets and study events before this rule, which SYNC-16 repairs once.
 
 **Why SYNC-13 halves the upload:** the backend refuses a whole request and stores none of it, so one event it can't read would hold back every later one, for good.
 Halving finds one such event among 500 in at most 18 more requests, and needs no change of the backend that older versions of the app would have to know.
@@ -104,8 +111,9 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 
 - End-to-end tests against the local stack call `save_learning_events` as two users and signed out: an event sent twice is stored once (SYNC-2), an event of a feed that no longer exists is skipped (SYNC-2), numbers follow the order of storing without gaps, and the ones of a removed hosted source's events are never given again (SYNC-3), a time in the future is stored as now (SYNC-4), a malformed event, such as one with a skill ID or a revision of the wrong form, fails its whole request (SYNC-2), and each user reads only their own events (DATA-9).
 - Unit tests of the app with `fake-indexeddb` check what is uploaded and marked as saved (SYNC-1), paging and the highest number (SYNC-5), the merge and the rebuilt cards (SYNC-6), that no fetch runs during a session (SYNC-7), when syncs run and that only one runs at a time (SYNC-8), each status line (SYNC-11), that events which can't be read are found and set aside while a lost connection sets nothing aside (SYNC-13), and when Today says that saving or updating fails (SYNC-14).
+- Unit tests of the app check that an event of an unknown kind holds the number, that the events after it still arrive, that the events the device already has are added once, and that the number moves on once the app knows the kind (SYNC-15). A test checks that the first version with the rule reads the whole log again from 1, and brings back a reset an earlier version passed over (SYNC-16). With the upload of a mark, they check the events of a word, one per direction, and that a mark counts in the status lines (SCH-25, SYNC-11).
 - Unit tests in `packages/scheduler` check that replaying a merged log gives the same card on every device, whatever order the events arrived in (SYNC-6).
-- An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, both come back online, and both end up with the same cards, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).
+- An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, one marks words (SCH-25), both come back online, and both end up with the same cards, the same marks, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).
 - An end-to-end test puts an event the backend can't read between others, and finds all others in the account (SYNC-13).
 - An end-to-end test signs out with unsaved reviews online and sees no warning, then offline and sees it (ACC-11).
 
@@ -115,6 +123,7 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 - **The daily limits can be passed for a day** while two devices learn offline at the same time.
 - **A device whose clock is behind** puts its events in the past. Their order on the user's other devices follows those times.
 - **The log only grows.** A review takes a few hundred bytes, so years of daily learning stay a few megabytes.
+- **A device on an older version of the app** reads the events it can't use at every sync until it updates (SYNC-15).
 
 ## Not chosen
 
@@ -128,3 +137,6 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 | A **Sync now** button | Syncing runs on its own often enough; a button would suggest that the user has to think about it. |
 | Letting the backend store the readable part of a request | Older versions of the app would take the whole request as saved and forget the events that weren't. |
 | Syncing Recently opened | A table and sync work for a short list that is quickly rebuilt (see [Search](./search.md)). |
+| Storing the events of unknown kinds until the app knows them | A table, a conversion at each start and a check of what the app knows, for what a held number does by itself (SYNC-15). |
+| Fetching only the kinds the app knows | The device would still move past the numbers of the events it didn't get, and lose them for good. |
+| The backend leaving out what an app can't read | Devices read the events through the Data API (SYNC-5), and the backend would have to know every version's kinds. |

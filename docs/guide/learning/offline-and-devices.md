@@ -38,7 +38,7 @@ There is nothing to start by hand.
 
 | What | Reaches your other devices |
 | --- | --- |
-| Your ratings and your feedback on quotes | Yes, with all the progress they make |
+| Your ratings, your feedback on quotes and the items you marked **Never ask again** | Yes, with all the progress they make |
 | Your sources | Yes |
 | Your [settings](../account/settings.md) | Yes |
 | **Recently opened** in the [search results](../content/reference-items.md) | No, each device keeps its own |
@@ -59,7 +59,7 @@ Select the button with your initial at the top right. Below your email address, 
 | "12 reviews couldn't be saved to your account yet. notablia tries again in a few minutes." | Sending failed; notablia tries again on its own. |
 | "2 reviews can't be saved to your account. They count only on this device." | Your account can't read these answers. Everything else is saved. notablia tries them again each time it starts. |
 
-Feedback on a quote counts as a review in these lines.
+Feedback on a quote and marking an item count as reviews in these lines.
 
 ![The account menu over the home page: below your email address, a notice that 3 reviews will be saved when you're back online](./images/account-sync.png)
 
@@ -95,6 +95,8 @@ Everything you do on either one counts.
 - **A card you review on both devices** before they synced keeps both reviews, in the order you made them. Its next review is planned from both.
 - **New items per day and quotes per day** count across your devices: ten new items a day means ten in total.
   Only when both devices are offline at the same time can they each start new items, so you may get a few more that day.
+- **An item you mark on one device** while the other, offline, still rates it: the rating counts in your history, and the item stays marked.
+  Both devices agree on that once they have synced.
 
 ## Sign out
 

@@ -28,9 +28,10 @@ The names of the languages come from the item's `language` and `translationLangu
 | --- | --- |
 | VOC-1 | A word has two skills, `understand` and `produce`, each with its own card, events and due time. Nothing a user does in one direction changes the other's card. |
 | VOC-2 | Which direction of a word comes first is drawn from its feed's and its item's ID, half of the words each way. It is the same on every device and never changes. |
-| VOC-3 | On a learning day (SCH-4), only one direction of a word comes up: the one already rated that day, and the one rated first if two devices rated both; otherwise the one whose card is due, the more overdue one if both are; otherwise the new one. The other waits for a later day. Sessions and Today's counts leave it out until then. |
+| VOC-3 | On a learning day (SCH-4), only one direction of a word comes up: the one already rated that day, and the one rated first if two devices rated both; otherwise the one whose card is due, the more overdue one if both are; otherwise the new one. The other waits for a later day. Sessions and Today's counts leave it out until then. A marked word's directions never come up (SCH-26, VOC-32). |
 | VOC-4 | A word's second direction becomes a new item on the first learning day after the day its first direction was first rated on which VOC-3 lets it come up. Within a source, new items in feed order (SCH-6) and waiting second directions take turns: the next one is of the sort the source introduced fewer of that day, and a new item when they are equal. Waiting second directions come in the order their first directions were first rated. |
 | VOC-5 | A practice step of a lesson that names a word shows its first direction as a flip card. Until the lesson is finished, both directions are gated (CRS-4); afterwards, the second one follows VOC-4. |
+| VOC-32 | **Never ask again** marks both directions of a word together, and **Learn again** takes both back together, with events of the same moment (SCH-25, SCH-30). A marked word comes in neither direction and counts as known (STAT-10). Taken back, each direction goes on with its own card, and the second one follows VOC-4 from the day the first was first rated. |
 
 **Why two skills:** recognizing "thorough" in a text says little about finding it while speaking.
 With one card for both, the easy direction would push the hard one away, or the hard one would bring the easy one back too often.
@@ -39,6 +40,8 @@ With one card for both, the easy direction would push the hard one away, or the 
 A card that waits is a day late at most each time its other direction is in the way, and the more overdue one always goes first, so neither can hold the other back for good.
 
 **Why both sorts take turns (VOC-4):** without it, a list of thousands of words would show every word in one direction before any second direction.
+
+**Why both directions together (VOC-32):** who knows a word has no need of either direction, and marking each on its own would bring the other back the next day.
 
 ## Ways to practise
 
@@ -177,7 +180,7 @@ The repository uploads the built file with its sounds and pictures by itself ([U
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check valid and invalid words and their revisions, and the tool: both separators, quoted cells, filled-in IDs that stay, and each reason to stop (VOC-13 to VOC-16).
-- Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), and the draw of the way (VOC-6).
+- Unit tests in `packages/scheduler` check, with a fixed clock, the first direction, that only one direction of a word comes up on a day, also with both due, and the turns of new items and second directions (VOC-2 to VOC-4), that a marked word comes in neither direction and, taken back, follows VOC-4 (VOC-32), and the draw of the way (VOC-6).
 - Unit tests of the app check which words are typed (VOC-7), the comparison, with the cases of VOC-10 as a table, the ratings and the event they record (VOC-11), another right word (VOC-12) and a word in a lesson (VOC-5). Stories show both cards in every state.
 - Unit tests of the app check on which side of each card the picture shows (VOC-29, VOC-30), the draw with and without a sound, a connection, speech recognition and the hour of a pause (VOC-6, VOC-19, VOC-22), and a speaking card with a simulated recognition: right, misheard once and twice, silence, another right word and a refused microphone (VOC-21 to VOC-25). Unit tests of the tool check the files of `sounds/` and `images/`, and the words sent to Polly, with a stand-in for the AWS CLI (VOC-27, VOC-28, VOC-31).
 - The owner tries speaking once in a browser on a laptop, because the tests simulate speech recognition.
@@ -189,7 +192,7 @@ The repository uploads the built file with its sounds and pictures by itself ([U
 - **Speaking depends on the browser's maker.** Chrome sends the recording to Google, other browsers have no recognition, and nobody promises how good it is. The other ways always work.
 - **Typing is harder than a flip card,** and both rate the same card, so FSRS sees more scatter than with one way.
 - **A picture helps where life doesn't.** Recalling a word from its translation and a picture is a little easier than finding it in a conversation. Listening and the other direction come without it.
-- **A long list takes long.** Each direction counts towards **New items per day** (SCH-7): 6,000 words are 12,000 new items, more than three years at 10 a day.
+- **A long list takes long.** Each direction counts towards **New items per day** (SCH-7): 6,000 words are 12,000 new items, more than three years at 10 a day. Words marked **Never ask again** count for nothing (SCH-27).
 
 ## Not chosen
 

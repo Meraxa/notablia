@@ -37,12 +37,31 @@ notablia puts the session together as you go:
 3. **A quote comes after every four cards,** while today's quotes are left. When only quotes are left, they come one after another.
 
 Every card counts towards the session's 20, also a card that comes back in its first steps, and a quote.
+A card you mark **Never ask again** doesn't count.
 A due card is never left out for a quote: quotes that don't fit into this session wait for the next one.
 
 ## Answer each card
 
 - **A flip card:** recall what the term means, select **Show answer** and rate yourself with **Again**, **Hard**, **Good** or **Easy** (see [Answer exercises and rate yourself](./answer-and-rate.md)).
 - **A quote:** read it, then choose **Less often**, **Fine** or **More often**. There is no right or wrong (see [Resurfacing quotes](../content/resurfacing-quotes.md)).
+
+### Never ask again
+
+Some words or items you already know, such as the numbers in a vocabulary list.
+Rating them **Easy** only moves them further away, and they keep taking the place of ones you don't know.
+Mark them instead:
+
+- Select **Never ask again** below the card, or press Ctrl+Enter. It works before and after you turn the card, and on a card where you type an answer.
+- The next card comes at once. A line says what happened, such as: You won't be asked "seven" again. It has **Undo** and stays until you answer the next card.
+- The word or item never comes up again: not in sessions, not in **Your cards**, not in **Coming up** and not among extra new items. For a word, this covers both directions.
+- It counts as **known** in your [statistics](./statistics.md#everything-you-learn), also when you never rated it.
+- Marking isn't an answer: the card doesn't count towards your session, nor towards the cards of your day in **Last 30 days**.
+- A new word you mark doesn't use up **New items per day**: the next new one takes its place, so you still get ten to learn when you already know eight of them.
+
+Quotes can't be marked, and the action isn't offered in lessons.
+
+To learn a marked word or item again, look it up in [Search](../content/reference-items.md).
+Its status says "Never asked again", and **Learn again** brings it back with the schedule it had, or as new.
 
 ## When the session ends
 
@@ -69,10 +88,11 @@ If fewer are ready to start, the button says how many are left. The offer works 
 The offer says "Today's new items are used up. Extra ones add more to your reviews." Nothing starts until you choose it. On the done screen, Enter takes you back to the home page instead.
 **Keep going** uses any of the extra items you haven't started yet. If you leave, you ask again; if you finish the batch, you choose whether to start another.
 Items you start count towards today's total. Your mixed sessions offer no more new items that day, and your setting doesn't change.
+An item you mark **Never ask again** doesn't use up the extra items: the next new one takes its place.
 
 ## Stop early
 
 Select **End session** at the top left at any time.
-notablia keeps every rating and every piece of feedback you gave. **Your cards** updates to show what is left across all your sources.
+notablia keeps every rating, every piece of feedback and every item you marked. **Your cards** updates to show what is left across all your sources.
 
 Sessions work offline, like everything on your device.

@@ -93,11 +93,15 @@ The status line depends on what the item is:
 | A word | One line for each direction, such as "English to German: Next review in 8 days" ([Vocabulary](./vocabulary.md)) |
 | A quote | "Came back 3 days ago", "Came back today", or "Hasn't come back yet" |
 | A reference item | "For reference, never in sessions" |
+| An item you marked **Never ask again** | "Never asked again", with **Learn again** |
 | A lesson | "Lesson 3 of 12 · Finished", with "Updated", "Next" or "Later" in place of "Finished" |
 
 An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
+A word you marked shows "Never asked again" once, for both directions.
+**Learn again** brings the item back with the schedule it had, or as new; one that is overdue is due now.
+It works offline.
 
-Looking up an item changes nothing about when it comes back.
+Looking up an item changes nothing about when it comes back; only **Learn again** does.
 
 ## When nothing matches
 

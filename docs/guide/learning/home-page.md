@@ -54,6 +54,7 @@ When you've used up today's new items, the lesson card says "Today's new items a
 ### When nothing is left
 
 **Your cards** says "Done for today" if you've rated a card or given feedback on a quote today, or "Nothing to learn right now" if you haven't.
+Marking an item **Never ask again** doesn't count as answering.
 It says when your next review is due, if one is scheduled. **Start learning** doesn't appear, but you can still start a lesson if one is offered.
 When every source is paused, it also says "All your sources are paused." See [Pause or remove a source](../sources/pause-or-remove.md).
 

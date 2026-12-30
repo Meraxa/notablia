@@ -21,6 +21,7 @@ It is their own copy: notablia's database has no backup ([Infrastructure](./infr
 | PROG-3 | The file is JSON, named after the day on the device, such as `notablia-progress-2026-12-26.json`. It holds the format's number, when it was made, the user's sources with their ID, title and address, the settings the user changed, and the events, oldest first. |
 | PROG-4 | Each event has the fields that `save_learning_events` takes ([Data model](./data-model.md)), with the same names and values. So the events can be stored in an account again, without being converted. |
 | PROG-5 | The file holds no email address, no access token, no content of an item, no sounds or pictures and no search history. |
+| PROG-6 | Every mark and every taking back is in the file like the other events (SCH-25, SCH-30), so that a file stored again brings the marks back with the cards. |
 
 ## The format
 
@@ -51,6 +52,7 @@ It is their own copy: notablia's database has no backup ([Infrastructure](./infr
 - `url` is `null` for a source without an address, such as one from a repository.
 - A skill's ID starts with its source's ID (KIND-7), so each event names its source, item and direction. Events of removed sources whose progress is kept (SRC-23) name a source that isn't in `sources`.
 - Card states aren't in the file: they are computed from the events (SCH-16).
+- A mark and its taking back have the kind `mark` or `unmark` (SCH-25), `null` for the rating and the feedback, and both times when it happened.
 - An event takes about 330 bytes, so 50,000 of them make a file of about 16 MB.
 
 **Why only events:** they are the one thing nothing else can bring back.
@@ -67,7 +69,7 @@ If an account's data is ever lost, the maintainer stores the file's events again
 
 ## How the rules are checked
 
-- Unit tests of the app check the file's content, its name and what it leaves out (PROG-2 to PROG-5). Stories show the card in each state (PROG-1).
+- Unit tests of the app check the file's content, its name and what it leaves out (PROG-2 to PROG-5), and that a mark and its taking back are in it with their kind and `null` for the rating and the feedback (PROG-6). Stories show the card in each state (PROG-1).
 - An end-to-end test learns offline, downloads the file, stores its events in a second account that has the same source, and finds the same cards due there (PROG-2, PROG-4).
 
 ## Not chosen

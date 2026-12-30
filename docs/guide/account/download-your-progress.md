@@ -25,7 +25,7 @@ It works offline too, and holds the answers that haven't reached your account ye
 
 | In the file | Not in the file |
 | --- | --- |
-| Every rating, every feedback on a quote, every item you started over and every lesson you finished, with the time | The content of your sources: [export](../sources/add-from-a-file.md) a source from its panel |
+| Every rating, every feedback on a quote, every item you started over, every lesson you finished and every item you marked **Never ask again** or took back, with the time | The content of your sources: [export](../sources/add-from-a-file.md) a source from its panel |
 | The names and addresses of your sources | Sounds |
 | Your [settings](./settings.md) | Your email address and your access tokens |
 

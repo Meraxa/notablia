@@ -85,15 +85,18 @@ A source's CI can tell notablia about a new version directly with M9.
 
 | ID | Rule |
 | --- | --- |
-| UPD-9 | A changed item is a **big change** when the user has learned it, it has a card for at least one of its skills, and the words of its tested fields (KIND-9), those of a list's entries, a comparison's statements and a diagram's boxes and arrows included, keep less than half of their text: after lowercasing and removing Markdown syntax and punctuation, twice the length of the longest common sequence of words, divided by the number of words of the old and the new text together, is below 0.5. A quote, a reference item and an item not learned yet are never a big change: there is no progress to start over. |
-| UPD-10 | In the changes view, every changed item whose content changed and that has a card offers **Start over**, switched on for a big change and off for the others. **Update** starts over exactly the items switched on. **Update** in the updates list and **Update all** start over the big changes. |
-| UPD-11 | Starting over an item records a **reset event** for each of its skills: its own ID (UUIDv7), the skill, the item's new revision, when, and the device's offset from UTC (DEV-13). Replaying a skill starts after its last reset event (SCH-16), so the skill is new again. It comes back among the new items in feed order (SCH-6), and counts towards **New items per day** when it is first rated again (SCH-7). The earlier events stay in the log. |
+| UPD-9 | A changed item is a **big change** when the user has learned it, it has a card for at least one of its skills, and the words of its tested fields (KIND-9), those of a list's entries, a comparison's statements and a diagram's boxes and arrows included, keep less than half of their text: after lowercasing and removing Markdown syntax and punctuation, twice the length of the longest common sequence of words, divided by the number of words of the old and the new text together, is below 0.5. A quote, a reference item and an item not learned yet are never a big change: there is no progress to start over. A marked item isn't either (SCH-26): it never starts over by itself. |
+| UPD-10 | In the changes view, every changed item whose content changed and that has a card offers **Start over**, switched on for a big change and off for the others. **Update** starts over exactly the items switched on. **Update** in the updates list and **Update all** start over the big changes. A marked item's switch is off, and switched on it takes the mark away too (UPD-11, SCH-30). |
+| UPD-11 | Starting over an item records a **reset event** for each of its skills: its own ID (UUIDv7), the skill, the item's new revision, when, and the device's offset from UTC (DEV-13). Replaying a skill starts after its last reset event (SCH-16), so the skill is new again. It comes back among the new items in feed order (SCH-6), and counts towards **New items per day** when it is first rated again (SCH-7). For a marked skill, it records an **unmark event** first (SCH-30), so the item comes back unmarked. The earlier events stay in the log. |
 
 **Why words, not characters:** a fixed typo or a reworded sentence keeps most words, while a rewritten explanation keeps few.
 A long common sequence of words rewards text that stayed where it was.
 
 **Why only learned items:** a big change matters because the user remembers the old text.
 An item not started yet simply shows its new text when it comes up.
+
+**Why a marked item is never a big change (UPD-9):** the user said they know it, whatever its text says now, and it doesn't come up to be asked.
+Starting it over would bring it back for good, against what the mark says.
 
 ### Accepting
 
@@ -103,7 +106,7 @@ An item not started yet simply shows its new text when it comes up.
 | UPD-13 | Each accepted update records on the subscription when, and how many items were new, changed and removed, which the source's panel shows ("Updated 12 December: 3 new, 2 changed, 1 removed."). |
 | UPD-14 | Accepting needs a connection. Without one, **Update** and **Update all** are disabled, and the panel says "You're offline. Updating needs a connection." |
 | UPD-15 | Accepting on one device switches every device of the user, each at its next read of the subscriptions (DEV-5). A session that runs keeps its cards (DEV-7). |
-| UPD-16 | After an update, new items join the new items in feed order (SCH-6). Changed items keep their cards and events, unless they were started over, and show their new content from the next session on; a changed policy follows KIND-8. Removed items leave sessions, Today's counts and Search, but their cards and events stay: an item that comes back with the same ID in the same source has its progress back. |
+| UPD-16 | After an update, new items join the new items in feed order (SCH-6). Changed items keep their cards, marks and events, unless they were started over, and show their new content from the next session on; a changed policy follows KIND-8. Removed items leave sessions, Today's counts and Search, but their cards, marks and events stay: an item that comes back with the same ID in the same source has its progress and its mark back, so a marked one is left out again (SCH-26). |
 
 ### Updating automatically
 
@@ -135,15 +138,17 @@ A message after every failed fetch would worry the user about something that fix
 
 - `feeds` gets the newest version, the validators of the last fetch, when it was last fetched, and the failure and since when ([Data model](./data-model.md)).
 - `subscriptions` gets **Update automatically**, the pause ([Sources](./sources.md#pause-and-remove)) and the last update's date and counts. Users update these columns and the accepted version of their own subscriptions (DATA-3).
-- Reset events go into `learning_events` like reviews, and sync like them ([Sync](./sync.md)).
+- Reset events go into `learning_events` like reviews, and sync like them ([Sync](./sync.md)). So do the unmark events recorded before those of a marked item (SCH-30).
 - The device keeps each source's update (version and counts) and the version put off with **Later** in its `sources` table ([Device data](./device-data.md)).
 
 ## How the rules are checked
 
 - Unit tests in `packages/feed` check the comparison (UPD-5), silent versions (UPD-6), the changed fields and policies (UPD-8), and the measure of big changes with its edges: the same text, a typo, a reordered sentence, a rewrite, empty fields, and items without cards (UPD-9).
+- Unit tests of the app check that a marked item is never a big change, whatever the rewrite, and that its **Start over** is off; switched on, the update records the unmark events before the reset events, and the item comes back unmarked among the new items (UPD-9 to UPD-11, SCH-30). An update that doesn't start it over keeps its mark (UPD-16).
 - Unit tests in `packages/sources` check, with a stubbed server and store, which feeds a check fetches (UPD-2), the conditional requests and a `304` (UPD-3), the recorded failures (UPD-4), and which subscriptions it accepts (UPD-6, UPD-17), and that a check within a minute of the last one answers 429 and does nothing (UPD-24).
 - Unit tests in `packages/scheduler` check that replay starts after the last reset event, and that a started-over item is new again and counts towards the daily limit when it is first rated (UPD-11).
 - Unit tests of the app check when checks run (UPD-1), the stored updates and counts (UPD-7), the Start over defaults (UPD-10), the conditional accept and the reset events it records (UPD-12), the outcomes for new, changed and removed items (UPD-16), **Later** (UPD-20), and each line and notice (UPD-18 to UPD-23).
+- An end-to-end test accepts an update that rewrites a marked word: the word isn't started over and stays marked, so no session shows it. Then it switches **Start over** on for that word and accepts another update, and finds the word back among the new items, unmarked (UPD-9 to UPD-11).
 - End-to-end tests against the local stack serve a feed, add it, serve a changed version, and accept it: the line in **Today**, the label in **Library**, the updates panel, the changes view with a big change started over, and progress kept for the other changed items. Another switches on **Update automatically** and sees the version arrive without a decision, and a third removes an item and brings it back with its progress (UPD-15, UPD-16).
 - An end-to-end test against the local stack asks for a second check within a minute and gets 429 with no fetch, and users can neither call `record_source_check` nor reach `source_checks` (UPD-24, DATA-1).
 - Ladle stories of the updates panel and its components show every state in both themes.
