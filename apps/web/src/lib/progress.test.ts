@@ -87,8 +87,8 @@ describe("the progress file", () => {
 
   it("PROG-6: exports marks and takings back even before upload, without a rating or feedback", async () => {
     const skills = ["f/word/understand", "f/word/produce"];
-    await recordMarks(skills, "mark", REVISION, at(10));
-    await recordMarks(skills, "unmark", REVISION, at(11));
+    await recordMarks([{ skills: skills, revision: REVISION }], "mark", at(10));
+    await recordMarks([{ skills: skills, revision: REVISION }], "unmark", at(11));
     const { events } = await read();
     for (const [kind, moment] of [
       ["mark", at(10)],

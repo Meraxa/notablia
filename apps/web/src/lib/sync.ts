@@ -21,9 +21,10 @@ import {
   type Unsaved,
   WAITING,
 } from "./db";
-import { type UnsavedReviews, unsavedReviewCount } from "./device-data";
+import { bySkill, rebuildCards, type UnsavedReviews, unsavedReviewCount } from "./device-data";
 import { syncSources } from "./downloads";
 import { noting } from "./failures";
+import { addMarks } from "./marks";
 import { oneAtATime } from "./one-at-a-time";
 import { checkForUpdates } from "./updates";
 
@@ -192,40 +193,51 @@ export async function uploads(mark: Unsaved | null, db: DeviceDb): Promise<Uploa
   ].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** Marks events as set aside, or as saved without a mark. */
-async function markEvents(events: readonly Upload[], mark: Unsaved | undefined, db: DeviceDb) {
-  const ids = events.map((event) => event.id);
-  const tables = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents, db.markEvents];
-  await db.transaction("rw", tables, async () => {
-    const change = (event: { unsaved?: Unsaved }) => {
-      if (mark === undefined) delete event.unsaved;
-      else event.unsaved = mark;
-    };
-    await db.reviews.where("id").anyOf(ids).modify(change);
-    await db.resurfaceEvents.where("id").anyOf(ids).modify(change);
-    await db.resetEvents.where("id").anyOf(ids).modify(change);
-    await db.studyEvents.where("id").anyOf(ids).modify(change);
-    await db.markEvents.where("id").anyOf(ids).modify(change);
+/** Notes events as set aside, or as saved without a note. */
+async function note(events: readonly Upload[], unsaved: Unsaved | undefined, db: DeviceDb) {
+  const tables = {
+    review: db.reviews,
+    resurface: db.resurfaceEvents,
+    reset: db.resetEvents,
+    study: db.studyEvents,
+    mark: db.markEvents,
+    unmark: db.markEvents,
+  };
+  await db.transaction("rw", [...new Set(Object.values(tables))], async () => {
+    for (const [kind, table] of Object.entries(tables)) {
+      const changed = events.flatMap(({ id, kind: own }) =>
+        // Undefined takes the note away; an event deleted meanwhile stays deleted.
+        own === kind ? [{ key: id, changes: { unsaved } }] : [],
+      );
+      if (changed.length > 0) await (table as typeof db.reviews).bulkUpdate(changed);
+    }
   });
 }
 
 /**
- * Saves events to the account and marks them as saved. When the backend can't
+ * Saves events to the account and notes them as saved. When the backend can't
  * read one of them, it stores none, so they go up again in halves until each
  * unreadable one is alone, and that one is set aside (SYNC-13). Any other
- * failure rejects, and what isn't saved yet keeps its mark.
+ * failure rejects, and what isn't saved yet keeps its note.
  */
 async function saveEvents(events: readonly Upload[], api: EventsApi, db: DeviceDb): Promise<void> {
   try {
     await api.save(events);
   } catch (error) {
     if (!(error instanceof UnreadableEvents)) throw error;
-    if (events.length === 1) return markEvents(events, SET_ASIDE, db);
+    if (events.length === 1) return note(events, SET_ASIDE, db);
     const half = Math.ceil(events.length / 2);
     await saveEvents(events.slice(0, half), api, db);
     return saveEvents(events.slice(half), api, db);
   }
-  await markEvents(events, undefined, db);
+  await note(events, undefined, db);
+}
+
+/** Saves events in parts of `UPLOAD_BATCH` (SYNC-1). */
+async function saveInParts(events: readonly Upload[], api: EventsApi, db: DeviceDb) {
+  for (let i = 0; i < events.length; i += UPLOAD_BATCH) {
+    await saveEvents(events.slice(i, i + UPLOAD_BATCH), api, db);
+  }
 }
 
 /** The start whose events set aside went up again (SYNC-13). */
@@ -233,9 +245,10 @@ let triedAgain: object | null = null;
 
 /**
  * Uploads the events the backend hasn't confirmed, oldest first, at most
- * `UPLOAD_BATCH` at a time, and marks each batch as saved once the backend
- * has it (SYNC-1). An event made while a batch is on its way goes with the
- * next. The first upload after a start then tries the events set aside (SYNC-13).
+ * `UPLOAD_BATCH` at a time, and notes each batch as saved once the backend
+ * has it (SYNC-1). The waiting events are read once for all batches; those
+ * made meanwhile go up after them (SYNC-17). The first upload after a start
+ * then tries the events set aside (SYNC-13).
  */
 export async function uploadEvents(
   api: EventsApi = eventsApi,
@@ -245,13 +258,11 @@ export async function uploadEvents(
   const start = currentStart();
   const again = triedAgain === start ? [] : await uploads(SET_ASIDE, db);
   for (;;) {
-    const batch = (await uploads(WAITING, db)).slice(0, UPLOAD_BATCH);
-    if (batch.length === 0) break;
-    await saveEvents(batch, api, db);
+    const waiting = await uploads(WAITING, db);
+    if (waiting.length === 0) break;
+    await saveInParts(waiting, api, db);
   }
-  for (let i = 0; i < again.length; i += UPLOAD_BATCH) {
-    await saveEvents(again.slice(i, i + UPLOAD_BATCH), api, db);
-  }
+  await saveInParts(again, api, db);
   triedAgain = start;
 }
 
@@ -314,31 +325,32 @@ function toDevice(
 }
 
 /**
- * A skill's card rebuilt from the device's log (SCH-16), after its last reset
- * (UPD-11): stored, or deleted when the skill is new again.
+ * Brings the cards in line with events that were just added (SCH-16, UPD-11).
+ * A reset after the card's last rating leaves nothing to replay, so its card
+ * goes without reading the skill's history.
  */
-export async function rebuildCard(
+async function followEvents(
+  reviews: readonly ReviewEvent[],
+  resets: readonly ResetEvent[],
   scheduler: Scheduler,
-  skillId: string,
-  db: DeviceDb = deviceDb(),
-): Promise<void> {
-  const [reviews, resets] = await Promise.all([
-    db.reviews.where("skillId").equals(skillId).toArray(),
-    db.resetEvents.where("skillId").equals(skillId).toArray(),
-  ]);
-  const card = replay(scheduler, skillId, reviews, resets);
-  if (card) await db.cards.put(card);
-  else await db.cards.delete(skillId);
-}
-
-function bySkill<T extends { skillId: string }>(events: readonly T[]): Map<string, T[]> {
-  const grouped = new Map<string, T[]>();
-  for (const event of events) {
-    const own = grouped.get(event.skillId);
-    if (own) own.push(event);
-    else grouped.set(event.skillId, [event]);
+  db: DeviceDb,
+) {
+  const replayed = new Set(reviews.map((event) => event.skillId));
+  const newest = new Map<string, number>();
+  for (const { skillId, resetAt } of resets) {
+    if (replayed.has(skillId)) continue;
+    newest.set(skillId, Math.max(newest.get(skillId) ?? 0, resetAt.getTime()));
   }
-  return grouped;
+  const gone: string[] = [];
+  for (const card of await db.cards.bulkGet([...newest.keys()])) {
+    // Without a card, there is no rating after the last reset, and one more changes nothing.
+    if (!card) continue;
+    const { cardId, lastReviewAt } = card;
+    if (lastReviewAt && lastReviewAt.getTime() < (newest.get(cardId) ?? 0)) gone.push(cardId);
+    else replayed.add(cardId);
+  }
+  await db.cards.bulkDelete(gone);
+  await rebuildCards(scheduler, [...replayed], db);
 }
 
 /** Computes every card from the whole log at once, after the first load's last page (DEV-19). */
@@ -375,6 +387,8 @@ async function mergePage(
     db.resetEvents,
     db.studyEvents,
     db.markEvents,
+    db.marked,
+    db.takenBack,
     db.cards,
     db.sync,
   ];
@@ -408,13 +422,15 @@ async function mergePage(
     const knownStudies = await db.studyEvents.bulkGet(studies.map((event) => event.id));
     await db.studyEvents.bulkAdd(studies.filter((_, i) => knownStudies[i] === undefined));
     const knownMarks = await db.markEvents.bulkGet(marks.map((event) => event.id));
-    await db.markEvents.bulkAdd(marks.filter((_, i) => knownMarks[i] === undefined));
+    await addMarks(
+      marks.filter((_, i) => knownMarks[i] === undefined),
+      db,
+    );
     if (!state.loaded) {
       await db.sync.put({ ...state, fetched, cardsOutdated: true });
       return held;
     }
-    const skills = new Set([...newReviews, ...newResets].map((event) => event.skillId));
-    for (const skillId of skills) await rebuildCard(scheduler, skillId, db);
+    await followEvents(newReviews, newResets, scheduler, db);
     if (fetched !== state.fetched) await db.sync.put({ ...state, fetched });
     return held;
   });

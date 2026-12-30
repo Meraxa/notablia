@@ -5,7 +5,9 @@ import {
   gatedSkills,
   type LessonState,
   lessonStates,
+  type ResetEvent,
   type StudyEvent,
+  studiesSinceResets,
 } from "@notablia/scheduler";
 import { type LessonContent, learns, lessonContent, schedules, skillsOf } from "@/kinds";
 import { type DeviceDb, deviceDb, type ItemRow, isPaused, type SourceRow, studySkill } from "./db";
@@ -13,6 +15,28 @@ import { type DeviceDb, deviceDb, type ItemRow, isPaused, type SourceRow, studyS
 // Courses on the device: their lessons in order (CRS-1, CRS-2), how far the
 // user is (CRS-3, CRS-17), and the items lessons gate (CRS-4).
 // docs/architecture/courses.md
+
+/** What the device knows of finished lessons. */
+export interface LessonEvents {
+  /** The study events that count: those after their lesson's last reset (CRS-20). */
+  studies: readonly StudyEvent[];
+  resets: readonly ResetEvent[];
+}
+
+/**
+ * Reads which lessons are finished, of one source or of all. Only finished
+ * lessons start over, so the resets of the others, thousands perhaps, stay
+ * unread (DEV-17).
+ */
+export async function readLessonEvents(db: DeviceDb, feedId?: string): Promise<LessonEvents> {
+  const studies = await (feedId === undefined
+    ? db.studyEvents.toArray()
+    : db.studyEvents.where("skillId").startsWith(`${feedId}/`).toArray());
+  if (studies.length === 0) return { studies, resets: [] };
+  const lessons = [...new Set(studies.map((event) => event.skillId))];
+  const resets = await db.resetEvents.where("skillId").anyOf(lessons).toArray();
+  return { studies: studiesSinceResets(studies, resets), resets };
+}
 
 /** A lesson of a course on the device, with where it stands. */
 export interface DeviceLesson {
@@ -124,12 +148,12 @@ export function coursesOf(
 
 /**
  * The course shown beside Your cards in Today (CRS-14): of the courses with a next
- * lesson and not paused, the one studied last, or the one added last.
+ * lesson and not paused, the one studied or started over last, or the one added last.
  */
 export function todayCourse(
   sources: readonly SourceRow[],
   items: readonly ItemRow[],
-  studies: readonly StudyEvent[],
+  { studies, resets }: LessonEvents,
   now: Date,
 ): DeviceCourse | null {
   const built = build(sources, items, studies, now).map(({ course, lessons }) => ({
@@ -139,7 +163,7 @@ export function todayCourse(
     lessons,
     course,
   }));
-  return courseForToday(built, studies)?.course ?? null;
+  return courseForToday(built, studies, resets)?.course ?? null;
 }
 
 /**
@@ -197,10 +221,10 @@ export async function readCourse(
   now: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<DeviceCourse | null> {
-  const [source, items, studies] = await Promise.all([
+  const [source, items, { studies }] = await Promise.all([
     db.sources.get(feedId),
     db.items.where("feedId").equals(feedId).toArray(),
-    db.studyEvents.toArray(),
+    readLessonEvents(db, feedId),
   ]);
   return source ? (coursesOf([source], items, studies, now)[0] ?? null) : null;
 }

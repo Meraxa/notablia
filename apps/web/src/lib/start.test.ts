@@ -241,7 +241,7 @@ describe("UPD-11: items started over", () => {
     await rate("a", "i0", new Date("2026-12-01T09:00:00Z"));
     expect((await readStart(now, ACCOUNT, TZ)).newToday).toBe(10);
     await recordResets(
-      [{ skillId: recallSkill("a", "i0"), revision: "sha256:new" }],
+      [{ skills: [recallSkill("a", "i0")], revision: "sha256:new" }],
       new Date("2026-12-06T08:00:00Z"),
     );
     await rate("a", "i0", new Date("2026-12-06T09:00:00Z"));

@@ -338,7 +338,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
     try {
       const now = new Date();
       if (previous) {
-        const learning = await undoMark(previous.learning, showing.learning, previous.shown, now);
+        const learning = await undoMark(previous.learning, previous.shown, now);
         setState({
           ...previous,
           learning,

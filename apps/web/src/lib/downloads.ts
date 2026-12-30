@@ -1,5 +1,4 @@
 import type { FeedCredit } from "@notablia/feed";
-import { markedSkills } from "@notablia/scheduler";
 import { backend } from "./backend";
 import {
   type DeviceDb,
@@ -13,6 +12,7 @@ import {
   type WaitingSourceRow,
 } from "./db";
 import { noting } from "./failures";
+import { forgetMarks, readMarked } from "./marks";
 import { syncMedia } from "./media";
 import { oneAtATime } from "./one-at-a-time";
 import { pendingUpdate } from "./updates";
@@ -340,11 +340,11 @@ async function updateOf(
     return local.update;
   }
   const items = await allItems(api, subscription.feedId, newest);
-  const [cardIds, marks] = await Promise.all([
+  const [cardIds, marked] = await Promise.all([
     db.cards.toCollection().primaryKeys(),
-    db.markEvents.where("skillId").startsWith(`${subscription.feedId}/`).toArray(),
+    readMarked(db),
   ]);
-  return pendingUpdate(newest, await accepted(), items, new Set(cardIds), markedSkills(marks));
+  return pendingUpdate(newest, await accepted(), items, new Set(cardIds), marked);
 }
 
 /**
@@ -423,15 +423,20 @@ export async function downloadSources(
 async function forgetRemovedSources(db: DeviceDb): Promise<void> {
   const removed = await db.removedSources.toCollection().primaryKeys();
   if (removed.length === 0) return;
-  const events = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents, db.markEvents];
-  await db.transaction("rw", [db.cards, ...events], async () => {
-    for (const feedId of removed) {
-      // A skill's ID starts with its feed's (KIND-7).
-      const prefix = `${feedId}/`;
-      await db.cards.where(":id").startsWith(prefix).delete();
-      for (const table of events) await table.where("skillId").startsWith(prefix).delete();
-    }
-  });
+  const events = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+  await db.transaction(
+    "rw",
+    [db.cards, db.markEvents, db.marked, db.takenBack, ...events],
+    async () => {
+      for (const feedId of removed) {
+        // A skill's ID starts with its feed's (KIND-7).
+        const prefix = `${feedId}/`;
+        await db.cards.where(":id").startsWith(prefix).delete();
+        for (const table of events) await table.where("skillId").startsWith(prefix).delete();
+        await forgetMarks(prefix, db);
+      }
+    },
+  );
 }
 
 /**

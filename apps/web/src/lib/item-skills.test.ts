@@ -112,7 +112,7 @@ describe("VOC-32: marking both directions and taking them back", () => {
     await addWords([before]);
     await rate(first("a"), now);
     const skills = skillsOf(before);
-    await recordMarks(skills, "mark", before.revision, now);
+    await recordMarks([{ skills: skills, revision: before.revision }], "mark", now);
     const marks = new Set(skills);
     const cards = new Set([first("a")]);
     expect(pendingUpdate("v2", [before], [after], cards, marks).big).toBe(0);
@@ -149,7 +149,11 @@ describe("VOC-32: marking both directions and taking them back", () => {
     expect((await deviceDb().markEvents.toArray()).map(({ skillId }) => skillId).sort()).toEqual(
       [first("second"), second("second")].sort(),
     );
-    await recordMarks([first("waiting"), second("waiting")], "mark", "sha256:waiting", tomorrow);
+    await recordMarks(
+      [{ skills: [first("waiting"), second("waiting")], revision: "sha256:waiting" }],
+      "mark",
+      tomorrow,
+    );
     const marked = await start(tomorrow);
     expect(marked.newToday).toBe(0);
     expect(marked.forecast.reduce((count, day) => count + day.count, 0)).toBe(0);

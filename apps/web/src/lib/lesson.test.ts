@@ -10,7 +10,7 @@ import {
   SOURCE_DEFAULTS,
   studySkill,
 } from "./db";
-import { clearAccountData, unsavedReviewCount } from "./device-data";
+import { clearAccountData, recordResets, unsavedReviewCount } from "./device-data";
 import {
   continueRun,
   currentStep,
@@ -24,6 +24,7 @@ import { readProgress, statusOf } from "./search";
 import { openSession, readSourceLearning } from "./session";
 import { changeSetting } from "./settings";
 import { readStart } from "./start";
+import { fetchEvents, markLoaded } from "./sync";
 
 // Courses and lessons on the device (docs/architecture/courses.md).
 
@@ -274,6 +275,66 @@ describe("CRS-11, CRS-12: reading a lesson again", () => {
     await finishLesson(answerAll(await open("l1", "update")), now);
     expect(await deviceDb().reviews.count()).toBe(0);
     expect((await readCourse(FEED, now))?.lessons[0]?.state).toBe("finished");
+  });
+});
+
+describe("CRS-20: starting over with a course", () => {
+  const lessonReset = (itemId: string) => ({
+    skills: [studySkill(FEED, itemId)],
+    revision: `sha256:${itemId}`,
+  });
+  const itemReset = (itemId: string) => ({
+    skills: [recallSkill(FEED, itemId)],
+    revision: `sha256:${itemId}`,
+  });
+  const later = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+  const states = async () => (await readCourse(FEED, now))?.lessons.map(({ state }) => state);
+
+  it("makes a finished lesson the next one, and its items wait for it again (CRS-4)", async () => {
+    await addCourse();
+    await finishLesson(answerAll(await open()), now);
+    expect(await states()).toEqual(["finished", "next"]);
+    await recordResets([lessonReset("l1"), itemReset("a"), itemReset("b")], later(1));
+    expect(await states()).toEqual(["next", "locked"]);
+    const day = later(24);
+    const today = await readStart(day, ACCOUNT, TZ);
+    // Only the item of no lesson is new, and the quote isn't drawn.
+    expect(today).toMatchObject({ due: 0, newToday: 1, quotes: null });
+    expect(today.course).toMatchObject({ finished: 0, next: { itemId: "l1" } });
+    const learning = await openSession(scheduler, day, TZ, ACCOUNT);
+    expect(learning.session.newItems).toEqual([recallSkill(FEED, "d")]);
+  });
+
+  it("counts a lesson that was open meanwhile and is finished afterwards (SCH-34)", async () => {
+    await addCourse();
+    const run = answerAll(await open());
+    await recordResets([lessonReset("l1"), itemReset("a")], new Date(now.getTime() - 60_000));
+    await finishLesson(run, later(1));
+    expect(await states()).toEqual(["finished", "next"]);
+    expect(await deviceDb().cards.get(recallSkill(FEED, "a"))).toMatchObject({ reps: 1 });
+  });
+
+  it("follows another device's reset, for an updated lesson too", async () => {
+    await addCourse();
+    await markLoaded();
+    await deviceDb().studyEvents.add(
+      recordStudy({
+        ...{ skillId: studySkill(FEED, "l1"), revision: "sha256:old" },
+        ...{ studiedAt: now, utcOffset: 60 },
+      }),
+    );
+    expect(await states()).toEqual(["updated", "next"]);
+    const time = later(1).toISOString();
+    const reset = {
+      ...{ number: 1, id: "e1", kind: "reset", skill_id: studySkill(FEED, "l1") },
+      ...{ revision: "sha256:l1", rating: null, feedback: null, utc_offset: 60 },
+      ...{ shown_at: time, answered_at: time },
+    };
+    await fetchEvents({
+      save: async () => {},
+      fetch: async (after) => (after === 0 ? [reset] : []),
+    });
+    expect(await states()).toEqual(["next", "locked"]);
   });
 });
 

@@ -7,8 +7,6 @@ import {
   type Interval,
   interval,
   isDirection,
-  type MarkEvent,
-  markedSkills,
   type NewItem,
   type NextReview,
   nextCard,
@@ -20,7 +18,6 @@ import {
   quotesForToday,
   RATINGS,
   type Rating,
-  type ResetEvent,
   type ResurfaceEvent,
   type ReviewEvent,
   rateAndRecord,
@@ -32,7 +29,6 @@ import {
   type Session,
   type Pick as SessionPick,
   type SourceReadiness,
-  type StudyEvent,
   startSession,
   timesDrawn,
   wayToPractise,
@@ -55,9 +51,10 @@ import type { ListShown } from "@/kinds/list";
 import { type Asked, askFor } from "@/kinds/parts";
 import { type QuoteQuestion, questionFor } from "@/kinds/quote/questions";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
-import { gatedOn } from "./courses";
+import { gatedOn, type LessonEvents, readLessonEvents } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow, utcOffset } from "./db";
-import { recordMarks, recordReview } from "./device-data";
+import { rebuildCards, recordMarks, recordReview } from "./device-data";
+import { readMarked } from "./marks";
 import { hasFile } from "./media-files";
 import { readSettings, type Settings } from "./settings";
 import { canRecognizeSpeech } from "./speech";
@@ -67,6 +64,7 @@ import {
   newItemsOf,
   quotesOf,
   readDayEvents,
+  readResetsOf,
   type StartSource,
   scheduledCards,
 } from "./start";
@@ -115,8 +113,7 @@ export interface Learning {
   plan: {
     fresh: readonly NewItem[];
     earlier: Map<string, ReviewEvent[]>;
-    resets: readonly ResetEvent[];
-    marks: readonly MarkEvent[];
+    marked: ReadonlySet<string>;
     newPerDay: number;
     now: Date;
   };
@@ -196,9 +193,8 @@ type SessionInputs = [
   ItemRow[],
   Card[],
   ResurfaceEvent[],
-  ResetEvent[],
-  StudyEvent[],
-  MarkEvent[],
+  LessonEvents,
+  ReadonlySet<string>,
   Settings,
 ];
 
@@ -208,16 +204,15 @@ async function readInputs(db: DeviceDb): Promise<SessionInputs> {
     db.items.toArray(),
     db.cards.toArray(),
     db.resurfaceEvents.toArray(),
-    db.resetEvents.toArray(),
-    db.studyEvents.toArray(),
-    db.markEvents.toArray(),
+    readLessonEvents(db),
+    readMarked(db),
     readSettings(db),
   ]);
 }
 
 /** One planner for the source panel, starting a round, and deciding what follows it. */
 async function planSource(
-  [all, rows, stored, feedback, resets, studies, marks, settings]: SessionInputs,
+  [all, rows, stored, feedback, { studies }, marked, settings]: SessionInputs,
   feedId: string,
   now: Date,
   timeZone: string,
@@ -232,7 +227,6 @@ async function planSource(
   const gated = gatedOn(all, rows, studies);
   const own = [source];
   const fresh = newItemsOf(own, rows, stored, gated);
-  const marked = markedSkills(marks);
   const events = await readDayEvents(fresh, now, timeZone, db, marked, earlier);
   const quotes = quotesForToday({
     quotes: quotesOf(sources, rows, gated),
@@ -247,7 +241,7 @@ async function planSource(
     cards: allCards,
     newItems: fresh,
     events,
-    resets,
+    resets: await readResetsOf(events, db),
     marked,
     quotes: quotes.left.filter((id) => id.startsWith(`${feedId}/`)),
     size: settings["session-size"],
@@ -288,9 +282,9 @@ export async function readSourcePanel(
   marked: ReadonlySet<string>;
 }> {
   const inputs = await readInputs(db);
-  const [, items, cards, , , , marks] = inputs;
+  const [, items, cards, , , marked] = inputs;
   const learning = await learningFrom(inputs, feedId, now, account, timeZone, db);
-  return { learning, items, cards, marked: markedSkills(marks) };
+  return { learning, items, cards, marked };
 }
 
 async function learningFrom(
@@ -324,9 +318,9 @@ export async function openSession(
   request?: SourceSessionRequest,
 ): Promise<Learning> {
   const data = await readInputs(db);
-  const [all, rows, stored, feedback, resets, studies, marks, settings] = data;
+  const [all, rows, stored, feedback, { studies }, marked, settings] = data;
   const earlier = new Map<string, ReviewEvent[]>();
-  const planInputs = { resets, marks, earlier, newPerDay: settings["new-per-day"], now };
+  const planInputs = { marked, earlier, newPerDay: settings["new-per-day"], now };
   // A paused source's items stay out of the session (SRC-21).
   const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
@@ -382,12 +376,12 @@ export async function openSession(
     const item = items.get(card.cardId);
     return item !== undefined && item.kind !== "quote";
   });
-  const marked = markedSkills(marks);
+  const events = await readDayEvents(fresh, now, timeZone, db, marked, earlier);
   const { cards, newItems } = planDay({
     cards: allCards,
     newItems: fresh,
-    events: await readDayEvents(fresh, now, timeZone, db, marked, earlier),
-    resets,
+    events,
+    resets: await readResetsOf(events, db),
     marked,
     now,
     timeZone,
@@ -621,15 +615,22 @@ export async function rateShown(
   times: { shownAt: Date; ratedAt: Date },
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const { card, event } = rateAndRecord(learning.scheduler, {
-    skillId: shown.pick.skillId,
+  const { skillId } = shown.pick;
+  const rated = rateAndRecord(learning.scheduler, {
+    skillId,
     revision: shown.item.revision,
-    card: learning.cards.get(shown.pick.skillId),
+    card: learning.cards.get(skillId),
     rating,
     ...times,
     utcOffset: utcOffset(times.ratedAt),
   });
-  await recordReview(event, card, db);
+  const card = await db.transaction("rw", db.reviews, db.cards, db.resetEvents, async () => {
+    await recordReview(rated.event, rated.card, db);
+    // Started over since the session began, such as in another window (SCH-34)?
+    // The card the session had doesn't count then: the events decide.
+    if ((await db.resetEvents.where("skillId").equals(skillId).count()) === 0) return rated.card;
+    return (await rebuildCards(learning.scheduler, [skillId], db))[0] ?? rated.card;
+  });
   const cards = new Map(learning.cards);
   cards.set(card.cardId, card);
   const { source } = learning;
@@ -675,10 +676,10 @@ export async function markShown(
 ): Promise<Learning> {
   const { plan, timeZone, source } = learning;
   const skills = skillsForMark(shown);
-  return db.transaction("rw", db.markEvents, db.reviews, async () => {
-    const added = await recordMarks(skills, "mark", shown.item.revision, at, db);
-    const marks = [...plan.marks, ...added];
-    const marked = markedSkills(marks);
+  const tables = [db.markEvents, db.marked, db.takenBack, db.reviews, db.resetEvents];
+  return db.transaction("rw", tables, async () => {
+    await recordMarks([{ skills, revision: shown.item.revision }], "mark", at, db);
+    const marked = new Set([...plan.marked, ...skills]);
     const events = await readDayEvents(plan.fresh, plan.now, timeZone, db, marked, plan.earlier);
     let batch = source?.batch;
     if (batch?.introduced) {
@@ -695,7 +696,7 @@ export async function markShown(
         newItems: plan.fresh,
         events,
         marked,
-        resets: plan.resets,
+        resets: await readResetsOf(events, db),
         newPerDay: plan.newPerDay,
         now: plan.now,
         timeZone,
@@ -704,23 +705,23 @@ export async function markShown(
     );
     return {
       ...learning,
-      plan: { ...plan, marks },
+      plan: { ...plan, marked },
       session: replanSession(learning.session, newItems, marked),
       ...(source && { source: { ...source, batch, usingBatch } }),
     };
   });
 }
 
-/** With no intervening answer, undo restores the exact pre-mark queues and batch (SCH-28). */
+/** With no intervening answer, undo returns to the session `before` the mark (SCH-28). */
 export async function undoMark(
   before: Learning,
-  after: Learning,
   shown: Shown,
   at: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<Learning> {
-  const events = await recordMarks(skillsForMark(shown), "unmark", shown.item.revision, at, db);
-  return { ...before, plan: { ...before.plan, marks: [...after.plan.marks, ...events] } };
+  const { revision } = shown.item;
+  await recordMarks([{ skills: skillsForMark(shown), revision }], "unmark", at, db);
+  return before;
 }
 
 /**

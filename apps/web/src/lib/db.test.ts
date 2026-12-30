@@ -2,6 +2,7 @@ import { Dexie } from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDeviceDb, DATABASE_NAME, deviceDb, SOURCE_DEFAULTS, utcOffset, WAITING } from "./db";
 import { clearAccountData } from "./device-data";
+import { readMarked } from "./marks";
 import { type EventsApi, fetchEvents, uploads } from "./sync";
 
 beforeEach(() => clearAccountData());
@@ -250,6 +251,7 @@ describe("DEV-20, SYNC-16: upgrading a database from version 17", () => {
       kind: "mark",
       skillId: rating.skillId,
     });
+    expect([...(await readMarked(db))]).toEqual([rating.skillId]);
     expect(await db.reviews.get(rating.id)).toEqual(rating);
     expect(await db.cards.toArray()).toEqual([]);
     expect(await uploads(WAITING, db)).toEqual([
@@ -268,6 +270,50 @@ describe("DEV-20, SYNC-16: upgrading a database from version 17", () => {
     closeDeviceDb();
     await fetchEvents(api);
     expect(fetch.mock.calls.map(([after]) => after)).toEqual([0, 2]);
+  });
+});
+
+describe("DEV-20: upgrading a database from version 18", () => {
+  it("knows the marked skills, and keeps every event and what still has to go up", async () => {
+    closeDeviceDb();
+    const v18 = new Dexie(DATABASE_NAME);
+    v18.version(18).stores({
+      reviews: "id, skillId, ratedAt, unsaved",
+      resetEvents: "id, skillId, resetAt, unsaved",
+      markEvents: "id, skillId, markedAt, unsaved",
+      cards: "cardId",
+      sync: "key",
+    });
+    const time = (minutes: number) => new Date(Date.UTC(2026, 11, 28, 8, minutes));
+    const decision = (id: string, skillId: string, kind: string, minutes: number) => ({
+      ...{ id, skillId, kind, revision: "sha256:a", markedAt: time(minutes), utcOffset: 60 },
+    });
+    const marks = [
+      decision("m1", "f/a/understand", "mark", 1),
+      { ...decision("m2", "f/a/produce", "mark", 1), unsaved: WAITING },
+      decision("m3", "f/b/recall", "mark", 1),
+      { ...decision("m4", "f/b/recall", "unmark", 2), unsaved: WAITING },
+    ];
+    await v18.table("markEvents").bulkAdd(marks);
+    const rating = {
+      ...{ id: "r1", skillId: "f/a/understand", revision: "sha256:a", rating: 3 },
+      ...{ shownAt: time(0), ratedAt: time(0), utcOffset: 60, unsaved: WAITING },
+    };
+    await v18.table("reviews").add(rating);
+    await v18.table("sync").add({ key: "events", fetched: 7, loaded: true });
+    v18.close();
+
+    const db = deviceDb();
+    expect([...(await readMarked(db))]).toEqual(["f/a/produce", "f/a/understand"]);
+    expect(await db.takenBack.get("f/b/recall")).toMatchObject({
+      kind: "unmark",
+      id: "m4",
+    });
+    expect(await db.markEvents.toArray()).toEqual(marks);
+    expect(await db.reviews.toArray()).toEqual([rating]);
+    expect((await uploads(WAITING, db)).map(({ id }) => id).sort()).toEqual(["m2", "m4", "r1"]);
+    // Nothing has to be fetched again.
+    expect(await db.sync.get("events")).toEqual({ key: "events", fetched: 7, loaded: true });
   });
 });
 

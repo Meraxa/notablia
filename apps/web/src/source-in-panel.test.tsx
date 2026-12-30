@@ -387,7 +387,9 @@ describe("live changes (SRC-35)", () => {
       expect.stringContaining(m.states.known),
     ]);
 
-    await act(() => recordMarks(skillsOf(wordRow(1)), "unmark", "word-1", new Date()));
+    await act(() =>
+      recordMarks([{ skills: skillsOf(wordRow(1)), revision: "word-1" }], "unmark", new Date()),
+    );
     await waitFor(() => expect(rows()).toHaveLength(0));
     choose("notStarted", 4);
     expect(rows()).toHaveLength(4);

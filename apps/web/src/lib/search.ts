@@ -3,15 +3,15 @@ import {
   isDue,
   isItemMarked,
   learningDay,
-  markedSkills,
   type NextReview,
   nextReview,
   type ResurfaceEvent,
 } from "@notablia/scheduler";
 import { learns, searchable, skillsOf } from "@/kinds";
-import { coursesOf, type DeviceLesson, gatingLessons } from "./courses";
+import { coursesOf, type DeviceLesson, gatingLessons, readLessonEvents } from "./courses";
 import { type DeviceDb, deviceDb, type HistoryRow, type ItemRow, type SourceRow } from "./db";
 import { recordMarks } from "./device-data";
+import { readMarked } from "./marks";
 
 // Search over the items on the device (docs/architecture/search.md).
 
@@ -194,13 +194,13 @@ export async function readProgress(
   now: Date = new Date(),
   db: DeviceDb = deviceDb(),
 ): Promise<Progress> {
-  const [cards, events, sources, items, studies, marks] = await Promise.all([
+  const [cards, events, sources, items, { studies }, marked] = await Promise.all([
     db.cards.toArray(),
     db.resurfaceEvents.toArray(),
     db.sources.toArray(),
     db.items.toArray(),
-    db.studyEvents.toArray(),
-    db.markEvents.toArray(),
+    readLessonEvents(db),
+    readMarked(db),
   ]);
   const lessons = new Map<string, { lesson: DeviceLesson; total: number; paused: boolean }>();
   for (const course of coursesOf(sources, items, studies, now)) {
@@ -217,7 +217,7 @@ export async function readProgress(
     lastShown: lastShown(events),
     lessons,
     gates: gatingLessons(sources, items, studies),
-    marked: markedSkills(marks),
+    marked,
   };
 }
 
@@ -269,7 +269,7 @@ export function statusOf(
 
 /** Takes back every skill of the item (SCH-31, VOC-32). */
 export function learnAgain(item: ItemRow, at: Date, db: DeviceDb = deviceDb()) {
-  return recordMarks(skillsOf(item), "unmark", item.revision, at, db);
+  return recordMarks([{ skills: skillsOf(item), revision: item.revision }], "unmark", at, db);
 }
 
 /** Records that an item was opened, keeping the 10 most recent, each once (SEARCH-12). */

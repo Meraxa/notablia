@@ -9,7 +9,7 @@ import {
 } from "@notablia/scheduler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, recallSkill, resurfaceSkill, SOURCE_DEFAULTS } from "./db";
-import { clearAccountData } from "./device-data";
+import { clearAccountData, recordResets } from "./device-data";
 import {
   giveFeedback,
   isRight,
@@ -133,11 +133,11 @@ describe("SCH-27, SCH-28: marking and replanning a live round", () => {
     const marked = await markShown(learning, repeat, at);
     expect(marked.session.shown).toBe(1);
     expect(showNext(marked, at)?.pick).toEqual({ skillId: "f/i1/recall", kind: "new" });
-    const undone = await undoMark(learning, marked, repeat, minutes(start, 3));
+    const undone = await undoMark(learning, repeat, minutes(start, 3));
     expect(showNext(undone, at)?.pick).toEqual(repeat.pick);
 
-    const markedAgain = await markShown(undone, repeat, minutes(start, 4));
-    const undoneAgain = await undoMark(undone, markedAgain, repeat, minutes(start, 5));
+    await markShown(undone, repeat, minutes(start, 4));
+    const undoneAgain = await undoMark(undone, repeat, minutes(start, 5));
     expect(showNext(undoneAgain, at)?.pick).toEqual(repeat.pick);
     expect(await db.reviews.count()).toBe(1);
     expect(await readStart(at, ACCOUNT, TZ)).toMatchObject({ newToday: 0, answeredToday: true });
@@ -156,6 +156,68 @@ describe("SCH-27, SCH-28: marking and replanning a live round", () => {
     await markShown(learning, first, start);
     for (const read of reads) expect(read).not.toHaveBeenCalled();
     expect(ratings).toHaveBeenCalledWith("ratedAt");
+  });
+
+  it("counts a word that started over earlier and was introduced today as introduced (DEV-17)", async () => {
+    // Rated and started over long ago; the reset is read with the ratings, not at the start.
+    const before = new Date("2026-11-01T10:00:00Z");
+    const skill = recallSkill("f", "i0");
+    await addSource("f", "Notes", 12, before);
+    await changeSetting("new-per-day", 3);
+    const earlier = showNext(await openSession(scheduler, before, TZ, ACCOUNT), before);
+    if (!earlier) throw new Error("expected a card");
+    const times = (from: Date) => ({ shownAt: from, ratedAt: minutes(from, 1) });
+    await rateShown(
+      await openSession(scheduler, before, TZ, ACCOUNT),
+      earlier,
+      RATINGS.good,
+      times(before),
+    );
+    await recordResets([{ skills: [skill], revision: "sha256:f0" }], minutes(before, 5));
+
+    let learning = await openSession(scheduler, start, TZ, ACCOUNT);
+    const first = showNext(learning, start);
+    if (!first) throw new Error("expected a card");
+    expect(first.pick).toEqual({ skillId: skill, kind: "new" });
+    learning = await rateShown(learning, first, RATINGS.easy, times(start));
+    const second = showNext(learning, minutes(start, 2));
+    if (!second) throw new Error("expected a card");
+    learning = await markShown(learning, second, minutes(start, 3));
+    // One of the three is used up, so the mark's place goes to one more, not two.
+    expect(learning.session.newItems).toHaveLength(2);
+  });
+
+  it("stores the replayed card of a word that started over in another window (SCH-34)", async () => {
+    await addSource("f", "Notes", 2, start);
+    const db = deviceDb();
+    await rateAll(await openSession(scheduler, start, TZ, ACCOUNT), RATINGS.easy, start);
+    const later = new Date("2027-02-01T10:00:00Z");
+    let learning = await openSession(scheduler, later, TZ, ACCOUNT);
+    const shown = showNext(learning, later);
+    if (!shown) throw new Error("expected a card");
+    const skill = shown.pick.skillId;
+    expect(learning.cards.get(skill)?.reps).toBe(1);
+
+    // The other window starts over while this one shows the card.
+    const items = [0, 1].map((i) => ({
+      skills: [recallSkill("f", `i${i}`)],
+      revision: `sha256:f${i}`,
+    }));
+    await recordResets(items, minutes(later, 1));
+    const times = { shownAt: later, ratedAt: minutes(later, 2) };
+    learning = await rateShown(learning, shown, RATINGS.good, times);
+
+    const fresh = scheduler.rate(
+      scheduler.newCard(skill, times.ratedAt),
+      RATINGS.good,
+      times.ratedAt,
+    );
+    expect(await db.cards.toArray()).toEqual([fresh]);
+    // The session goes on with that card, and keeps the others it has (DEV-7).
+    expect(learning.cards.get(skill)).toEqual(fresh);
+    const next = showNext(learning, minutes(later, 3))?.pick;
+    expect(next).toMatchObject({ kind: "review" });
+    expect(next?.skillId).not.toBe(skill);
   });
 
   it("empties a source and doesn't count its last card as answered (SCH-13, SCH-23)", async () => {

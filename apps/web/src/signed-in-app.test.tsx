@@ -913,7 +913,11 @@ describe("search in the bar", () => {
   it("SCH-31: takes a marked item back, and its status takes the focus; a full device says so", async () => {
     await withNotes();
     const markedAt = new Date(Date.now() - 1000);
-    await recordMarks(["a/access/recall"], "mark", "sha256:access", markedAt);
+    await recordMarks(
+      [{ skills: ["a/access/recall"], revision: "sha256:access" }],
+      "mark",
+      markedAt,
+    );
     renderApp();
     const field = await openSearch();
     await screen.findByText(messages.search.hint);

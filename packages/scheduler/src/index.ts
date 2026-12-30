@@ -10,10 +10,12 @@ export {
   lessonStates,
   recordStudy,
   type StudyEvent,
+  studiesSinceResets,
   type UserCourse,
 } from "./courses.ts";
 export { availableAt, DAY_START_HOUR, dayStart, dueCheck, isDue, learningDay } from "./days.ts";
 export {
+  compareMoments,
   isAfter,
   isItemMarked,
   type MarkEvent,

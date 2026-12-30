@@ -1,6 +1,6 @@
 import { type Card, type ItemState, type ItemStates, itemState } from "@notablia/scheduler";
 import { learns, skillsOf } from "@/kinds";
-import { gatingLessons } from "./courses";
+import { gatingLessons, readLessonEvents } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
 import { lastShown, matches, type Progress, searchTerms, wordsOf } from "./search";
 
@@ -82,16 +82,16 @@ export async function readBrowseStatus(
   const course =
     item.policy !== "reference" && items.some((candidate) => candidate.policy === "study");
   const skill = item.policy === "resurface" ? skillsOf(item)[0] : undefined;
-  const [feedback, source, studies] = await Promise.all([
+  const [feedback, source, lessons] = await Promise.all([
     skill ? db.resurfaceEvents.where("skillId").equals(skill).toArray() : [],
     course ? db.sources.get(item.feedId) : undefined,
-    course ? db.studyEvents.where("skillId").startsWith(`${item.feedId}/`).toArray() : [],
+    course ? readLessonEvents(db, item.feedId) : undefined,
   ]);
   return {
     cards,
     ...(marked && { marked }),
     lastShown: lastShown(feedback),
-    gates: source ? gatingLessons([source], items, studies) : new Map(),
+    gates: source && lessons ? gatingLessons([source], items, lessons.studies) : new Map(),
     lessons: new Map(),
   };
 }
