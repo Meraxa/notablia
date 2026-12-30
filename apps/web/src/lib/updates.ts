@@ -1,6 +1,7 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
+import { isItemMarked } from "@notablia/scheduler";
 import { skillsOf } from "@/kinds";
 import { backend } from "./backend";
 import type { ItemRow, PendingUpdate } from "./db";
@@ -36,14 +37,19 @@ export function pendingUpdate(
   accepted: readonly ItemRow[],
   newest: readonly ItemRow[],
   cardIds: ReadonlySet<string>,
+  marked?: ReadonlySet<string>,
 ): PendingUpdate {
   const comparison = compareVersions(accepted.map(versionItem), newest.map(versionItem));
   const feedId = newest[0]?.feedId ?? accepted[0]?.feedId ?? "";
   const big = comparison.changed.filter((change) => {
     const { id: itemId, kind } = change.before;
-    return isBigChange(
-      change,
-      skillsOf({ feedId, itemId, kind }).some((skillId) => cardIds.has(skillId)),
+    const skills = skillsOf({ feedId, itemId, kind });
+    return (
+      !isItemMarked(skills, marked) &&
+      isBigChange(
+        change,
+        skills.some((id) => cardIds.has(id)),
+      )
     );
   }).length;
   return {

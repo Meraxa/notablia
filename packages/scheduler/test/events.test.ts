@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   type Card,
+  markedSkills,
   RATINGS,
   type ReviewEvent,
   rateAndRecord,
+  recordMark,
+  recordReset,
   replay,
   uuidv7,
 } from "../src/index.ts";
@@ -39,6 +42,51 @@ describe("SCH-15: review events", () => {
     const ids = [0, 1, 2, 1000, 86_400_000].map((ms) => uuidv7(new Date(1_765_000_000_000 + ms)));
     expect([...ids].sort()).toEqual(ids);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("SCH-30: replay and decisions converge independently", () => {
+  it("agrees in all 120 arrival orders of marks, takings back, ratings and a reset", () => {
+    const skillId = "feed/a/recall";
+    const base = { skillId, revision: "sha256:a", utcOffset: 0 };
+    const t = (minutes: number) => later(at("2026-12-06T10:00:00Z"), minutes * MIN);
+    const rate = (n: number) =>
+      rateAndRecord(scheduler, {
+        ...base,
+        card: undefined,
+        rating: RATINGS.good,
+        shownAt: t(n),
+        ratedAt: t(n),
+      });
+    const first = rate(0);
+    const last = rate(4);
+    const reset = recordReset({ ...base, resetAt: t(3) });
+    const mark = recordMark({ ...base, kind: "mark", markedAt: t(1) });
+    const unmark = recordMark({ ...base, kind: "unmark", markedAt: t(1) });
+    const ordered = <T>(all: readonly T[]): T[][] =>
+      all.length === 0
+        ? [[]]
+        : all.flatMap((one, i) =>
+            ordered(all.filter((_, n) => n !== i)).map((tail) => [one, ...tail]),
+          );
+    const one = { ...mark, id: `${mark.id.slice(0, -2)}00` };
+    const two = { ...unmark, id: `${mark.id.slice(0, -2)}01` };
+    for (const [a, b] of [
+      [one, two],
+      [
+        { ...one, kind: "unmark" as const },
+        { ...two, kind: "mark" as const },
+      ],
+    ]) {
+      if (!a || !b) throw new Error("expected two decisions");
+      for (const events of ordered([first.event, last.event, reset, a, b])) {
+        const reviews = events.filter((event) => "rating" in event);
+        const resets = events.filter((event) => "resetAt" in event);
+        const marks = events.filter((event) => "markedAt" in event);
+        expect(replay(scheduler, skillId, reviews, resets)).toEqual(last.card);
+        expect(markedSkills(marks).has(skillId)).toBe(b.kind === "mark");
+      }
+    }
   });
 });
 

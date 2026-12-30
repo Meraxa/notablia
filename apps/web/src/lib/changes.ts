@@ -1,6 +1,7 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
+import { isItemMarked, markedSkills } from "@notablia/scheduler";
 import {
   headline,
   isMarkdownField,
@@ -227,6 +228,7 @@ export function describeChanges(
   accepted: readonly ItemRow[],
   newest: readonly ItemRow[],
   cardIds: ReadonlySet<string>,
+  marked?: ReadonlySet<string>,
 ): SourceChanges {
   const comparison = compareVersions(accepted.map(versionItem), newest.map(versionItem));
   const byId = (rows: readonly ItemRow[]) => new Map(rows.map((row) => [row.itemId, row]));
@@ -256,7 +258,7 @@ export function describeChanges(
           after: fieldValue(change.after, field, next, "after", old),
         })),
         policy: change.policy ?? null,
-        big: isBigChange(change, hasCard),
+        big: !isItemMarked(skillIds, marked) && isBigChange(change, hasCard),
         canStartOver: change.fields.length > 0 && hasCard,
         skillIds,
         revision: now.revision,
@@ -277,10 +279,11 @@ export async function loadChanges(
 ): Promise<SourceChanges | null> {
   const source = await db.sources.get(feedId);
   if (!source?.update) return null;
-  const [accepted, newest, cardIds] = await Promise.all([
+  const [accepted, newest, cardIds, marks] = await Promise.all([
     db.items.where("feedId").equals(feedId).toArray(),
     allItems(api, feedId, source.update.versionId),
     db.cards.toCollection().primaryKeys(),
+    db.markEvents.where("skillId").startsWith(`${feedId}/`).toArray(),
   ]);
   return describeChanges(
     feedId,
@@ -289,6 +292,7 @@ export async function loadChanges(
     accepted,
     newest,
     new Set(cardIds),
+    markedSkills(marks),
   );
 }
 

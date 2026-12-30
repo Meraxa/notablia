@@ -5,6 +5,7 @@ import {
   claimDeviceFor,
   clearAccountData,
   hasStoredSession,
+  recordMarks,
   recordResets,
   recordReview,
   SESSION_STORAGE_KEY,
@@ -141,6 +142,21 @@ describe("DEV-2, DEV-3: a rating is stored in one transaction, and only added", 
     expect(await deviceDb().cards.get("f1/a/recall")).toEqual(first.card);
     expect(await deviceDb().reviews.count()).toBe(1);
   });
+});
+
+it("DEV-15, DEV-20: a failed write rolls back both directions of the word", async () => {
+  const db = deviceDb();
+  const skills = ["f1/a/understand", "f1/a/produce"];
+  const at = new Date("2026-12-06T10:00:00Z");
+  const failSecond = (_id: string, row: { skillId: string }) => {
+    if (row.skillId === skills[1]) throw new DOMException("", "QuotaExceededError");
+  };
+  db.markEvents.hook("creating", failSecond);
+  await expect(recordMarks(skills, "mark", "sha256:r", at)).rejects.toThrow();
+  expect(await db.markEvents.count()).toBe(0);
+  db.markEvents.hook("creating").unsubscribe(failSecond);
+  await recordMarks(skills, "mark", "sha256:r", at);
+  expect(await unsavedReviewCount()).toBe(2);
 });
 
 describe("DEV-4: every review is unsaved until reviews sync", () => {

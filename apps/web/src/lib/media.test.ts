@@ -1,7 +1,7 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDeviceDb, deviceDb, SOURCE_DEFAULTS, skillId } from "./db";
-import { claimDeviceFor, clearAccountData, recordReview } from "./device-data";
+import { claimDeviceFor, clearAccountData, recordMarks, recordReview } from "./device-data";
 import {
   downloadMedia,
   FILES_PER_REQUEST,
@@ -117,6 +117,23 @@ describe("MEDIA-14: which sounds come first", () => {
     expect(rest.flat()[0]).toBe(hash("a", 0));
     expect(rest.flat()).toHaveLength(198);
     expect(await stored()).toHaveLength(300);
+  });
+
+  it("aren't those of marked words, new or due, which come with the rest (SCH-26)", async () => {
+    await addList("a", 110);
+    await rate("a", 100, "understand", RATINGS.again);
+    for (const n of [0, 1, 100]) {
+      const skills = ["understand", "produce"].map((skill) => skillId("a", `w${n}`, skill));
+      await recordMarks(skills, "mark", "sha256:r", now);
+    }
+    const { load, asked } = server();
+    await downloadMedia(deviceDb(), clock, load, mobile);
+    const soon = asked.flat();
+    expect(soon).toHaveLength(100);
+    expect(soon[0]).toBe(hash("a", 2));
+    for (const n of [0, 1, 100]) expect(soon).not.toContain(hash("a", n));
+    await downloadMedia(deviceDb(), clock, load, free);
+    expect(await stored()).toHaveLength(110);
   });
 
   it("are also the clips of today's quotes (QUO-11)", async () => {

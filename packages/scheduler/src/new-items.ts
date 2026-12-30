@@ -76,8 +76,11 @@ export function introducedToday(
   now: Date,
   timeZone: string,
   resets: readonly ResetEvent[] = [],
+  marked?: ReadonlySet<string>,
 ): number {
-  return ratedOn(introductions(events, bySkill(resets)), now, timeZone).length;
+  return ratedOn(introductions(events, bySkill(resets)), now, timeZone).filter(
+    (event) => !marked?.has(event.skillId),
+  ).length;
 }
 
 /**
@@ -90,15 +93,18 @@ export function introducedToday(
 export function skillsToPlanWith(
   ratedToday: readonly ReviewEvent[],
   newItems: readonly NewItem[],
+  marked?: ReadonlySet<string>,
 ): Set<string> {
   const skills = new Set<string>();
   for (const { skillId } of ratedToday) {
-    skills.add(skillId);
     const other = otherDirection(skillId);
+    if (marked?.has(skillId) && (!other || marked.has(other))) continue;
+    skills.add(skillId);
     if (other) skills.add(other);
   }
   const isNew = new Set(newItems.map((item) => item.skillId));
   for (const { skillId } of newItems) {
+    if (marked?.has(skillId)) continue;
     const other = otherDirection(skillId);
     if (other && !isNew.has(other)) skills.add(other);
   }
@@ -117,6 +123,7 @@ type DayInput = {
   newItems: readonly NewItem[];
   events: readonly ReviewEvent[];
   resets?: readonly ResetEvent[];
+  marked?: ReadonlySet<string>;
   now: Date;
   timeZone: string;
   /** New items per day (SCH-7). */
@@ -129,7 +136,7 @@ export function planDay(input: DayInput): DayPlan {
 }
 
 /** An accepted batch, kept only while the user continues this source (SCH-22). */
-export type ExtraBatch = { day: string; remaining: number };
+export type ExtraBatch = { day: string; remaining: number; introduced?: readonly string[] };
 
 export type ExtraRequest =
   { kind: "offer"; count: number } | { kind: "continue"; batch: ExtraBatch };
@@ -162,14 +169,11 @@ export function planSourceDay(
   let session = startSession({ ...input, cards: plan.cards, newItems: plan.newItems });
   let count = readyCards(session, now);
   const eligible = plan.extras?.length ?? 0;
-  let batch =
-    extra?.kind === "continue" && extra.batch.day === day && extra.batch.remaining > 0
-      ? extra.batch
-      : undefined;
+  let batch = extra?.kind === "continue" && extra.batch.day === day ? extra.batch : undefined;
   if (extra?.kind === "offer" && count === 0 && eligible > 0) {
     batch = { day, remaining: Math.min(extra.count, eligible) };
   }
-  const offered = batch && plan.extras?.slice(0, batch.remaining);
+  const offered = batch && batch.remaining > 0 ? plan.extras?.slice(0, batch.remaining) : undefined;
   const usingBatch = (offered?.length ?? 0) > 0;
   if (offered) {
     session = { ...session, newItems: offered };
@@ -184,9 +188,28 @@ export function planSourceDay(
   return { cards: plan.cards, session, readiness, batch, usingBatch };
 }
 
+/** Make the new-item queue again without resetting the running session's order or counts (SCH-27). */
+export function planSessionNewItems(
+  input: Omit<DayInput, "cards"> & { cards: ReadonlyMap<string, Card> },
+  batch?: ExtraBatch,
+) {
+  const capacity = batch?.day === learningDay(input.now, input.timeZone) ? batch.remaining : 0;
+  // Only rated siblings of still-new directions can hold back an introduction.
+  // The running session already has its review queues (SCH-27).
+  const cards: Card[] = [];
+  for (const { skillId } of input.newItems) {
+    if (input.marked?.has(skillId)) continue;
+    const other = otherDirection(skillId);
+    const card = other === undefined ? undefined : input.cards.get(other);
+    if (card) cards.push(card);
+  }
+  const plan = allocateDay({ ...input, cards }, capacity);
+  return { newItems: plan.extras ?? plan.newItems, usingBatch: plan.extras !== undefined };
+}
+
 /** A held-back card cannot be the next review before the next learning day (VOC-3). */
 function nextSourceReview(
-  { cards, now, timeZone }: DayInput,
+  { cards, now, timeZone, marked }: DayInput,
   ready: readonly Card[],
 ): Date | undefined {
   const next = nextDueAt(ready, timeZone);
@@ -195,7 +218,7 @@ function nextSourceReview(
   if (next && next <= tomorrow) return next;
   const available = new Set(ready);
   const held = nextDueAt(
-    cards.filter((card) => !available.has(card)),
+    cards.filter((card) => !available.has(card) && !marked?.has(card.cardId)),
     timeZone,
   );
   if (!held) return next;
@@ -205,12 +228,14 @@ function nextSourceReview(
 
 /** For one source, also collect eligible introductions when the shared budget is exhausted. */
 function allocateDay(input: DayInput, extraLimit = 0): DayPlan & { extras?: string[] } {
-  const { cards, newItems, events, resets = [], now, timeZone } = input;
+  const { cards, newItems, events, resets = [], marked, now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY } = input;
   const held = heldBack({ cards, events, now, timeZone });
   const resetsOf = bySkill(resets);
   const introduced = introductions(events, resetsOf);
-  const introducedNow = ratedOn(introduced, now, timeZone);
+  const introducedNow = ratedOn(introduced, now, timeZone).filter(
+    (event) => !marked?.has(event.skillId),
+  );
   const introducedOf = bySkill(introduced);
 
   /** When the word's other direction was introduced before `at`, unless it was started over since. */
@@ -240,7 +265,7 @@ function allocateDay(input: DayInput, extraLimit = 0): DayPlan & { extras?: stri
   const isNew = new Set(newItems.map((item) => item.skillId));
   for (const item of newItems) {
     const { skillId } = item;
-    if (held.has(skillId)) continue;
+    if (held.has(skillId) || marked?.has(skillId)) continue;
     const feed = feedOf(skillId);
     let turn = turns.get(feed);
     if (!turn) {
@@ -287,7 +312,7 @@ function allocateDay(input: DayInput, extraLimit = 0): DayPlan & { extras?: stri
     if (second) turn.secondToday++;
     else turn.freshToday++;
   }
-  const ready = cards.filter((card) => !held.has(card.cardId));
+  const ready = cards.filter((card) => !held.has(card.cardId) && !marked?.has(card.cardId));
   return normal <= 0 && extraLimit > 0
     ? { cards: ready, newItems: [], extras: next }
     : { cards: ready, newItems: next };

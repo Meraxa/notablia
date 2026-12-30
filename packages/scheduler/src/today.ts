@@ -35,6 +35,7 @@ export function today(input: {
   events: readonly ReviewEvent[];
   /** Reset events (UPD-11): a skill rated again after one counts as introduced again. */
   resets?: readonly ResetEvent[];
+  marked?: ReadonlySet<string>;
   now: Date;
   timeZone: string;
   /** New items per day (SCH-7). */
@@ -42,9 +43,9 @@ export function today(input: {
   quotesLeft?: number;
   quoteCount?: number;
 }): Today {
-  const { cards, newItems, events, resets = [], now, timeZone } = input;
+  const { cards, newItems, marked, now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY, quotesLeft: quotes = 0, quoteCount = 0 } = input;
-  const plan = planDay({ cards, newItems, events, resets, now, timeZone, newPerDay });
+  const plan = planDay(input);
   const dueCards = plan.cards.filter(dueCheck(now, timeZone)).map((card) => card.cardId);
   const due = dueCards.length;
   const newToday = plan.newItems.length;
@@ -55,12 +56,14 @@ export function today(input: {
   if (plan.cards.length < cards.length) {
     const ready = new Set(plan.cards);
     const held = nextDueAt(
-      cards.filter((card) => !ready.has(card)),
+      cards.filter((card) => !ready.has(card) && !marked?.has(card.cardId)),
       timeZone,
     );
     if (held) candidates.push(new Date(Math.max(held.getTime(), tomorrow.getTime())));
   }
-  if ((newItems.length > 0 && newPerDay > 0) || quoteCount > 0) candidates.push(tomorrow);
+  if (quoteCount > 0 || (newPerDay > 0 && newItems.some(({ skillId }) => !marked?.has(skillId)))) {
+    candidates.push(tomorrow);
+  }
   const nextAt = candidates
     .filter((at): at is Date => at !== undefined)
     .sort((a, b) => a.getTime() - b.getTime())[0];

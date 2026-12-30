@@ -15,7 +15,7 @@ import {
   SOURCE_DEFAULTS,
   type WaitingSourceRow,
 } from "./lib/db";
-import { clearAccountData, recordReview } from "./lib/device-data";
+import { clearAccountData, recordMarks, recordReview } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import * as files from "./lib/export";
 import * as media from "./lib/media";
@@ -908,6 +908,31 @@ describe("search in the bar", () => {
     await waitFor(async () => expect(await recorded()).toEqual(["git", "http"]), { timeout: 500 });
     expect(await deviceDb().cards.count()).toBe(0);
     expect(await deviceDb().reviews.count()).toBe(0);
+  });
+
+  it("SCH-31: takes a marked item back, and its status takes the focus; a full device says so", async () => {
+    await withNotes();
+    const markedAt = new Date(Date.now() - 1000);
+    await recordMarks(["a/access/recall"], "mark", "sha256:access", markedAt);
+    renderApp();
+    const field = await openSearch();
+    await screen.findByText(messages.search.hint);
+    fireEvent.change(field, { target: { value: "broken access" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /Broken access control/ }));
+    await screen.findByText(messages.search.status.marked);
+
+    vi.spyOn(deviceDb().markEvents, "bulkAdd").mockRejectedValueOnce(new Error("full"));
+    fireEvent.click(button(messages.search.learnAgain));
+    await screen.findByText(messages.session.markUnsaved);
+    fireEvent.click(button(messages.search.learnAgain));
+    const status = await screen.findByText(messages.search.status.new);
+    await focused(status.parentElement as HTMLElement);
+    expect(screen.queryByRole("button", { name: messages.search.learnAgain })).toBeNull();
+    expect(screen.queryByText(messages.session.markUnsaved)).toBeNull();
+    expect((await deviceDb().markEvents.toArray()).map(({ kind }) => kind).sort()).toEqual([
+      "mark",
+      "unmark",
+    ]);
   });
 
   it("SEARCH-12: clicking the already previewed first result records it", async () => {

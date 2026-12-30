@@ -261,3 +261,70 @@ test("SRC-23, SRC-24: a removed source added again has its progress back", async
   await expect(librarySource(page, title)).toBeVisible();
   expect(await statusOf(page, "Beta")).not.toBe(messages.search.status.new);
 });
+
+test("UPD-9 to UPD-11, SCH-30: a rewritten item marked as never asked again starts over only when asked to", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: messages.home.startLearning }).click();
+  const heading = page.getByRole("heading", { level: 1 });
+  const mark = page.getByRole("button", { name: messages.session.neverAskAgain });
+  const back = page.getByRole("button", { name: messages.done.backToHome });
+  const line = page
+    .getByRole("status")
+    .filter({ hasText: messages.session.wontBeAsked("").split('"')[0] });
+  // Every item is marked, however it is asked, but Alpha is rated first and
+  // marked when it comes back in its learning steps, so it has a card.
+  let rated = false;
+  for (;;) {
+    await expect(mark.or(back)).toBeVisible();
+    if (await back.isVisible()) break;
+    if (!rated && (await heading.textContent()) === "Alpha") {
+      await page.keyboard.press("Space");
+      await expect(ratingButton(page, 3)).toBeFocused();
+      await page.keyboard.press("3");
+      await expect(heading).not.toHaveText("Alpha");
+      rated = true;
+      continue;
+    }
+    const last = await line.allTextContents();
+    await page.keyboard.press("Control+Enter");
+    await expect
+      .poll(async () => (await back.isVisible()) || (await line.allTextContents())[0] !== last[0])
+      .toBe(true);
+  }
+  expect(rated).toBe(true);
+  await back.click();
+
+  const review = async () => {
+    await makeDue();
+    await open(page);
+    await page.getByRole("button", { name: messages.today.review }).click();
+    await page.getByRole("button", { name: messages.updates.showChanges }).click();
+    const startOver = page.getByRole("switch", { name: messages.changes.startOverFor("Alpha") });
+    await expect(startOver).toHaveAttribute("aria-checked", "false");
+    return startOver;
+  };
+  const update = async () => {
+    await page.getByRole("button", { name: messages.updates.update, exact: true }).click();
+    await expect(page.getByText(messages.updates.upToDate(title))).toBeVisible();
+    await closePanel(page);
+  };
+  const others = [BETA, GAMMA_FIXED, DELTA, EPSILON];
+
+  // Rewritten, but the user said they know it: no big change, and the mark stays.
+  await publish([ALPHA, ...others]);
+  await review();
+  await update();
+  await searchField(page).fill("Alpha");
+  await searchResult(page, "Alpha").click();
+  await expect(page.getByText(messages.search.status.marked, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: messages.home.startLearning })).toHaveCount(0);
+
+  await publish([ALPHA_REWRITTEN, ...others]);
+  await (await review()).click();
+  await update();
+  await expect.poll(() => statusOf(page, "Alpha")).toBe(messages.search.status.new);
+  await page.getByRole("button", { name: messages.home.startLearning }).click();
+  await expect(heading).toHaveText("Alpha");
+});

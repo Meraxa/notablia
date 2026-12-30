@@ -6,6 +6,7 @@ import {
   nextCard,
   otherDirection,
   planDay,
+  planSessionNewItems,
   planSourceDay,
   type Rating,
   type ResetEvent,
@@ -220,6 +221,62 @@ describe("SCH-19 to SCH-23: one source plans against the shared day", () => {
   );
 });
 
+describe("SCH-26, SCH-27: marked items in the plan", () => {
+  const TODAY = "2026-12-06T09:00:00Z";
+  const own = (count: number) =>
+    Array.from({ length: count }, (_, i) => item(`own/${i}/recall`, 0, i));
+  const ids = (from: number, to: number) =>
+    own(to)
+      .slice(from)
+      .map(({ skillId }) => skillId);
+
+  it("passes over marked new items, and gives back what was rated today and marked", () => {
+    const events = ids(0, 4).map((id) => event(id, TODAY));
+    const input = { cards: [], newItems: own(30).slice(4), events, now, timeZone: TZ };
+    expect(planDay(input).newItems).toEqual(ids(4, 10));
+    // Two rated today, whenever they were marked, and two new ones.
+    const marked = new Set([...ids(0, 2), ...ids(4, 6)]);
+    expect(planDay({ ...input, marked }).newItems).toEqual(ids(6, 14));
+    expect(introducedToday(events, now, TZ, [], marked)).toBe(2);
+  });
+
+  it("keeps marked cards and new items out of one source's round, its offer and its next review", () => {
+    const due = rated("own/due/recall", at("2026-11-01T10:00:00Z"), [3]);
+    const input = {
+      cards: [due],
+      newItems: own(3),
+      events: [],
+      quotes: [],
+      size: 20,
+      now,
+      timeZone: TZ,
+    };
+    const all = new Set([due.cardId, ...ids(0, 3)]);
+    const none = { kind: "none", nextAt: undefined };
+    expect(planSourceDay({ ...input, marked: all }).readiness).toEqual(none);
+    expect(planSourceDay({ ...input, marked: all, newPerDay: 0 }).readiness).toEqual(none);
+    expect(
+      planSourceDay({ ...input, marked: new Set([due.cardId, ...ids(0, 1)]), newPerDay: 0 })
+        .readiness,
+    ).toEqual({ kind: "extra", count: 2 });
+  });
+
+  it("fills a running round's batch again after a mark, also on a day whose limit is used up", () => {
+    const day = "2026-12-06";
+    const input = { cards: new Map(), newItems: own(20), events: [], now, timeZone: TZ };
+    const batch = { day, remaining: 3 };
+    const marked = new Set(ids(0, 1));
+    expect(planSessionNewItems({ ...input, marked, newPerDay: 0 }, batch)).toEqual({
+      newItems: ids(1, 4),
+      usingBatch: true,
+    });
+    // Neither the batch of another day nor none adds to the limit.
+    for (const other of [{ day: "2026-12-05", remaining: 3 }, undefined]) {
+      expect(planSessionNewItems({ ...input, marked, newPerDay: 0 }, other).newItems).toEqual([]);
+    }
+  });
+});
+
 describe("DEV-17: a day is planned without the whole log", () => {
   /** Numbers from 0 to 1, the same in every run (mulberry32). */
   function numbers(seed: number) {
@@ -268,16 +325,36 @@ describe("DEV-17: a day is planned without the whole log", () => {
       );
       const known = new Set(cards.map((card) => card.cardId));
       const newItems = skills.filter(({ skillId }) => !known.has(skillId));
+      // In every other log, some items are marked, a word in both directions (VOC-32).
+      const markedItems = new Set(
+        seed % 2 === 0 ? [] : Array.from({ length: below(12) }, () => `w${below(12)}`),
+      );
+      const marked = new Set(
+        skills.flatMap(({ skillId }) =>
+          markedItems.has(skillId.split("/")[1] ?? "") ? [skillId] : [],
+        ),
+      );
 
       const needed = skillsToPlanWith(
         events.filter(({ ratedAt }) => ratedAt >= at("2026-12-06T03:00:00Z")),
         newItems,
+        marked,
       );
       const some = events.filter(({ skillId }) => needed.has(skillId));
-      const input = { cards, newItems, resets, now, timeZone: TZ, newPerDay: 1 + below(20) };
+      const newPerDay = 1 + below(20);
+      const input = { cards, newItems, resets, marked, now, timeZone: TZ, newPerDay };
       const planned = planDay({ ...input, events: some });
       expect(planned, `seed ${seed}`).toEqual(planDay({ ...input, events }));
-      expect(introducedToday(some, now, TZ, resets)).toBe(introducedToday(events, now, TZ, resets));
+      expect(planned.newItems.filter((id) => marked.has(id))).toEqual([]);
+      // A running session plans the same new items from the cards of their words (SCH-27).
+      const byId = new Map(cards.map((card) => [card.cardId, card]));
+      expect(
+        planSessionNewItems({ ...input, cards: byId, events: some }).newItems,
+        `seed ${seed}`,
+      ).toEqual(planned.newItems);
+      expect(introducedToday(some, now, TZ, resets, marked)).toBe(
+        introducedToday(events, now, TZ, resets, marked),
+      );
       if (some.length < events.length) shorter++;
       if (planned.newItems.some((id) => known.has(otherDirection(id) ?? ""))) secondDirections++;
     }

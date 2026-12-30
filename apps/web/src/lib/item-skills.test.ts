@@ -10,11 +10,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { firstSkillOf, skillsOf } from "@/kinds";
 import { acceptUpdate, describeChanges } from "./changes";
 import { gatingLessons } from "./courses";
-import { deviceDb, type ItemRow, SOURCE_DEFAULTS, skillId } from "./db";
-import { clearAccountData, recordReview } from "./device-data";
+import { closeDeviceDb, deviceDb, type ItemRow, SOURCE_DEFAULTS, skillId } from "./db";
+import { clearAccountData, recordMarks, recordReview } from "./device-data";
 import { finishLesson, openLesson, rateStep } from "./lesson";
-import { readProgress, statusOf } from "./search";
-import { checkAnswer, openSession, rateShown, showNext } from "./session";
+import { learnAgain, readProgress, statusOf } from "./search";
+import { checkAnswer, markShown, openSession, rateShown, showNext } from "./session";
 import { readStart } from "./start";
 import { pendingUpdate } from "./updates";
 
@@ -77,6 +77,91 @@ async function rate(skill: string, at: Date, rating: Rating = RATINGS.easy) {
 const start = (at: Date) => readStart(at, "account-1", TZ);
 
 beforeEach(() => clearAccountData());
+
+describe("VOC-32: marking both directions and taking them back", () => {
+  it("replaces eight new words so ten are rated, also keeping the right daily count after restart", async () => {
+    const words = Array.from({ length: 20 }, (_, i) => word(`word-${i}`, i));
+    await addWords(words);
+    let learning = await openSession(scheduler, now, TZ, "account-1");
+    for (const item of words.slice(0, 8)) {
+      const shown = showNext(learning, now);
+      if (!shown) throw new Error("expected a replacement word");
+      expect(shown.pick.skillId).toBe(first(item.itemId));
+      learning = await markShown(learning, shown, now);
+    }
+    const learned = [];
+    for (let shown = showNext(learning, now); shown; shown = showNext(learning, now)) {
+      learned.push(shown.pick.skillId);
+      learning = await rateShown(learning, shown, RATINGS.easy, { shownAt: now, ratedAt: now });
+    }
+    expect(learned).toEqual(words.slice(8, 18).map(({ itemId }) => first(itemId)));
+    expect(learning.session.shown).toBe(10);
+    expect(await deviceDb().markEvents.count()).toBe(16);
+    closeDeviceDb();
+    expect(await start(now)).toMatchObject({ newToday: 0, newUsedUp: true, answeredToday: true });
+    const resumed = await openSession(scheduler, now, TZ, "account-1");
+    expect(showNext(resumed, now)).toBeNull();
+  });
+
+  it("UPD-9 to UPD-11: a rewritten marked word starts over only when asked, and both skills are taken back", async () => {
+    const before = word("a", 0);
+    const after = word("a", 0, {
+      revision: "sha256:new",
+      content: { word: "five", translation: "Fünf", language: "en", translationLanguage: "de" },
+    });
+    await addWords([before]);
+    await rate(first("a"), now);
+    const skills = skillsOf(before);
+    await recordMarks(skills, "mark", before.revision, now);
+    const marks = new Set(skills);
+    const cards = new Set([first("a")]);
+    expect(pendingUpdate("v2", [before], [after], cards, marks).big).toBe(0);
+    const changes = describeChanges(FEED, "v1", "v2", [before], [after], cards, marks);
+    expect(changes.changed[0]).toMatchObject({ big: false, canStartOver: true });
+    await acceptUpdate(
+      changes,
+      new Set(["a"]),
+      tomorrow,
+      { accept: async () => true },
+      deviceDb(),
+      async () => {},
+      async () => {},
+    );
+    expect(
+      (await deviceDb().markEvents.toArray())
+        .filter(({ kind }) => kind === "unmark")
+        .map(({ skillId }) => skillId)
+        .sort(),
+    ).toEqual([...skills].sort());
+    expect(await deviceDb().cards.count()).toBe(0);
+    expect(await deviceDb().resetEvents.count()).toBe(2);
+  });
+
+  it("marks the second direction, and a waiting second direction stays held after Learn again", async () => {
+    await addWords([word("second", 0), word("waiting", 1)]);
+    await rate(first("second"), now);
+    await rate(first("waiting"), tomorrow);
+    const learning = await openSession(scheduler, tomorrow, TZ, "account-1");
+    const shown = showNext(learning, tomorrow);
+    expect(shown?.pick.skillId).toBe(second("second"));
+    if (!shown) throw new Error("expected the second direction");
+    await markShown(learning, shown, tomorrow);
+    expect((await deviceDb().markEvents.toArray()).map(({ skillId }) => skillId).sort()).toEqual(
+      [first("second"), second("second")].sort(),
+    );
+    await recordMarks([first("waiting"), second("waiting")], "mark", "sha256:waiting", tomorrow);
+    const marked = await start(tomorrow);
+    expect(marked.newToday).toBe(0);
+    expect(marked.forecast.reduce((count, day) => count + day.count, 0)).toBe(0);
+    expect(marked.sources[0]?.states?.known).toBe(2);
+
+    const after = new Date(tomorrow.getTime() + 1000);
+    await learnAgain(word("waiting", 1), after);
+    expect((await start(after)).newToday).toBe(0);
+    const dayAfter = new Date("2026-12-30T10:00:00Z");
+    expect((await start(dayAfter)).newToday).toBe(1);
+  });
+});
 
 describe("KIND-7: an item's skills", () => {
   it("come from its kind: two for a word, one for the others, none for an unknown kind", () => {

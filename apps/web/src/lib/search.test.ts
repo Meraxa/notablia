@@ -271,6 +271,26 @@ describe("SEARCH-13: an opened item's status", () => {
     });
   });
 
+  it("SCH-31: says a marked word is never asked again, once for both directions", () => {
+    const word = {
+      ...concept("seven", "", ""),
+      kind: "vocab",
+      content: {
+        word: "seven",
+        translation: "sieben",
+        language: "en",
+        translationLanguage: "de",
+      },
+    };
+    const skills = ["a/seven/understand", "a/seven/produce"];
+    const marked = (ids: string[]) => ({ ...progress(), marked: new Set(ids) });
+    expect(statusOf(word, marked(skills), now, TZ)).toEqual({ marked: true });
+    expect(statusOf(word, marked(["a/other/recall"]), now, TZ)).toMatchObject({
+      policy: "memorize",
+      skills: [{ state: "new" }, { state: "new" }],
+    });
+  });
+
   it("says how many learning days ago a quote came back, or that it hasn't yet", () => {
     const item = quote("q", "Text", "Book", "Author", null);
     expect(statusOf(item, progress(), now, TZ)).toEqual({ policy: "resurface", daysAgo: null });

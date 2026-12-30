@@ -27,6 +27,8 @@ export type ResultView = {
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson: (() => void) | null;
+  /** Takes a marked item back (SCH-31); null for every other one. */
+  onLearnAgain?: (() => Promise<void>) | null | undefined;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
   /** A quote's clip; null while it has none on the device (QUO-9). */
@@ -311,6 +313,7 @@ function Results({
               status={result.status}
               url={result.url}
               onOpenLesson={result.onOpenLesson}
+              onLearnAgain={result.onLearnAgain}
               onPlay={result.onPlay}
               clip={result.clip}
               picture={result.picture}

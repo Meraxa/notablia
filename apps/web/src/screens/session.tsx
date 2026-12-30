@@ -5,9 +5,11 @@ import type { AskedCardProps, AskedContent } from "@/components/asked-card";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { FillCard } from "@/components/fill-card";
 import { FlipCard } from "@/components/flip-card";
+import { Key } from "@/components/key";
 import { LearnFrame } from "@/components/learn-frame";
 import { MainButton } from "@/components/main-button";
 import { MatchCard } from "@/components/match-card";
+import { Notice } from "@/components/notice";
 import { OrderCard } from "@/components/order-card";
 import { ProgressBar } from "@/components/progress-bar";
 import { QuoteCard, type QuoteCardProps } from "@/components/quote-card";
@@ -152,6 +154,12 @@ type SessionProps = {
   busy: boolean;
   /** The last answer couldn't be stored: the card says so and is answered again (DEV-15). */
   unsaved?: boolean;
+  /** The last mark or its **Undo** couldn't be stored (DEV-15). */
+  markUnsaved?: boolean;
+  /** **Never ask again**; undefined on a quote (SCH-25). */
+  onMark?: (() => void) | undefined;
+  /** The item marked last, until the next card is answered (SCH-28). */
+  undoMark?: { name: string; onUndo: () => void } | undefined;
   sourceTitle?: string;
   onEnd: () => void;
 };
@@ -175,11 +183,14 @@ export function Session({
   left,
   busy,
   unsaved = false,
+  markUnsaved = false,
+  onMark,
+  undoMark,
   sourceTitle,
   onEnd,
 }: SessionProps) {
   const m = messages.session;
-  const notice = unsaved ? m.unsaved : null;
+  const notice = markUnsaved ? m.markUnsaved : unsaved ? m.unsaved : null;
   const show = useRef<HTMLButtonElement>(null);
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
@@ -220,11 +231,11 @@ export function Session({
   // them; when it couldn't be stored, the same card needs it back (DEV-15).
   const wasBusy = useRef(busy);
   useEffect(() => {
-    if (unsaved && wasBusy.current && !busy) main.current?.focus({ preventScroll: high });
+    if (notice && wasBusy.current && !busy) main.current?.focus({ preventScroll: high });
     wasBusy.current = busy;
-  }, [unsaved, busy, main, high]);
+  }, [notice, busy, main, high]);
 
-  useAnswerKeys(shown, busy, show);
+  useAnswerKeys(shown, busy, show, onMark);
 
   // After a question, screen readers read how it went and what was right with **Fine** (QUO-7).
   const ids = { outcome: `${quoteId}-outcome`, text: `${quoteId}-text`, work: `${quoteId}-work` };
@@ -381,6 +392,29 @@ export function Session({
           )}
         </>
       )}
+      {onMark && (
+        <Button
+          variant="quiet"
+          className="lg:mx-auto"
+          aria-keyshortcuts="Control+Enter"
+          aria-disabled={busy || undefined}
+          onClick={onMark}
+        >
+          {m.neverAskAgain}
+          <Key>{messages.keys.ctrlEnter}</Key>
+        </Button>
+      )}
+      <Notice
+        action={
+          undoMark ? (
+            <Button aria-disabled={busy || undefined} onClick={undoMark.onUndo}>
+              {m.undo}
+            </Button>
+          ) : null
+        }
+      >
+        {undoMark ? m.wontBeAsked(undoMark.name) : null}
+      </Notice>
     </LearnFrame>
   );
 }

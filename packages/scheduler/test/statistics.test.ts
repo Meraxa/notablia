@@ -211,6 +211,12 @@ describe("STAT-8: the forecast", () => {
     const tomorrow = later(now, DAY);
     expect(forecastOf(due(tomorrow, "learning"), due(tomorrow, "new"))[0]?.count).toBe(1);
   });
+
+  it("SCH-26: leaves marked cards out", () => {
+    const cards = [due(later(now, DAY)), { ...due(later(now, DAY)), cardId: "marked" }];
+    const days = forecast({ cards, marked: new Set(["marked"]), now, timeZone: TZ });
+    expect(days[0]?.count).toBe(1);
+  });
 });
 
 describe("STAT-10: known, learning and not started", () => {
@@ -252,6 +258,16 @@ describe("STAT-10: known, learning and not started", () => {
     expect(states(long(word[0]))).toEqual(learning);
     expect(states(long(word[0]), short(word[1]))).toEqual(learning);
     expect(states(long(word[0]), long(word[1]))).toEqual(known);
+  });
+
+  it("SCH-26: counts a marked item as known, with any card or without one, and a word once", () => {
+    const cards = new Map([["forgotten", rated("forgotten", daysAgo(1), [again])]]);
+    const items = [["new"], ["forgotten"], ["w/understand", "w/produce"], ["other"]];
+    expect(itemStates(items, cards, new Set(["new", "forgotten", ...(items[2] ?? [])]))).toEqual({
+      known: 3,
+      learning: 0,
+      notStarted: 1,
+    });
   });
 });
 

@@ -31,6 +31,8 @@ function story(props: {
   revealed: boolean;
   rating?: boolean;
   unsaved?: boolean;
+  markUnsaved?: boolean;
+  undo?: string;
   sourceTitle?: string;
 }) {
   return () => (
@@ -49,6 +51,9 @@ function story(props: {
         left={props.left ?? 10}
         busy={props.rating ?? false}
         unsaved={props.unsaved ?? false}
+        markUnsaved={props.markUnsaved ?? false}
+        onMark={noop}
+        undoMark={props.undo ? { name: props.undo, onUndo: noop } : undefined}
         sourceTitle={props.sourceTitle}
         onEnd={noop}
       />
@@ -109,6 +114,7 @@ function typeStory(
         left={4}
         busy={busy}
         unsaved={unsaved}
+        onMark={noop}
         onEnd={noop}
       />
     </div>
@@ -137,6 +143,7 @@ function listenStory(revealed: boolean, busy = false) {
         done={8}
         left={4}
         busy={busy}
+        onMark={noop}
         onEnd={noop}
       />
     </div>
@@ -186,6 +193,7 @@ function speakStory(props: Partial<SessionShown & { kind: "speak" }>, unsaved = 
         left={3}
         busy={false}
         unsaved={unsaved}
+        onMark={noop}
         onEnd={noop}
       />
     </div>
@@ -273,6 +281,12 @@ export const StoringFeedback = quoteStory({ busy: true });
 
 /** The first card of a first session (SCH-12). */
 export const Front = story({ revealed: false });
+
+/** The next card with a notice and the action to take the previous mark back (SCH-28). */
+export const AfterMark = story({ revealed: false, card: wordCard, undo: "seven" });
+
+/** The mark couldn't be stored; the same card and its controls stay (DEV-15). */
+export const MarkNotSaved = story({ revealed: true, card: wordCard, markUnsaved: true });
 
 /** Turned over, with the ratings and their intervals (SCH-1, SCH-2). */
 export const Answer = story({ revealed: true });

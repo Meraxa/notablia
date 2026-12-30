@@ -13,13 +13,29 @@ const RATING_KEYS: Record<string, Rating> = { "1": 1, "2": 2, "3": 3, "4": 4 };
  * misheard twice is rated with the keys 1 to 4 (VOC-24), and so is a typed
  * answer that differs (EX-8). `show` is the **Show
  * answer** button.
- * Without anything to answer, `shown` is null.
+ * Without anything to answer, `shown` is null. Ctrl+Enter marks a card that
+ * has `onMark`, and does nothing on any other one (SCH-29).
  */
 export function useAnswerKeys(
   shown: SessionShown | null,
   busy: boolean,
   show: RefObject<HTMLButtonElement | null>,
+  onMark?: (() => void) | undefined,
 ) {
+  useEffect(() => {
+    const onChord = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !event.ctrlKey) return;
+      if (event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest("a")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!busy && !event.repeat && !event.isComposing) onMark?.();
+    };
+    // Before anything on the card, where Enter answers, chooses or goes on.
+    window.addEventListener("keydown", onChord, { capture: true });
+    return () => window.removeEventListener("keydown", onChord, { capture: true });
+  }, [busy, onMark]);
+
   useEffect(() => {
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
@@ -42,7 +58,7 @@ export function useAnswerKeys(
       if (shown.kind !== "quote" && shown.kind !== "card" && shown.outcome) {
         // Enter on a control, such as Continue itself, does what it does there.
         const target = event.target instanceof Element ? event.target : null;
-        if (event.key === "Enter" && !target?.closest("a, button, input")) {
+        if (!busy && event.key === "Enter" && !target?.closest("a, button, input")) {
           event.preventDefault();
           shown.onContinue();
         }

@@ -48,7 +48,7 @@ Dexie's schema versions upgrade it when the app changes.
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents`, `studyEvents` and `markEvents` tables only grow. No rating, feedback, reset, finished lesson or mark is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote, a reset or a mark counts as not saved to the account until the backend has confirmed it (SYNC-1). The sync line in the account menu (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
-| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A mark that can't be stored keeps the card in the same way (SCH-25). A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
+| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A mark or a taking back that can't be stored leaves everything as it was and says "This change couldn't be saved on this device. Check that it has free space, and try again." (SCH-25, SCH-31). A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
 
 ### Getting items onto the device
 
@@ -56,7 +56,7 @@ Dexie's schema versions upgrade it when the app changes.
 | --- | --- |
 | DEV-5 | At every start with a connection, when the app becomes visible again, when the browser reports that it is back online, after an update check (UPD-1) and after the user changed a source on this device, the app reads the user's subscriptions. It downloads the items of any accepted version it doesn't have yet, deletes the items and media of sources the user no longer has, and with a hosted source also its cards and events (HOST-14), and stores each source's pause, switch, last update and pending update (UPD-7). A new source from an agent that waits (HOST-17) is stored with its title, item counts, newest version and when the agent created it, without items, apart from the user's sources. |
 | DEV-6 | A download replaces a source's items in one transaction, so a session never sees half a source. |
-| DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. A session reads its items, settings and quotes when it starts. After a mark it reads the cards and the day's ratings again, and nothing else, to plan its day (SCH-27). |
+| DEV-7 | A download never interrupts a session: items that arrive during one are used from the next session on. A session reads its items, cards, settings and quotes when it starts, and keeps its cards current as it stores ratings. After a mark it reads the day's ratings again to plan its day (SCH-27). |
 | DEV-8 | Once the first source is on the device, the app asks the browser to keep its storage (`navigator.storage.persist()`), so the browser doesn't delete it when space runs low. |
 
 ### Starting
@@ -74,8 +74,8 @@ Waiting for the backend at every start would also make every start as slow as th
 
 | ID | Rule |
 | --- | --- |
-| DEV-16 | The app stays fast with 6,250 words, which make 12,500 cards, and 50,000 learning events. On a slow laptop it keeps to the times below. |
-| DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read all ratings of the skills rated in the current learning day and of their words' other directions, and those of the first direction of each word whose second one is still to come (VOC-4). Feedback on quotes, resets, finished lessons and marks are few, and are read whole. |
+| DEV-16 | The app stays fast with 6,250 words, which make up to 12,500 cards, and 50,000 ratings. **Today**, session start and the next card after a mark meet the times below with 2,500 mark events as well. |
+| DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read the day's ratings and the earlier ratings needed to tell when a skill was introduced and which direction is next (VOC-4). Earlier ratings of fully marked items aren't needed for either. Feedback on quotes, resets and finished lessons are read whole. Marks are also read whole, but can be many: marking 1,000 words in succession records 2,000 events. A running session keeps its marks and the earlier ratings it already read, rather than reading them again between cards (SCH-27). |
 | DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute. |
 | DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
 
@@ -83,7 +83,7 @@ Waiting for the backend at every start would also make every start as slow as th
 | --- | --- |
 | **Today**, from opening the app | 1 second |
 | **Start learning**, until the first card shows | 1 second |
-| An answer, until the next card shows | 100 ms |
+| An answer or a mark, until the next card shows | 100 ms |
 | A letter typed in search, until its results show | 100 ms |
 | **Progress** | 2 seconds |
 | The first load of a device, without the time on the network | 20 seconds |
@@ -116,7 +116,7 @@ Everything that records learning is stored so that it can sync.
 ## How the rules are checked
 
 - Unit tests with `fake-indexeddb` check the rating transaction (DEV-2), the review log (DEV-3), the unsaved count (DEV-4), the download (DEV-5 to DEV-7) and the start without a backend (DEV-9 to DEV-11).
-- Unit tests with `fake-indexeddb` check that a mark and a taking back write one event per skill of the item in one transaction, and that the mark follows the last of its events, whatever order they arrived in (DEV-20). A test checks that a session reads the cards and the day's ratings again after a mark, and no items, settings or quotes (DEV-7, SCH-27).
+- Unit tests with `fake-indexeddb` check that a mark and a taking back write one event per skill of the item in one transaction, and that the mark follows the last of its events, whatever order they arrived in (DEV-20). A test checks that a session reads the day's ratings again after a mark, and no items, cards, settings or quotes (DEV-7, SCH-27).
 - An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build that reaches the local stack sign in, add a common feed without lessons, go offline, restart the app and run a session (DEV-1, DEV-9). Another one adds a second source from outside the app during a session, and checks that the download arrives and the session goes on with its own cards (DEV-7).
 - Unit tests check that an answer the device can't store keeps the card (DEV-15), which events Today and a session read (DEV-17), and that an interrupted first load ends with the same cards as one in one go (DEV-19).

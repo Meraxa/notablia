@@ -34,6 +34,7 @@ export async function progressFile(
     db.resurfaceEvents,
     db.resetEvents,
     db.studyEvents,
+    db.markEvents,
   ];
   const [sources, settings, events] = await db.transaction("r", tables, () =>
     Promise.all([

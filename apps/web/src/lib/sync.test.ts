@@ -1,5 +1,6 @@
 import {
   createScheduler,
+  markedSkills,
   type ResurfaceEvent,
   type ReviewEvent,
   rateAndRecord,
@@ -13,6 +14,7 @@ import * as backendModule from "./backend";
 import { closeDeviceDb, DATABASE_NAME, deviceDb } from "./db";
 import {
   clearAccountData,
+  recordMarks,
   recordResets,
   recordReview,
   unsavedReviewCount,
@@ -105,6 +107,59 @@ beforeEach(() => clearAccountData());
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe("SCH-30, SYNC-15: syncing decisions", () => {
+  it("pages past an unknown kind, passes an unusable known value, then reads the held event after an update", async () => {
+    const account = new Account();
+    const invalid = ratedElsewhere(at(0), 9);
+    account.add(invalid);
+    const laterRecognized = { ...ratedElsewhere(at(1)), rating: null, kind: "future-mark" };
+    account.add(laterRecognized);
+    for (let i = 2; i < FETCH_PAGE; i++) account.add(invalid);
+    const review = ratedElsewhere(at(2));
+    account.add(review);
+    const db = deviceDb();
+
+    await fetchEvents(account, db);
+    expect(account.fetches).toEqual([0, FETCH_PAGE]);
+    expect(await db.sync.get("events")).toMatchObject({ fetched: 1 });
+    expect(await db.reviews.toArray()).toEqual([expect.objectContaining({ id: review.id })]);
+    expect(await db.cards.get(SKILL)).toMatchObject({ reps: 1 });
+
+    await fetchEvents(account, db);
+    expect(account.fetches.slice(2)).toEqual([1, FETCH_PAGE + 1]);
+    expect(await db.markEvents.count()).toBe(0);
+    // The updated app recognizes the kind at the same server number.
+    account.events = account.events.map((event) =>
+      event.id === laterRecognized.id ? { ...event, kind: "mark" } : event,
+    );
+    await fetchEvents(account, db);
+    expect(account.fetches.slice(4)).toEqual([1, FETCH_PAGE + 1]);
+    expect(await db.sync.get("events")).toMatchObject({ fetched: FETCH_PAGE + 1 });
+    expect(markedSkills(await db.markEvents.toArray())).toEqual(new Set([SKILL]));
+    expect(await db.cards.get(SKILL)).toMatchObject({ reps: 1 });
+  });
+
+  it("uploads both decisions, without changing or replaying the skill's card", async () => {
+    const account = new Account();
+    await rateHere(at(0));
+    const db = deviceDb();
+    const card = await db.cards.get(SKILL);
+    await recordMarks([SKILL], "mark", "sha256:a", at(1));
+    await recordMarks([SKILL], "unmark", "sha256:a", at(2));
+    expect(await unsavedReviewCount()).toBe(3);
+    await uploadEvents(account, db);
+    expect(account.events.map(({ kind, rating, feedback }) => [kind, rating, feedback])).toEqual([
+      ["review", 3, null],
+      ["mark", null, null],
+      ["unmark", null, null],
+    ]);
+    await fetchEvents(account, db);
+    expect(await unsavedReviewCount()).toBe(0);
+    expect(markedSkills(await db.markEvents.toArray()).has(SKILL)).toBe(false);
+    expect(await db.cards.get(SKILL)).toEqual(card);
+  });
 });
 
 describe("SYNC-1: uploading", () => {
@@ -404,7 +459,7 @@ describe.each(LOADED)("SYNC-5, SYNC-6: fetching and merging %s", (_, loaded) => 
     expect(await deviceDb().cards.get(SKILL)).toEqual(replay(scheduler, SKILL, reviews));
   });
 
-  it("adds feedback on quotes from other devices, and leaves kinds it doesn't know out", async () => {
+  it("adds feedback on quotes and holds the number at the first kind it doesn't know (SYNC-15)", async () => {
     const account = new Account();
     account.add({
       ...ratedElsewhere(at(1)),
@@ -426,7 +481,7 @@ describe.each(LOADED)("SYNC-5, SYNC-6: fetching and merging %s", (_, loaded) => 
     expect(await deviceDb().reviews.count()).toBe(0);
     expect(account.fetches).toEqual([0]);
     await fetchEvents(account);
-    expect(account.fetches).toEqual([0, 2]);
+    expect(account.fetches).toEqual([0, 1]);
   });
 
   it("gives both devices the same card, whatever order the events reached each one", async () => {

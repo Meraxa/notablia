@@ -65,6 +65,13 @@ export const Tomorrow = () => (
   </Page>
 );
 
+/** Marking the last card without answering anything today (SCH-13, SCH-28). */
+export const NothingNow = () => (
+  <Page>
+    <Done shown={0} waiting={null} next={null} nothingNow onKeepGoing={noop} onBack={noop} />
+  </Page>
+);
+
 /** A card comes back later today. */
 export const Soon = () => (
   <Page>

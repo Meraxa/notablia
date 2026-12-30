@@ -43,7 +43,7 @@ This page describes how those events reach the account and the user's other devi
 | SYNC-5 | A device fetches the user's events numbered above the highest number it has read, in order and in pages of 1,000, and remembers that number (SYNC-15). It never fetches by time. |
 | SYNC-6 | Fetched events the device doesn't have yet are added to its logs, and the cards of their skills are rebuilt from the merged log (SCH-16), in one transaction; a skill's mark follows its events (SCH-30). A skill's events are replayed in the order they happened, then by ID. The first load of a device computes the cards only once, after its last page (DEV-19). |
 | SYNC-7 | The app doesn't fetch while a session or a lesson runs, so a session keeps its cards and its quotes, like a download (DEV-7), and a lesson its order (CRS-2). It uploads during a session, and fetches when the session or the lesson ends. |
-| SYNC-15 | The device remembers as read the number of the last event it could add to its logs. An event it can't read, because the running app doesn't know its kind yet (APP-7), holds that number at the event before it. The run goes on with the pages after it, so the later events arrive as before. The next sync fetches from the held number again, and the event is read once an update has taught the app its kind. |
+| SYNC-15 | An event whose kind the running app doesn't know yet (APP-7) holds the remembered number at the event before it. The run goes on with the pages after it, so the later events arrive as before. The next sync fetches from the held number again, and the event is read once an update has taught the app its kind. An event of a known kind with a value the app can't use is passed over without holding the number. |
 | SYNC-16 | The first version of the app with SYNC-15 reads the account's whole log once more, from number 1: earlier versions passed over a reset (UPD-11) or a study event (CRS-9) that another device made, for good. |
 
 ### When
@@ -87,7 +87,7 @@ Both reviews of a card that was reviewed on two devices count, in the order they
 
 **Why the number is held at an event the app can't read (SYNC-15):** a device can run an older version of the app for days (APP-7), and fetch an event of a kind that version doesn't know.
 Passing over it and moving on would lose it for good: a word marked on the laptop would keep coming up on the other device, also after the app there was updated.
-Holding the number costs one more read of the unknown events at each sync, which are few until the app updates.
+Holding the number costs another read from that point at each sync until the app updates. An unusable value of a known kind doesn't hold the number: it could make every future sync read the rest of the log again.
 The same happened to resets and study events before this rule, which SYNC-16 repairs once.
 
 **Why SYNC-13 halves the upload:** the backend refuses a whole request and stores none of it, so one event it can't read would hold back every later one, for good.

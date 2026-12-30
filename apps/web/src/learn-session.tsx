@@ -26,6 +26,7 @@ import {
   isRight,
   type Learning,
   type LearningSource,
+  markShown,
   openSession,
   pauseWay,
   rateShown,
@@ -36,6 +37,7 @@ import {
   type SourceLearning,
   type SourceSessionRequest,
   showNext,
+  undoMark,
 } from "@/lib/session";
 import { playSound, usePlaying, usePlayOnce, useSoundPlayer } from "@/lib/sound";
 import { type Heard, type Listening, listenFor } from "@/lib/speech";
@@ -69,6 +71,7 @@ interface Progress {
   answered: { right: boolean; given: string | null } | null;
   /** The last answer couldn't be stored, and is asked for again (DEV-15). */
   unsaved: boolean;
+  markUnsaved: boolean;
   busy: boolean;
 }
 
@@ -90,6 +93,7 @@ const UNTOUCHED: Progress = {
   speechFailed: false,
   answered: null,
   unsaved: false,
+  markUnsaved: false,
   busy: false,
 };
 
@@ -103,12 +107,23 @@ type Showing = Progress & {
   shownAt: Date;
   /** The item's picture, read before the card shows, so nothing on it moves (MEDIA-16). */
   picture: LoadedPicture | null;
+  /**
+   * The card marked last, as it was, until another card is answered (SCH-28).
+   * It has the one marked before it in the same way.
+   */
+  undo?: Showing | undefined;
 };
 
 type State =
   | { kind: "loading" }
   | Showing
-  | { kind: "done"; shown: number; waiting: number | null; next: NextReview | null }
+  | {
+      kind: "done";
+      shown: number;
+      waiting: number | null;
+      next: NextReview | null;
+      nothingNow?: boolean;
+    }
   | {
       kind: "source-done";
       shown: number;
@@ -135,10 +150,7 @@ async function advance(
   if (!shown) {
     const { session, source, timeZone } = learning;
     if (source) {
-      const extra =
-        source.batch && source.batch.remaining > 0
-          ? { kind: "continue" as const, batch: source.batch }
-          : undefined;
+      const extra = source.batch ? { kind: "continue" as const, batch: source.batch } : undefined;
       const [availability, mixed] = await Promise.all([
         readSourceLearning(source.details.feedId, now, account, timeZone, extra),
         readStart(now, account, timeZone),
@@ -158,8 +170,8 @@ async function advance(
     if (reachedSize(session) && leftToday(session) > 0) {
       return { kind: "done", shown: session.shown, waiting: leftToday(session), next: null };
     }
-    const { next } = await readStart(now, account, learning.timeZone);
-    return { kind: "done", shown: session.shown, waiting: null, next };
+    const { next, answeredToday } = await readStart(now, account, learning.timeZone);
+    return { kind: "done", shown: session.shown, waiting: null, next, nothingNow: !answeredToday };
   }
   return {
     kind: "showing",
@@ -178,6 +190,12 @@ async function advance(
 /** The sound of a listening card (VOC-18), or null for every other card. */
 function heardOn(shown: Shown): string | null {
   return "way" in shown && shown.way === "listen" ? shown.item.word.sound : null;
+}
+
+function markedName(shown: Shown): string {
+  const item = shown.item;
+  if (item.kind === "vocab") return item.word.word;
+  return item.kind === "note" ? item.headline : "";
 }
 
 type LearnSessionProps = {
@@ -206,6 +224,8 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
 
   // Leaving the session ends what the browser listens for.
   const hearing = useRef<Listening | null>(null);
+  // Something is stored, or the next card is on its way: one at a time.
+  const writing = useRef(false);
   const heardAt = useRef(Number.NEGATIVE_INFINITY);
   const spokenBefore = useLiveQuery(
     async () => (await deviceDb().seenHints.get("speech")) !== undefined,
@@ -269,6 +289,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
         shown={state.shown}
         waiting={state.waiting}
         next={state.next}
+        nothingNow={state.nothingNow ?? false}
         onKeepGoing={() => onKeepGoing()}
         onBack={onLeave}
       />
@@ -289,17 +310,70 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
     after: (learning: Learning) => State | Promise<State> = goOn,
     during: Showing = showing,
   ) {
-    if (showing.busy || settling()) return;
-    setState({ ...during, unsaved: false, busy: true });
-    let learning: Learning;
+    if (showing.busy || writing.current || settling()) return;
+    writing.current = true;
+    setState({ ...during, unsaved: false, markUnsaved: false, busy: true });
     try {
-      learning = await store();
+      const learning = await store();
+      syncAfterAnswer();
+      setState(await after(learning));
     } catch {
-      setState({ ...showing, unsaved: true, busy: false, attempt: showing.attempt + 1 });
-      return;
+      setState({
+        ...showing,
+        unsaved: true,
+        markUnsaved: false,
+        busy: false,
+        attempt: showing.attempt + 1,
+      });
+    } finally {
+      writing.current = false;
     }
-    syncAfterAnswer();
-    setState(await after(learning));
+  }
+
+  async function changeMark(previous?: Showing) {
+    if (showing.busy || writing.current) return;
+    writing.current = true;
+    hearing.current?.cancel();
+    const before: Showing = {
+      ...showing,
+      spoken: showing.spoken?.kind === "listening" ? null : showing.spoken,
+      unsaved: false,
+      markUnsaved: false,
+    };
+    setState({ ...before, busy: true });
+    try {
+      const now = new Date();
+      if (previous) {
+        const learning = await undoMark(previous.learning, showing.learning, previous.shown, now);
+        setState({
+          ...previous,
+          learning,
+          typed: null,
+          outcome: previous.outcome && { ...previous.outcome, typed: null },
+          shownAt: now,
+          step: showing.step + 1,
+        });
+      } else {
+        const learning = await markShown(showing.learning, showing.shown, now);
+        const next = await goOn(learning);
+        setState(next.kind === "showing" ? { ...next, undo: before } : next);
+      }
+      syncAfterAnswer();
+    } catch {
+      setState({ ...before, markUnsaved: true });
+    } finally {
+      writing.current = false;
+    }
+  }
+
+  function continueAfterAnswer() {
+    if (showing.busy || writing.current || settling()) return;
+    // A mark while the next card's picture loads would lose to that card.
+    writing.current = true;
+    void goOn(showing.learning).then((next) => {
+      writing.current = false;
+      setState(next);
+    });
   }
 
   const rate = (rating: Rating) =>
@@ -337,6 +411,8 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
         return {
           ...showing,
           unsaved: false,
+          markUnsaved: false,
+          undo: undefined,
           learning,
           outcome: { ...outcome, comesBack, mistakes },
         };
@@ -350,7 +426,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
    * focus, and none of this sort for an hour (VOC-19, VOC-22).
    */
   async function changeWay(speechFailed = false) {
-    if (showing.busy || settling()) return;
+    if (showing.busy || writing.current || settling()) return;
     setState({ ...showing, busy: true });
     try {
       const shown = await pauseWay(showing.learning, showing.shown, new Date());
@@ -362,8 +438,8 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
 
   /** Listens to the user once, and compares what was heard (VOC-21 to VOC-25). */
   function speak(item: SessionItem & { kind: "vocab" }) {
-    if (settling()) return;
-    const asked: Showing = { ...showing, unsaved: false };
+    if (showing.busy || writing.current || settling()) return;
+    const asked: Showing = { ...showing, unsaved: false, markUnsaved: false };
     const listening: Showing = { ...asked, spoken: { kind: "listening" } };
     const compare = (heard: Heard) => {
       if (heard.kind === "unavailable") return void changeWay(true);
@@ -435,7 +511,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
           ratingFor(mistakes.size),
           mistakes,
         ),
-      onContinue: () => void goOn(showing.learning).then(setState),
+      onContinue: continueAfterAnswer,
     };
     if (asked.exercise === "order") shown = { kind: "order", content: asked.content, ...common };
     else if (asked.exercise === "match") {
@@ -460,7 +536,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
       },
       onGiveUp: () => void rateAnswer({ right: false, typed: null }),
       onRate: (rating) => void rate(rating),
-      onContinue: () => void goOn(showing.learning).then(setState),
+      onContinue: continueAfterAnswer,
     };
   } else if ("way" in current && current.way === "type") {
     const { item } = current;
@@ -483,7 +559,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
         return true;
       },
       onGiveUp: () => void rateAnswer({ right: false, typed: null }),
-      onContinue: () => void goOn(showing.learning).then(setState),
+      onContinue: continueAfterAnswer,
       onPlay: play(item.word),
       picture: showing.picture,
     };
@@ -504,9 +580,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
       onGiveUp: () => void rateAnswer({ right: false, typed: null }),
       onCantSpeak: () => void changeWay(),
       onRate: (rating) => void rate(rating),
-      onContinue: () => {
-        if (!settling()) void goOn(showing.learning).then(setState);
-      },
+      onContinue: continueAfterAnswer,
       onPlay: play(item.word),
       picture: showing.picture,
     };
@@ -542,6 +616,14 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
       left={showing.left}
       busy={showing.busy}
       unsaved={showing.unsaved}
+      markUnsaved={showing.markUnsaved}
+      onMark={current.item.kind !== "quote" ? () => void changeMark() : undefined}
+      undoMark={
+        showing.undo && {
+          name: markedName(showing.undo.shown),
+          onUndo: () => void changeMark(showing.undo),
+        }
+      }
       sourceTitle={showing.learning.source?.details.title}
       onEnd={onLeave}
     />

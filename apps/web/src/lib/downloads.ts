@@ -1,4 +1,5 @@
 import type { FeedCredit } from "@notablia/feed";
+import { markedSkills } from "@notablia/scheduler";
 import { backend } from "./backend";
 import {
   type DeviceDb,
@@ -339,8 +340,11 @@ async function updateOf(
     return local.update;
   }
   const items = await allItems(api, subscription.feedId, newest);
-  const cardIds = new Set(await db.cards.toCollection().primaryKeys());
-  return pendingUpdate(newest, await accepted(), items, cardIds);
+  const [cardIds, marks] = await Promise.all([
+    db.cards.toCollection().primaryKeys(),
+    db.markEvents.where("skillId").startsWith(`${subscription.feedId}/`).toArray(),
+  ]);
+  return pendingUpdate(newest, await accepted(), items, new Set(cardIds), markedSkills(marks));
 }
 
 /**
@@ -419,7 +423,7 @@ export async function downloadSources(
 async function forgetRemovedSources(db: DeviceDb): Promise<void> {
   const removed = await db.removedSources.toCollection().primaryKeys();
   if (removed.length === 0) return;
-  const events = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents];
+  const events = [db.reviews, db.resurfaceEvents, db.resetEvents, db.studyEvents, db.markEvents];
   await db.transaction("rw", [db.cards, ...events], async () => {
     for (const feedId of removed) {
       // A skill's ID starts with its feed's (KIND-7).

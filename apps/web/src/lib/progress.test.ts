@@ -1,7 +1,7 @@
 import { createScheduler, rateAndRecord } from "@notablia/scheduler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, SET_ASIDE, SOURCE_DEFAULTS, WAITING } from "./db";
-import { clearAccountData, recordReview } from "./device-data";
+import { clearAccountData, recordMarks, recordReview } from "./device-data";
 import { type Progress, progressFile } from "./progress";
 import { changeSetting } from "./settings";
 import { type AccountEvent, type EventsApi, fetchEvents } from "./sync";
@@ -83,6 +83,28 @@ describe("the progress file", () => {
         answered_at: "2026-12-26T18:13:00.000Z",
       },
     ]);
+  });
+
+  it("PROG-6: exports marks and takings back even before upload, without a rating or feedback", async () => {
+    const skills = ["f/word/understand", "f/word/produce"];
+    await recordMarks(skills, "mark", REVISION, at(10));
+    await recordMarks(skills, "unmark", REVISION, at(11));
+    const { events } = await read();
+    for (const [kind, moment] of [
+      ["mark", at(10)],
+      ["unmark", at(11)],
+    ] as const) {
+      const both = events.filter((event) => event.kind === kind);
+      expect(both.map((event) => event.skill_id).sort()).toEqual([...skills].sort());
+      for (const event of both)
+        expect(event).toMatchObject({
+          revision: REVISION,
+          rating: null,
+          feedback: null,
+          shown_at: moment.toISOString(),
+          answered_at: moment.toISOString(),
+        });
+    }
   });
 
   it("is named after the day on the device, and holds the sources and the changed settings (PROG-3)", async () => {

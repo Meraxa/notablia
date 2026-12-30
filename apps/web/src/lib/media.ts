@@ -1,4 +1,10 @@
-import { type Card, quotesForToday, type StudyEvent } from "@notablia/scheduler";
+import {
+  type Card,
+  isItemMarked,
+  markedSkills,
+  quotesForToday,
+  type StudyEvent,
+} from "@notablia/scheduler";
 import { filesOf, skillsOf, type UsedFiles } from "@/kinds";
 import { backend } from "./backend";
 import { savesData } from "./connection";
@@ -103,8 +109,8 @@ function allFiles(items: readonly ItemRow[]): Set<string> {
  * The items whose files come first (MEDIA-14): those with a card due within
  * a week or with a direction still to learn, the `quotes` of today, each course's next lesson with
  * what it practises, and the next 100 new items without a card, for which the
- * sources take turns (SCH-6). Paused sources wait (SRC-21).
- * `items` are in feed order.
+ * sources take turns (SCH-6). Paused sources wait (SRC-21), and marked items
+ * don't come up (SCH-26). `items` are in feed order.
  */
 function itemsSoon(
   sources: readonly SourceRow[],
@@ -112,6 +118,7 @@ function itemsSoon(
   cards: readonly Card[],
   studies: readonly StudyEvent[],
   quotes: readonly string[],
+  marked: ReadonlySet<string>,
   now: Date,
 ): ItemRow[] {
   const gated = gatedOn(sources, items, studies);
@@ -129,6 +136,7 @@ function itemsSoon(
   const fresh = new Map<string, ItemRow[]>(active.map((source) => [source.feedId, []]));
   for (const item of items) {
     const skills = skillsOf(item);
+    if (isItemMarked(skills, marked)) continue;
     const toLearn = skills.some((skill) => isNew.has(skill));
     if (skills.some((skill) => due.has(skill) || (toLearn && rated.has(skill)))) {
       learning.push(item);
@@ -165,10 +173,11 @@ async function plan(db: DeviceDb, account: string, now: Date, unavailable: Reado
 
   const rest = missing(used);
   if (rest.length === 0) return { unused, soon: [], rest };
-  const [cards, studies, events, settings] = await Promise.all([
+  const [cards, studies, events, marks, settings] = await Promise.all([
     db.cards.toArray(),
     db.studyEvents.toArray(),
     db.resurfaceEvents.toArray(),
+    db.markEvents.toArray(),
     readSettings(db),
   ]);
   // Drawn from all sources, as the session does (RES-1).
@@ -180,7 +189,7 @@ async function plan(db: DeviceDb, account: string, now: Date, unavailable: Reado
     timeZone: deviceTimeZone(),
     perDay: settings["quotes-per-day"],
   });
-  const soon = itemsSoon(hosted, inOrder, cards, studies, left, now);
+  const soon = itemsSoon(hosted, inOrder, cards, studies, left, markedSkills(marks), now);
   return { unused, soon: missing(allFiles(soon)), rest };
 }
 

@@ -12,7 +12,10 @@ export function device(browser: Browser): Promise<BrowserContext> {
 }
 
 /** Reads a store of the build's local database. */
-export function readStore(page: Page, store: "cards" | "reviews" | "resurfaceEvents") {
+export function readStore(
+  page: Page,
+  store: "cards" | "reviews" | "resurfaceEvents" | "markEvents",
+) {
   return page.evaluate(
     (name) =>
       new Promise<unknown[]>((resolve, reject) => {

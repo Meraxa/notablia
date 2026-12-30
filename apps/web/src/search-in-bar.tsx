@@ -9,6 +9,7 @@ import { usePicture } from "@/lib/pictures";
 import {
   browse,
   type ItemStatus,
+  learnAgain,
   type PolicyFilter,
   readHistory,
   readProgress,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/search";
 import { clipOf, usePlaying, useSoundPlayer } from "@/lib/sound";
 import { deviceTimeZone } from "@/lib/start";
+import { syncAfterAnswer } from "@/lib/sync";
 import { messages } from "@/messages/en";
 
 /** What Search keeps while it is closed (SEARCH-15). */
@@ -54,6 +56,7 @@ function statusLines(status: ItemStatus, entry: SearchEntry): StatusLine[] {
   const m = messages.search.status;
   const line = (text: string) => [{ id: "item", text }];
   if ("gatedBy" in status) return line(m.gated(status.gatedBy));
+  if ("marked" in status) return line(m.marked);
   switch (status.policy) {
     case "study":
       return line(
@@ -81,7 +84,7 @@ function statusLines(status: ItemStatus, entry: SearchEntry): StatusLine[] {
  * Whether a lesson can be opened: a finished one to read again, or the next
  * one while its source isn't paused (CRS-2, CRS-11, CRS-19).
  */
-function opens(status: ItemStatus & { policy: "study" }): boolean {
+function opens(status: Extract<ItemStatus, { policy: "study" }>): boolean {
   const { state } = status.lesson;
   return state === "finished" || state === "updated" || (state === "next" && !status.paused);
 }
@@ -184,8 +187,15 @@ export function SearchInBar({
               status: statusLines(status, entry),
               url: entry.item.url,
               onOpenLesson:
-                status.policy === "study" && opens(status)
+                !("marked" in status) && status.policy === "study" && opens(status)
                   ? () => onOpenLesson(feedId, itemId)
+                  : null,
+              onLearnAgain:
+                "marked" in status
+                  ? async () => {
+                      await learnAgain(entry.item, new Date());
+                      syncAfterAnswer();
+                    }
                   : null,
               onPlay: view.content.kind === "vocab" ? play(view.content.word) : null,
               clip: view.content.kind === "quote" ? clipOf(view.content.clip, play, playing) : null,
