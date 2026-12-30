@@ -12,6 +12,10 @@ const reviews = (count: number) => (count === 1 ? "1 review" : `${number(count)}
 /** "1 item", "12 items". */
 const items = (count: number) => (count === 1 ? "1 item" : `${number(count)} items`);
 
+/** "1 item loses its schedule", "18 items lose their schedule" (SCH-33, SRC-48). */
+const losesSchedule = (count: number) =>
+  `${items(count)} ${count === 1 ? "loses its" : "lose their"} schedule`;
+
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
 
@@ -920,6 +924,26 @@ export const en = {
     },
     openLesson: "Open lesson",
     learnAgain: "Learn again",
+  },
+  // Starting over (docs/architecture/scheduling.md, "Start over").
+  startOver: {
+    action: "Start over",
+    /** SCH-33 */
+    title: ({ name, items: count }: { name: string | null; items: number }) =>
+      `Start over with ${name === null ? items(count) : `“${name}”`}?`,
+    /** What is lost, each part only when it applies. */
+    text: ({ name, schedules, marks }: { name: string | null; schedules: number; marks: number }) =>
+      [
+        schedules > 0 &&
+          (name === null ? `${losesSchedule(schedules)}.` : "It loses its schedule."),
+        marks > 0 &&
+          (name === null
+            ? `${items(marks)} ${marks === 1 ? "is" : "are"} no longer marked Never ask again.`
+            : "It's no longer marked Never ask again."),
+        "This can't be undone.",
+      ]
+        .filter(Boolean)
+        .join(" "),
   },
   // Progress on the home page (docs/architecture/statistics.md).
   statistics: {

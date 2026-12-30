@@ -937,6 +937,22 @@ describe("search in the bar", () => {
       "mark",
       "unmark",
     ]);
+
+    // The opposite takes its place; starting over is the panel's.
+    fireEvent.click(button(messages.session.neverAskAgain));
+    await focused(await screen.findByRole("group", { name: messages.search.status.marked }));
+    expect(await deviceDb().marked.count()).toBe(1);
+    expect(screen.queryByRole("button", { name: messages.startOver.action })).toBeNull();
+  });
+
+  it("SCH-31: offers no mark for a reference item", async () => {
+    await withNotes();
+    renderApp();
+    await openSearch();
+    await screen.findByText(messages.search.hint);
+    fireEvent.click(result("HTTP status codes"));
+    await screen.findByText(messages.search.status.reference);
+    expect(screen.queryByRole("button", { name: messages.session.neverAskAgain })).toBeNull();
   });
 
   it("SEARCH-12: clicking the already previewed first result records it", async () => {

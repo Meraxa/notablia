@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ItemActions } from "@/components/item-actions";
 import {
   SOURCE_ITEMS_HEADING,
   SourceItemsCard,
@@ -15,6 +16,7 @@ import {
 } from "@/components/source-items-card";
 import { filesOf, headline, shownContent } from "@/kinds";
 import type { ItemRow } from "@/lib/db";
+import { canStartOver, isMarked, lossOf, markItems, startItemsOver } from "@/lib/item-actions";
 import { statusLines } from "@/lib/item-status-text";
 import { usePicture } from "@/lib/pictures";
 import {
@@ -37,6 +39,7 @@ import {
   sourceItems,
 } from "@/lib/source-items";
 import { deviceTimeZone } from "@/lib/start";
+import { syncAfterAnswer, syncEventsNow } from "@/lib/sync";
 import { usePainted, useSourcePanel } from "@/lib/use-device-data";
 import { SourceScreen } from "@/screens/source";
 import { SourceItemScreen } from "@/screens/source-item";
@@ -238,6 +241,27 @@ function OpenedSourceItem({
         content,
         status,
         url: item.url,
+        actions: progress && item.policy === "memorize" && (
+          <ItemActions
+            status={status}
+            marked={isMarked(item, progress)}
+            onMark={async (kind) => {
+              await markItems([item], kind, new Date());
+              syncAfterAnswer();
+            }}
+            startOver={
+              canStartOver(item, progress)
+                ? {
+                    loss: lossOf([item], progress),
+                    onStartOver: async () => {
+                      await startItemsOver([item], new Date());
+                      void syncEventsNow();
+                    },
+                  }
+                : null
+            }
+          />
+        ),
         picture,
         onPlay: content.kind === "vocab" ? play(content.word) : null,
         clip: content.kind === "quote" ? clipOf(content.clip, play, playing) : null,

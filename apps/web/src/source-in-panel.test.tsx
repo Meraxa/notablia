@@ -2,6 +2,7 @@
 // history and live changes (docs/architecture/sources.md, SRC-28 to SRC-39).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEARCH_RESULT_STATUS } from "./components/search-result";
 import { skillsOf } from "./kinds";
 import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
 import { clearAccountData, recordMarks } from "./lib/device-data";
@@ -209,6 +210,108 @@ describe("the count above the rows (SRC-32)", () => {
   });
 });
 
+describe("what can be done with an opened item (SRC-40)", () => {
+  const button = (name: string) => screen.queryByRole("button", { name });
+  const { neverAskAgain, markUnsaved } = messages.session;
+  const { learnAgain, status } = messages.search;
+  const startOver = messages.startOver.action;
+  /** The status says this, and has the focus. */
+  const says = (text: string | RegExp) =>
+    waitFor(() => {
+      expect(document.activeElement?.id).toBe(SEARCH_RESULT_STATUS);
+      expect(document.activeElement?.textContent).toMatch(text);
+    });
+
+  it("marks a word in both directions, takes it back, and stays with it when it leaves the list", async () => {
+    await openPanel(words(3));
+    await items();
+    choose("notStarted", 3);
+    openRow("word-1");
+    await place(2, 3);
+    await waitFor(() => expect(button(neverAskAgain)).not.toBeNull());
+    // Nothing to start over from yet.
+    expect(button(startOver)).toBeNull();
+
+    fireEvent.click(button(neverAskAgain) as HTMLElement);
+    await says(status.marked);
+    expect((await deviceDb().marked.toArray()).map(({ skillId }) => skillId).sort()).toEqual(
+      [...skillsOf(wordRow(1))].sort(),
+    );
+    expect(button(neverAskAgain)).toBeNull();
+    expect(button(startOver)).not.toBeNull();
+    await place(2, 3);
+
+    fireEvent.click(button(learnAgain) as HTMLElement);
+    await says(new RegExp(status.new));
+    expect(await deviceDb().marked.count()).toBe(0);
+    expect(button(startOver)).toBeNull();
+  });
+
+  it("starts over only after the question, which says what is lost", async () => {
+    const skills = skillsOf(wordRow(1));
+    await deviceDb().cards.bulkPut([await rated(skills[0] ?? "")]);
+    await recordMarks([{ skills, revision: "word-1" }], "mark", new Date());
+    await openPanel(words(3));
+    await items();
+    openRow("word-1");
+    await place(2, 3);
+    fireEvent.click(await screen.findByRole("button", { name: startOver }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Start over with “word 1”?",
+      description:
+        "It loses its schedule. It's no longer marked Never ask again. This can't be undone.",
+    });
+    const cancel = within(question).getByRole("button", { name: messages.dialog.cancel });
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await deviceDb().resetEvents.count()).toBe(0);
+
+    fireEvent.click(button(startOver) as HTMLElement);
+    const again = await screen.findByRole("alertdialog");
+    fireEvent.click(within(again).getByRole("button", { name: startOver }));
+    await says(new RegExp(status.new));
+    expect(await deviceDb().cards.count()).toBe(0);
+    expect(await deviceDb().marked.count()).toBe(0);
+    expect(button(startOver)).toBeNull();
+    back();
+    await items();
+    screen.getByRole("radio", { name: m.stateCount(m.states.notStarted, 3) });
+  });
+
+  it("says when a change can't be stored, and leaves the item as it was", async () => {
+    await openPanel(words(3));
+    await items();
+    openRow("word-1");
+    await place(2, 3);
+    vi.spyOn(deviceDb().markEvents, "bulkAdd").mockRejectedValueOnce(new Error("full"));
+    fireEvent.click(await screen.findByRole("button", { name: neverAskAgain }));
+    await screen.findByText(markUnsaved);
+    expect(await deviceDb().marked.count()).toBe(0);
+    fireEvent.click(button(neverAskAgain) as HTMLElement);
+    await says(status.marked);
+    expect(screen.queryByText(markUnsaved)).toBeNull();
+  });
+
+  it("offers nothing for a quote or a reference item", async () => {
+    await openPanel(ALL_BROWSE_KINDS);
+    await items();
+    for (const [itemId, number] of [
+      ["quote", 2],
+      ["list", 5],
+    ] as const) {
+      openRow(itemId);
+      await place(number, 7);
+      await waitFor(() =>
+        expect(document.getElementById(SEARCH_RESULT_STATUS)?.textContent).not.toBe(""),
+      );
+      for (const name of [neverAskAgain, learnAgain, startOver]) expect(button(name)).toBeNull();
+      back();
+      await items();
+    }
+  });
+});
+
 describe("the arrow keys (SRC-39)", () => {
   it("step only from the heading and the step buttons", async () => {
     await openPanel(
@@ -374,8 +477,7 @@ describe("live changes (SRC-35)", () => {
     await act(() => syncEventsNow());
     await screen.findByText(messages.search.status.marked);
     expect(document.activeElement).toBe(await heading("word 1"));
-    // Taking it back is Search's (SCH-31).
-    expect(screen.queryByRole("button", { name: messages.search.learnAgain })).toBeNull();
+    screen.getByRole("button", { name: messages.search.learnAgain });
     fireEvent.click(screen.getByRole("button", { name: m.next }));
     await place(2, 3);
 

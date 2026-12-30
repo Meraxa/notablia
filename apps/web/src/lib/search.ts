@@ -10,7 +10,6 @@ import {
 import { learns, searchable, skillsOf } from "@/kinds";
 import { coursesOf, type DeviceLesson, gatingLessons, readLessonEvents } from "./courses";
 import { type DeviceDb, deviceDb, type HistoryRow, type ItemRow, type SourceRow } from "./db";
-import { recordMarks } from "./device-data";
 import { readMarked } from "./marks";
 
 // Search over the items on the device (docs/architecture/search.md).
@@ -265,11 +264,6 @@ export function statusOf(
     return { skillId, state: "later", next: nextReview(card.dueAt, now, timeZone) };
   });
   return { policy: "memorize", skills };
-}
-
-/** Takes back every skill of the item (SCH-31, VOC-32). */
-export function learnAgain(item: ItemRow, at: Date, db: DeviceDb = deviceDb()) {
-  return recordMarks([{ skills: skillsOf(item), revision: item.revision }], "unmark", at, db);
 }
 
 /** Records that an item was opened, keeping the 10 most recent, each once (SEARCH-12). */

@@ -12,8 +12,9 @@ import { acceptUpdate, describeChanges } from "./changes";
 import { gatingLessons } from "./courses";
 import { closeDeviceDb, deviceDb, type ItemRow, SOURCE_DEFAULTS, skillId } from "./db";
 import { clearAccountData, recordMarks, recordReview } from "./device-data";
+import { markItems } from "./item-actions";
 import { finishLesson, openLesson, rateStep } from "./lesson";
-import { learnAgain, readProgress, statusOf } from "./search";
+import { readProgress, statusOf } from "./search";
 import { checkAnswer, markShown, openSession, rateShown, showNext } from "./session";
 import { readStart } from "./start";
 import { pendingUpdate } from "./updates";
@@ -160,7 +161,7 @@ describe("VOC-32: marking both directions and taking them back", () => {
     expect(marked.sources[0]?.states?.known).toBe(2);
 
     const after = new Date(tomorrow.getTime() + 1000);
-    await learnAgain(word("waiting", 1), after);
+    await markItems([word("waiting", 1)], "unmark", after);
     expect((await start(after)).newToday).toBe(0);
     const dayAfter = new Date("2026-12-30T10:00:00Z");
     expect((await start(dayAfter)).newToday).toBe(1);

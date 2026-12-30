@@ -1,8 +1,8 @@
 import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Heading } from "@/components/heading";
+import { ItemActions } from "@/components/item-actions";
 import { Key } from "@/components/key";
-import { LearnAgain } from "@/components/learn-again";
 import { SearchResult, type StatusLine } from "@/components/search-result";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,8 @@ export type ResultView = {
   url: string | null;
   /** Opens a lesson that is finished or next (SEARCH-11, CRS-11); null otherwise. */
   onOpenLesson: (() => void) | null;
-  /** Takes a marked item back (SCH-31); null for every other one. */
-  onLearnAgain?: (() => Promise<void>) | null | undefined;
+  /** Marks an item to memorize, or takes a marked one back (SCH-31); null for the others. */
+  marking?: { marked: boolean; onMark: (kind: "mark" | "unmark") => Promise<void> } | null;
   /** Plays a word; null while it has no sound on the device (VOC-17). */
   onPlay?: (() => void) | null;
   /** A quote's clip; null while it has none on the device (QUO-9). */
@@ -315,7 +315,7 @@ function Results({
               url={result.url}
               actions={
                 <>
-                  <LearnAgain onLearnAgain={result.onLearnAgain ?? null} />
+                  {result.marking && <ItemActions status={result.status} {...result.marking} />}
                   {result.onOpenLesson && (
                     <Button onClick={result.onOpenLesson}>{m.openLesson}</Button>
                   )}

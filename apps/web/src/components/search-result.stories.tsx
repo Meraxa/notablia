@@ -1,6 +1,6 @@
 import type { ShownContent } from "@/kinds";
 import { Card } from "./card";
-import { LearnAgain } from "./learn-again";
+import { ItemActions } from "./item-actions";
 import { PRINT_ALT, PRINT_PICTURE, WORD_PICTURE } from "./picture.sample";
 import { SearchResult } from "./search-result";
 
@@ -114,7 +114,7 @@ export const MarkedWord = () => (
     policy="memorize"
     content={word}
     status={[{ id: "item", text: "Never asked again" }]}
-    actions={<LearnAgain onLearnAgain={() => Promise.resolve()} />}
+    actions={<ItemActions status={[]} marked onMark={() => Promise.resolve()} />}
     url={null}
   />
 );
