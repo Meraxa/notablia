@@ -28,7 +28,7 @@ Everything on this page runs on the device, offline.
 | QUO-1 | A quote that has no feedback yet comes to read, and so does a quote a lesson practises. After that, each time it is drawn, its way is drawn from those that fit it, each equally likely. A quote that has changed since its last feedback counts as one without. The draw uses the quote's skill ID and the number of its feedback since it last changed, like a word's (VOC-6), so it is the same all day and on every device that has the same events. |
 | QUO-2 | A quote can be guessed when at least two other works of the same type, books or podcasts, have quotes in the user's sources, and when the quote doesn't name its own work: its text holds neither the work's title, also without a subtitle, nor its author, also by the last name alone, compared as in EX-5. |
 | QUO-3 | A quote can have a gap when it has a `phrase`, the app finds it in the text it shows, and the work's title and author, which stand below the gap, don't hold it. |
-| QUO-4 | Until the user has answered, the card shows nothing that gives the answer away. In both ways the source's title, the note, **Open in source** and **Play** are missing. When guessing, so is the work. Links in the quote lose their address. In the way with a gap, the work shows. |
+| QUO-4 | Until the user has answered, nothing on the screen gives the answer away. In both ways the source's title is hidden on the card and in the header of a session of one source (HOME-23). The note, **Open in source** and **Play** are missing. When guessing, so is the work. Links in the quote lose their address. In the way with a gap, the work shows. |
 | QUO-5 | To guess, the user selects one of the works: the right one and up to three others, drawn at random with the same numbers as in QUO-1, one below the other in alphabetical order. Works with the same title are one work. A podcast asks "Which episode is this from?". |
 | QUO-6 | For the gap, the user types what is missing, with **I don't know** and **Check**, which work as in VOC-9. The answer is right when it equals the `phrase`, compared as in EX-7. |
 | QUO-7 | After the answer, the card shows the whole quote as when it comes to read. Above it stands "Right", or "Not quite" with what the user chose or typed; after **I don't know** there is no verdict. In a quote that had a gap, the phrase is marked. Screen readers hear how it went, and the right work or the whole quote, with the focus on **Fine**. |
@@ -58,7 +58,7 @@ The quote itself is the clip's text, so nobody needs to hear it.
 
 - Unit tests in `packages/feed` check valid and invalid phrases and clips (FEED-22), and that a quote without them keeps the revision it had.
 - Unit tests of the app check which ways fit a quote and their draw (QUO-1 to QUO-3), what the card hides before the answer (QUO-4), the works to choose from (QUO-5), each answer (QUO-6, QUO-7), that only the feedback is recorded (QUO-8) and when a clip's button shows, plays and stops (QUO-9 to QUO-11).
-- Stories show each way before and after the answer, in both themes.
+- Stories show each way before and after the answer, in both themes. A test of a session of one source checks that wrong choices can still come from other sources (QUO-2, QUO-5), and that the source title is hidden until the answer (QUO-4, HOME-23).
 - An end-to-end test uploads quotes with a clip as a repository does, answers both questions offline, plays and stops the clip, and checks that the account gets only the feedback.
 
 ## Trade-offs

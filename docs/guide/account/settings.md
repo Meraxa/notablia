@@ -15,7 +15,7 @@ For **Access tokens**, select **Agents and repositories** from the account menu 
 
 | Setting | What it does | Values | Default |
 | --- | --- | --- | --- |
-| **New items per day** | How many new items you can start each day, over all your sources. A word counts once for each direction ([Vocabulary](../content/vocabulary.md)) | 0 to 50 | 10 |
+| **New items per day** | The usual limit on new items, shared across all your sources. A word counts once for each direction ([Vocabulary](../content/vocabulary.md)) | 0 to 50 | 10 |
 | **Quotes per day** | How many quotes come back each day (see [Resurfacing quotes](../content/resurfacing-quotes.md)) | 0 to 10 | 3 |
 | **Cards per session** | How many cards a session has before it offers **Keep going** (see [Run a session](../learning/run-a-session.md)) | 5 to 100 | 20 |
 
@@ -28,7 +28,10 @@ The change is saved at once; there is no **Save** button.
 
 - **New items per day** and **Quotes per day** apply to today at once. If you lower **Quotes per day**, the quotes you already saw today count towards the new number.
 - **Cards per session** applies from your next session.
-- Setting **New items per day** to 0 pauses new items, for example to catch up on reviews. Setting **Quotes per day** to 0 pauses quotes.
+- Set **New items per day** to 0 to catch up on reviews without adding new items in your usual sessions. Set **Quotes per day** to 0 to pause quotes.
+
+When you learn just one source, you can use all of the day's remaining new items for it.
+You can also [ask for extra new items](../learning/run-a-session.md#learn-extra-new-items) without changing the setting, even when it is 0.
 
 ## On several devices and offline
 

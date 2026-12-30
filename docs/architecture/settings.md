@@ -22,6 +22,9 @@ They are kept on the device too, because learning never waits for the backend ([
 
 A new setting is a new name with its default; nothing else changes.
 
+**New items per day** is one limit over all sources (SCH-7).
+Asking for extra new items in a session of one source leaves the setting unchanged, even if it is 0 (SCH-21, SCH-22).
+
 ## Rules
 
 | ID | Rule |
