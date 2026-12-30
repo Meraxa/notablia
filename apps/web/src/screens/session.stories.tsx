@@ -285,6 +285,13 @@ export const Front = story({ revealed: false });
 /** The next card with a notice and the action to take the previous mark back (SCH-28). */
 export const AfterMark = story({ revealed: false, card: wordCard, undo: "seven" });
 
+/** A long name in the line wraps beside **Undo** (SCH-28). */
+export const AfterMarkLongName = story({
+  revealed: false,
+  card: wordCard,
+  undo: "to put off until the day after tomorrow what could just as well have been done the day before yesterday, and to call it Donaudampfschifffahrtsgesellschaftskapitän",
+});
+
 /** The mark couldn't be stored; the same card and its controls stay (DEV-15). */
 export const MarkNotSaved = story({ revealed: true, card: wordCard, markUnsaved: true });
 

@@ -132,6 +132,18 @@ beforeEach(async () => {
 describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
   const chord = (target: Element | Window = window, repeat = false) =>
     fireEvent.keyDown(target, { key: "Enter", ctrlKey: true, repeat });
+  /** The line about the item marked last, which screen readers announce. */
+  const expectLine = (term: string) =>
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+      m.wontBeAsked(term),
+    );
+  const markButton = () => screen.getByRole("button", { name: m.neverAskAgain });
+  /** Half a second passes, in which a new card ignores clicks on Never ask again. */
+  function settle() {
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + 500);
+  }
+  afterEach(() => void vi.restoreAllMocks());
 
   it("ignores links and held keys, undoes a revealed card twice, and doesn't offer Undo on Done", async () => {
     await addSource(2);
@@ -148,7 +160,7 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
       chord();
       await showing("Term 1");
       const undo = await screen.findByRole("button", { name: m.undo });
-      expect(screen.getByText(m.wontBeAsked("Term 0")).getAttribute("role")).toBe("status");
+      expectLine("Term 0");
       fireEvent.click(undo);
       const good = await screen.findByRole("button", { name: new RegExp(`^${m.ratings[3]}`) });
       await focused(good);
@@ -171,11 +183,11 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
     await showing("Term 1");
     chord();
     await showing("Term 2");
-    screen.getByText(m.wontBeAsked("Term 1"));
+    expectLine("Term 1");
     fireEvent.click(screen.getByRole("button", { name: m.undo }));
     // Nothing was answered since the first mark, so its line is back.
     await showing("Term 1");
-    screen.getByText(m.wontBeAsked("Term 0"));
+    expectLine("Term 0");
     fireEvent.click(screen.getByRole("button", { name: m.undo }));
     await showing("Term 0");
     expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
@@ -186,10 +198,78 @@ describe("SCH-25, SCH-28, SCH-29: Never ask again", () => {
     await showing("Term 1");
     key(" ");
     await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
-    screen.getByText(m.wontBeAsked("Term 0"));
+    expectLine("Term 0");
     key("4");
     await showing("Term 2");
     expect(screen.queryByRole("button", { name: m.undo })).toBeNull();
+  });
+
+  it("ignores a click on a card that just came, which was meant for the one before, but not the key", async () => {
+    await addSource(4);
+    renderApp();
+    await learn();
+    settle();
+    fireEvent.click(markButton());
+    await showing("Term 1");
+    vi.restoreAllMocks();
+    fireEvent.click(markButton());
+    expect(markButton().getAttribute("aria-disabled")).toBeNull();
+    chord();
+    await showing("Term 2");
+    expect(await deviceDb().markEvents.count()).toBe(2);
+    settle();
+    fireEvent.click(markButton());
+    await showing("Term 3");
+  });
+
+  it("DEV-15: leaves the focus on Never ask again and Undo when they couldn't be stored", async () => {
+    await addSource(3);
+    renderApp();
+    await learn();
+    key(" ");
+    await focused(screen.getByRole("button", { name: new RegExp(`^${m.ratings[3]}`) }));
+    settle();
+    const { markEvents } = deviceDb();
+    const failOnce = () => vi.spyOn(markEvents, "bulkAdd").mockRejectedValueOnce(full());
+    failOnce();
+    act(() => markButton().focus());
+    fireEvent.click(markButton());
+    await screen.findByText(m.markUnsaved);
+    expect(document.activeElement).toBe(markButton());
+    fireEvent.click(markButton());
+    await showing("Term 1");
+
+    failOnce();
+    const undo = screen.getByRole("button", { name: m.undo });
+    act(() => undo.focus());
+    fireEvent.click(undo);
+    await screen.findByText(m.markUnsaved);
+    expect(document.activeElement).toBe(undo);
+    // With the key, the focus is where the next answer is given.
+    act(() => screen.getByRole("button", { name: m.showAnswer }).focus());
+    failOnce();
+    chord();
+    await waitFor(() => expect(markButton().getAttribute("aria-disabled")).toBeNull());
+    await focused(screen.getByRole("button", { name: m.showAnswer }));
+  });
+
+  it("takes Cmd+Enter on a Mac, and only there", async () => {
+    await addSource(3);
+    renderApp();
+    await learn();
+    const command = () => fireEvent.keyDown(window, { key: "Enter", metaKey: true });
+    expect(command()).toBe(true);
+    expect(markButton().getAttribute("aria-keyshortcuts")).toBe("Control+Enter");
+    within(markButton()).getByText(messages.keys.ctrlEnter);
+
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    chord();
+    await showing("Term 1");
+    expect(markButton().getAttribute("aria-keyshortcuts")).toBe("Meta+Enter");
+    within(markButton()).getByText(messages.keys.cmdEnter);
+    expect(command()).toBe(false);
+    await showing("Term 2");
+    expect(await deviceDb().markEvents.count()).toBe(2);
   });
 
   it("doesn't mark while the answer is being stored", async () => {

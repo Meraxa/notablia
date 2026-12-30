@@ -51,8 +51,8 @@ Some words or items you already know, such as the numbers in a vocabulary list.
 Rating them **Easy** only moves them further away, and they keep taking the place of ones you don't know.
 Mark them instead:
 
-- Select **Never ask again** below the card, or press Ctrl+Enter. It works before and after you turn the card, and on a card where you type an answer.
-- The next card comes at once. A line says what happened, such as: You won't be asked "seven" again. It has **Undo** and stays until you answer the next card. If you marked several in a row, **Undo** goes back one by one.
+- Select **Never ask again** below the card, or press Ctrl+Enter, on a Mac Cmd+Enter. It works before and after you turn the card, and on a card where you type an answer.
+- The next card comes at once. A line says what happened, such as: You won't be asked “seven” again. It has **Undo** and stays until you answer the next card. If you marked several in a row, **Undo** goes back one by one.
 - The word or item never comes up again: not in sessions, not in **Your cards**, not in **Coming up** and not among extra new items. For a word, this covers both directions.
 - It counts as **known** in your [statistics](./statistics.md#everything-you-learn), also when you never rated it.
 - Marking isn't an answer: the card doesn't count towards your session, nor towards the cards of your day in **Last 30 days**.

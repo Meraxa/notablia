@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
 import { httpsHref } from "@/components/markdown";
@@ -65,7 +65,8 @@ export function SearchResult({
   picture,
 }: SearchResultProps) {
   const href = url ? httpsHref(url) : null;
-  const schedule = useRef<HTMLDivElement>(null);
+  const schedule = useRef<HTMLFieldSetElement>(null);
+  const statusId = useId();
   const takenBack = useRef(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -115,13 +116,15 @@ export function SearchResult({
         <QuoteContent text={content.text} work={content.work} note={content.note} clip={clip} />
       )}
       {content.kind === "lesson" && content.unit && <Text>{content.unit}</Text>}
-      <div ref={schedule} tabIndex={-1}>
-        {status.map(({ id, text }) => (
-          <Text key={id} tone="muted" size="sm">
-            {text}
-          </Text>
-        ))}
-      </div>
+      <fieldset ref={schedule} aria-labelledby={statusId} tabIndex={-1} className="min-w-0">
+        <div id={statusId}>
+          {status.map(({ id, text }) => (
+            <Text key={id} tone="muted" size="sm">
+              {text}
+            </Text>
+          ))}
+        </div>
+      </fieldset>
       {onLearnAgain && (
         <Button aria-disabled={busy || undefined} onClick={() => void takeBack()}>
           {messages.search.learnAgain}

@@ -11,7 +11,6 @@ import {
   closeDeviceDb,
   type DeviceDb,
   deviceDb,
-  type MarkRow,
   SET_ASIDE,
   type Unsaved,
   utcOffset,
@@ -119,7 +118,12 @@ export async function recordReview(
   });
 }
 
-/** Writes an item's decisions together; a failed write leaves every skill as it was (DEV-20). */
+/**
+ * Writes an item's decisions together; a failed write leaves every skill as it
+ * was (DEV-20). They always count: one that the clock puts before the latest
+ * of these skills, which a device whose clock is ahead can make, gets the time
+ * just after it (SCH-30).
+ */
 export async function recordMarks(
   skills: readonly string[],
   kind: MarkEvent["kind"],
@@ -127,15 +131,17 @@ export async function recordMarks(
   at: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<MarkEvent[]> {
-  const offset = utcOffset(at);
-  const events = skills.map((skillId) =>
-    recordMark({ skillId, kind, revision, markedAt: at, utcOffset: offset }),
-  );
   // A single bulkAdd outside a transaction can partially succeed.
-  await db.transaction("rw", db.markEvents, () =>
-    db.markEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING }))),
-  );
-  return events;
+  return db.transaction("rw", db.markEvents, async () => {
+    const earlier = await db.markEvents.where("skillId").anyOf(skills).toArray();
+    const latest = Math.max(...earlier.map((event) => event.markedAt.getTime()));
+    const markedAt = new Date(Math.max(at.getTime(), latest + 1));
+    const events = skills.map((skillId) =>
+      recordMark({ skillId, kind, revision, markedAt, utcOffset: utcOffset(at) }),
+    );
+    await db.markEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING })));
+    return events;
+  });
 }
 
 /**
@@ -158,21 +164,9 @@ export async function recordResets(
         .anyOf(skills.map(({ skillId }) => skillId))
         .toArray(),
     );
-    if (marked.size > 0) {
-      // Reset a marked item by first taking its marks back (UPD-11).
-      const unmarks: MarkRow[] = skills
-        .filter(({ skillId }) => marked.has(skillId))
-        .map(({ skillId, revision }) => ({
-          ...recordMark({
-            skillId,
-            revision,
-            kind: "unmark",
-            markedAt: at,
-            utcOffset: utcOffset(at),
-          }),
-          unsaved: WAITING,
-        }));
-      await db.markEvents.bulkAdd(unmarks);
+    // Reset a marked item by first taking its marks back (UPD-11).
+    for (const { skillId, revision } of skills) {
+      if (marked.has(skillId)) await recordMarks([skillId], "unmark", revision, at, db);
     }
     // Not saved to the account until the backend confirms it (SYNC-1).
     await db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: 1 as const })));

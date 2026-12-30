@@ -272,7 +272,7 @@ test("UPD-9 to UPD-11, SCH-30: a rewritten item marked as never asked again star
   const back = page.getByRole("button", { name: messages.done.backToHome });
   const line = page
     .getByRole("status")
-    .filter({ hasText: messages.session.wontBeAsked("").split('"')[0] });
+    .filter({ hasText: messages.session.wontBeAsked("").split("“")[0] });
   // Every item is marked, however it is asked, but Alpha is rated first and
   // marked when it comes back in its learning steps, so it has a card.
   let rated = false;

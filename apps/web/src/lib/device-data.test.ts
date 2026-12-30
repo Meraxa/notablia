@@ -1,4 +1,4 @@
-import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
+import { createScheduler, markedSkills, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DATABASE_NAME, deviceDb, SOURCE_DEFAULTS } from "./db";
 import {
@@ -142,6 +142,28 @@ describe("DEV-2, DEV-3: a rating is stored in one transaction, and only added", 
     expect(await deviceDb().cards.get("f1/a/recall")).toEqual(first.card);
     expect(await deviceDb().reviews.count()).toBe(1);
   });
+});
+
+it("SCH-30: a decision counts, also when the one before came from a clock that is ahead", async () => {
+  const db = deviceDb();
+  const skills = ["f1/a/understand", "f1/a/produce"];
+  const ahead = new Date("2026-12-06T10:30:00Z");
+  const now = new Date("2026-12-06T10:00:00Z");
+  const marked = async () => [...markedSkills(await db.markEvents.toArray())].sort();
+  await recordMarks(skills, "mark", "sha256:r", ahead);
+  const back = await recordMarks(skills, "unmark", "sha256:r", now);
+  expect(back.map(({ markedAt }) => markedAt.getTime() - ahead.getTime())).toEqual([1, 1]);
+  expect(await marked()).toEqual([]);
+  await recordMarks(skills, "mark", "sha256:r", now);
+  expect(await marked()).toEqual([...skills].sort());
+  await recordResets(
+    skills.map((skillId) => ({ skillId, revision: "sha256:new" })),
+    now,
+  );
+  expect(await marked()).toEqual([]);
+  // Another item keeps the device's time.
+  const [other] = await recordMarks(["f1/b/recall"], "mark", "sha256:r", now);
+  expect(other?.markedAt).toEqual(now);
 });
 
 it("DEV-15, DEV-20: a failed write rolls back both directions of the word", async () => {

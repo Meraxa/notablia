@@ -44,7 +44,7 @@ import { type Heard, type Listening, listenFor } from "@/lib/speech";
 import { deviceTimeZone, readStart } from "@/lib/start";
 import { holdFetches, syncAfterAnswer } from "@/lib/sync";
 import { Done } from "@/screens/done";
-import { Session, type SessionShown } from "@/screens/session";
+import { SETTLE_MS, Session, type SessionShown } from "@/screens/session";
 import { SessionFailed } from "@/screens/session-failed";
 import { cardOf, pictureOf, quoteOf } from "./session-cards";
 
@@ -74,12 +74,6 @@ interface Progress {
   markUnsaved: boolean;
   busy: boolean;
 }
-
-/**
- * How long a card ignores taps and keys once the browser stopped listening:
- * what was meant for **Stop** must not rate the word (VOC-21).
- */
-const SETTLE_MS = 500;
 
 const UNTOUCHED: Progress = {
   revealed: false,
@@ -192,10 +186,10 @@ function heardOn(shown: Shown): string | null {
   return "way" in shown && shown.way === "listen" ? shown.item.word.sound : null;
 }
 
-function markedName(shown: Shown): string {
-  const item = shown.item;
-  if (item.kind === "vocab") return item.word.word;
-  return item.kind === "note" ? item.headline : "";
+/** What the line about a marked item calls it (SCH-28). */
+function markedName({ item }: Shown): { name: string; lang?: string } {
+  if (item.kind === "vocab") return { name: item.word.word, lang: item.word.language };
+  return { name: item.kind === "note" ? item.headline : "" };
 }
 
 type LearnSessionProps = {
@@ -620,7 +614,7 @@ export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSe
       onMark={current.item.kind !== "quote" ? () => void changeMark() : undefined}
       undoMark={
         showing.undo && {
-          name: markedName(showing.undo.shown),
+          ...markedName(showing.undo.shown),
           onUndo: () => void changeMark(showing.undo),
         }
       }

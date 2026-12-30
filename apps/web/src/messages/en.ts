@@ -287,7 +287,7 @@ export const en = {
     addHint: "A ready-made course, a file, an address or your agent",
   },
   // HOME-20: the names of keys.
-  keys: { enter: "Enter", space: "Space", ctrlEnter: "Ctrl+Enter" },
+  keys: { enter: "Enter", space: "Space", ctrlEnter: "Ctrl+Enter", cmdEnter: "Cmd+Enter" },
   // HOME-3
   accountMenu: {
     name: "Account and settings",
@@ -652,7 +652,7 @@ export const en = {
     markUnsaved:
       "This change couldn't be saved on this device. Check that it has free space, and try again.",
     neverAskAgain: "Never ask again",
-    wontBeAsked: (name: string) => `You won't be asked "${name}" again.`,
+    wontBeAsked: (name: string) => `You won't be asked “${name}” again.`,
     undo: "Undo",
     endSession: "End session",
     left: (count: number) => `${number(count)} left`,

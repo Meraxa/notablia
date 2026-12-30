@@ -27,6 +27,7 @@ import type { DiagramShown } from "@/kinds/diagram";
 import type { ListShown } from "@/kinds/list";
 import type { OtherWord } from "@/kinds/vocab/answers";
 import type { LoadedPicture } from "@/lib/pictures";
+import { isMac } from "@/lib/platform";
 import { messages } from "@/messages/en";
 import { useAnswerKeys } from "./answer-keys";
 
@@ -142,6 +143,13 @@ export function RecallCard({
   );
 }
 
+/**
+ * How long a card ignores what was meant for the one before: taps and keys
+ * once the browser stopped listening, where **Stop** was (VOC-21), and clicks
+ * on **Never ask again**, where another button was (SCH-25).
+ */
+export const SETTLE_MS = 500;
+
 type SessionProps = {
   /** Counts the cards shown so far; a new step is a new card, even the same one again. */
   step: number;
@@ -159,7 +167,7 @@ type SessionProps = {
   /** **Never ask again**; undefined on a quote (SCH-25). */
   onMark?: (() => void) | undefined;
   /** The item marked last, until the next card is answered (SCH-28). */
-  undoMark?: { name: string; onUndo: () => void } | undefined;
+  undoMark?: { name: string; lang?: string; onUndo: () => void } | undefined;
   sourceTitle?: string;
   onEnd: () => void;
 };
@@ -191,6 +199,9 @@ export function Session({
 }: SessionProps) {
   const m = messages.session;
   const notice = markUnsaved ? m.markUnsaved : unsaved ? m.unsaved : null;
+  const mac = isMac();
+  // The name has a language of its own, apart from the sentence around it.
+  const [before, after] = m.wontBeAsked("\n").split("\n");
   const show = useRef<HTMLButtonElement>(null);
   const good = useRef<HTMLButtonElement>(null);
   const fine = useRef<HTMLButtonElement>(null);
@@ -199,10 +210,14 @@ export function Session({
   const speak = useRef<HTMLButtonElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const mark = useRef<HTMLButtonElement>(null);
+  const undo = useRef<HTMLButtonElement>(null);
+  const line = useRef<HTMLDivElement>(null);
   const promptId = useId();
   const quoteId = useId();
   const moveFocus = useContext(MoveFocus);
   const shownStep = useRef<number | null>(null);
+  const newSince = useRef(Number.NEGATIVE_INFINITY);
 
   /** The control most users need next. */
   let main: RefObject<HTMLElement | null> = fine;
@@ -223,17 +238,35 @@ export function Session({
   // Not on the first card of a page that didn't open from another one, such as a story.
   useEffect(() => {
     const opened = shownStep.current !== null || moveFocus;
+    if (shownStep.current !== step) newSince.current = performance.now();
     shownStep.current = step;
     if (opened) main.current?.focus({ preventScroll: high });
   }, [step, main, high, moveFocus]);
 
   // The buttons are off while an answer is stored, which takes the focus from
   // them; when it couldn't be stored, the same card needs it back (DEV-15).
+  // **Never ask again** and **Undo** keep it, to try the same again.
   const wasBusy = useRef(busy);
   useEffect(() => {
-    if (notice && wasBusy.current && !busy) main.current?.focus({ preventScroll: high });
+    const at = document.activeElement;
+    const stays = at !== null && (at === mark.current || at === undo.current);
+    if (notice && wasBusy.current && !busy && !stays) main.current?.focus({ preventScroll: high });
     wasBusy.current = busy;
   }, [notice, busy, main, high]);
+
+  // Without the line, a card that went looks like nothing happened (SCH-28).
+  // The control most users need next stays in view, and so does the start of a
+  // card higher than the window.
+  const marked = undoMark?.name;
+  useEffect(() => {
+    if (marked === undefined || shownStep.current !== step) return;
+    const card = line.current?.parentElement?.querySelector("section")?.getBoundingClientRect();
+    const down = (line.current?.getBoundingClientRect().bottom ?? 0) - window.innerHeight;
+    if (!card || down <= 0) return;
+    if ((main.current?.getBoundingClientRect().top ?? 0) < down) return;
+    if (card.height > window.innerHeight && card.top >= 0 && card.top < down) return;
+    line.current?.scrollIntoView({ block: "nearest" });
+  }, [marked, step, main]);
 
   useAnswerKeys(shown, busy, show, onMark);
 
@@ -394,26 +427,41 @@ export function Session({
       )}
       {onMark && (
         <Button
+          ref={mark}
           variant="quiet"
-          className="lg:mx-auto"
-          aria-keyshortcuts="Control+Enter"
+          className="mx-auto"
+          aria-keyshortcuts={mac ? "Meta+Enter" : "Control+Enter"}
           aria-disabled={busy || undefined}
-          onClick={onMark}
+          onClick={() => {
+            if (performance.now() - newSince.current >= SETTLE_MS) onMark();
+          }}
         >
           {m.neverAskAgain}
-          <Key>{messages.keys.ctrlEnter}</Key>
+          <Key>{mac ? messages.keys.cmdEnter : messages.keys.ctrlEnter}</Key>
         </Button>
       )}
       <Notice
+        ref={line}
         action={
           undoMark ? (
-            <Button aria-disabled={busy || undefined} onClick={undoMark.onUndo}>
+            <Button
+              ref={undo}
+              variant="quiet"
+              aria-disabled={busy || undefined}
+              onClick={undoMark.onUndo}
+            >
               {m.undo}
             </Button>
           ) : null
         }
       >
-        {undoMark ? m.wontBeAsked(undoMark.name) : null}
+        {undoMark && (
+          <>
+            {before}
+            <span lang={undoMark.lang}>{undoMark.name}</span>
+            {after}
+          </>
+        )}
       </Notice>
     </LearnFrame>
   );

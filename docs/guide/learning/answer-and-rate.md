@@ -43,7 +43,7 @@ Keep **Easy** for cards that are really effortless, and **Hard** for real strugg
 A rating can't be undone.
 If you tapped the wrong one, nothing is lost: notablia adjusts at the card's next review.
 
-For an item you already know, don't rate it: **Never ask again**, below the card or with Ctrl+Enter, takes it out of your sessions for good.
+For an item you already know, don't rate it: **Never ask again**, below the card or with Ctrl+Enter (on a Mac Cmd+Enter), takes it out of your sessions for good.
 You can undo it right afterwards, and take the item back later (see [Run a session](./run-a-session.md#never-ask-again)).
 
 ## How your ratings schedule the next review

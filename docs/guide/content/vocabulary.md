@@ -91,7 +91,7 @@ When you're done, notablia can offer [**Learn 10 more new words**](../learning/r
 Even then, the two directions of a word never come up on the same day.
 
 If you already know a word, don't rate it **Easy**: it would keep coming back.
-Press Ctrl+Enter or select **Never ask again** instead, and it never comes up again, in either direction ([Run a session](../learning/run-a-session.md#never-ask-again)).
+Press Ctrl+Enter, on a Mac Cmd+Enter, or select **Never ask again** instead, and it never comes up again, in either direction ([Run a session](../learning/run-a-session.md#never-ask-again)).
 A word you mark doesn't use up **New items per day**; the next new word takes its place.
 
 ## Look a word up

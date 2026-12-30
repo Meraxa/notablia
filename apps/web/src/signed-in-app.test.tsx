@@ -926,7 +926,7 @@ describe("search in the bar", () => {
     await screen.findByText(messages.session.markUnsaved);
     fireEvent.click(button(messages.search.learnAgain));
     const status = await screen.findByText(messages.search.status.new);
-    await focused(status.parentElement as HTMLElement);
+    await focused(screen.getByRole("group", { name: status.textContent ?? "" }));
     expect(screen.queryByRole("button", { name: messages.search.learnAgain })).toBeNull();
     expect(screen.queryByText(messages.session.markUnsaved)).toBeNull();
     expect((await deviceDb().markEvents.toArray()).map(({ kind }) => kind).sort()).toEqual([

@@ -11,7 +11,9 @@ export const Default = () => (
 
 export const WithUndo = () => (
   <div className="max-w-sm">
-    <Notice action={<Button>Undo</Button>}>You won't be asked "seven" again.</Notice>
+    <Notice action={<Button variant="quiet">Undo</Button>}>
+      You won't be asked “seven” again.
+    </Notice>
   </div>
 );
 

@@ -83,11 +83,15 @@ test("SCH-25 to SCH-31: words marked in a session make room for the next ones, a
   await rate(page, one, "3");
 
   // SCH-28: the next word comes at once, and Undo brings the marked one back.
+  // In a low window, the page scrolls to the line, and keeps Show answer.
   await expectWord(page, two);
+  await page.setViewportSize({ width: 1280, height: 600 });
   await mark(page);
   await expectWord(page, three);
   await expect(page.getByRole("button", { name: m.showAnswer })).toBeFocused();
-  await expect(line(page, "two")).toBeVisible();
+  await expect(line(page, "two")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: m.showAnswer })).toBeInViewport({ ratio: 1 });
+  await expect(line(page, "two").locator("[lang=en]")).toHaveText("two");
   await page.getByRole("button", { name: m.undo }).click();
   await expectWord(page, two);
   await expect(page.getByRole("button", { name: m.showAnswer })).toBeFocused();
