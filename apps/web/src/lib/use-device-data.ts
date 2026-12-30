@@ -18,13 +18,12 @@ export function useUnsavedReviews(): UnsavedReviews {
 }
 
 /** The current time, updated every minute, so counts follow cards as they come due. */
-function useMinute(enabled = true): Date {
+function useMinute(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (!enabled) return;
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
-  }, [enabled]);
+  }, []);
   return now;
 }
 
@@ -55,14 +54,18 @@ export function useStartData(
   return { data: data ?? last.current.data, fresh: last.current.fresh };
 }
 
-/** Only the open source panel needs a plan of its own (SRC-27, DEV-16). */
-export function useSourceLearning(account: string, feedId: string | null) {
-  const minute = useMinute(feedId !== null);
-  const loaded = useLiveQuery(
-    async () => feedId && { feedId, view: await readSourceLearning(feedId, new Date(), account) },
+/**
+ * Only the open source panel needs a plan of its own (SRC-27, DEV-16):
+ * undefined until the first read. A paused source's plan is read too (as
+ * "none", SRC-21), so the panel's content doesn't give way to the loading
+ * card again when it is paused or resumed (DS-12).
+ */
+export function useSourceLearning(account: string, feedId: string) {
+  const minute = useMinute();
+  return useLiveQuery(
+    () => readSourceLearning(feedId, new Date(), account),
     [account, feedId, minute],
   );
-  return loaded && loaded.feedId === feedId ? loaded.view : undefined;
 }
 
 /** True once what `started` put on the page is painted; false again without it. */

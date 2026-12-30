@@ -1,6 +1,6 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type AccessToken,
   createAccessToken,
@@ -1421,6 +1421,37 @@ describe("the source panel (SRC-20 to SRC-25)", () => {
     await openSource();
     fireEvent.click(button(messages.source.resume));
     await waitFor(() => expect(setPause).toHaveBeenCalledWith("f1", null));
+  });
+
+  it("keeps the focus on Resume, now Pause, and never loads in between (SRC-20, DS-12)", async () => {
+    await addNotes("f1", "Field notes", 2);
+    await deviceDb().sources.update("f1", {
+      author: "notablia",
+      pausedUntil: new Date(Date.now() + 3_600_000),
+    });
+    // The read of the subscriptions puts the change on the device, as the real one does.
+    vi.mocked(syncSources).mockImplementation(async () => {
+      await deviceDb().sources.update("f1", { pausedUntil: null });
+      return 0;
+    });
+    await openSource();
+    const panel = within(screen.getByRole("dialog", { name: "Field notes" }));
+    // Each change of the page keeps what it added, so a text shown for a moment is seen too.
+    const added: string[] = [];
+    const page = new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) added.push(node.textContent ?? "");
+      }
+    });
+    page.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => page.disconnect());
+    const resume = button(messages.source.resume);
+    act(() => resume.focus());
+    fireEvent.click(resume);
+    await panel.findByRole("button", { name: messages.sourceLearning.learnFor("Field notes") });
+    expect(added.filter((text) => text.includes(messages.sourceLearning.loading))).toEqual([]);
+    expect(button(messages.source.pause)).toBe(resume);
+    expect(document.activeElement).toBe(resume);
   });
 
   it("switches Update automatically (UPD-17)", async () => {

@@ -104,15 +104,17 @@ function failureMessage(failure: PreviewFailure): string {
   return "detail" in failure ? `${text} ${failure.detail}` : text;
 }
 
-/** Plan this panel only while it is open (SRC-27, DEV-16). */
+/**
+ * Plan this panel only while it is open (SRC-27, DEV-16), also while the
+ * source is paused: its cards wait for the plan only when the panel opens,
+ * so resuming keeps its content, and the focus, in place (DS-12).
+ */
 function SourceWithLearning({
   account,
   ...props
 }: ComponentProps<typeof SourceScreen> & { account: string }) {
-  const view = useSourceLearning(account, props.source.paused ? null : props.source.feedId);
-  return (
-    <SourceScreen {...props} learning={view} loadingLearning={!props.source.paused && !view} />
-  );
+  const view = useSourceLearning(account, props.source.feedId);
+  return <SourceScreen {...props} learning={view} loadingLearning={!view} />;
 }
 
 /** What fills the window instead of opening over the page (CRS-7). */
