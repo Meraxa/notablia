@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BACKEND } from "./e2e/speed/account";
+import { BACKEND, BUILDS } from "./e2e/speed/account";
 
 // Measures the app with the amounts of DEV-16 (docs/architecture/device-data.md,
 // "Speed"): `pnpm measure:speed`. It prints each time next to its limit and
@@ -7,21 +7,33 @@ import { BACKEND } from "./e2e/speed/account";
 export default defineConfig({
   testDir: "e2e/speed",
   timeout: 600_000,
+  workers: 1,
   reporter: "line",
   use: {
-    baseURL: "http://localhost:4175",
     ...devices["Desktop Chrome"],
     viewport: { width: 1280, height: 800 },
   },
-  webServer: {
-    // Always a build of its own, so an old one is never measured, unless
-    // SPEED_BUILD names one to compare with.
-    command: process.env.SPEED_BUILD
-      ? 'pnpm exec vite preview --outDir "$SPEED_BUILD" --port 4175 --strictPort'
-      : "pnpm exec vite build --outDir dist-speed && pnpm exec vite preview --outDir dist-speed --port 4175 --strictPort",
-    env: { AMPLIFY_BACKEND_URL: BACKEND, AMPLIFY_BACKEND_PUBLISHABLE_KEY: "hpk_v1.speed" },
-    url: "http://localhost:4175",
-    reuseExistingServer: false,
-    timeout: 300_000,
-  },
+  webServer: [
+    {
+      // Always a build of its own, so an old one is never measured.
+      command:
+        "pnpm exec vite build --outDir dist-speed && pnpm exec vite preview --outDir dist-speed --port 4175 --strictPort",
+      env: { AMPLIFY_BACKEND_URL: BACKEND, AMPLIFY_BACKEND_PUBLISHABLE_KEY: "hpk_v1.speed" },
+      url: BUILDS.this,
+      reuseExistingServer: false,
+      timeout: 300_000,
+    },
+    // The build to compare with (docs/development/tooling.md).
+    ...(BUILDS.other
+      ? [
+          {
+            // Vite allows one preview for each project; here two builds of it run on purpose.
+            command:
+              'pnpm exec vite preview --outDir "$SPEED_BUILD" --port 4176 --strictPort --bypass-lock',
+            url: BUILDS.other,
+            reuseExistingServer: false,
+          },
+        ]
+      : []),
+  ],
 });
