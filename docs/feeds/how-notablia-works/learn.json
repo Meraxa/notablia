@@ -169,7 +169,7 @@
         },
         {
           "type": "text",
-          "body": "Each day, **Learn** on Today starts a **session**: a short round of cards that are due, a few new items and today's quotes.\n\nYou can stop at any time. Every rating you made is kept."
+          "body": "**Start learning** in Today starts a **session**: a short round of cards that are due, a few new items and today's quotes. To learn from just one source, choose **Learn** next to its name.\n\nYou can stop at any time. Every rating you made is kept."
         },
         {
           "type": "practice",
@@ -185,7 +185,7 @@
         }
       ],
       "url": "https://docs.notablia.dev/guide/learning/run-a-session/",
-      "revision": "sha256:d9ed0905c0aa17d40e92952693b73c5b8f65ad38be6dc62f9053695b13eb953e"
+      "revision": "sha256:72ea58fadb466dc3daab0b0c6970708b58f459f826a5312560b6bf5456ec86e4"
     },
     {
       "id": "learning-day",

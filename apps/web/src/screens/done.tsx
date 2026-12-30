@@ -5,6 +5,7 @@ import { Key } from "@/components/key";
 import { useFocusOnOpen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { LearningSource } from "@/lib/session";
 import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
@@ -18,6 +19,12 @@ type DoneProps = {
   waiting: number | null;
   /** With nothing left today, when the next card is due; null without any. */
   next: NextReview | null;
+  scope?: {
+    source: LearningSource;
+    other: number;
+    offered: number | null;
+    onExtra: (count: number) => void;
+  };
   onKeepGoing: () => void;
   onBack: () => void;
 };
@@ -27,8 +34,12 @@ type DoneProps = {
  * more are waiting today, with **Keep going**, or that the day is done and
  * when the next review is. Both offer **Back to the home page**.
  */
-export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
+export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneProps) {
   const m = messages.done;
+  const scoped = messages.sourceLearning;
+  const offered = scope?.offered;
+  const label =
+    scope && offered != null ? scoped.extra(offered, scope.source.sort === "vocabulary") : null;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
   useEnter(waiting === null ? onBack : onKeepGoing);
@@ -38,28 +49,44 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
       className="mx-auto grid w-full max-w-md content-center justify-items-center gap-3 py-12 text-center"
     >
       <Heading level={1} variant="display">
-        {waiting === null ? m.title : m.sessionDone}
+        {scope ? scoped.done(scope.source.title) : waiting === null ? m.title : m.sessionDone}
       </Heading>
-      <Text>{m.wentThrough(shown)}</Text>
-      {waiting === null ? (
+      {shown > 0 && <Text>{m.wentThrough(shown)}</Text>}
+      {waiting !== null ? (
+        <Text tone="muted">{scope ? scoped.ready(waiting) : m.waiting(waiting)}</Text>
+      ) : (
         <>
+          {scope && <Text tone="muted">{label ? scoped.extraNote : scoped.nothing}</Text>}
           {next && <Text tone="muted">{m.nextReview(next)}</Text>}
-          <Button variant="primary" className="mt-2" onClick={onBack}>
+        </>
+      )}
+      {scope && scope.other > 0 && <Text tone="muted">{scoped.otherWaiting(scope.other)}</Text>}
+      {waiting !== null ? (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={onKeepGoing}>
+            {m.keepGoing}
+            <Key>{messages.keys.enter}</Key>
+          </Button>
+          <Button onClick={onBack}>{m.backToHome}</Button>
+        </div>
+      ) : scope && offered != null && label ? (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button variant="primary" onClick={onBack}>
             {m.backToHome}
             <Key>{messages.keys.enter}</Key>
           </Button>
-        </>
+          <Button
+            aria-label={scoped.extraFor(label, scope.source.title)}
+            onClick={() => scope.onExtra(offered)}
+          >
+            {label}
+          </Button>
+        </div>
       ) : (
-        <>
-          <Text tone="muted">{m.waiting(waiting)}</Text>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <Button variant="primary" onClick={onKeepGoing}>
-              {m.keepGoing}
-              <Key>{messages.keys.enter}</Key>
-            </Button>
-            <Button onClick={onBack}>{m.backToHome}</Button>
-          </div>
-        </>
+        <Button variant="primary" className="mt-2" onClick={onBack}>
+          {m.backToHome}
+          <Key>{messages.keys.enter}</Key>
+        </Button>
       )}
     </div>
   );

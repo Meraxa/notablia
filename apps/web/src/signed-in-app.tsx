@@ -1,4 +1,11 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { MoveFocus } from "@/components/screen";
 import { useSignOut } from "@/components/sign-out-warning";
@@ -27,6 +34,7 @@ import { useOnline } from "@/lib/online";
 import { usePicture } from "@/lib/pictures";
 import { progressFile } from "@/lib/progress";
 import { useSectionInView } from "@/lib/section-in-view";
+import type { SourceSessionRequest } from "@/lib/session";
 import { saveSetting } from "@/lib/settings";
 import {
   addWaitingSource,
@@ -49,6 +57,7 @@ import {
   useLoaded,
   useProblem,
   useSettings,
+  useSourceLearning,
   useStartData,
   useStatistics,
   useSyncActivity,
@@ -95,6 +104,19 @@ function failureMessage(failure: PreviewFailure): string {
   return "detail" in failure ? `${text} ${failure.detail}` : text;
 }
 
+/**
+ * Plan this panel only while it is open (SRC-27, DEV-16), also while the
+ * source is paused: its cards wait for the plan only when the panel opens,
+ * so resuming keeps its content, and the focus, in place (DS-12).
+ */
+function SourceWithLearning({
+  account,
+  ...props
+}: ComponentProps<typeof SourceScreen> & { account: string }) {
+  const view = useSourceLearning(account, props.source.feedId);
+  return <SourceScreen {...props} learning={view} loadingLearning={!view} />;
+}
+
 /** What fills the window instead of opening over the page (CRS-7). */
 const FULL: ReadonlySet<ScreenName> = new Set(["session", "lesson"]);
 
@@ -107,7 +129,11 @@ const FULL: ReadonlySet<ScreenName> = new Set(["session", "lesson"]);
 export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // A preview that arrives after the user left its screen is dropped.
   const request = useRef(0);
-  const screens = useScreens<ScreenName>("home", () => void dropRequest());
+  const [sessionRequest, setSessionRequest] = useState<SourceSessionRequest>();
+  const screens = useScreens<ScreenName>("home", () => {
+    dropRequest();
+    setSessionRequest(undefined);
+  });
   const full = FULL.has(screens.screen);
   // Keep going starts a new session in place of the done screen (SCH-18).
   const [round, setRound] = useState(0);
@@ -219,6 +245,16 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     if (revoked) setTokensNotice(messages.accessTokens.revoked(token.name));
     // When the tokens can't be read either, the card already says notablia can't be reached.
     else if (read !== "failed") setTokensNotice(messages.accessTokens.failed);
+  }
+
+  function nextRound(request?: SourceSessionRequest) {
+    setSessionRequest(request);
+    setRound((previous) => previous + 1);
+  }
+
+  function openSession(request?: SourceSessionRequest) {
+    nextRound(request);
+    open("session");
   }
 
   /** Opens a lesson, which fills the window, from the page, a course's panel or Search (CRS-7). */
@@ -587,8 +623,9 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             <LearnSession
               key={round}
               account={user.id}
-              onLeave={screens.back}
-              onKeepGoing={() => setRound(round + 1)}
+              request={sessionRequest}
+              onLeave={sessionRequest ? screens.home : screens.back}
+              onKeepGoing={nextRound}
             />
           )}
         </main>
@@ -640,10 +677,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             problem={problem}
             notice={sourcesNotice}
             covered={panel !== null || searching}
-            onLearn={() => {
-              setRound(round + 1);
-              open("session");
-            }}
+            onLearn={() => openSession()}
+            onLearnSource={(source) => openSession({ source })}
             onOpenLesson={openLesson}
             onOpenSource={openSource}
             onAdd={openAdd}
@@ -701,7 +736,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
         const source = data?.sources.find((candidate) => candidate.feedId === sourceId);
         if (!source) return null;
         return (
-          <SourceScreen
+          <SourceWithLearning
+            account={user.id}
             source={source}
             now={new Date()}
             offline={!online}
@@ -709,6 +745,12 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             error={changeError}
             onBack={back}
             files={files}
+            onLearn={(count) =>
+              openSession({
+                source,
+                ...(count !== undefined && { extra: { kind: "offer", count } }),
+              })
+            }
             onShowChanges={() => void openChanges(source.feedId)}
             onUpdate={() => void updateOne(source.feedId)}
             notice={updatesNotice}

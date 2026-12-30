@@ -1,4 +1,12 @@
-import { createScheduler, NEW_ITEMS_PER_DAY, RATINGS, type Rating } from "@notablia/scheduler";
+import {
+  createScheduler,
+  type ExtraRequest,
+  NEW_ITEMS_PER_DAY,
+  RATINGS,
+  type Rating,
+  recordFeedback,
+  wayToPractise,
+} from "@notablia/scheduler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceDb, recallSkill, resurfaceSkill, SOURCE_DEFAULTS } from "./db";
 import { clearAccountData } from "./device-data";
@@ -9,10 +17,12 @@ import {
   openSession,
   rateShown,
   ratingFor,
+  readSourceLearning,
   type Shown,
   showNext,
 } from "./session";
 import { changeSetting } from "./settings";
+import { readStart } from "./start";
 
 /** What a shown card says first: a concept's term, a word or a quote's text. */
 const titleOf = (shown: Shown | null | undefined) => {
@@ -157,6 +167,134 @@ describe("SCH-9: a session's cards", () => {
     await deviceDb().items.clear();
     const later = await openSession(scheduler, minutes(start, 5), TZ, ACCOUNT);
     expect(showNext(later, minutes(start, 5))).toBeNull();
+  });
+});
+
+describe("SCH-19 to SCH-24: learning one source on the device", () => {
+  const source = { feedId: "a", title: "First", sort: "notes" } as const;
+  const panel = (now = start) => readSourceLearning(source.feedId, now, ACCOUNT, TZ);
+  const own = (now = start, extra?: ExtraRequest) =>
+    openSession(scheduler, now, TZ, ACCOUNT, undefined, { source, extra });
+
+  it("finds introductions by the other source through the device history (SCH-7, SCH-20)", async () => {
+    await addSource("b", "Other", 4, minutes(start, -10));
+    const other = await openSession(scheduler, start, TZ, ACCOUNT);
+    await rateAll(other, RATINGS.easy, start);
+    await addSource("a", "First", 12, start);
+    const now = minutes(start, 5);
+    expect(await panel(now)).toEqual({ kind: "ready", count: 6 });
+    expect((await own(now)).session.newItems).toEqual(
+      Array.from({ length: 6 }, (_, index) => recallSkill("a", `i${index}`)),
+    );
+  });
+
+  it("continues an accepted batch without growing it, drops an abandoned batch and can ask again (SCH-18, SCH-22)", async () => {
+    await addSource("a", "First", 16, start);
+    await addSource("b", "Other", 3, start);
+    await changeSetting("new-per-day", 0);
+    await changeSetting("session-size", 5);
+    expect(await panel()).toEqual({ kind: "extra", count: 10 });
+    const first = await own(start, { kind: "offer", count: 10 });
+    const half = await rateAll(first, RATINGS.easy, start);
+    expect(half.terms).toEqual(["First 0", "First 1", "First 2", "First 3", "First 4"]);
+    const batch = half.learning.source?.batch;
+    if (!batch) throw new Error("expected an accepted batch");
+    expect(batch.remaining).toBe(5);
+    expect((await own(half.at)).session.newItems).toEqual([]);
+    expect((await openSession(scheduler, half.at, TZ, ACCOUNT)).session.newItems).toEqual([]);
+
+    const continued = await own(half.at, { kind: "continue", batch });
+    const full = await rateAll(continued, RATINGS.easy, half.at);
+    expect(full.terms).toEqual(["First 5", "First 6", "First 7", "First 8", "First 9"]);
+    expect(full.learning.source?.batch?.remaining).toBe(0);
+    expect(await panel(full.at)).toEqual({ kind: "extra", count: 6 });
+    const second = await own(full.at, { kind: "offer", count: 6 });
+    const stopped = await rateAll(second, RATINGS.easy, full.at);
+    expect(stopped.terms).toEqual(["First 10", "First 11", "First 12", "First 13", "First 14"]);
+    expect(await panel(stopped.at)).toEqual({ kind: "extra", count: 1 });
+    expect((await own(stopped.at)).session.newItems).toEqual([]);
+    expect((await readStart(stopped.at, ACCOUNT, TZ)).newToday).toBe(0);
+    expect(await deviceDb().reviews.count()).toBe(15);
+  });
+
+  it.each(["gated", "paused", "reference"] as const)(
+    "shows and offers nothing for a %s source (SCH-19, SRC-21, SRC-27)",
+    async (kind) => {
+      await addSource("a", "First", 1, start);
+      await changeSetting("new-per-day", 0);
+      if (kind === "paused")
+        await deviceDb().sources.update("a", { pausedUntil: minutes(start, 60) });
+      if (kind === "reference") await deviceDb().items.update(["a", "i0"], { policy: "reference" });
+      if (kind === "gated") {
+        await deviceDb().items.put({
+          feedId: "a",
+          itemId: "lesson",
+          position: 0,
+          revision: "sha256:lesson",
+          kind: "lesson",
+          policy: "study",
+          url: null,
+          content: { title: "First lesson", steps: [{ type: "practice", item: "i0" }] },
+        });
+      }
+      expect(await panel()).toEqual({ kind: "none", next: null });
+      expect(showNext(await own(), start)).toBeNull();
+    },
+  );
+
+  it.each([0, 10])(
+    "replans when 4:00 passes between the panel and starting, with limit %i (SCH-22)",
+    async (limit) => {
+      await addSource("b", "Other", 10, start);
+      await rateAll(await openSession(scheduler, start, TZ, ACCOUNT), RATINGS.easy, start);
+      await addSource("a", "First", 12, start);
+      await changeSetting("new-per-day", limit);
+      const before = new Date("2026-12-07T02:59:59Z");
+      const after = new Date("2026-12-07T03:00:00Z");
+      expect(await panel(before)).toEqual({ kind: "extra", count: 10 });
+      const round = await own(after, { kind: "offer", count: 10 });
+      expect(round.session.newItems).toHaveLength(10);
+      expect(round.source?.batch?.day).toBe(limit === 0 ? "2026-12-07" : undefined);
+    },
+  );
+
+  it("uses the global quote draw and picks wrong works across sources (SCH-19, QUO-2, QUO-5)", async () => {
+    for (const feedId of ["a", "b", "c"]) {
+      await addSource(feedId, feedId, 0, start);
+      await addQuotes(feedId, 1);
+      await deviceDb().items.update([feedId, "q0"], {
+        content: {
+          text: "Something to remember.",
+          work: { type: "book", title: `Book ${feedId}` },
+        },
+      });
+    }
+    const skillId = resurfaceSkill("a", "q0");
+    let count = 1;
+    while (wayToPractise(skillId, count, ["read", "work"]) !== "work") count++;
+    for (let i = 0; i < count; i++) {
+      const shownAt = minutes(start, -14_400 - i);
+      await deviceDb().resurfaceEvents.add(
+        recordFeedback({
+          skillId,
+          revision: "sha256:aq0",
+          feedback: "fine",
+          shownAt,
+          givenAt: shownAt,
+          utcOffset: 0,
+        }),
+      );
+    }
+    await changeSetting("quotes-per-day", 1);
+    const mixed = await openSession(scheduler, start, TZ, ACCOUNT);
+    const scoped = await own();
+    expect(scoped.session.quotes).toEqual(mixed.session.quotes.filter((id) => id.startsWith("a/")));
+    await changeSetting("quotes-per-day", 3);
+    const shown = showNext(await own(), start);
+    expect(shown).toMatchObject({
+      item: { skillId },
+      question: { ask: "work", works: ["Book a", "Book b", "Book c"] },
+    });
   });
 });
 

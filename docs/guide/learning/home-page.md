@@ -16,7 +16,8 @@ A source or your settings opens in a panel on the right. Select **Close**, press
 
 | You want to | It is here |
 | --- | --- |
-| learn today's cards | **Start learning** at the top, or press Enter when no other control has focus |
+| learn today's cards from all sources | **Start learning** at the top, or press Enter when no other control has focus |
+| learn from one source | **Learn** beside its count in **Your cards**, or **Learn** in its **Library** panel |
 | go on with a course | the next lesson beside it, or **Lessons** below |
 | see or change one of your sources | its card in **Library** |
 | add something new | **Add** in the bar at the top |
@@ -37,13 +38,15 @@ Search results open below the field, with the selected item's content beside the
 | **10 new** | New items you can still start today, up to your daily limit |
 | **3 quotes** | Today's quotes that you haven't seen yet |
 
-![The home page: the bar with Today, Library, the search field, Add and the account button, and the next lesson beside Your cards with 2 quotes and Start learning](./images/home.png)
+![The home page: the bar with Today, Library, the search field, Add and the account button, and the next lesson beside Your cards with 2 quotes, Learn for the source, and Start learning](./images/home.png)
 
 The counts include what you've done on your other devices once they sync. On a new device, notablia loads your sources and progress before showing the page.
-The card also lists each source with cards for today, starting with the one that has the most.
-The counts go down as you learn. **New items per day** and **Quotes per day** set the limits in [Settings](../account/settings.md).
+Below **Start learning**, the card lists the first five sources with cards in the mixed plan, starting with the one that has the most. Select **Show all 22 sources** (with your total) to see the rest.
+The counts update as you learn. **New items per day** and **Quotes per day** set the limits in [Settings](../account/settings.md).
 
-**Start learning** starts a session that mixes all three. A round holds up to 20 cards by default (see [Run a session](./run-a-session.md)).
+**Start learning** mixes reviews, new items and quotes from all your sources. **Learn** beside a source starts a session of just that source.
+It can use more new items than the count shows, because it doesn't wait for the other sources to take turns.
+A round holds up to 20 cards by default (see [Run a session](./run-a-session.md)).
 
 Beside **Your cards** is the next lesson of the course you worked on last, with **Start** or **Continue**.
 When you've used up today's new items, the lesson card says "Today's new items are used up. Another lesson adds more to your reviews." You can still open the lesson ([Work through a course](./courses.md)).
@@ -82,8 +85,9 @@ With several courses, choose one by its title.
 ## Library
 
 Each card is one of your sources.
-Its bar shows how much of it you know, are learning and haven't started, and a label says how many of its cards come today.
-Select a card to see its lessons, update, pause or remove it ([Pause or remove a source](../sources/pause-or-remove.md)).
+Its bar shows how much of it you know, are learning and haven't started. A label says how many of its cards are in today's mixed plan.
+Select a card to open its panel. From there you can learn just that source, see its lessons or [update, pause or remove it](../sources/pause-or-remove.md).
+The panel can offer **Learn** even when the source has no line in **Your cards**.
 
 ## Progress
 

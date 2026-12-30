@@ -4,6 +4,7 @@
 import { addDays, dayStart, learningDay } from "./days.ts";
 import { compareMoments, isAfter, type ResetEvent, type ReviewEvent } from "./events.ts";
 import type { Card } from "./scheduler.ts";
+import { nextDueAt, readyCards, type Session, startSession } from "./session.ts";
 import { heldBack, isFirstDirection, otherDirection } from "./words.ts";
 
 /** At most this many new items a learning day, over all sources (SCH-7). */
@@ -111,13 +112,7 @@ export interface DayPlan {
   newItems: string[];
 }
 
-/**
- * What the learning day of `now` offers: Today counts it, and a session draws
- * from it. `cards` are the rated cards of the user's items, `newItems` the
- * skills without one, both directions of a word included, and `events` the
- * review log, or at least all events of `skillsToPlanWith`.
- */
-export function planDay(input: {
+type DayInput = {
   cards: readonly Card[];
   newItems: readonly NewItem[];
   events: readonly ReviewEvent[];
@@ -126,7 +121,90 @@ export function planDay(input: {
   timeZone: string;
   /** New items per day (SCH-7). */
   newPerDay?: number;
-}): DayPlan {
+};
+
+/** The mixed plan for Today and Start learning (SCH-6, SCH-7). */
+export function planDay(input: DayInput): DayPlan {
+  return allocateDay(input);
+}
+
+/** An accepted batch, kept only while the user continues this source (SCH-22). */
+export type ExtraBatch = { day: string; remaining: number };
+
+export type ExtraRequest =
+  { kind: "offer"; count: number } | { kind: "continue"; batch: ExtraBatch };
+
+export type SourceReadiness =
+  | { kind: "ready"; count: number }
+  | { kind: "extra"; count: number }
+  | { kind: "none"; nextAt: Date | undefined };
+
+/**
+ * Plan one source (SCH-19 to SCH-23). Cards, new items and drawn quotes are
+ * already scoped, but the introduction log covers all sources.
+ */
+export function planSourceDay(
+  input: DayInput & {
+    quotes: readonly string[];
+    size: number;
+    extra?: ExtraRequest;
+  },
+): {
+  cards: Card[];
+  session: Session;
+  readiness: SourceReadiness;
+  batch: ExtraBatch | undefined;
+  usingBatch: boolean;
+} {
+  const { now, timeZone, extra } = input;
+  const day = learningDay(now, timeZone);
+  const plan = allocateDay(input, 10);
+  let session = startSession({ ...input, cards: plan.cards, newItems: plan.newItems });
+  let count = readyCards(session, now);
+  const eligible = plan.extras?.length ?? 0;
+  let batch =
+    extra?.kind === "continue" && extra.batch.day === day && extra.batch.remaining > 0
+      ? extra.batch
+      : undefined;
+  if (extra?.kind === "offer" && count === 0 && eligible > 0) {
+    batch = { day, remaining: Math.min(extra.count, eligible) };
+  }
+  const offered = batch && plan.extras?.slice(0, batch.remaining);
+  const usingBatch = (offered?.length ?? 0) > 0;
+  if (offered) {
+    session = { ...session, newItems: offered };
+    count = readyCards(session, now);
+  }
+  const readiness: SourceReadiness =
+    count > 0
+      ? { kind: "ready", count }
+      : eligible > 0
+        ? { kind: "extra", count: eligible }
+        : { kind: "none", nextAt: nextSourceReview(input, plan.cards) };
+  return { cards: plan.cards, session, readiness, batch, usingBatch };
+}
+
+/** A held-back card cannot be the next review before the next learning day (VOC-3). */
+function nextSourceReview(
+  { cards, now, timeZone }: DayInput,
+  ready: readonly Card[],
+): Date | undefined {
+  const next = nextDueAt(ready, timeZone);
+  if (cards.length === ready.length) return next;
+  const tomorrow = dayStart(addDays(learningDay(now, timeZone), 1), timeZone);
+  if (next && next <= tomorrow) return next;
+  const available = new Set(ready);
+  const held = nextDueAt(
+    cards.filter((card) => !available.has(card)),
+    timeZone,
+  );
+  if (!held) return next;
+  if (held < tomorrow) return tomorrow;
+  return !next || held < next ? held : next;
+}
+
+/** For one source, also collect eligible introductions when the shared budget is exhausted. */
+function allocateDay(input: DayInput, extraLimit = 0): DayPlan & { extras?: string[] } {
   const { cards, newItems, events, resets = [], now, timeZone } = input;
   const { newPerDay = NEW_ITEMS_PER_DAY } = input;
   const held = heldBack({ cards, events, now, timeZone });
@@ -189,7 +267,8 @@ export function planDay(input: {
 
   const inOrder = [...turns.values()].sort((a, b) => a.order - b.order);
   const next: string[] = [];
-  const left = newPerDay - introducedNow.length;
+  const normal = newPerDay - introducedNow.length;
+  const left = normal > 0 ? normal : extraLimit;
   while (next.length < left) {
     // The source that introduced the fewest today, the one added first among equals (SCH-6).
     let turn: Turn | undefined;
@@ -208,5 +287,8 @@ export function planDay(input: {
     if (second) turn.secondToday++;
     else turn.freshToday++;
   }
-  return { cards: cards.filter((card) => !held.has(card.cardId)), newItems: next };
+  const ready = cards.filter((card) => !held.has(card.cardId));
+  return normal <= 0 && extraLimit > 0
+    ? { cards: ready, newItems: [], extras: next }
+    : { cards: ready, newItems: next };
 }

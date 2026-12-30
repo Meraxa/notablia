@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { WaitingLine } from "@/components/waiting-line";
 import type { CatalogFeed } from "@/lib/catalog";
+import { cn } from "@/lib/cn";
 import type { WaitingSourceRow } from "@/lib/db";
 import type { Problem } from "@/lib/failures";
 import { SOURCE_SORTS, type SourceSort } from "@/lib/library";
@@ -40,6 +41,7 @@ export type HomeProps = {
   /** Something stands over the page, so its keys are off. */
   covered?: boolean;
   onLearn: () => void;
+  onLearnSource: (source: StartSource) => void;
   onOpenLesson: (feedId: string, itemId: string) => void;
   onOpenSource: (feedId: string) => void;
   onAdd: () => void;
@@ -133,7 +135,16 @@ function NewSources({ data, onOpenWaiting, onLaterNew }: HomeProps) {
 }
 
 function Today(props: HomeProps) {
-  const { data, now, picture, problem, covered = false, onLearn, onOpenLesson } = props;
+  const {
+    data,
+    now,
+    picture,
+    problem,
+    covered = false,
+    onLearn,
+    onLearnSource,
+    onOpenLesson,
+  } = props;
   const m = messages.home;
   const { due, newToday, quotes, course } = data;
   const nothingLeft = due + newToday + (quotes ?? 0) === 0;
@@ -150,7 +161,11 @@ function Today(props: HomeProps) {
         <Text tone="muted">{m.date(now)}</Text>
       </div>
       <Problems problem={problem} />
-      <div className={next ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+      <div
+        className={
+          next ? cn("grid gap-4 lg:grid-cols-2", !nothingLeft && "items-start") : "grid gap-4"
+        }
+      >
         {nothingLeft ? (
           <DoneCard
             title={data.answeredToday ? m.done : m.nothingNow}
@@ -167,7 +182,12 @@ function Today(props: HomeProps) {
             bySource={data.sources
               .filter((source) => source.today > 0)
               .sort((a, b) => b.today - a.today)
-              .map(({ feedId, title, today }) => ({ feedId, title, count: today }))}
+              .map((source) => ({
+                feedId: source.feedId,
+                title: source.title,
+                count: source.today,
+                onLearn: () => onLearnSource(source),
+              }))}
             onLearn={onLearn}
           />
         )}

@@ -34,7 +34,7 @@ The sample feed is the quickest way to start: it is a short course of four lesso
 The panel closes. **Today** offers the course's first lesson with **Start**.
 The course's terms wait for their lessons, so **Your cards** counts only the quotes.
 
-![The home page: Your cards with 2 quotes and Start learning, and beside it Next lesson · 1 of 4, Why things come back, with Start](./images/home.png)
+![The home page: Your cards with 2 quotes, Learn for the source, and Start learning, and beside it the first lesson, Why things come back, with Start](./images/home.png)
 
 The course's card in **Library** shows how far you are:
 

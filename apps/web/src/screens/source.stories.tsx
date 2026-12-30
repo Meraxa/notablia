@@ -1,5 +1,6 @@
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
+import type { SourceLearning } from "@/lib/session";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
 import { InPanel } from "./in-panel.sample";
@@ -47,6 +48,8 @@ function story(
     course?: DeviceCourse;
     exportError?: string;
     files?: SourceFiles;
+    learning?: SourceLearning;
+    loadingLearning?: boolean;
   } = {},
 ) {
   return () => (
@@ -58,6 +61,9 @@ function story(
         busy={extra.busy ?? false}
         error={extra.error ?? null}
         onBack={noop}
+        learning={extra.learning}
+        loadingLearning={extra.loadingLearning}
+        onLearn={noop}
         onShowChanges={noop}
         onUpdate={noop}
         notice={extra.notice ?? null}
@@ -76,8 +82,24 @@ function story(
   );
 }
 
-/** A source as it was added. */
-export const Default = story({});
+/** No mixed count, but its own round is ready (SRC-27). */
+export const Default = story({}, { learning: { kind: "ready", count: 6 } });
+
+export const LearnExtra = story(
+  { title: "English vocabulary", sort: "vocabulary" },
+  { learning: { kind: "extra", count: 10 } },
+);
+
+export const LearnOneExtraItem = story(
+  { title: "Field notes on software architecture, operations and long-running systems" },
+  { learning: { kind: "extra", count: 1 } },
+);
+
+export const NextReview = story({}, { learning: { kind: "none", next: { when: "tomorrow" } } });
+
+export const NothingReady = story({}, { learning: { kind: "none", next: null } });
+
+export const LoadingLearning = story({}, { loadingLearning: true });
 
 /** Updating automatically, with its last update (UPD-13, UPD-17). */
 export const UpdatesAutomatically = story({
@@ -86,7 +108,10 @@ export const UpdatesAutomatically = story({
 });
 
 /** Paused for a week (SRC-20). */
-export const Paused = story({ paused: true, pausedUntil: new Date("2026-12-19T10:00:00Z") });
+export const Paused = story(
+  { paused: true, pausedUntil: new Date("2026-12-19T10:00:00Z") },
+  { learning: { kind: "ready", count: 6 } },
+);
 
 /** Paused until the user resumes (SRC-20). */
 export const PausedIndefinitely = story({ paused: true, pausedUntil: PAUSED_INDEFINITELY });
@@ -103,8 +128,8 @@ export const Failing = story({
 /** Without author or homepage. */
 export const Plain = story({ author: null, homepage: null });
 
-/** Offline: nothing can be changed (SRC-25). */
-export const Offline = story({}, { offline: true });
+/** Offline: learning works, but nothing can be changed (SRC-25, SRC-27). */
+export const Offline = story({}, { offline: true, learning: { kind: "ready", count: 1 } });
 
 /** A change is on its way: the controls keep the focus but ignore more. */
 export const Busy = story({ autoUpdate: true }, { busy: true });
@@ -116,9 +141,10 @@ export const Failed = story(
 );
 
 /** An update waits, with a big change (UPD-21). */
-export const UpdateWaiting = story({
-  update: { versionId: "v2", added: 2, changed: 3, removed: 1, big: 1 },
-});
+export const UpdateWaiting = story(
+  { update: { versionId: "v2", added: 2, changed: 3, removed: 1, big: 1 } },
+  { learning: { kind: "extra", count: 4 } },
+);
 
 /** Right after the update was accepted (UPD-21). */
 export const UpToDate = story({}, { notice: "How notablia works is up to date." });
@@ -148,9 +174,9 @@ const lessonTitles: [string, string][] = [
   ["Quotes come back", "Learning"],
 ];
 
-/** A course halfway through, its next lesson the third. */
-function course(paused: boolean): DeviceCourse {
-  const lessons = lessonTitles.map(([title, unit], index) => ({
+/** A course in progress, with the next lesson ready. */
+function course(paused: boolean, titles = lessonTitles, finished = 2): DeviceCourse {
+  const lessons = titles.map(([title, unit], index) => ({
     feedId: "f1",
     itemId: `lesson-${index + 1}`,
     number: index + 1,
@@ -158,7 +184,11 @@ function course(paused: boolean): DeviceCourse {
     unit,
     picture: null,
     state:
-      index < 2 ? ("finished" as const) : index === 2 ? ("next" as const) : ("locked" as const),
+      index < finished
+        ? ("finished" as const)
+        : index === finished
+          ? ("next" as const)
+          : ("locked" as const),
   }));
   return {
     feedId: "f1",
@@ -166,17 +196,17 @@ function course(paused: boolean): DeviceCourse {
     addedAt: now,
     paused,
     lessons,
-    finished: 2,
-    next: lessons[2] ?? null,
+    finished,
+    next: lessons[finished] ?? null,
   };
 }
 
 const courseCounts = { study: 4, memorize: 13, resurface: 3, reference: 3 };
 
-/** A course: its screen starts with its lessons (CRS-17). */
+/** A short course so Continue and the secondary Learn fit in the viewport (CRS-17, SRC-27). */
 export const Course = story(
-  { itemCount: 23, policyCounts: courseCounts },
-  { course: course(false) },
+  { itemCount: 21, policyCounts: { ...courseCounts, study: 2 }, author: null, homepage: null },
+  { course: course(false, lessonTitles.slice(0, 2), 1), learning: { kind: "ready", count: 3 } },
 );
 
 /** A paused course: its next lesson can't be started (CRS-19). */

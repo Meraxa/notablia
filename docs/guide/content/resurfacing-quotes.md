@@ -18,7 +18,7 @@ That's what notablia does with quotes: it brings back a few each day, at random,
 - **At random, but fair.** The longer you haven't seen a quote, the more likely it is to come back. A quote you saw in the last week doesn't come back yet.
 - **The same all day.** notablia picks the day's quotes once, when the day starts at 4:00. **Your cards** counts the ones you haven't seen yet.
 
-Quotes come in your sessions, between the other cards (see [Run a session](../learning/run-a-session.md)).
+Quotes come in your sessions, between the other cards. If you [learn just one source](../learning/run-a-session.md#learn-one-source), you get only that source's quotes from today's draw. notablia doesn't pick any more for it.
 
 ## A quote in a session
 

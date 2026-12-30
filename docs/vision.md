@@ -128,7 +128,7 @@ Five principles hold the picture together:
 | Review event | One answer or rating. It goes into a per-user log that only grows and is never edited. |
 | Accepted copy | The version of a source that a user's devices currently use. |
 | Pending update | The difference between a source's newest feed and the user's accepted copy, waiting for the user to accept it. |
-| Session | A short round of cards, 20 by default, that mixes memorize and resurface items. Reference items never come up in one, and lessons are started on their own. |
+| Session | A short round of cards, 20 by default, from all sources or just one. It mixes memorize and resurface items. Reference items never come up in one, and lessons are started on their own. |
 | Statistics | What shows the user how learning is going: how much they remembered, what they learned, what is coming up, and how far they are in each source. |
 | Rewards | What gives the user a reason to come back every day: a daily streak, a daily goal, points and badges. |
 
@@ -159,8 +159,9 @@ Words, concepts and lessons can show pictures, and words and quotes can have sou
 | Diagram | A handshake, the way of a request | Flip card; put hidden labels back in their places ([Diagrams](./architecture/diagrams.md)) |
 | Vocab | Vocabulary repo | Flip in both directions; type the word; listen to it and recall its meaning; say it. One of them is picked at random each time ([Vocabulary](./architecture/vocabulary.md)) |
 
-A session is a short round of cards, 20 by default, and **Keep going** starts another.
-It mixes memorize items that are due, the day's resurface items, and new items up to a daily limit.
+A session is a short round of cards, 20 by default, and **Keep going** starts another with the same sources.
+It mixes memorize items that are due, the day's resurface items and new items. **Start learning** takes from all sources; **Learn** takes from one.
+There is one daily limit on new items. When it is used up and there is nothing else ready in a source, the user can choose to start a few more new items from that source.
 
 ## Courses and lessons
 
@@ -270,7 +271,7 @@ flowchart TD
   - Each source can instead be set to update automatically, keeping all progress.
 - **Pausing and removing:** a source can be paused for a week, a month or until the user resumes it. Removing a source keeps its progress, so adding it again brings it back; a source from a file has no address to come back by, so removing it deletes it with its progress.
 - **Outcomes:**
-  - New items start with fresh progress and arrive at the daily limit for new items.
+  - New items start with fresh progress and join the usual order for new items.
   - Changed items keep their progress.
   - Removed items are parked, not deleted. If an item comes back with the same ID, its progress comes back too.
 - **History:** the backend keeps every revision its users learn from, storing identical text only once. Review events record which revision the user saw.

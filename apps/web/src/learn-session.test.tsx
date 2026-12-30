@@ -39,12 +39,12 @@ vi.mock("./lib/start", async (original) => {
   };
 });
 
-async function addSource(items: number) {
+async function addSource(items: number, feedId = "f1", title = "How notablia works") {
   await deviceDb().sources.put({
-    feedId: "f1",
-    url: "https://example.com/learn.json",
+    feedId,
+    url: `https://example.com/${feedId}.json`,
     versionId: "v1",
-    title: "How notablia works",
+    title,
     author: null,
     homepage: null,
     description: null,
@@ -57,7 +57,7 @@ async function addSource(items: number) {
   });
   await deviceDb().items.bulkPut(
     Array.from({ length: items }, (_, position) => ({
-      feedId: "f1",
+      feedId,
       itemId: `i${position}`,
       position,
       revision: `sha256:${position}`,
@@ -238,6 +238,53 @@ describe("a session", () => {
     expect(await screen.findByText(m.failed)).toBeDefined();
     expect(await deviceDb().reviews.count()).toBe(1);
   });
+});
+
+it("SCH-23: counts soon learning cards in this source and due cards only in the other sources", async () => {
+  const now = new Date(2026, 11, 6, 12);
+  vi.useFakeTimers({ toFake: ["Date"], now });
+  try {
+    await addSource(8);
+    await addSource(1, "other", "Other notes");
+    await changeSetting("session-size", 5);
+    const scheduler = await createScheduler();
+    for (const [feedId, index, minutesUntilDue] of [
+      ["f1", 6, 5],
+      ["f1", 7, 10],
+      ["other", 0, -60],
+    ] as const) {
+      const shownAt = new Date(now.getTime() - (minutesUntilDue < 0 ? 86_400_000 : 60_000));
+      const { event, card } = rateAndRecord(scheduler, {
+        skillId: recallSkill(feedId, `i${index}`),
+        revision: `sha256:${index}`,
+        card: undefined,
+        rating: minutesUntilDue < 0 ? RATINGS.easy : RATINGS.good,
+        shownAt,
+        ratedAt: shownAt,
+        utcOffset: -shownAt.getTimezoneOffset(),
+      });
+      await recordReview(event, {
+        ...card,
+        dueAt: new Date(now.getTime() + minutesUntilDue * 60_000),
+      });
+    }
+    renderApp();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: messages.sourceLearning.learnFor("How notablia works"),
+      }),
+    );
+    for (let i = 0; i < 5; i++) {
+      await showing(`Term ${i}`);
+      key(" ");
+      key("4");
+    }
+    const ready = await screen.findByText("3 more are ready in this source.");
+    const other = screen.getByText("1 card is waiting in your other sources.");
+    expect(ready.nextElementSibling).toBe(other);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 /** What the browser says when the device is full, as Dexie passes it on. */

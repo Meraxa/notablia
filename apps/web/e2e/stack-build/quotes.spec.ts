@@ -47,6 +47,25 @@ test("QUO-1 to QUO-11: quotes ask for their book and their phrase, show everythi
   await context.setOffline(true);
   await page.reload();
 
+  // HOME-23, QUO-4: the source title comes back only after answering, without moving the card.
+  const source = "Things worth meeting again";
+  await button(page, messages.sourceLearning.learnFor(source)).click();
+  const header = page.locator("main header");
+  const frame = page.locator("main header + *");
+  const sourceTitle = header.getByText(source, { exact: true });
+  const choice = page.getByRole("group").getByRole("button").first();
+  const giveUp = button(page, w.dontKnow);
+  await expect(choice.or(giveUp)).toBeVisible();
+  await expect(sourceTitle).toBeHidden();
+  const cardY = (await frame.boundingBox())?.y;
+  const leaveBox = await button(page, m.endSession).boundingBox();
+  if (await choice.isVisible()) await choice.click();
+  else await giveUp.click();
+  await expect(sourceTitle).toBeVisible();
+  expect((await frame.boundingBox())?.y).toBe(cardY);
+  expect(await button(page, m.endSession).boundingBox()).toEqual(leaveBox);
+  await button(page, m.endSession).click();
+
   const shown = page.locator("blockquote");
   const cards: Record<string, () => Promise<void>> = {
     "Our life is": async () => {

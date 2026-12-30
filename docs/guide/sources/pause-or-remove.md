@@ -19,10 +19,11 @@ Select the source's card in **Library**. Its panel shows:
 - its author, its homepage and the address of its feed
 - how many items it has, by [learning policy](../content/learning-policies.md)
 - whether it is paused, and an update waiting for it (see [Keep your content up to date](./content-updates.md))
+- **Learn**, an offer of extra new items, or when its next review comes, if it has one (see [Run a session](../learning/run-a-session.md))
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-![The Notes on security panel over the home page: author, homepage, feed address, item and update counts, Update automatically, Pause and Remove](./images/source.png)
+![The Notes on security panel: author, homepage, feed address, item count, Learn, the last update, Update automatically, Pause and Remove](./images/source.png)
 
 Select **Close**, press Escape or click beside the panel to close it.
 
@@ -36,6 +37,7 @@ Select **Close**, press Escape or click beside the panel to close it.
 While a source is paused:
 
 - its items don't come up in your sessions, and **Your cards** doesn't count them
+- its panel has no **Learn** or offer of extra new items
 - it starts no new items, and its quotes aren't drawn
 - search still finds its items
 - notablia still checks it for updates
@@ -70,7 +72,7 @@ To delete your progress for good, delete your account ([Export your data and del
 
 ## Offline and on several devices
 
-Pausing, resuming and removing need a connection.
+Pausing, resuming and removing need a connection. **Learn** works offline.
 Offline, the source's panel says "You're offline. Changing a source needs a connection."
 
 What you change reaches your other devices the next time they are online.

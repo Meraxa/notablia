@@ -10,10 +10,10 @@ export const Default = () => (
     newToday={10}
     quotes={3}
     bySource={[
-      { feedId: "1", title: "English vocabulary", count: 13 },
-      { feedId: "2", title: "Technical notes", count: 7 },
-      { feedId: "3", title: "Book notes", count: 3 },
-      { feedId: "4", title: "Hokusai's life and work", count: 2 },
+      { feedId: "1", title: "English vocabulary", count: 13, onLearn: noop },
+      { feedId: "2", title: "Technical notes", count: 7, onLearn: noop },
+      { feedId: "3", title: "Book notes", count: 3, onLearn: noop },
+      { feedId: "4", title: "Hokusai's life and work", count: 2, onLearn: noop },
     ]}
     onLearn={noop}
   />
@@ -24,7 +24,25 @@ export const OneCard = () => (
     due={1}
     newToday={0}
     quotes={null}
-    bySource={[{ feedId: "1", title: "How notablia works", count: 1 }]}
+    bySource={[{ feedId: "1", title: "How notablia works", count: 1, onLearn: noop }]}
+    onLearn={noop}
+  />
+);
+
+export const LongTitlesAndMoreSources = () => (
+  <LearnCard
+    due={22}
+    newToday={0}
+    quotes={null}
+    bySource={Array.from({ length: 22 }, (_, i) => ({
+      feedId: `source-${i}`,
+      title:
+        i === 0
+          ? "Field notes on software architecture, operations and long-running systems"
+          : `Reference and review notes ${i}`,
+      count: 1,
+      onLearn: noop,
+    }))}
     onLearn={noop}
   />
 );

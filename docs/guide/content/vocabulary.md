@@ -8,8 +8,8 @@ tags: [guide, content, vocabulary]
 
 # Vocabulary
 
-A vocabulary list is a source like any other: its words join your sessions, between your other cards.
-What is different is how they come back: in both directions, and in more than one way.
+Your words come up between your other cards. To learn just your vocabulary list, select **Learn** beside it in **Your cards** or in its panel in **Library**.
+Words come back in both directions and in more than one way.
 
 ## Two directions
 
@@ -82,10 +82,13 @@ You never have to type whole sentences and long phrases, because there are too m
 
 ## How many new words a day
 
-Each direction counts as one new item, and **New items per day** limits them over all your sources (see [Settings](../account/settings.md)).
-With 10 a day, a list of 100 words takes about 20 days to start.
+Each direction counts as one new item. **New items per day** is shared across all your sources (see [Settings](../account/settings.md)).
+At 10 a day, a list of 100 words takes about 20 days to start in both directions if you use the whole limit for the list.
 
-If you learn from several sources, they take turns with new items, so a long list doesn't hold back a course you add later.
+In a mixed session, sources take turns with new items, so a long list doesn't hold back a course you add later.
+A session of just your list can use all the new items you have left for today.
+When you're done, notablia can offer [**Learn 10 more new words**](../learning/run-a-session.md#learn-extra-new-items).
+Even then, the two directions of a word never come up on the same day.
 
 If you already know a word, rate it **Easy** when it comes up as a flip card.
 It then stays away for about two months.

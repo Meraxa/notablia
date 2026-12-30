@@ -9,20 +9,31 @@ tags: [guide, learning]
 # Run a session
 
 A session is a short round of cards: 20 unless you change it in [Settings](../account/settings.md).
-It mixes the cards that are due, a few new items and today's quotes, so even a short session has some of each.
+It mixes the cards that are due, a few new items and today's quotes. You can learn from all your sources or just one.
 
 ## Start a session
 
-On [your home page](./home-page.md#today), select **Start learning**.
-The session fills the screen.
-The counter at the top right says how many cards are left in this session.
+On [your home page](./home-page.md#today), select **Start learning** to learn from all your sources. Pressing Enter does the same when no other control has focus.
+The session fills the screen, and the counter at the top right says how many cards are left.
+
+### Learn one source
+
+Select **Learn** beside the source in **Your cards**, below **Start learning**. If your source isn't in the first five, choose **Show all 22 sources** (the number is your total).
+You can also open its card in **Library** and select **Learn** in the panel.
+The session names the source and shows only its reviews, new items and its share of today's quotes. **Keep going** stays with that source.
+Items that wait for a lesson stay there, and reference items and paused sources don't come up.
+
+![A one-source session with Notes on security in the header](./images/one-source.png)
+
+The source can use all of your remaining new items for today. If you've started 4 of 10, all 6 left can come from it, leaving fewer for other sources.
+That's why you can get more new items than the source's count in **Your cards** shows: that count is for **Start learning**.
 
 ## What comes in a session
 
 notablia puts the session together as you go:
 
 1. **Cards in their first steps come first.** A card you just learned or forgot comes back after a few minutes, as soon as it is due.
-2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first, and your sources take turns with new items.
+2. **Reviews and new items take turns:** two cards to review, then one new item, while both are left. The most overdue reviews come first. When you select **Start learning**, your sources take turns with new items.
 3. **A quote comes after every four cards,** while today's quotes are left. When only quotes are left, they come one after another.
 
 Every card counts towards the session's 20, also a card that comes back in its first steps, and a quote.
@@ -35,7 +46,7 @@ A due card is never left out for a quote: quotes that don't fit into this sessio
 
 ## When the session ends
 
-A session ends when it reaches its size, or when nothing is left for today.
+A session ends when it reaches its size, or when nothing is ready to learn. After a mixed session:
 
 - **More is waiting:** notablia says how many cards you went through and how many more are waiting today, such as "12 more are waiting today.".
   Select **Keep going** for another round of the same size, or **Back to the home page** to stop here.
@@ -46,9 +57,22 @@ A session ends when it reaches its size, or when nothing is left for today.
 
 ![The session window with nothing left: Done for today, You went through 4 cards, Next review tomorrow, and Back to the home page](./images/done.png)
 
+After a session of one source, notablia says what is ready in that source first. If other sources have cards waiting, it gives their count separately.
+If more is ready in that source, select **Keep going** for another round. **Back to the home page** stops here.
+If nothing is ready, notablia can offer extra new items. With no offer, it says when the next review comes, if there is one.
+
+### Learn extra new items
+
+When you've used up your daily limit and nothing else from that source is ready, the done screen and the source's panel can offer **Learn 10 more new words** or **Learn 10 more new items**.
+If fewer are ready to start, the button says how many are left. The offer works even if **New items per day** is 0.
+
+The offer says "Today's new items are used up. Extra ones add more to your reviews." Nothing starts until you choose it. On the done screen, Enter takes you back to the home page instead.
+**Keep going** uses any of the extra items you haven't started yet. If you leave, you ask again; if you finish the batch, you choose whether to start another.
+Items you start count towards today's total. Your mixed sessions offer no more new items that day, and your setting doesn't change.
+
 ## Stop early
 
 Select **End session** at the top left at any time.
-notablia keeps every rating and every piece of feedback you gave. **Your cards** counts what you didn't reach.
+notablia keeps every rating and every piece of feedback you gave. **Your cards** updates to show what is left across all your sources.
 
 Sessions work offline, like everything on your device.

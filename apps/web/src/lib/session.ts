@@ -1,22 +1,31 @@
 import {
   type Card,
   type Direction,
+  type ExtraBatch,
+  type ExtraRequest,
   type Feedback,
   type Interval,
   interval,
   isDirection,
+  type NextReview,
   nextCard,
-  type Pick,
+  nextReview,
   planDay,
+  planSourceDay,
   quotesForToday,
   RATINGS,
   type Rating,
+  type ResetEvent,
+  type ResurfaceEvent,
   rateAndRecord,
   recordFeedback,
   recordQuote,
   recordRating,
   type Scheduler,
   type Session,
+  type Pick as SessionPick,
+  type SourceReadiness,
+  type StudyEvent,
   startSession,
   timesDrawn,
   wayToPractise,
@@ -40,12 +49,20 @@ import { type Asked, askFor } from "@/kinds/parts";
 import { type QuoteQuestion, questionFor } from "@/kinds/quote/questions";
 import { type AnswerCheck, canSay, canType, checkAnswers } from "@/kinds/vocab/answers";
 import { gatedOn } from "./courses";
-import { type DeviceDb, deviceDb, type ItemRow, utcOffset } from "./db";
+import { type DeviceDb, deviceDb, type ItemRow, type SourceRow, utcOffset } from "./db";
 import { recordReview } from "./device-data";
 import { hasFile } from "./media-files";
-import { readSettings } from "./settings";
+import { readSettings, type Settings } from "./settings";
 import { canRecognizeSpeech } from "./speech";
-import { activeSources, newItemsOf, readDayEvents } from "./start";
+import {
+  activeSources,
+  deviceTimeZone,
+  newItemsOf,
+  quotesOf,
+  readDayEvents,
+  type StartSource,
+  scheduledCards,
+} from "./start";
 
 // A session on the device (SCH-9 to SCH-18, RES-6, DEV-7).
 // docs/architecture/scheduling.md, "Sessions" and "Resurfacing".
@@ -64,6 +81,17 @@ export type SessionItem =
   | (ItemBase & { kind: "vocab"; feedId: string; direction: Direction; word: VocabContent })
   | (ItemBase & { kind: "quote" } & QuoteContent);
 
+export type LearningSource = Pick<StartSource, "feedId" | "title" | "sort">;
+
+export type SourceSessionRequest = { source: LearningSource; extra?: ExtraRequest };
+
+export type SourceLearning =
+  | Exclude<SourceReadiness, { kind: "none" }>
+  | {
+      kind: "none";
+      next: NextReview | null;
+    };
+
 /**
  * A running session: the scheduler's order, and the items and cards it uses.
  * Items, settings and today's quotes are read when it starts, so a download or
@@ -78,6 +106,7 @@ export interface Learning {
   cards: ReadonlyMap<string, Card>;
   /** How often each quote got feedback with its current text, by `feedbackKey`, which decides what it asks (QUO-1). */
   feedback: ReadonlyMap<string, number>;
+  source?: { details: LearningSource; batch?: ExtraBatch; usingBatch?: boolean };
 }
 
 /**
@@ -109,7 +138,7 @@ export const PAUSED_WAY_MS = 60 * 60_000;
  */
 export type Shown =
   | {
-      pick: Pick;
+      pick: SessionPick;
       item: SessionItem & { kind: "note" };
       intervals: Record<Rating, Interval>;
       exercise: Exercise;
@@ -117,13 +146,13 @@ export type Shown =
       asked: AskedOf | null;
     }
   | {
-      pick: Pick;
+      pick: SessionPick;
       item: SessionItem & { kind: "vocab" };
       intervals: Record<Rating, Interval>;
       way: Way;
     }
   | {
-      pick: Pick;
+      pick: SessionPick;
       item: SessionItem & { kind: "quote" };
       intervals: null;
       /** What it asks before it shows everything; null when it comes to read. */
@@ -146,19 +175,18 @@ export function sessionItem(row: ItemRow, skillId: string, source: string): Sess
   return quote ? { ...base, kind: "quote", ...quote } : null;
 }
 
-/**
- * A session of **Cards per session** cards from every due card, today's
- * remaining new items and today's quotes (SCH-9, RES-1 to RES-8). The
- * account's ID seeds the daily draw of quotes (RES-5).
- */
-export async function openSession(
-  scheduler: Scheduler,
-  now: Date,
-  timeZone: string,
-  account: string,
-  db: DeviceDb = deviceDb(),
-): Promise<Learning> {
-  const [all, rows, stored, feedback, resets, studies, settings] = await Promise.all([
+type SessionInputs = [
+  SourceRow[],
+  ItemRow[],
+  Card[],
+  ResurfaceEvent[],
+  ResetEvent[],
+  StudyEvent[],
+  Settings,
+];
+
+async function readInputs(db: DeviceDb): Promise<SessionInputs> {
+  return Promise.all([
     db.sources.orderBy("addedAt").toArray(),
     db.items.toArray(),
     db.cards.toArray(),
@@ -167,8 +195,78 @@ export async function openSession(
     db.studyEvents.toArray(),
     readSettings(db),
   ]);
-  // Items that wait for a lesson are neither new items nor drawn (CRS-4).
+}
+
+/** One planner for the source panel, starting a round, and deciding what follows it. */
+async function planSource(
+  [all, rows, stored, feedback, resets, studies, settings]: SessionInputs,
+  feedId: string,
+  now: Date,
+  timeZone: string,
+  account: string,
+  db: DeviceDb,
+  extra?: ExtraRequest,
+) {
+  const sources = activeSources(all, now);
+  const source = sources.find((row) => row.feedId === feedId);
+  if (!source) return null;
   const gated = gatedOn(all, rows, studies);
+  const own = [source];
+  const fresh = newItemsOf(own, rows, stored, gated);
+  const events = await readDayEvents(fresh, now, timeZone, db);
+  const quotes = quotesForToday({
+    quotes: quotesOf(sources, rows, gated),
+    events: feedback,
+    account,
+    now,
+    timeZone,
+    perDay: settings["quotes-per-day"],
+  });
+  return planSourceDay({
+    cards: scheduledCards(own, rows, stored).filter((card) => !gated.has(card.cardId)),
+    newItems: fresh,
+    events,
+    resets,
+    quotes: quotes.left.filter((id) => id.startsWith(`${feedId}/`)),
+    size: settings["session-size"],
+    newPerDay: settings["new-per-day"],
+    now,
+    timeZone,
+    extra,
+  });
+}
+
+export async function readSourceLearning(
+  feedId: string,
+  now: Date,
+  account: string,
+  timeZone = deviceTimeZone(),
+  extra?: ExtraRequest,
+  db: DeviceDb = deviceDb(),
+): Promise<SourceLearning> {
+  const result = await planSource(await readInputs(db), feedId, now, timeZone, account, db, extra);
+  const readiness = result?.readiness;
+  if (readiness && readiness.kind !== "none") return readiness;
+  return {
+    kind: "none",
+    next: readiness?.nextAt ? nextReview(readiness.nextAt, now, timeZone) : null,
+  };
+}
+
+/**
+ * A session of **Cards per session** cards from the mixed plan or one
+ * source (SCH-9, SCH-19). The account's ID seeds the daily draw of quotes (RES-5).
+ */
+export async function openSession(
+  scheduler: Scheduler,
+  now: Date,
+  timeZone: string,
+  account: string,
+  db: DeviceDb = deviceDb(),
+  request?: SourceSessionRequest,
+): Promise<Learning> {
+  const data = await readInputs(db);
+  const [all, rows, stored, feedback, resets, studies, settings] = data;
   // A paused source's items stay out of the session (SRC-21).
   const sources = activeSources(all, now);
   const titles = new Map(sources.map((source) => [source.feedId, source.title]));
@@ -178,11 +276,43 @@ export async function openSession(
     // Items this app doesn't learn stay on the device, out of sessions (KIND-5),
     // and so do reference items, which keep their cards (KIND-8).
     if (source === undefined || !schedules(row)) continue;
+    // Quote questions use works from every active source (QUO-2).
+    if (request && row.feedId !== request.source.feedId && row.policy !== "resurface") continue;
     for (const skill of skillsOf(row)) {
       const item = sessionItem(row, skill, source);
       if (item) items.set(skill, item);
     }
   }
+  if (request) {
+    const plan = await planSource(
+      data,
+      request.source.feedId,
+      now,
+      timeZone,
+      account,
+      db,
+      request.extra,
+    );
+    return {
+      scheduler,
+      timeZone,
+      session:
+        plan?.session ??
+        startSession({
+          cards: [],
+          newItems: [],
+          size: settings["session-size"],
+          now,
+          timeZone,
+        }),
+      source: { details: request.source, batch: plan?.batch, usingBatch: plan?.usingBatch },
+      items,
+      cards: new Map(plan?.cards.map((card) => [card.cardId, card])),
+      feedback: timesEach(feedback.map(feedbackKey)),
+    };
+  }
+  // Items that wait for a lesson are neither new items nor drawn (CRS-4).
+  const gated = gatedOn(all, rows, studies);
   const fresh = newItemsOf(sources, rows, stored, gated);
   // A card whose item left the device, with a new version of its source, isn't
   // shown, nor one whose item became a reference item (KIND-8).
@@ -436,7 +566,13 @@ export async function rateShown(
   await recordReview(event, card, db);
   const cards = new Map(learning.cards);
   cards.set(card.cardId, card);
-  return { ...learning, session: recordRating(learning.session, shown.pick, card), cards };
+  const { source } = learning;
+  const batch = source?.batch;
+  const updated = { ...learning, session: recordRating(learning.session, shown.pick, card), cards };
+  if (source?.usingBatch && batch && shown.pick.kind === "new") {
+    updated.source = { ...source, batch: { ...batch, remaining: batch.remaining - 1 } };
+  }
+  return updated;
 }
 
 /**

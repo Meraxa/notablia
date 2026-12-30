@@ -25,7 +25,7 @@ The docs are published at `docs.notablia.dev`, so users, source authors and agen
 There are no separate specification files.
 What a spec would hold is split between two layers:
 
-- **The user guide** describes the visible behavior: the normal path through each task, with a clickable prototype until the feature exists and screenshots afterwards.
+- **The user guide** describes the visible behavior: the normal path through each task. A new screen has a clickable prototype until it exists and screenshots afterwards.
 - **The architecture docs** describe everything a user doesn't see or doesn't need to read: offline behavior, conflicts, errors, limits, scheduling, sync, data model and the feed format.
   Each capability has one architecture page, for example `content-updates.md`.
   Rules on that page that tests must check get a stable ID, such as `UPD-1`, and the tests name the IDs they verify.
@@ -43,7 +43,7 @@ User guide pages never mention rule IDs.
    A milestone is a set of guide pages that become true together.
    It is a vertical slice the owner can use, such as "review a sample feed on the phone", never a layer such as "build the backend".
    [`milestones.md`](../milestones.md) lists the milestones in order, with the pages each one delivers.
-3. **Work through one milestone at a time:**
+3. **Work through one milestone at a time for new areas of the product:**
    1. **Interview:** the owner and an agent work out the milestone's guide pages.
    2. **Docs pull request:**
       - the guide pages, written in full
@@ -55,9 +55,19 @@ User guide pages never mention rule IDs.
    5. **Done:** the milestone is done when every page it delivers is true.
       The last pull request replaces prototypes with screenshots, removes the "planned" markers and marks the milestone done in `milestones.md`.
 
+## Adjustments
+
+A milestone adds a new area of the product, with guide pages of its own.
+An adjustment improves or extends what exists. If it isn't clear which it is, ask the owner.
+
+The owner and an agent agree on the adjustment in a conversation. It gets no entry in `milestones.md`.
+The docs and code go in one pull request: the docs commit comes first, then the code. The owner reviews both there.
+Rules still get IDs, and tests name the rules they check.
+There is no "planned" marker, because the docs and the feature merge together.
+
 ## Planned features on the public site
 
-The docs describe features before they exist, and the public site must say so.
+When a milestone's docs merge before its feature, the public site must say so.
 
 - A guide page for a feature that doesn't exist yet carries `x-notablia-planned: M<n>` in its frontmatter, naming its milestone. A milestone that turns out too big for one round is split into parts named with a letter, such as `M4a` and `M4b`, each a slice the owner can use.
 - The docs site shows such pages with a "Planned" notice.

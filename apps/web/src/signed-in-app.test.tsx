@@ -1,6 +1,6 @@
 import { createScheduler, RATINGS, rateAndRecord } from "@notablia/scheduler";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type AccessToken,
   createAccessToken,
@@ -19,6 +19,7 @@ import { clearAccountData, recordReview } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import * as files from "./lib/export";
 import * as media from "./lib/media";
+import { changeSetting } from "./lib/settings";
 import {
   addWaitingSource,
   previewFile,
@@ -616,7 +617,7 @@ describe("the home page and its panel", () => {
 });
 
 describe("Today and Library", () => {
-  it("HOME-8: gives the total and nonzero source counts in descending order; Enter starts only off controls and outside the panel", async () => {
+  it("HOME-8, HOME-22: gives the mixed counts in order; Enter starts mixed learning only off controls and outside the panel", async () => {
     await addNotes("a", "Small notes", 1, new Date(2026, 11, 1));
     await addNotes("b", "Big notes", 3, new Date(2026, 11, 2));
     await addNotes("c", "Reference notes", 0, new Date(2026, 11, 3));
@@ -625,10 +626,13 @@ describe("Today and Library", () => {
     today.getByRole("heading", { name: messages.home.cards(4) });
     today.getByText(messages.home.whatTheyAre(0, 4, 0));
     expect(today.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
-      "3 Big notes",
-      "1 Small notes",
+      "3 Big notesLearn",
+      "1 Small notesLearn",
     ]);
+    today.getByRole("button", { name: messages.sourceLearning.learnFor("Big notes") });
+    today.getByRole("button", { name: messages.sourceLearning.learnFor("Small notes") });
     const learn = today.getByRole("button", { name: messages.home.startLearning });
+    expect(today.getAllByRole("button")[0]).toBe(learn);
     const add = button(messages.home.add);
     act(() => add.focus());
     fireEvent.keyDown(add, { key: "Enter" });
@@ -644,6 +648,43 @@ describe("Today and Library", () => {
     fireEvent.keyDown(document.body, { key: "Enter" });
     await screen.findByRole("button", { name: messages.session.showAnswer });
     expect(screen.queryByRole("region", { name: messages.home.sections.today })).toBeNull();
+  });
+
+  it("HOME-22: shows five sources and lets the user open and close the rest", async () => {
+    await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        addNotes(`s${index}`, `Notes ${index}`, 1, new Date(2026, 11, 1 + index)),
+      ),
+    );
+    renderApp();
+    const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
+    const last = messages.sourceLearning.learnFor("Notes 5");
+    expect(today.getAllByRole("listitem")).toHaveLength(5);
+    expect(today.queryByRole("button", { name: last })).toBeNull();
+    fireEvent.click(today.getByRole("button", { name: messages.home.showSources(6) }));
+    expect(today.getAllByRole("listitem")).toHaveLength(6);
+    today.getByRole("button", { name: last });
+    fireEvent.click(today.getByRole("button", { name: messages.home.hideSources }));
+    expect(today.queryByRole("button", { name: last })).toBeNull();
+  });
+
+  it("SRC-27, HOME-22: the panel can start a source with no mixed count", async () => {
+    await changeSetting("new-per-day", 1);
+    await addNotes("a", "First notes", 1, new Date(2026, 11, 1));
+    await addNotes("b", "Second notes", 3, new Date(2026, 11, 2));
+    renderApp();
+    const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
+    const name = messages.sourceLearning.learnFor("Second notes");
+    expect(today.queryByRole("button", { name })).toBeNull();
+    const library = within(screen.getByRole("region", { name: messages.home.sections.library }));
+    fireEvent.click(library.getByRole("button", { name: /Second notes/ }));
+    const panel = within(await screen.findByRole("dialog", { name: "Second notes" }));
+    fireEvent.click(await panel.findByRole("button", { name }));
+    await screen.findByRole("heading", { name: "Second notes 0" });
+    fireEvent.click(button(messages.session.endSession));
+    await screen.findByRole("button", { name: messages.home.startLearning });
+    expect(screen.queryByRole("dialog", { name: "Second notes" })).toBeNull();
+    expect(await deviceDb().reviews.count()).toBe(0);
   });
 
   it("HOME-9, SRC-26: with every source paused there is no Start learning", async () => {
@@ -1341,10 +1382,14 @@ describe("the source panel (SRC-20 to SRC-25)", () => {
 
   async function openSource() {
     renderApp();
-    const opener = await screen.findByRole("button", { name: /Field notes/ });
+    const library = within(
+      await screen.findByRole("region", { name: messages.home.sections.library }),
+    );
+    const opener = library.getByRole("button", { name: /Field notes/ });
     act(() => opener.focus());
     fireEvent.click(opener);
-    await screen.findByRole("dialog", { name: "Field notes" });
+    const panel = await screen.findByRole("dialog", { name: "Field notes" });
+    await within(panel).findByText(messages.source.by("notablia"));
   }
 
   it("HOME-4, SRC-20: opens from its Library card and closes back to it without Back", async () => {
@@ -1376,6 +1421,37 @@ describe("the source panel (SRC-20 to SRC-25)", () => {
     await openSource();
     fireEvent.click(button(messages.source.resume));
     await waitFor(() => expect(setPause).toHaveBeenCalledWith("f1", null));
+  });
+
+  it("keeps the focus on Resume, now Pause, and never loads in between (SRC-20, DS-12)", async () => {
+    await addNotes("f1", "Field notes", 2);
+    await deviceDb().sources.update("f1", {
+      author: "notablia",
+      pausedUntil: new Date(Date.now() + 3_600_000),
+    });
+    // The read of the subscriptions puts the change on the device, as the real one does.
+    vi.mocked(syncSources).mockImplementation(async () => {
+      await deviceDb().sources.update("f1", { pausedUntil: null });
+      return 0;
+    });
+    await openSource();
+    const panel = within(screen.getByRole("dialog", { name: "Field notes" }));
+    // Each change of the page keeps what it added, so a text shown for a moment is seen too.
+    const added: string[] = [];
+    const page = new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) added.push(node.textContent ?? "");
+      }
+    });
+    page.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => page.disconnect());
+    const resume = button(messages.source.resume);
+    act(() => resume.focus());
+    fireEvent.click(resume);
+    await panel.findByRole("button", { name: messages.sourceLearning.learnFor("Field notes") });
+    expect(added.filter((text) => text.includes(messages.sourceLearning.loading))).toEqual([]);
+    expect(button(messages.source.pause)).toBe(resume);
+    expect(document.activeElement).toBe(resume);
   });
 
   it("switches Update automatically (UPD-17)", async () => {
@@ -1920,7 +1996,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     renderApp();
     fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
     const course = await screen.findByRole("dialog", { name: "How notablia works" });
-    within(course).getByText(messages.lessons.progress(0, 2));
+    await within(course).findByText(messages.lessons.progress(0, 2));
   }
 
   it("works through the first lesson from the source panel and records it at the end", async () => {
@@ -2050,7 +2126,7 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
       within(dialog).getByRole("button", { name: messages.lesson.leaveDialog.leave }),
     );
     const course = await screen.findByRole("dialog", { name: "How notablia works" });
-    within(course).getByText(messages.lessons.progress(0, 2));
+    await within(course).findByText(messages.lessons.progress(0, 2));
     expect(await deviceDb().studyEvents.count()).toBe(0);
   });
 });

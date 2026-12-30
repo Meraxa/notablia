@@ -26,10 +26,14 @@ export { shuffled, timesDrawn } from "./exercises.ts";
 export { type Interval, type IntervalUnit, interval } from "./intervals.ts";
 export {
   type DayPlan,
+  type ExtraBatch,
+  type ExtraRequest,
   introducedToday,
   NEW_ITEMS_PER_DAY,
   type NewItem,
   planDay,
+  planSourceDay,
+  type SourceReadiness,
   skillsToPlanWith,
 } from "./new-items.ts";
 export {

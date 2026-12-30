@@ -15,6 +15,7 @@ import { FileButton } from "@/components/ui/file-button";
 import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
 import { FAILURE_SHOWS_AFTER_MS } from "@/lib/failures";
+import type { SourceLearning } from "@/lib/session";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
@@ -33,6 +34,9 @@ type SourceScreenProps = {
   onBack: (() => void) | undefined;
   /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
   files?: SourceFiles | null;
+  learning?: SourceLearning;
+  loadingLearning?: boolean;
+  onLearn: (extraCount?: number) => void;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
   /** Accepts the source's update (UPD-12). */
@@ -96,6 +100,9 @@ export function SourceScreen({
   error,
   onBack,
   files = null,
+  learning,
+  loadingLearning = false,
+  onLearn,
   onShowChanges,
   onUpdate,
   notice,
@@ -112,8 +119,23 @@ export function SourceScreen({
   onClearExportError = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
+  const learn = messages.sourceLearning;
+  const extraLabel =
+    learning?.kind === "extra" ? learn.extra(learning.count, source.sort === "vocabulary") : null;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  if (loadingLearning) {
+    return (
+      <Screen title={source.title} onBack={onBack}>
+        <Card>
+          <Text tone="muted">{learn.loading}</Text>
+        </Card>
+      </Screen>
+    );
+  }
+  const mainLesson = course?.next != null && !course.paused;
+  const mainUpdate = !mainLesson && source.update !== null && !offline;
+  const learningVariant = mainLesson || mainUpdate ? "secondary" : "primary";
   // An export's error belongs where it was asked for: the screen or the dialog.
   const toggleRemoving = (open: boolean) => {
     setRemoving(open);
@@ -178,7 +200,7 @@ export function SourceScreen({
               {messages.updates.showChanges}
             </Button>
             <Button
-              variant="primary"
+              variant={mainUpdate ? "primary" : "secondary"}
               className="flex-1"
               disabled={offline}
               aria-disabled={busy || undefined}
@@ -214,6 +236,33 @@ export function SourceScreen({
           </div>
         </Card>
       )}
+
+      {!source.paused &&
+        learning &&
+        (learning.kind === "ready" ? (
+          <Button
+            variant={learningVariant}
+            aria-label={learn.learnFor(source.title)}
+            onClick={() => onLearn()}
+          >
+            {learn.learn}
+          </Button>
+        ) : learning.kind === "extra" && extraLabel ? (
+          <Card>
+            <Text tone="muted">{learn.extraNote}</Text>
+            <Button
+              variant={learningVariant}
+              aria-label={learn.extraFor(extraLabel, source.title)}
+              onClick={() => onLearn(learning.count)}
+            >
+              {extraLabel}
+            </Button>
+          </Card>
+        ) : learning.kind === "none" && learning.next ? (
+          <Card>
+            <Text tone="muted">{messages.done.nextReview(learning.next)}</Text>
+          </Card>
+        ) : null)}
 
       <Card>
         <Heading hidden>{m.settings}</Heading>

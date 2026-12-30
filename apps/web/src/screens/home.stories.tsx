@@ -142,6 +142,7 @@ function story(changes: Partial<StartData> = {}, props: Partial<HomeProps> = {})
       now={now}
       picture={PRINT_PICTURE}
       onLearn={noop}
+      onLearnSource={noop}
       onOpenLesson={noop}
       onOpenSource={noop}
       onAdd={noop}

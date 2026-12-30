@@ -33,8 +33,8 @@ A file that your agent wrote needs no address: you add the file itself ([Add a s
 
 The panel closes and the new source appears in **Library**.
 Its reference items never come up in sessions. Find them in the search field at the top (see [Reference items](../content/reference-items.md)).
-Its items to memorize join your sessions in the order the author wrote them, at most 10 new items a day over all your sources, or as many as **New items per day** says in [Settings](../account/settings.md).
-If you have several sources with new items, they take turns.
+Its items to memorize join your sessions in the order the author wrote them. In mixed sessions, your sources take turns with new items up to **New items per day**, 10 by default (see [Settings](../account/settings.md)).
+To learn just this source, open its card in **Library** and select **Learn** (see [Learn one source](../learning/run-a-session.md#learn-one-source)).
 
 Adding a source needs a connection.
 Without one, notablia says "You're offline. Adding a source needs a connection."

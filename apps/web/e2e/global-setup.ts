@@ -15,6 +15,7 @@ const TEST_USERS = [
   { email: "e2e-other@example.com", name: "E2E other user", env: "E2E_OTHER" },
   { email: "e2e-first-run@example.com", name: "E2E first run", env: "E2E_FIRST_RUN" },
   { email: "e2e-offline@example.com", name: "E2E offline", env: "E2E_OFFLINE" },
+  { email: "e2e-one-source@example.com", name: "E2E one source", env: "E2E_ONE_SOURCE" },
   { email: "e2e-download@example.com", name: "E2E download", env: "E2E_DOWNLOAD" },
   { email: "e2e-settings@example.com", name: "E2E settings", env: "E2E_SETTINGS" },
   { email: "e2e-search@example.com", name: "E2E search", env: "E2E_SEARCH" },

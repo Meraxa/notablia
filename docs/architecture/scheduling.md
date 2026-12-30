@@ -68,8 +68,8 @@ The scheduler gives each interval as an amount and a unit; the app words it from
 
 | ID | Rule |
 | --- | --- |
-| SCH-6 | The user's sources take turns with new items: the next one comes from the source that introduced the fewest that learning day, and from the one added first when several are equal. Within a source, new items come in feed order; the second directions of words come in between (VOC-4). An item that a lesson practises is gated until that lesson is finished, and items first rated in a lesson count as introduced (CRS-4, CRS-6). |
-| SCH-7 | At most **New items per day** new items are introduced per learning day, counted over all sources: 10 unless the user changed the setting ([Settings](./settings.md)). An item counts as introduced when it is first rated, on any device whose events this one has fetched ([Sync](./sync.md)); each direction of a word counts as one (VOC-1). Quotes are not new items: they come through the daily draw (RES-1). |
+| SCH-6 | In mixed sessions, sources take turns with new items: the next one comes from the source that introduced the fewest that learning day, and from the one added first when several are equal. Within a source, new items come in feed order in every session; the second directions of words come in between (VOC-4). An item that a lesson practises is gated until that lesson is finished (CRS-4). |
+| SCH-7 | **New items per day** is one limit per learning day over all sources: 10 unless the user changes it ([Settings](./settings.md)). Finishing a lesson (CRS-6) or asking for extra items in a session of one source (SCH-21) can take the total above it. An item counts as introduced when it is first rated, or first rated after a reset (UPD-11), on any device whose events this one has fetched ([Sync](./sync.md)); each direction of a word counts as one (VOC-1). Quotes are not new items: they come through the daily draw (RES-1). |
 
 **Why sources take turns:** a vocabulary list holds thousands of words.
 In the order they were added, every source added after it would wait for months.
@@ -78,14 +78,14 @@ In the order they were added, every source added after it would wait for months.
 
 | ID | Rule |
 | --- | --- |
-| SCH-8 | **Your cards** in **Today** shows how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). With none of them, it says "Done for today" if the user has answered that day, or "Nothing to learn right now" otherwise, and when the next card is due. There is no **Start learning** button (HOME-9). When a lesson is next, its card stands beside **Your cards** (CRS-14 to CRS-16). |
-| SCH-9 | **Start learning** starts a session of at most **Cards per session** cards: 20 unless the user changed the setting ([Settings](./settings.md)). It draws from every due card, today's remaining new items and today's remaining quotes. |
+| SCH-8 | **Your cards** in **Today** shows the mixed plan: how many cards are due ("12 to review"), how many new items are left for today ("10 new") and, when the user has quotes, how many of today's quotes are left ("3 quotes"). It never counts extra new items (SCH-21). With none of them, it says "Done for today" if the user has answered that day, or "Nothing to learn right now" otherwise, and when the next card is due. There is no **Start learning** button (HOME-9). When a lesson is next, its card stands beside **Your cards** (CRS-14 to CRS-16). |
+| SCH-9 | **Start learning** is the default. It starts a mixed session that draws from every source's due cards, today's remaining new items and today's remaining quotes. Any session shows at most **Cards per session** cards: 20 unless the user changes the setting ([Settings](./settings.md)). |
 | SCH-17 | Every card the session shows counts towards its size: a card that comes back in its learning steps counts each time, and so does a quote. |
 | SCH-10 | A session shows due learning and relearning cards first, as soon as they are due. Otherwise it alternates: two review cards, then one new item, while both are left. After every four of these cards, it shows one of today's quotes, while quotes are left. When only quotes are left, they come one after another. Review cards come in order of due time, the most overdue first. Of a word's two directions, only one comes up on a day (VOC-3). |
 | SCH-11 | When only learning or relearning cards are left and none is due yet, the session shows the one due soonest if it is due within 20 minutes. Otherwise the session is done. |
 | SCH-12 | The session shows how many cards are left: the cards still to come before the session reaches its size, or fewer when less is left to learn today. |
-| SCH-13 | When the session is done, the app shows how many cards the user went through. If nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"), with **Back to the home page**. If the session reached its size and more is left, it says how much is left ("12 more are waiting today."), with **Keep going** and **Back to the home page**. |
-| SCH-18 | **Keep going** starts a new session under the same rules, of the same size. |
+| SCH-13 | When any session is done, the app shows how many cards the user went through, unless none were shown, and offers **Back to the home page**. After a mixed session, if nothing is left for today, it says "Done for today" and when the next card is due ("Next review in 10 min", "Next review tomorrow", "Next review in 3 days"). If the mixed session reached its size and more is left, it says how much is left ("12 more are waiting today.") and offers **Keep going**. For one source, see SCH-23. |
+| SCH-18 | **Keep going** starts another round under the same rules, of the same size. A mixed session stays mixed. A session of one source stays in that source and keeps only the unused part of a batch of extra new items, if any (SCH-22). |
 | SCH-14 | **End session** returns to the home page at any time. Every rating and every quote's feedback made so far is kept. |
 
 **Why SCH-10:** reviews and new items take turns, so a session that ends early still has some of each.
@@ -93,6 +93,20 @@ Quotes come between them as a pause from recalling, and never push a due card ou
 
 **Why a number of cards, not a time limit:** a session of 20 cards is easy to finish on a short ride, and the count at the top shows how far it is.
 A timer would cut cards off in the middle, or make the user hurry.
+
+### Learn one source
+
+| ID | Rule |
+| --- | --- |
+| SCH-19 | **Learn** starts a session of one source (HOME-22, SRC-27). It takes only that source's due cards, new items and quotes still left from today's draw across all sources (RES-1, RES-7). It doesn't draw more quotes. Quote questions can still use works from other sources (QUO-2, QUO-5). Size, order and counting are the same as in a mixed session (SCH-9 to SCH-12, SCH-17). Gated items (CRS-4), reference items (KIND-8), paused sources (SRC-21) and word directions that must wait (VOC-3) stay out. |
+| SCH-20 | A session of one source can use all of the shared daily limit still left, not just that source's turn in the mixed plan (SCH-6, SCH-7). If 4 of 10 are introduced, all 6 left can come from that source. Other sources then have fewer new items that day. |
+| SCH-21 | The source's panel and the done screen of a session of one source offer extra new items when the shared limit is used up, including at a setting of 0, and the source has nothing else to learn now. No due card, quote from today's draw, new item within the limit, or learning or relearning card due within 20 minutes (SCH-11) is left. A later card doesn't hold back the offer. At least one new item must be eligible today: nothing gated, for reference or held back by VOC-3 counts. The button says **Learn 10 more new words**, or the number left if lower. It says "words" for **Vocabulary** sources (HOME-14) and "items" otherwise, with "word" or "item" for one. |
+| SCH-22 | Selecting the offer checks what is ready now. If a normal round is available, it starts without extra items; otherwise it takes up to the number offered if the offer still applies, or shows the updated state. Extra items come in the usual order (SCH-6, VOC-4). Only that round and its **Keep going** use the batch. Nothing about the batch is stored: leaving drops the unused part, and **Keep going** after 4:00 plans the new day without it; a round already running keeps its cards (DEV-7). The first ratings count as introductions (SCH-7), so mixed sessions offer no more new items that day. The setting doesn't change. When the batch is used up, the done screen may offer another (SCH-21), but each batch needs a fresh choice. |
+| SCH-23 | The done screen names the source and first says what is left in it. If more is ready, including learning or relearning cards due within 20 minutes, it says "3 more are ready in this source." and offers **Keep going**. An extra offer (SCH-21) says "Today's new items are used up. Extra ones add more to your reviews." With neither, it says "Nothing else is ready in this source." and gives the source's next review if there is one. Below that, it says "5 cards are waiting in your other sources." if the mixed plan has anything left outside this source. With zero in the other sources, it leaves out that line. **Back to the home page** is always available (SCH-13). With an extra offer, going back is the main action and Enter does it. |
+| SCH-24 | A session of one source works offline (DEV-1), from either entry point and with extra new items. Opening or continuing it needs no new event, setting, table or migration. Ratings and feedback write the same events as in a mixed session (SCH-15, RES-6). **Today** reflects what is left in the mixed plan after those events. |
+
+**Why offer extra items instead of starting them:** each new item comes back for review over the next days.
+The user chooses to take on those reviews without changing the usual daily limit.
 
 ### Review events
 
@@ -136,7 +150,11 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 
 - Unit tests in `packages/scheduler` check the settings, the intervals and their labels (SCH-1, SCH-2), the day boundary around 4:00 and time zones (SCH-4, SCH-5), the order and limit of new items (SCH-6, SCH-7), the session's size, order and end (SCH-9 to SCH-12, SCH-17), that replaying events gives the stored card state, also after a reset event (SCH-16), and the daily draw of quotes with its weights, factors and seed (RES-1 to RES-5, RES-7, RES-8). They use a fixed clock and a fixed seed.
 - Unit tests of the app check the counts in **Your cards** (SCH-8), the done screen (SCH-13), **Keep going** (SCH-18), ending a session (SCH-14), and the review and resurface events it writes (SCH-15, RES-6).
+- Unit tests of the scheduler and the app check one-source sessions with two sources, including a shared draw of quotes, a gated item, a reference item and a word with a direction that must wait (SCH-19). With 4 of 10 items introduced, the chosen source can use all 6 left. As the user rates them, the mixed plan has fewer new items left (SCH-20).
+- Unit tests of the app check the extra offer at zero and at the used-up limit, with 1, fewer than 10, and at least 10 eligible items, and with none. They check that a learning card due within 20 minutes takes precedence, a later one doesn't, and the label uses the source's sort (SCH-21).
+- Tests check that a batch spans rounds without growing, that leaving drops its unused part, that mixed learning doesn't take it over, and that another batch needs a new choice (SCH-18, SCH-22). A test checks the two counts on the done screen when learning cards in this source are due in 5 to 10 minutes and another source has due cards (SCH-23). Stories show the one-source done screen with more in that source, an extra offer, or just its next review or nothing, with and without cards left in other sources.
 - End-to-end tests run a whole first session with a common feed without lessons, Learning science basics, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**. The sample feed is a course, so its items wait for its lessons (CRS-4).
+- An end-to-end test starts from **Your cards** and from a source's panel while offline, uses an extra batch, and checks that only regular ratings and feedback reach the account after sync and that **Today** reflects them (SCH-24).
 
 ## Trade-offs
 
@@ -152,6 +170,8 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 | Random order of new items | Notes often build on each other, so the author's order is the better default. |
 | Sources one after the other | The first long source would hold back every other one. |
 | A limit of new items for each source | Several numbers to balance, where one says how much new material a day holds. |
+| Practising cards before they are due, outside the existing learning steps (SCH-11) | Reviewing early does less for memory. It needs scheduling rules of its own. |
+| Choosing several sources or saving filters | One source covers the need. Pausing hides the others. |
 | SM-2 (Anki's classic algorithm) | FSRS needs fewer reviews for the same retention. |
 | A time limit per session ("5 minutes") | It cuts cards off in the middle or makes the user hurry; a number of cards is as quick to finish and shows how far it is. |
 | Scheduling quotes with FSRS | A quote isn't recalled, so there is no rating to schedule from, and FSRS would bring back the same quotes in the same rhythm. |

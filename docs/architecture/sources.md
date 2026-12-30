@@ -112,17 +112,24 @@ It shows, from top to bottom:
 - its items, counted by policy as in the preview (SRC-6), and how many of its sounds and pictures are on the device, until all are (MEDIA-14)
 - its license and the works it is based on, as in the preview (SRC-6)
 - its status: "Paused until 19 December", "Paused until you resume" or nothing, and the line of an update or a failed check (UPD-21, UPD-23)
+- what can be learned now or when the next review comes (SRC-27)
 - the last update, if there was one (UPD-13)
 - **Update automatically**, a switch with "New versions are accepted without asking. Progress is always kept." (UPD-17), except for a source from a file or an agent (HOST-10); for one from a repository, with a hint of its own (UP-11)
 - for a hosted source, **Export** (HOST-11), next to **Update from a file** for one from a file or an agent (HOST-7)
 - **Pause** or **Resume**, and **Remove**
+
+A course keeps its **Lessons** card first (CRS-17).
+
+| ID | Rule |
+| --- | --- |
+| SRC-27 | The panel offers **Learn** if the source has anything ready for a session of its own (SCH-19, SCH-20), even when it has no cards in the mixed plan. This includes a learning or relearning card due within 20 minutes (SCH-11). Otherwise it offers extra new items in place of **Learn** when SCH-21 applies, with "Today's new items are used up. Extra ones add more to your reviews." The panel has one main action: **Start** or **Continue** when the next lesson is open, otherwise **Update** when available, otherwise the learning action. In the panel and on the done screen, **Learn** and the extra offer have an accessible name that includes the visible label and the source's title (HOME-22). With neither, the panel shows no learning button and gives the source's next review if there is one. Its cards wait for the learning plan so they don't move when it arrives. Paused sources get neither learning button (SRC-21). Learning is available offline; a connection is only needed to change the source (SRC-25). |
 
 ## Pause and remove
 
 | ID | Rule |
 | --- | --- |
 | SRC-20 | **Pause** asks "Pause How notablia works?" with "Its items leave your sessions until the pause ends. Your progress waits." and **For a week**, **For a month**, **Until I resume** and **Cancel**. The pause is stored on the subscription as the moment it ends: seven or 30 days from now, or never. |
-| SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. A paused course's lessons can't be started (CRS-19). |
+| SRC-21 | While a source is paused, its items are left out of sessions, Today's counts, the new items of the day (SCH-6, SCH-7) and the daily draw of quotes (RES-1). Its panel offers neither **Learn** nor extra new items (SRC-27). Its cards keep their due dates. Search still finds its items, and its updates are still checked and shown. A paused course's lessons can't be started (CRS-19). |
 | SRC-22 | A pause ends when its moment passes by the device's clock, offline too, or with **Resume**. Its cards that fell due meanwhile are due, and sessions take them in the usual order (SCH-10). |
 | SRC-23 | **Remove** asks "Remove How notablia works?" with "Its items leave your sessions and Search. Your progress is kept: if you add this source again, it comes back." and **Remove** and **Cancel**. Removing deletes the subscription, and every device deletes the source's items and media at its next read of the subscriptions (DEV-5). Cards and events stay. The panel closes, and **Library** says "How notablia works was removed." |
 | SRC-24 | Adding a removed source again, by the same normalized URL (SRC-7), gives the same feed and the same skill IDs (KIND-7), so its items come back with their progress. A hosted source has no address to come back by, so it is removed for good instead, with its progress (HOST-12, HOST-13). |
@@ -144,6 +151,7 @@ Deleting an account deletes the progress (M13).
 - End-to-end tests against the local stack, with the source server running locally, add a common feed, add a feed by URL, try a URL that is already added, and try a feed with an error (SRC-6, SRC-8 to SRC-11). The tests serve their feeds themselves.
 - Unit tests of the app check that a paused source's items are left out of sessions, counts, new items and the draw of quotes, and come back with their due dates when the pause ends (SRC-21, SRC-22). They check the pause's end moments, the panel's offline state and what **Your cards** says when every source is paused (SRC-20, SRC-25, SRC-26). The app leaves paused items out where it gathers what the scheduler gets, since only it knows each item's source.
 - An end-to-end test pauses a source, sees its cards leave Today's counts, resumes it, removes it, adds it again, and finds its progress back (SRC-21 to SRC-24).
+- Unit tests and stories show the panel with **Learn** (also without a mixed count), with the extra offer, with only a next review, with nothing to learn or schedule, and while paused or offline (SRC-27).
 
 ## Trade-offs
 

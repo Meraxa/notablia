@@ -325,6 +325,15 @@ test("a source added by URL", async ({ page }) => {
   await page.getByRole("button", { name: messages.addSource.check }).click();
   await expect(page.getByRole("heading", { name: "Notes on security" })).toBeVisible();
   await shoot(page, "preview", { folder: "sources", area: "card" });
+  await page.getByRole("button", { name: messages.preview.add, exact: true }).click();
+  await openSource(page, "Notes on security");
+  const learn = page.getByRole("button", {
+    name: messages.sourceLearning.learnFor("Notes on security"),
+  });
+  await expect(learn).toBeVisible();
+  await learn.click();
+  await expect(page.locator("main header")).toContainText("Notes on security");
+  await shoot(page, "one-source", { folder: "learning", area: "screen" });
 });
 
 /**
@@ -1140,6 +1149,9 @@ test("content updates, pausing and removing", async ({ page }) => {
     await page.reload();
     await openSource(page, "Notes on security");
     await expect(page.getByText(SHOWN_URL)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: messages.sourceLearning.learnFor("Notes on security") }),
+    ).toBeVisible();
     await shoot(page, "source", { folder: "sources", area: "card" });
     await page.getByRole("button", { name: messages.source.pause }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();

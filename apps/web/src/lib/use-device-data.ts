@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { deviceDb } from "./db";
 import { type UnsavedReviews, unsavedReviews } from "./device-data";
 import { type Problem, problemOf } from "./failures";
+import { readSourceLearning } from "./session";
 import { readSettings, type Settings } from "./settings";
 import { deviceTimeZone, readStart, type StartData } from "./start";
 import { readStatistics, type StatisticsData } from "./statistics";
@@ -51,6 +52,20 @@ export function useStartData(
   if (paused) last.current.fresh = false;
   else if (data !== undefined) last.current = { data, fresh: true };
   return { data: data ?? last.current.data, fresh: last.current.fresh };
+}
+
+/**
+ * Only the open source panel needs a plan of its own (SRC-27, DEV-16):
+ * undefined until the first read. A paused source's plan is read too (as
+ * "none", SRC-21), so the panel's content doesn't give way to the loading
+ * card again when it is paused or resumed (DS-12).
+ */
+export function useSourceLearning(account: string, feedId: string) {
+  const minute = useMinute();
+  return useLiveQuery(
+    () => readSourceLearning(feedId, new Date(), account),
+    [account, feedId, minute],
+  );
 }
 
 /** True once what `started` put on the page is painted; false again without it. */
