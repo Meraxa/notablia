@@ -98,8 +98,11 @@ The status line depends on what the item is:
 
 An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
 A word you marked shows "Never asked again" once, for both directions.
+
 **Learn again** brings the item back with the schedule it had, or as new; one that is overdue is due now.
 It works offline.
+
+![A marked item in Search with the Never asked again status and Learn again button](./images/search-marked.png)
 
 Looking up an item changes nothing about when it comes back; only **Learn again** does.
 

@@ -52,11 +52,13 @@ Rating them **Easy** only moves them further away, and they keep taking the plac
 Mark them instead:
 
 - Select **Never ask again** below the card, or press Ctrl+Enter. It works before and after you turn the card, and on a card where you type an answer.
-- The next card comes at once. A line says what happened, such as: You won't be asked "seven" again. It has **Undo** and stays until you answer the next card.
+- The next card comes at once. A line says what happened, such as: You won't be asked "seven" again. It has **Undo** and stays until you answer the next card. If you marked several in a row, **Undo** goes back one by one.
 - The word or item never comes up again: not in sessions, not in **Your cards**, not in **Coming up** and not among extra new items. For a word, this covers both directions.
 - It counts as **known** in your [statistics](./statistics.md#everything-you-learn), also when you never rated it.
 - Marking isn't an answer: the card doesn't count towards your session, nor towards the cards of your day in **Last 30 days**.
 - A new word you mark doesn't use up **New items per day**: the next new one takes its place, so you still get ten to learn when you already know eight of them.
+
+![A session card with Never ask again below its controls and an Undo line for the previous card](./images/never-ask-again.png)
 
 Quotes can't be marked, and the action isn't offered in lessons.
 
