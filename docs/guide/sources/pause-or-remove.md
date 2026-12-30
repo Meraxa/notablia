@@ -61,6 +61,8 @@ After a long break, or when you want to work through a course once more, you can
 1. In the source's panel, select **Start over**.
 2. notablia asks "Start over with English vocabulary?" and says how much is lost, such as "306 items lose their schedule and are new again." This can't be undone. Select **Start over**.
 
+![The Start over with English vocabulary? dialog over the source panel, with what is lost, Cancel and Start over](./images/start-over.png)
+
 - Every item you've learned is new again. The items come back a few a day, as many as **New items per day** allows ([Settings](../account/settings.md)).
 - A course's lessons are unfinished again, so you work through it from the first one ([Work through a course](../learning/courses.md)).
 - Items you marked **Never ask again** stay marked: you still know them. To learn them again too, [select them in the source's list](./browse-items.md#mark-many-items-at-once).

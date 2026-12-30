@@ -768,6 +768,22 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
   await expect(panel.getByRole("button", { name: /^Play/ })).toBeVisible();
   await shoot(page, "browse-source-item", { folder: "sources", area: "card" });
 
+  // "Start over with a source": the question, with what is lost.
+  await panel.getByRole("button", { name: messages.nav.back, exact: true }).click();
+  await panel.getByRole("button", { name: messages.startOver.action, exact: true }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toBeVisible();
+  await shoot(page, "start-over", { folder: "sources", area: "screen" });
+  await question.getByRole("button", { name: messages.dialog.cancel }).click();
+
+  // "Mark many items at once": some words selected, with what can be done.
+  await panel.getByRole("button", { name: items.select(0), exact: true }).click();
+  const boxes = panel.getByRole("checkbox");
+  await boxes.nth(0).click();
+  await boxes.nth(2).click();
+  await expect(panel.getByText(messages.selectItems.selected(2))).toBeVisible();
+  await shoot(page, "select-items", { folder: "sources", area: "card" });
+
   await closePanel(page);
   await startLearning(page).click();
   const show = page.getByRole("button", { name: messages.session.showAnswer });

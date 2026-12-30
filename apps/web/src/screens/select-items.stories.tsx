@@ -23,7 +23,7 @@ const counts = { all: 60, notStarted: 55, learning: 3, known: 2, neverAsked: 2 }
 const ids = (...positions: number[]): Selection =>
   new Set(positions.map((position) => `word-${position}`));
 
-type Props = Partial<Pick<ComponentProps<typeof SelectItemsScreen>, "selection" | "asking">> & {
+type Props = Partial<Pick<ComponentProps<typeof SelectItemsScreen>, "selection">> & {
   start?: Selection;
   state?: BrowseState;
   text?: string;
@@ -60,7 +60,7 @@ function Story({ start = NOTHING, state = "all", text = "", failed = false, ...f
             : { kind: "none" })
         }
         failed={failed}
-        asking={fixed.asking ?? null}
+        asking={null}
         onAskingChange={noop}
         onStartOver={noop}
         onChange={noop}
@@ -121,8 +121,3 @@ export const StartedOver = () => (
 
 /** It couldn't be stored: the selection stays (DEV-15). */
 export const NotStored = () => <Story start={ids(1, 6, 7)} failed />;
-
-/** The question before a selection starts over (SCH-33). */
-export const Asking = () => (
-  <Story start={ids(1, 3, 6)} asking={{ name: null, items: 2, schedules: 1, marks: 1 }} />
-);

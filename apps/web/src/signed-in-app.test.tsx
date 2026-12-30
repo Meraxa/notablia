@@ -2134,6 +2134,30 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     ]);
   });
 
+  it("starts over with a paused course, which stays paused (SRC-47)", async () => {
+    await withCourse();
+    await deviceDb().sources.update("c", { pausedUntil: PAUSED_INDEFINITELY });
+    const at = new Date(Date.now() - 60_000);
+    // Finished before an update changed it, so it is an updated lesson (CRS-12).
+    await deviceDb().studyEvents.add(
+      recordStudy({
+        ...{ skillId: "c/one/study", revision: "sha256:old", studiedAt: at, utcOffset: 60 },
+      }),
+    );
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: /How notablia works/ }));
+    const course = await screen.findByRole("dialog", { name: "How notablia works" });
+    await within(course).findByText(messages.lessons.progress(1, 2));
+    fireEvent.click(await screen.findByRole("button", { name: messages.startOver.action }));
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: messages.startOver.action }));
+    await within(course).findByText(messages.lessons.progress(0, 2));
+    within(course).getByRole("button", { name: messages.source.resume });
+    expect(
+      within(course).getByRole("button", { name: messages.lessons.start }).hasAttribute("disabled"),
+    ).toBe(true);
+  });
+
   it("stays open when the device can't store it, and is finished with the next try (DEV-15)", async () => {
     await withCourse();
     await openCourse();

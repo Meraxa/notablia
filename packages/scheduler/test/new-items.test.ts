@@ -44,6 +44,25 @@ const event = (skillId: string, ratedAt: string): ReviewEvent => ({
   utcOffset: 60,
 });
 
+describe("SCH-32: an item started over is new", () => {
+  it("comes up again in its place, also on the day it was introduced on", () => {
+    const events = [event("a/0", "2026-12-06T09:00:00Z")];
+    const resets: ResetEvent[] = [
+      {
+        ...{ id: "r", skillId: "a/0", revision: "sha256:x", utcOffset: 60 },
+        resetAt: at("2026-12-06T10:00:00Z"),
+      },
+    ];
+    expect(replay(scheduler, "a/0", events, resets)).toBeUndefined();
+    const newItems = [item("a/1", 0, 1), item("a/0", 0, 0)];
+    const input = { cards: [], newItems, resets, now, timeZone: TZ, newPerDay: 3 };
+    // Its introduction this morning still counts for the day (SCH-7).
+    expect(planDay({ ...input, events }).newItems).toEqual(["a/0", "a/1"]);
+    const again = [...events, event("a/0", "2026-12-06T11:00:00Z")];
+    expect(introducedToday(again, now, TZ, resets)).toBe(2);
+  });
+});
+
 describe("SCH-6: new items in order", () => {
   it("lets the sources take turns, the one added first beginning, each in feed order", () => {
     const items = [

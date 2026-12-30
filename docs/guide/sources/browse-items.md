@@ -59,6 +59,8 @@ You probably know many words of a long list already. Mark them here instead of w
 4. Type the next word, such as "two", and go on. What you selected stays selected.
 5. At the top of the panel, which always stays in view, choose **Never ask again**.
 
+![Select items for the vocabulary source: two words are checked, and the top line says 2 selected next to Never ask again and More actions](./images/select-items.png)
+
 The top of the panel then says "You won't be asked 23 items again." Select **Undo** to take it back. It's there until you select the next item or leave this view.
 
 To go through a long list, choose **Not started**, select the words you know among the first 50, and mark them. They leave the list, and the next ones move up.

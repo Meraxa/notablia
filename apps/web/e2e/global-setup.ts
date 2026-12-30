@@ -24,6 +24,8 @@ const TEST_USERS = [
   { email: "e2e-sync@example.com", name: "E2E sync", env: "E2E_SYNC" },
   { email: "e2e-marks@example.com", name: "E2E marks", env: "E2E_MARKS" },
   { email: "e2e-mark-words@example.com", name: "E2E mark words", env: "E2E_MARK_WORDS" },
+  { email: "e2e-select@example.com", name: "E2E select items", env: "E2E_SELECT" },
+  { email: "e2e-select-keys@example.com", name: "E2E select by key", env: "E2E_SELECT_KEYS" },
   { email: "e2e-updates@example.com", name: "E2E updates", env: "E2E_UPDATES" },
   { email: "e2e-check@example.com", name: "E2E check", env: "E2E_CHECK" },
   { email: "e2e-content@example.com", name: "E2E content updates", env: "E2E_CONTENT" },
