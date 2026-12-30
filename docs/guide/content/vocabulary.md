@@ -100,7 +100,7 @@ Starting a long list, you can mark many words at once, such as all the numbers: 
 
 [Search](./reference-items.md) finds a word by the word itself, its translation, its example sentence and its note.
 An opened word shows when each direction comes back, such as "English to German: Next review in 8 days".
-A word you marked **Never ask again** says "Never asked again", with **Learn again** to bring it back.
+**Never ask again** below it takes a word you know out of your sessions. A marked word says "Never asked again", with **Learn again** to bring it back.
 
 ![Search below the field on the home page: thorough selected in the results, with its translation, example sentence, note and review status for each direction beside the list](./images/word-search.png)
 
