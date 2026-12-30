@@ -38,7 +38,7 @@ Search results open below the field, with the selected item's content beside the
 | **10 new** | New items you can still start today, up to your daily limit |
 | **3 quotes** | Today's quotes that you haven't seen yet |
 
-![The home page: the bar with Today, Library, the search field, Add and the account button, and the next lesson beside Your cards with 2 quotes and Start learning](./images/home.png)
+![The home page: the bar with Today, Library, the search field, Add and the account button, and the next lesson beside Your cards with 2 quotes, Learn for the source, and Start learning](./images/home.png)
 
 The counts include what you've done on your other devices once they sync. On a new device, notablia loads your sources and progress before showing the page.
 The card lists each source with cards in the mixed plan, starting with the one that has the most.

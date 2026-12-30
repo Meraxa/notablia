@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 
 type LearnFrameProps = {
@@ -10,6 +11,7 @@ type LearnFrameProps = {
   progress: ReactNode;
   /** How much is left, or which lesson it is. */
   state: ReactNode;
+  title?: { name: string; hidden: boolean };
   children: ReactNode;
 };
 
@@ -17,7 +19,7 @@ type LearnFrameProps = {
  * What fills the window in a session or a lesson (HOME-21): the button that
  * leaves, how far the user is, and below one card with its buttons.
  */
-export function LearnFrame({ leave, onLeave, progress, state, children }: LearnFrameProps) {
+export function LearnFrame({ leave, onLeave, progress, state, title, children }: LearnFrameProps) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 lg:gap-6 lg:py-4">
       <header className="flex min-h-14 flex-wrap items-center gap-x-6">
@@ -29,6 +31,13 @@ export function LearnFrame({ leave, onLeave, progress, state, children }: LearnF
         <div aria-live="polite" className="ml-auto lg:ml-0">
           {state}
         </div>
+        {title && (
+          <div className={title.hidden ? "invisible order-last w-full" : "order-last w-full"}>
+            <Text size="sm" tone="muted">
+              {title.name}
+            </Text>
+          </div>
+        )}
       </header>
       {children}
     </div>

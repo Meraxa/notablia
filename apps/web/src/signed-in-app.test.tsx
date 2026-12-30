@@ -19,6 +19,7 @@ import { clearAccountData, recordReview } from "./lib/device-data";
 import { syncSources } from "./lib/downloads";
 import * as files from "./lib/export";
 import * as media from "./lib/media";
+import { changeSetting } from "./lib/settings";
 import {
   addWaitingSource,
   previewFile,
@@ -616,7 +617,7 @@ describe("the home page and its panel", () => {
 });
 
 describe("Today and Library", () => {
-  it("HOME-8: gives the total and nonzero source counts in descending order; Enter starts only off controls and outside the panel", async () => {
+  it("HOME-8, HOME-22: gives the mixed counts in order; Enter starts mixed learning only off controls and outside the panel", async () => {
     await addNotes("a", "Small notes", 1, new Date(2026, 11, 1));
     await addNotes("b", "Big notes", 3, new Date(2026, 11, 2));
     await addNotes("c", "Reference notes", 0, new Date(2026, 11, 3));
@@ -624,10 +625,12 @@ describe("Today and Library", () => {
     const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
     today.getByRole("heading", { name: messages.home.cards(4) });
     today.getByText(messages.home.whatTheyAre(0, 4, 0));
-    expect(today.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
-      "3 Big notes",
-      "1 Small notes",
-    ]);
+    const rows = today.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("3 Big notes");
+    expect(rows[1]?.textContent).toContain("1 Small notes");
+    today.getByRole("button", { name: messages.sourceLearning.learnFor("Big notes") });
+    today.getByRole("button", { name: messages.sourceLearning.learnFor("Small notes") });
     const learn = today.getByRole("button", { name: messages.home.startLearning });
     const add = button(messages.home.add);
     act(() => add.focus());
@@ -644,6 +647,25 @@ describe("Today and Library", () => {
     fireEvent.keyDown(document.body, { key: "Enter" });
     await screen.findByRole("button", { name: messages.session.showAnswer });
     expect(screen.queryByRole("region", { name: messages.home.sections.today })).toBeNull();
+  });
+
+  it("SRC-27, HOME-22: the panel can start a source with no mixed count", async () => {
+    await changeSetting("new-per-day", 1);
+    await addNotes("a", "First notes", 1, new Date(2026, 11, 1));
+    await addNotes("b", "Second notes", 3, new Date(2026, 11, 2));
+    renderApp();
+    const today = within(await screen.findByRole("region", { name: messages.home.sections.today }));
+    const name = messages.sourceLearning.learnFor("Second notes");
+    expect(today.queryByRole("button", { name })).toBeNull();
+    const library = within(screen.getByRole("region", { name: messages.home.sections.library }));
+    fireEvent.click(library.getByRole("button", { name: /Second notes/ }));
+    const panel = within(await screen.findByRole("dialog", { name: "Second notes" }));
+    fireEvent.click(await panel.findByRole("button", { name }));
+    await screen.findByRole("heading", { name: "Second notes 0" });
+    fireEvent.click(button(messages.session.endSession));
+    await screen.findByRole("button", { name: messages.home.startLearning });
+    expect(screen.queryByRole("dialog", { name: "Second notes" })).toBeNull();
+    expect(await deviceDb().reviews.count()).toBe(0);
   });
 
   it("HOME-9, SRC-26: with every source paused there is no Start learning", async () => {
@@ -1341,7 +1363,10 @@ describe("the source panel (SRC-20 to SRC-25)", () => {
 
   async function openSource() {
     renderApp();
-    const opener = await screen.findByRole("button", { name: /Field notes/ });
+    const library = within(
+      await screen.findByRole("region", { name: messages.home.sections.library }),
+    );
+    const opener = library.getByRole("button", { name: /Field notes/ });
     act(() => opener.focus());
     fireEvent.click(opener);
     await screen.findByRole("dialog", { name: "Field notes" });

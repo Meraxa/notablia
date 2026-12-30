@@ -148,12 +148,16 @@ export function recordRating(session: Session, pick: Pick, card: Card): Session 
  * within 20 minutes, but no more than the session still shows.
  */
 export function cardsLeft(session: Session, now: Date): number {
+  return Math.min(readyCards(session, now), Math.max(0, session.size - session.shown));
+}
+
+/** What could be shown now under SCH-10 and SCH-11, without applying the round size. */
+export function readyCards(session: Session, now: Date): number {
   let learning = 0;
   for (const card of session.learning.values()) {
     if (card.dueAt.getTime() - now.getTime() <= LEARN_AHEAD_MS) learning++;
   }
-  const left = session.reviews.length + session.newItems.length + session.quotes.length + learning;
-  return Math.min(left, Math.max(0, session.size - session.shown));
+  return session.reviews.length + session.newItems.length + session.quotes.length + learning;
 }
 
 /**

@@ -1,6 +1,7 @@
 import {
   cardsLeft,
   createScheduler,
+  type ExtraRequest,
   type Feedback,
   type Interval,
   interval,
@@ -24,12 +25,16 @@ import {
   inUsableWay,
   isRight,
   type Learning,
+  type LearningSource,
   openSession,
   pauseWay,
   rateShown,
   ratingFor,
+  readSourceLearning,
   type SessionItem,
   type Shown,
+  type SourceLearning,
+  type SourceSessionRequest,
   showNext,
 } from "@/lib/session";
 import { playSound, usePlaying, usePlayOnce, useSoundPlayer } from "@/lib/sound";
@@ -104,6 +109,14 @@ type State =
   | { kind: "loading" }
   | Showing
   | { kind: "done"; shown: number; waiting: number | null; next: NextReview | null }
+  | {
+      kind: "source-done";
+      shown: number;
+      source: LearningSource;
+      extra: ExtraRequest | undefined;
+      availability: SourceLearning;
+      mixed: number;
+    }
   | { kind: "failed" };
 
 const NONE: ReadonlySet<number> = new Set();
@@ -120,7 +133,25 @@ async function advance(
   const now = new Date();
   const shown = showNext(learning, now);
   if (!shown) {
-    const { session } = learning;
+    const { session, source, timeZone } = learning;
+    if (source) {
+      const extra =
+        source.batch && source.batch.remaining > 0
+          ? { kind: "continue" as const, batch: source.batch }
+          : undefined;
+      const [availability, mixed] = await Promise.all([
+        readSourceLearning(source.details.feedId, now, account, timeZone, extra),
+        readStart(now, account, timeZone),
+      ]);
+      return {
+        kind: "source-done",
+        shown: session.shown,
+        source: source.details,
+        extra,
+        availability,
+        mixed: mixed.due + mixed.newToday + (mixed.quotes ?? 0),
+      };
+    }
     // At its size with more left today, the session offers Keep going (SCH-13, SCH-18).
     if (reachedSize(session) && leftToday(session) > 0) {
       return { kind: "done", shown: session.shown, waiting: leftToday(session), next: null };
@@ -150,9 +181,10 @@ function heardOn(shown: Shown): string | null {
 type LearnSessionProps = {
   /** The account's ID, which seeds the daily draw of quotes (RES-5). */
   account: string;
+  request?: SourceSessionRequest;
   onLeave: () => void;
-  /** Starts another session of the same size (SCH-18). */
-  onKeepGoing: () => void;
+  /** Starts another session of the same scope (SCH-18), possibly with an extra batch. */
+  onKeepGoing: (request?: SourceSessionRequest) => void;
 };
 
 /**
@@ -160,7 +192,7 @@ type LearnSessionProps = {
  * each feedback is stored before the next card shows, so leaving at any time
  * keeps everything given so far (SCH-14).
  */
-export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProps) {
+export function LearnSession({ account, request, onLeave, onKeepGoing }: LearnSessionProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const pictures = usePictures();
   const playing = usePlaying();
@@ -183,7 +215,14 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     let current = true;
     void (async () => {
       const scheduler = await createScheduler();
-      const learning = await openSession(scheduler, new Date(), deviceTimeZone(), account);
+      const learning = await openSession(
+        scheduler,
+        new Date(),
+        deviceTimeZone(),
+        account,
+        undefined,
+        request,
+      );
       return advance(learning, 0, account, pictures);
     })()
       .catch(() => FAILED)
@@ -193,7 +232,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
     return () => {
       current = false;
     };
-  }, [account, pictures]);
+  }, [account, pictures, request]);
 
   // Events from other devices wait until the session is done (SYNC-7); its
   // end syncs (SYNC-8).
@@ -204,13 +243,31 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
 
   if (state.kind === "loading") return null;
   if (state.kind === "failed") return <SessionFailed onBack={onLeave} />;
+  if (state.kind === "source-done") {
+    const { source, availability, extra, mixed, shown } = state;
+    return (
+      <Done
+        shown={shown}
+        waiting={availability.kind === "ready" ? availability.count : null}
+        next={availability.kind === "none" ? availability.next : null}
+        scope={{
+          source,
+          mixed,
+          offered: availability.kind === "extra" ? availability.count : null,
+          onExtra: (count) => onKeepGoing({ source, extra: { kind: "offer", count } }),
+        }}
+        onKeepGoing={() => onKeepGoing({ source, extra })}
+        onBack={onLeave}
+      />
+    );
+  }
   if (state.kind === "done") {
     return (
       <Done
         shown={state.shown}
         waiting={state.waiting}
         next={state.next}
-        onKeepGoing={onKeepGoing}
+        onKeepGoing={() => onKeepGoing()}
         onBack={onLeave}
       />
     );
@@ -483,6 +540,7 @@ export function LearnSession({ account, onLeave, onKeepGoing }: LearnSessionProp
       left={showing.left}
       busy={showing.busy}
       unsaved={showing.unsaved}
+      sourceTitle={showing.learning.source?.details.title}
       onEnd={onLeave}
     />
   );

@@ -1,5 +1,6 @@
 import type { DeviceCourse } from "@/lib/courses";
 import { PAUSED_INDEFINITELY } from "@/lib/db";
+import type { SourceLearning } from "@/lib/session";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
 import { InPanel } from "./in-panel.sample";
@@ -47,6 +48,7 @@ function story(
     course?: DeviceCourse;
     exportError?: string;
     files?: SourceFiles;
+    learning?: SourceLearning;
   } = {},
 ) {
   return () => (
@@ -58,6 +60,8 @@ function story(
         busy={extra.busy ?? false}
         error={extra.error ?? null}
         onBack={noop}
+        learning={extra.learning}
+        onLearn={noop}
         onShowChanges={noop}
         onUpdate={noop}
         notice={extra.notice ?? null}
@@ -76,8 +80,19 @@ function story(
   );
 }
 
-/** A source as it was added. */
-export const Default = story({});
+/** No mixed count, but its own round is ready (SRC-27). */
+export const Default = story({}, { learning: { kind: "ready", count: 6 } });
+
+export const LearnExtra = story(
+  { title: "English vocabulary", sort: "vocabulary" },
+  { learning: { kind: "extra", count: 10 } },
+);
+
+export const LearnOneExtraItem = story({}, { learning: { kind: "extra", count: 1 } });
+
+export const NextReview = story({}, { learning: { kind: "none", next: { when: "tomorrow" } } });
+
+export const NothingReady = story({}, { learning: { kind: "none", next: null } });
 
 /** Updating automatically, with its last update (UPD-13, UPD-17). */
 export const UpdatesAutomatically = story({
@@ -103,8 +118,8 @@ export const Failing = story({
 /** Without author or homepage. */
 export const Plain = story({ author: null, homepage: null });
 
-/** Offline: nothing can be changed (SRC-25). */
-export const Offline = story({}, { offline: true });
+/** Offline: learning works, but nothing can be changed (SRC-25, SRC-27). */
+export const Offline = story({}, { offline: true, learning: { kind: "ready", count: 1 } });
 
 /** A change is on its way: the controls keep the focus but ignore more. */
 export const Busy = story({ autoUpdate: true }, { busy: true });

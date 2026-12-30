@@ -23,7 +23,7 @@ Select the source's card in **Library**. Its panel shows:
 - when it was last updated, and what changed
 - **Update automatically**, **Pause** or **Resume**, and **Remove**
 
-![The Notes on security panel over the home page: author, homepage, feed address, item and update counts, Update automatically, Pause and Remove](./images/source.png)
+![The Notes on security panel: author, homepage, feed address, item count, Learn, the last update, Update automatically, Pause and Remove](./images/source.png)
 
 Select **Close**, press Escape or click beside the panel to close it.
 

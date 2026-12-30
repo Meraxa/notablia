@@ -3,15 +3,17 @@ import {
   introducedToday,
   NEW_ITEMS_PER_DAY,
   type NewItem,
+  nextCard,
   otherDirection,
   planDay,
+  planSourceDay,
   type Rating,
   type ResetEvent,
   type ReviewEvent,
   replay,
   skillsToPlanWith,
 } from "../src/index.ts";
-import { at, DAY, later, scheduler, TZ } from "./helpers.ts";
+import { at, DAY, later, MIN, rated, scheduler, TZ } from "./helpers.ts";
 
 const now = at("2026-12-06T20:00:00Z");
 /** What a day introduces of these items, after `events`. */
@@ -100,6 +102,122 @@ describe("SCH-7: at most 10 new items a day", () => {
     ];
     expect(introducedToday(events, now, TZ)).toBe(2);
   });
+});
+
+describe("SCH-19 to SCH-23: one source plans against the shared day", () => {
+  const fresh = (count: number) =>
+    Array.from({ length: count }, (_, i) => item(`own/${i}/recall`, 0, i));
+  const introduced = (count: number) =>
+    Array.from({ length: count }, (_, i) => event(`other/${i}/recall`, "2026-12-06T09:00:00Z"));
+  const build = { cards: [], quotes: [], events: [], now, timeZone: TZ, size: 5 };
+
+  it("uses the last six slots even though four were used by other sources (SCH-20)", () => {
+    const { session } = planSourceDay({ ...build, newItems: fresh(12), events: introduced(4) });
+    expect(session.newItems).toEqual(fresh(6).map(({ skillId }) => skillId));
+  });
+
+  it.each([0, 1, 6, 10, 13])("limits the offer for %i remaining items (SCH-21)", (count) => {
+    const { readiness, session } = planSourceDay({
+      ...build,
+      newItems: fresh(count),
+      newPerDay: 0,
+    });
+    expect(readiness).toEqual(
+      count === 0
+        ? { kind: "none", nextAt: undefined }
+        : { kind: "extra", count: Math.min(count, 10) },
+    );
+    expect(nextCard(session, now)).toBeUndefined();
+  });
+
+  it("offers extras even when the shared limit has already been exceeded (SCH-7, SCH-21)", () => {
+    const plan = planSourceDay({ ...build, newItems: fresh(8), events: introduced(11) });
+    expect(plan.readiness).toEqual({ kind: "extra", count: 8 });
+    expect(nextCard(plan.session, now)).toBeUndefined();
+  });
+
+  it.each([19, 20, 21])(
+    "prefers learning due in %i minutes only within SCH-11 (SCH-21)",
+    (minutes) => {
+      const card = { ...rated("own/learn/recall", now, [1]), dueAt: later(now, minutes * MIN) };
+      const plan = planSourceDay({
+        ...build,
+        cards: [card],
+        newItems: fresh(1),
+        newPerDay: 0,
+      });
+      expect(plan.readiness.kind).toBe(minutes <= 20 ? "ready" : "extra");
+      expect(nextCard(plan.session, now)?.skillId).toBe(minutes <= 20 ? card.cardId : undefined);
+      const noExtra = planSourceDay({
+        ...build,
+        cards: [card],
+        newItems: [],
+        newPerDay: 0,
+      });
+      if (minutes > 20) expect(noExtra.readiness).toEqual({ kind: "none", nextAt: card.dueAt });
+    },
+  );
+
+  it("neither shows nor offers the word whose other direction was rated today (VOC-3)", () => {
+    const first = "own/word/understand";
+    const second = "own/word/produce";
+    const input = {
+      ...build,
+      cards: [rated(first, now, [4])],
+      newItems: [item(second, 0, 0)],
+      events: [event(first, now.toISOString())],
+    };
+    expect(nextCard(planSourceDay(input).session, now)).toBeUndefined();
+    expect(planSourceDay({ ...input, newPerDay: 0 }).readiness.kind).toBe("none");
+  });
+
+  it("uses the usual second-direction turns in an extra batch (VOC-4, SCH-22)", () => {
+    const first = "own/word/understand";
+    const second = "own/word/produce";
+    const yesterday = "2026-12-05T05:30:00Z";
+    const newItems = [item(second, 0, 0), ...fresh(3)];
+    const { session } = planSourceDay({
+      ...build,
+      cards: [rated(first, at(yesterday), [4])],
+      events: [event(first, yesterday)],
+      newItems,
+      newPerDay: 0,
+      extra: { kind: "offer", count: 4 },
+    });
+    expect(session.newItems.slice(0, 3)).toEqual(["own/0/recall", second, "own/1/recall"]);
+  });
+
+  it.each([0, 10])(
+    "revalidates offers and expires batches at 4:00 with limit %i (SCH-22)",
+    (newPerDay) => {
+      // In December, 03:00 UTC is 04:00 in TZ.
+      const before = at("2026-12-07T02:59:59Z");
+      const after = at("2026-12-07T03:00:00Z");
+      const input = { ...build, newItems: fresh(12), events: introduced(11), newPerDay };
+      const offered = { kind: "offer", count: 8 } as const;
+      const accepted = planSourceDay({ ...input, now: before, extra: offered });
+      expect(accepted.session.newItems).toHaveLength(8);
+      expect(accepted.batch?.day).toBe("2026-12-06");
+
+      const continued = planSourceDay({
+        ...input,
+        now: after,
+        extra: { kind: "continue", batch: { day: "2026-12-06", remaining: 3 } },
+      });
+      expect(continued.batch).toBeUndefined();
+      expect(continued.session.newItems).toHaveLength(newPerDay);
+      expect(continued.readiness.kind).toBe(newPerDay === 0 ? "extra" : "ready");
+
+      const clickedLate = planSourceDay({
+        ...input,
+        now: after,
+        newItems: fresh(6),
+        extra: offered,
+      });
+      expect(clickedLate.session.newItems).toHaveLength(6);
+      expect(clickedLate.batch?.day).toBe(newPerDay === 0 ? "2026-12-07" : undefined);
+    },
+  );
 });
 
 describe("DEV-17: a day is planned without the whole log", () => {

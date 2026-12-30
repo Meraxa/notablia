@@ -152,6 +152,7 @@ type SessionProps = {
   busy: boolean;
   /** The last answer couldn't be stored: the card says so and is answered again (DEV-15). */
   unsaved?: boolean;
+  sourceTitle?: string;
   onEnd: () => void;
 };
 
@@ -167,7 +168,16 @@ type SessionProps = {
  * or to the first choice, and to **Continue** once it is checked, to **Speak** and **Stop** for a word
  * to say, and to **Fine** for a quote.
  */
-export function Session({ step, shown, done, left, busy, unsaved = false, onEnd }: SessionProps) {
+export function Session({
+  step,
+  shown,
+  done,
+  left,
+  busy,
+  unsaved = false,
+  sourceTitle,
+  onEnd,
+}: SessionProps) {
   const m = messages.session;
   const notice = unsaved ? m.unsaved : null;
   const show = useRef<HTMLButtonElement>(null);
@@ -222,6 +232,7 @@ export function Session({ step, shown, done, left, busy, unsaved = false, onEnd 
 
   return (
     <LearnFrame
+      title={sourceTitle ? { name: sourceTitle, hidden: shown.kind === "question" } : undefined}
       leave={m.endSession}
       onLeave={onEnd}
       progress={

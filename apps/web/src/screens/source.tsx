@@ -15,6 +15,7 @@ import { FileButton } from "@/components/ui/file-button";
 import type { DeviceCourse } from "@/lib/courses";
 import { type FetchFailure, PAUSED_INDEFINITELY } from "@/lib/db";
 import { FAILURE_SHOWS_AFTER_MS } from "@/lib/failures";
+import type { SourceLearning } from "@/lib/session";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
 import type { SourceFiles } from "@/lib/use-source-files";
@@ -33,6 +34,8 @@ type SourceScreenProps = {
   onBack: (() => void) | undefined;
   /** How many of its sounds and pictures are here, until all are (MEDIA-14, MEDIA-15). */
   files?: SourceFiles | null;
+  learning?: SourceLearning;
+  onLearn: (extraCount?: number) => void;
   /** Opens the changes view of the source's update (UPD-22). */
   onShowChanges: () => void;
   /** Accepts the source's update (UPD-12). */
@@ -96,6 +99,8 @@ export function SourceScreen({
   error,
   onBack,
   files = null,
+  learning,
+  onLearn,
   onShowChanges,
   onUpdate,
   notice,
@@ -112,6 +117,9 @@ export function SourceScreen({
   onClearExportError = () => {},
 }: SourceScreenProps) {
   const m = messages.source;
+  const learn = messages.sourceLearning;
+  const extraLabel =
+    learning?.kind === "extra" ? learn.extra(learning.count, source.sort === "vocabulary") : null;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
   // An export's error belongs where it was asked for: the screen or the dialog.
@@ -214,6 +222,28 @@ export function SourceScreen({
           </div>
         </Card>
       )}
+
+      {!source.paused &&
+        learning &&
+        (learning.kind === "ready" ? (
+          <Button
+            variant="primary"
+            aria-label={learn.learnFor(source.title)}
+            onClick={() => onLearn()}
+          >
+            {learn.learn}
+          </Button>
+        ) : learning.kind === "extra" && extraLabel ? (
+          <Button
+            variant="primary"
+            aria-label={learn.extraFor(extraLabel, source.title)}
+            onClick={() => onLearn(learning.count)}
+          >
+            {extraLabel}
+          </Button>
+        ) : learning.kind === "none" && learning.next ? (
+          <Text tone="muted">{messages.done.nextReview(learning.next)}</Text>
+        ) : null)}
 
       <Card>
         <Heading hidden>{m.settings}</Heading>

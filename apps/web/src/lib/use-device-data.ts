@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { deviceDb } from "./db";
 import { type UnsavedReviews, unsavedReviews } from "./device-data";
 import { type Problem, problemOf } from "./failures";
+import { readSourceLearning } from "./session";
 import { readSettings, type Settings } from "./settings";
 import { deviceTimeZone, readStart, type StartData } from "./start";
 import { readStatistics, type StatisticsData } from "./statistics";
@@ -17,12 +18,13 @@ export function useUnsavedReviews(): UnsavedReviews {
 }
 
 /** The current time, updated every minute, so counts follow cards as they come due. */
-function useMinute(): Date {
+function useMinute(enabled = true): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (!enabled) return;
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [enabled]);
   return now;
 }
 
@@ -51,6 +53,16 @@ export function useStartData(
   if (paused) last.current.fresh = false;
   else if (data !== undefined) last.current = { data, fresh: true };
   return { data: data ?? last.current.data, fresh: last.current.fresh };
+}
+
+/** Only the open source panel needs a plan of its own (SRC-27, DEV-16). */
+export function useSourceLearning(account: string, feedId: string | null) {
+  const minute = useMinute(feedId !== null);
+  const loaded = useLiveQuery(
+    async () => feedId && { feedId, view: await readSourceLearning(feedId, new Date(), account) },
+    [account, feedId, minute],
+  );
+  return loaded && loaded.feedId === feedId ? loaded.view : undefined;
 }
 
 /** True once what `started` put on the page is painted; false again without it. */

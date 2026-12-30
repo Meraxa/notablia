@@ -776,6 +776,16 @@ export const en = {
     comesBack: (interval: Interval) => `Comes back in ${intervalWords(interval)}.`,
     continue: "Continue",
   },
+  sourceLearning: {
+    learn: "Learn",
+    learnFor: (title: string) => `Learn ${title}`,
+    extra: (count: number, words: boolean) =>
+      `Learn ${count} more new ${words ? (count === 1 ? "word" : "words") : count === 1 ? "item" : "items"}`,
+    extraFor: (label: string, title: string) => `${label} from ${title}`,
+    done: (title: string) => `Session done: ${title}`,
+    nothing: (title: string) => `Nothing else ready from ${title}.`,
+    mixedWaiting: (count: number) => `${cards(count)} still waiting across all sources.`,
+  },
   done: {
     title: "Done for today",
     sessionDone: "Session done",

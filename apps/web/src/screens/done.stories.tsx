@@ -1,9 +1,41 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Done } from "./done";
 
 export default { title: "Screens / Done" };
 
 const noop = () => {};
+
+type DoneProps = ComponentProps<typeof Done>;
+
+function oneSource(
+  waiting: DoneProps["waiting"],
+  next: DoneProps["next"],
+  offered: number | null,
+  mixed: number,
+) {
+  return () => (
+    <Page>
+      <Done
+        shown={5}
+        waiting={waiting}
+        next={next}
+        scope={{
+          source: { feedId: "words", title: "English vocabulary", sort: "vocabulary" },
+          mixed,
+          offered,
+          onExtra: noop,
+        }}
+        onKeepGoing={noop}
+        onBack={noop}
+      />
+    </Page>
+  );
+}
+
+export const OneSourceKeepGoing = oneSource(3, null, null, 8);
+export const OneSourceExtra = oneSource(null, null, 1, 4);
+export const OneSourceNextReview = oneSource(null, { when: "tomorrow" }, null, 0);
+export const OneSourceNothing = oneSource(null, null, null, 0);
 
 // As in the app, the done screen is centered in the height of the page.
 const Page = ({ children }: { children: ReactNode }) => (

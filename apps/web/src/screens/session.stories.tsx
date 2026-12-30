@@ -31,6 +31,7 @@ function story(props: {
   revealed: boolean;
   rating?: boolean;
   unsaved?: boolean;
+  sourceTitle?: string;
 }) {
   return () => (
     <div className="grid min-h-dvh">
@@ -48,6 +49,7 @@ function story(props: {
         left={props.left ?? 10}
         busy={props.rating ?? false}
         unsaved={props.unsaved ?? false}
+        sourceTitle={props.sourceTitle}
         onEnd={noop}
       />
     </div>
@@ -228,6 +230,29 @@ function quoteStory(props: { quote?: SessionQuote; busy?: boolean; unsaved?: boo
     </div>
   );
 }
+
+/** A quote question hides the title in the session header (HOME-23, QUO-4). */
+export const SourceQuoteQuestion = () => (
+  <div className="grid min-h-dvh">
+    <Session
+      step={0}
+      shown={{
+        kind: "question",
+        text: quote.text,
+        work: quote.work,
+        question: { ask: "work", works: ["Meditations", "The Principles of Psychology", "Walden"] },
+        onAnswer: noop,
+      }}
+      done={8}
+      left={6}
+      busy={false}
+      sourceTitle={quote.source}
+      onEnd={noop}
+    />
+  </div>
+);
+
+export const OneSource = story({ revealed: false, card: wordCard, sourceTitle: wordCard.source });
 
 /** A quote with Less often, Fine and More often (RES-6). */
 export const Quote = quoteStory({});

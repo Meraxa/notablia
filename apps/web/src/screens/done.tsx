@@ -5,6 +5,7 @@ import { Key } from "@/components/key";
 import { useFocusOnOpen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
+import type { LearningSource } from "@/lib/session";
 import { useEnter } from "@/lib/use-enter";
 import { messages } from "@/messages/en";
 
@@ -18,6 +19,12 @@ type DoneProps = {
   waiting: number | null;
   /** With nothing left today, when the next card is due; null without any. */
   next: NextReview | null;
+  scope?: {
+    source: LearningSource;
+    mixed: number;
+    offered: number | null;
+    onExtra: (count: number) => void;
+  };
   onKeepGoing: () => void;
   onBack: () => void;
 };
@@ -27,8 +34,11 @@ type DoneProps = {
  * more are waiting today, with **Keep going**, or that the day is done and
  * when the next review is. Both offer **Back to the home page**.
  */
-export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
+export function Done({ shown, waiting, next, scope, onKeepGoing, onBack }: DoneProps) {
   const m = messages.done;
+  const scoped = messages.sourceLearning;
+  const label =
+    scope?.offered != null ? scoped.extra(scope.offered, scope.source.sort === "vocabulary") : null;
   const page = useRef<HTMLDivElement>(null);
   useFocusOnOpen(page);
   useEnter(waiting === null ? onBack : onKeepGoing);
@@ -38,10 +48,28 @@ export function Done({ shown, waiting, next, onKeepGoing, onBack }: DoneProps) {
       className="mx-auto grid w-full max-w-md content-center justify-items-center gap-3 py-12 text-center"
     >
       <Heading level={1} variant="display">
-        {waiting === null ? m.title : m.sessionDone}
+        {scope ? scoped.done(scope.source.title) : waiting === null ? m.title : m.sessionDone}
       </Heading>
       <Text>{m.wentThrough(shown)}</Text>
-      {waiting === null ? (
+      {scope && waiting === null && <Text tone="muted">{scoped.nothing(scope.source.title)}</Text>}
+      {scope && scope.mixed > 0 && <Text tone="muted">{scoped.mixedWaiting(scope.mixed)}</Text>}
+      {scope && scope.offered !== null && label ? (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button
+            variant="primary"
+            aria-label={scoped.extraFor(label, scope.source.title)}
+            onClick={() => {
+              if (scope.offered !== null) scope.onExtra(scope.offered);
+            }}
+          >
+            {label}
+          </Button>
+          <Button onClick={onBack}>
+            {m.backToHome}
+            <Key>{messages.keys.enter}</Key>
+          </Button>
+        </div>
+      ) : waiting === null ? (
         <>
           {next && <Text tone="muted">{m.nextReview(next)}</Text>}
           <Button variant="primary" className="mt-2" onClick={onBack}>

@@ -21,7 +21,7 @@ import {
   rateStep,
 } from "./lesson";
 import { readProgress, statusOf } from "./search";
-import { openSession } from "./session";
+import { openSession, readSourceLearning } from "./session";
 import { changeSetting } from "./settings";
 import { readStart } from "./start";
 
@@ -308,6 +308,31 @@ describe("CRS-14 to CRS-16: the course on Today", () => {
     expect((await readStart(now, ACCOUNT, TZ)).newUsedUp).toBe(false);
     await finishLesson(answerAll(await open()), now);
     expect(await readStart(now, ACCOUNT, TZ)).toMatchObject({ newUsedUp: true, newToday: 0 });
+  });
+
+  it("offers extras in another source when a finished lesson exceeds the limit (CRS-6, SCH-21)", async () => {
+    await addCourse();
+    const db = deviceDb();
+    const course = await db.sources.get(FEED);
+    if (!course) throw new Error("course not added");
+    await db.sources.put({
+      ...course,
+      feedId: "other",
+      title: "Other",
+      url: "https://example.com/other.json",
+    });
+    await db.items.put({ ...concept("extra", 0), feedId: "other" });
+    await changeSetting("new-per-day", 1);
+    expect(await readSourceLearning("other", now, ACCOUNT, TZ)).toEqual({
+      kind: "ready",
+      count: 1,
+    });
+    await finishLesson(answerAll(await open()), now);
+    expect(introducedToday(await db.reviews.toArray(), now, TZ)).toBeGreaterThan(1);
+    expect(await readSourceLearning("other", now, ACCOUNT, TZ)).toEqual({
+      kind: "extra",
+      count: 1,
+    });
   });
 });
 

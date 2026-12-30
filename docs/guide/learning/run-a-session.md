@@ -22,6 +22,8 @@ Select **Learn** beside the source in **Your cards**, or open its card in **Libr
 The session names the source and shows only its reviews, new items and its share of today's quotes. **Keep going** stays with that source.
 Items that wait for a lesson stay there, and reference items and paused sources don't come up.
 
+![A one-source session with Notes on security in the header](./images/one-source.png)
+
 The source can use all of your remaining new items for today. If you've started 4 of 10, all 6 left can come from it, leaving fewer for other sources.
 That's why you can get more new items than the source's count in **Your cards** shows: that count is for **Start learning**.
 

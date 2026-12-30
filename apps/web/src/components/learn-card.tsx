@@ -10,7 +10,7 @@ type LearnCardProps = {
   /** Today's quotes left; null while the user has no quotes. */
   quotes: number | null;
   /** The cards of each source with at least one, the most first (HOME-8). */
-  bySource: readonly { feedId: string; title: string; count: number }[];
+  bySource: readonly { feedId: string; title: string; count: number; onLearn: () => void }[];
   onLearn: () => void;
 };
 
@@ -24,10 +24,15 @@ export function LearnCard({ due, newToday, quotes, bySource, onLearn }: LearnCar
       </Text>
       <Heading variant="display">{m.cards(due + newToday + (quotes ?? 0))}</Heading>
       <Text>{m.whatTheyAre(due, newToday, quotes ?? 0)}</Text>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {bySource.map(({ feedId, title, count }) => (
-          <li key={feedId} className="wrap-anywhere">
-            <strong className="font-semibold">{count}</strong> {title}
+      <ul className="grid gap-1 text-sm">
+        {bySource.map(({ feedId, title, count, onLearn: learnSource }) => (
+          <li key={feedId} className="flex items-center justify-between gap-3">
+            <span className="wrap-anywhere">
+              <strong className="font-semibold">{count}</strong> {title}
+            </span>
+            <Button aria-label={messages.sourceLearning.learnFor(title)} onClick={learnSource}>
+              {messages.sourceLearning.learn}
+            </Button>
           </li>
         ))}
       </ul>
