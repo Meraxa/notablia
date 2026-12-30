@@ -32,6 +32,7 @@ This page describes how those events reach the account and the user's other devi
 | --- | --- |
 | SYNC-1 | The app uploads every event the backend hasn't confirmed yet, oldest first, at most 500 in one request. An event counts as saved to the account once the backend has confirmed it. An event the backend can't read doesn't hold back the others (SYNC-13). |
 | SYNC-2 | The backend stores each event once, by its ID: an event uploaded twice, for example by a device that never got the confirmation, is stored once. It refuses a request with an event it can't read (an unknown kind, rating or feedback, a missing field, a skill ID that isn't `<feed ID>/<item ID>/<skill>` (KIND-7) with a feed's UUID and an item ID as FEED-2 allows, or a revision that isn't `sha256:` and 64 lowercase hex digits (FEED-6)), and stores none of it. It skips, without storing, an event whose skill names a feed that no longer exists, such as a removed source from a file (HOST-14). |
+| SYNC-17 | Events made in one step (DEV-21) go up like all others: 6,250 marked words are 12,500 events in 25 requests. Each request counts by itself, so when the connection is lost in between, the rest goes up with the next sync, and until then the other devices know a part. A run reads the waiting events from the device once, not again for every request; events made meanwhile follow in the same run. |
 | SYNC-3 | The backend numbers each user's events 1, 2, 3, … in the order it stores them. One user's uploads are stored one after another, so once a device has read an event, no event with a lower number appears later. Removing a hosted source deletes its events and leaves gaps in the numbers (HOST-13); no number is given twice, also not that of a deleted event. |
 | SYNC-4 | A time later than the moment the backend stores the event counts as that moment: a device whose clock is ahead can't push its events into the future. |
 | SYNC-13 | When the backend refuses an upload because it can't read an event in it (SYNC-2), the app sends the events again in halves until each one that can't be read is alone. It sets those aside; all others are saved. An event set aside stays on the device and counts there, but not as saved (DEV-4). Once at each start, after all others, the app sends the events set aside again, in halves too, so a later version of the app or the backend can save them. Any other failure, such as a lost connection, sets nothing aside. |
@@ -50,7 +51,7 @@ This page describes how those events reach the account and the user's other devi
 
 | ID | Rule |
 | --- | --- |
-| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating, a feedback or a mark (SCH-25), once an accepted update started items over (UPD-11), when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
+| SYNC-8 | The app syncs (uploads, then fetches) while it is open: at start, a few seconds after a rating, a feedback or a mark (SCH-25, SRC-45), once items or lessons started over (UPD-11, SCH-32, CRS-20), when it becomes visible again, when the browser reports that it is back online, every 5 minutes, and when a session ends. One sync runs at a time; a sync asked for while one runs follows it. Without a connection, nothing is tried until the browser reports that it is back online. |
 
 ### A new device
 
@@ -114,6 +115,7 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 - Unit tests of the app check that an event of an unknown kind holds the number, that the events after it still arrive, that the events the device already has are added once, and that the number moves on once the app knows the kind (SYNC-15). A test checks that the first version with the rule reads the whole log again from 1, and brings back a reset an earlier version passed over (SYNC-16). With the upload of a mark, they check the events of a word, one per direction, and that a mark counts in the status lines (SCH-25, SYNC-11).
 - Unit tests in `packages/scheduler` check that replaying a merged log gives the same card on every device, whatever order the events arrived in (SYNC-6).
 - An end-to-end test against the local stack runs two browser contexts as the same user: each learns offline, one marks words (SCH-25), both come back online, and both end up with the same cards, the same marks, the same new-item count and the same quotes done (SYNC-1 to SYNC-6). Another one signs in on a fresh context and sees the loading state, then the cards learned in the first (SYNC-9).
+- Unit tests of the app check that 12,500 waiting events go up in 25 requests from one read of the device, that a failure after the third keeps exactly the rest waiting, and that events made during the run go up too (SYNC-17). They check that a reset of a lesson that another device made arrives and makes it unfinished (CRS-20).
 - An end-to-end test puts an event the backend can't read between others, and finds all others in the account (SYNC-13).
 - An end-to-end test signs out with unsaved reviews online and sees no warning, then offline and sees it (ACC-11).
 
@@ -122,7 +124,9 @@ The wait happens once per device; afterwards the device starts offline (DEV-9).
 - **A card can be reviewed on two devices.** Two devices that are offline at the same time both show a due card, and both reviews count. The next interval comes from both.
 - **The daily limits can be passed for a day** while two devices learn offline at the same time.
 - **A device whose clock is behind** puts its events in the past. Their order on the user's other devices follows those times.
-- **The log only grows.** A review takes a few hundred bytes, so years of daily learning stay a few megabytes.
+- **Starting over on a device whose clock is behind** leaves the ratings that other devices made within that difference, because they come after the reset. Moving the reset forward would drop the user's next ratings on that device instead.
+- **The log only grows.** A review takes a few hundred bytes, so years of daily learning stay a few megabytes. Marking 6,000 words at once adds about 4 megabytes.
+- **A step can arrive in parts.** While 12,500 events go up, another device may know the mark of only one direction of a word and still ask the other (SYNC-17). The rest puts it right.
 - **A device on an older version of the app** reads the events it can't use at every sync until it updates (SYNC-15).
 
 ## Not chosen

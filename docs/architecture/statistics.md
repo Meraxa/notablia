@@ -25,6 +25,7 @@ The calculations live in `@notablia/scheduler` (`packages/scheduler/`), next to 
 | STAT-2 | **Progress** shows **Remembered**, **Last 30 days** and **Coming up** side by side. The quotes stand in **Last 30 days** when there is feedback on one (STAT-12). Before the first rating the section is left out (HOME-1). |
 | STAT-3 | "The last 30 days" are today's learning day (SCH-4) and the 29 before it. An event belongs to the learning day on which it was answered, by the offset from UTC it carries (DEV-13), so a day's numbers don't change when the user travels. |
 | STAT-4 | Remembered, History and Quotes count every rating and every feedback on quotes on the device, also those of paused sources and of removed sources whose progress is kept (SRC-23). Removing a hosted source deletes its events (HOST-14), so they leave the numbers. |
+| STAT-15 | Marking, taking back and starting over change no past day: what was rated before stays in **Last 30 days** (STAT-7), and the recalls among it in **Remembered** (STAT-5). They change what an item is now, so **Coming up** (STAT-8) and the counts by source (STAT-10) follow at once. |
 
 ### Remembered
 
@@ -80,6 +81,7 @@ Bar heights and widths are attributes of the SVG's shapes, because components se
 ## How the rules are checked
 
 - Unit tests in `packages/scheduler` check each number from events and cards with a fixed clock: the days around 4:00 and across time zones (STAT-3), what counts as a recall, also after a reset (STAT-5), the history without marks (STAT-7), the forecast without marked items (STAT-8), the 21-day line, with a marked item that has no card and a marked word (STAT-10) and the quotes (STAT-12).
+- Unit tests in `packages/scheduler` check that the history and the recalls of past days are the same before and after a start over (STAT-15).
 - Unit tests of the app check that the forecast leaves out paused sources and removed items (STAT-8), the texts and which parts are left out in **Progress** (STAT-2, STAT-6, STAT-9, STAT-12), the counts in **Library** and their totals in **Progress** (STAT-11), and that a chart's days are there for screen readers (STAT-14). Stories show the home page after months, in the first days and before the first session.
 - An end-to-end test runs a session and finds its cards in the history, the forecast and the source's numbers, also offline (STAT-1, STAT-7, STAT-8, STAT-10).
 

@@ -38,7 +38,7 @@ There is nothing to start by hand.
 
 | What | Reaches your other devices |
 | --- | --- |
-| Your ratings, your feedback on quotes and the items you marked **Never ask again** | Yes, with all the progress they make |
+| Your ratings, your feedback on quotes, the items you marked **Never ask again**, and what you started over | Yes, with all the progress they make |
 | Your sources | Yes |
 | Your [settings](../account/settings.md) | Yes |
 | **Recently opened** in the [search results](../content/reference-items.md) | No, each device keeps its own |

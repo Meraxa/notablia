@@ -94,6 +94,8 @@ If you already know a word, don't rate it **Easy**: it would keep coming back.
 Press Ctrl+Enter, on a Mac Cmd+Enter, or select **Never ask again** instead, and it never comes up again, in either direction ([Run a session](../learning/run-a-session.md#never-ask-again)).
 A word you mark doesn't use up **New items per day**; the next new word takes its place.
 
+Starting a long list, you can mark many words at once, such as all the numbers: [select them in the source's list](../sources/browse-items.md#mark-many-items-at-once).
+
 ## Look a word up
 
 [Search](./reference-items.md) finds a word by the word itself, its translation, its example sentence and its note.

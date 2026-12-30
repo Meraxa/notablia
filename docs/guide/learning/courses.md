@@ -92,6 +92,13 @@ You step through it as before, but each exercise shows its answer at once, and n
 When a course's author fixes a lesson you finished, the lesson stays finished and shows "Updated" until you read it again.
 New lessons that arrive with an update come in their place in the course ([Keep your content up to date](../sources/content-updates.md)).
 
+## Start over with a course
+
+To work through a course once more, select **Start over** in its panel.
+Its lessons are unfinished again, and the items you learned in it are new again and wait for their lessons.
+notablia asks first, because this can't be undone ([Start over with a source](../sources/pause-or-remove.md#start-over-with-a-source)).
+To only look something up, read a finished lesson again instead.
+
 ## Pause a course
 
 Pausing a course's source also stops its lessons: **Continue** is disabled until the pause ends, and **Today** doesn't offer the course.
