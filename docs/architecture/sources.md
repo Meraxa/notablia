@@ -122,7 +122,7 @@ A course keeps its **Lessons** card first (CRS-17).
 
 | ID | Rule |
 | --- | --- |
-| SRC-27 | The panel offers **Learn** if the source has anything ready for a session of its own (SCH-19, SCH-20), even when it has no cards in the mixed plan. This includes a learning or relearning card due within 20 minutes (SCH-11). Otherwise it offers extra new items in place of **Learn** when SCH-21 applies. With neither, it shows no learning button and gives the source's next review if there is one. Paused sources get neither learning button (SRC-21). Learning is available offline; a connection is only needed to change the source (SRC-25). |
+| SRC-27 | The panel offers **Learn** if the source has anything ready for a session of its own (SCH-19, SCH-20), even when it has no cards in the mixed plan. This includes a learning or relearning card due within 20 minutes (SCH-11). Otherwise it offers extra new items in place of **Learn** when SCH-21 applies. In the panel and on the done screen, both learning actions have an accessible name that includes the visible label and the source's title (HOME-22). With neither, the panel shows no learning button and gives the source's next review if there is one. Paused sources get neither learning button (SRC-21). Learning is available offline; a connection is only needed to change the source (SRC-25). |
 
 ## Pause and remove
 
