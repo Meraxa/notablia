@@ -87,7 +87,7 @@ With several courses, choose one by its title.
 
 Each card is one of your sources.
 Its bar shows how much of it you know, are learning and haven't started. A label says how many of its cards are in today's mixed plan.
-Select a card to open its panel. From there you can learn just that source, see its lessons or [update, pause or remove it](../sources/pause-or-remove.md).
+Select a card to open its panel. From there you can learn just that source, see its lessons, [browse its items](../sources/browse-items.md) or [update, pause or remove it](../sources/pause-or-remove.md).
 The panel can offer **Learn** even when the source has no line in **Your cards**.
 
 ## Progress

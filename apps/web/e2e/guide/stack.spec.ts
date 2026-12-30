@@ -755,7 +755,18 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
   await openSource(page, "English vocabulary");
   await expect(page.getByText(messages.source.uploaded(new Date()))).toBeVisible();
   await expect(missingMedia(page)).toHaveCount(0);
+  const items = messages.sourceItems;
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("heading", { name: items.title, exact: true })).toBeVisible();
   await shoot(page, "source-repository", { folder: "authors", area: "card" });
+  await panel.getByRole("heading", { name: items.title, exact: true }).evaluate((heading) => {
+    heading.closest("section")?.scrollIntoView({ block: "start" });
+  });
+  await shoot(page, "browse-source-items", { folder: "sources", area: "card" });
+  await panel.getByRole("button", { name: /^thorough gründlich\b/ }).click();
+  await expect(panel.getByRole("heading", { name: "thorough", exact: true })).toBeFocused();
+  await expect(panel.getByRole("button", { name: /^Play/ })).toBeVisible();
+  await shoot(page, "browse-source-item", { folder: "sources", area: "card" });
 
   await closePanel(page);
   await startLearning(page).click();
@@ -1169,6 +1180,9 @@ test("content updates, pausing and removing", async ({ page }) => {
     await expect(page.getByText(SHOWN_URL)).toBeVisible();
     await expect(
       page.getByRole("button", { name: messages.sourceLearning.learnFor("Notes on security") }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: messages.sourceItems.title, exact: true }),
     ).toBeVisible();
     await shoot(page, "source", { folder: "sources", area: "card" });
     await page.getByRole("button", { name: messages.source.pause }).click();

@@ -10,7 +10,7 @@ tags: [guide, content, search]
 
 Some notes aren't for memorizing, but you still want them close at hand: the git commands for undoing things, the HTTP status codes, a table of shortcuts.
 In notablia they are **reference items**.
-They never come up in a session. Find them in the search field at the top of the home page.
+They never come up in a session. Use the search field at the top of the home page to find them across all your sources, or [browse one source](../sources/browse-items.md) to read them in its own order.
 
 Search finds every item in your sources: reference items, the items you memorize and your quotes.
 It runs on your device, so it works offline too.
@@ -66,7 +66,7 @@ With a filter other than **All** and nothing typed, Search lists every item of t
 ### Before you type
 
 With **All** and nothing typed, Search shows the last 10 items you opened, newest first, under **Recently opened**.
-This list is kept only on the device you use.
+It also includes items you open while browsing a source. This list is kept only on the device you use.
 
 The first time, nothing has been opened yet.
 Search then shows your reference items from A to Z, so you have something to browse.
