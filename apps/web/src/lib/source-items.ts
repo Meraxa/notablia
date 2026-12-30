@@ -1,12 +1,29 @@
-import { type Card, type ItemState, type ItemStates, itemState } from "@notablia/scheduler";
+import {
+  type Card,
+  type ItemState,
+  type ItemStates,
+  isItemMarked,
+  itemState,
+} from "@notablia/scheduler";
 import { learns, skillsOf } from "@/kinds";
 import { gatingLessons, readLessonEvents } from "./courses";
 import { type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
 import { lastShown, matches, type Progress, searchTerms, wordsOf } from "./search";
 
-export type BrowseState = ItemState | "all";
+/** The choices above the rows (SRC-31). `neverAsked` is a part of `known`. */
+export type BrowseState = ItemState | "all" | "neverAsked";
+/** The number each choice shows. */
+export type BrowseCounts = Record<BrowseState, number>;
 export type SourceItems = { items: ItemRow[]; unsupported: boolean };
-export type BrowseRow = { item: ItemRow; state: ItemState | null };
+export type BrowseRow = {
+  item: ItemRow;
+  /** Null for an item without a learning state, such as a quote. */
+  state: ItemState | null;
+  /** Never asked again (SCH-26). */
+  marked: boolean;
+  /** Has a card or a mark to start over from (SCH-32). */
+  startable: boolean;
+};
 
 /** The accepted items of this source in feed order (SRC-28), of all those on the device. */
 export function sourceItems(feedId: string, items: readonly ItemRow[]): ItemRow[] {
@@ -28,13 +45,19 @@ export function browseRows(
   marked?: ReadonlySet<string>,
 ) {
   const counts: ItemStates = { notStarted: 0, learning: 0, known: 0 };
+  let neverAsked = 0;
   const rows: BrowseRow[] = items.map((item) => {
-    const state = item.policy === "memorize" ? itemState(skillsOf(item), cards, marked) : null;
-    if (state !== null) counts[state]++;
-    return { item, state };
+    if (item.policy !== "memorize") return { item, state: null, marked: false, startable: false };
+    const skills = skillsOf(item);
+    const state = itemState(skills, cards, marked);
+    const own = isItemMarked(skills, marked);
+    counts[state]++;
+    if (own) neverAsked++;
+    const startable = own || skills.some((id) => cards.has(id) || marked?.has(id));
+    return { item, state, marked: own, startable };
   });
-  const hasStates = counts.notStarted + counts.learning + counts.known > 0;
-  return { rows, counts, hasStates };
+  const memorized = counts.notStarted + counts.learning + counts.known;
+  return { rows, counts, neverAsked, memorized, hasStates: memorized > 0 };
 }
 
 type SourceIdentity = Pick<SourceRow, "feedId" | "title">;
@@ -51,8 +74,8 @@ export function filterSourceRows(
 ): readonly BrowseRow[] {
   const query = wordsOf(text);
   if (query.length === 0 && state === "all") return rows;
-  return rows.filter(({ item, state: own }) => {
-    if (state !== "all" && own !== state) return false;
+  return rows.filter(({ item, state: own, marked }) => {
+    if (state === "neverAsked" ? !marked : state !== "all" && own !== state) return false;
     if (query.length === 0) return true;
     const terms = searchTerms(source, item);
     return terms !== null && matches(query, terms.words);

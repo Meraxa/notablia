@@ -10,6 +10,7 @@ import {
 import { Heading } from "@/components/heading";
 import { Button } from "@/components/ui/button";
 import { usePanel } from "@/components/ui/panel";
+import { cn } from "@/lib/cn";
 import { messages } from "@/messages/en";
 
 /**
@@ -40,6 +41,10 @@ type ScreenProps = {
   title: string;
   /** **Back**, for what opened from another content of the panel (HOME-4). */
   onBack?: (() => void) | undefined;
+  /** What stands in the top line, which stays in view, such as a selection's actions (SRC-45). */
+  bar?: ReactNode;
+  /** The bar says something in the title's place, which then only names the panel. */
+  titleHidden?: boolean;
   children: ReactNode;
 };
 
@@ -48,25 +53,43 @@ type ScreenProps = {
  * (HOME-4): its name, with **Back** before it when it opened from another
  * content of the panel, **Close**, and its cards below.
  */
-export function Screen({ title, onBack, children }: ScreenProps) {
+export function Screen({ title, onBack, bar, titleHidden = false, children }: ScreenProps) {
   const frame = useRef<HTMLDivElement>(null);
   const panel = usePanel();
   useFocusOnOpen(frame);
   const heading = (
-    <Heading level={1} variant="display">
+    <Heading level={1} variant="display" hidden={titleHidden}>
       {title}
     </Heading>
   );
   return (
     <div ref={frame} className="mx-auto grid w-full max-w-lg content-start gap-4">
       {/* A little wider than the cards, so their shadows don't show beside it when they scroll behind it. */}
-      <header className="sticky top-0 z-10 -mx-1 flex min-h-20 items-center gap-2 bg-background px-1">
+      <header
+        className={cn(
+          "sticky top-0 z-10 -mx-1 flex min-h-20 items-center gap-2 bg-background px-1",
+          bar && "flex-wrap py-2 lg:flex-nowrap",
+        )}
+      >
         {onBack && (
           <Button variant="icon" aria-label={messages.nav.back} onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-6" />
           </Button>
         )}
-        <div className="flex-1">{panel ? panel.title(heading) : heading}</div>
+        <div className={cn("flex-1", titleHidden && "lg:flex-none")}>
+          {panel ? panel.title(heading) : heading}
+        </div>
+        {/* In a narrow window on a line of its own, below the buttons that leave (HOME-19). */}
+        {bar && (
+          <div
+            className={cn(
+              "order-last basis-full lg:order-none",
+              titleHidden ? "lg:flex-1 lg:basis-0" : "lg:basis-auto",
+            )}
+          >
+            {bar}
+          </div>
+        )}
         {panel && (
           <Button variant="icon" aria-label={messages.nav.close} onClick={panel.onClose}>
             <X aria-hidden="true" className="size-6" />

@@ -1,16 +1,16 @@
 // Browsing a source in its panel: what is read, where the focus goes, the search
 // history and live changes (docs/architecture/sources.md, SRC-28 to SRC-39).
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_RESULT_STATUS } from "./components/search-result";
 import { skillsOf } from "./kinds";
-import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
+import { deviceDb, type ItemRow } from "./lib/db";
 import { clearAccountData, recordMarks } from "./lib/device-data";
 import { readHistory } from "./lib/search";
 import { ALL_BROWSE_KINDS, BROWSE_FIXTURE, rated, wordRow } from "./lib/source-items.sample";
 import { eventsApi, markLoaded, syncEventsNow } from "./lib/sync";
 import { messages } from "./messages/en";
-import { SignedInApp } from "./signed-in-app";
+import { openPanel, words } from "./source-in-panel.sample";
 
 const { feedId, title } = BROWSE_FIXTURE;
 const m = messages.sourceItems;
@@ -31,36 +31,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-const words = (count: number) => Array.from({ length: count }, (_, i) => wordRow(i));
-
-async function openPanel(items: readonly ItemRow[]) {
-  const db = deviceDb();
-  await db.sources.put({
-    ...BROWSE_FIXTURE,
-    url: null,
-    author: null,
-    homepage: null,
-    description: null,
-    license: null,
-    credits: null,
-    itemCount: items.length,
-    addedAt: new Date(),
-    ...SOURCE_DEFAULTS,
-    origin: "repository",
-  });
-  await db.items.bulkPut([...items]);
-  render(
-    <SignedInApp
-      user={{ id: "u1", name: "You", email: "you@example.com" }}
-      onSignOut={() => {}}
-      onInstall={null}
-    />,
-  );
-  const library = await screen.findByRole("region", { name: messages.home.sections.library });
-  fireEvent.click(within(library).getByRole("button", { name: new RegExp(title) }));
-  return await screen.findByRole("dialog", { name: title });
-}
 
 const rows = () => [...document.querySelectorAll<HTMLElement>("button[id^=source-item-]")];
 const row = (itemId: string) => document.getElementById(`source-item-${itemId}`) as HTMLElement;
@@ -167,6 +137,30 @@ describe("the list and what Back restores", () => {
         [db.cards, db.reviews, db.resurfaceEvents, db.studyEvents].map((table) => table.count()),
       ),
     ).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("the choice Never asked (SRC-31)", () => {
+  const neverAsked = (count: number) =>
+    screen.queryByRole("radio", { name: m.stateCount(m.states.neverAsked, count) });
+
+  it("shows the marked items, which stay a part of Known, and goes with the last one", async () => {
+    await openPanel(words(3));
+    await items();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    const word = { skills: skillsOf(wordRow(1)), revision: "word-1" };
+    await act(() => recordMarks([word], "mark", new Date()));
+    await waitFor(() => expect(neverAsked(1)).not.toBeNull());
+    screen.getByRole("radio", { name: m.stateCount(m.states.known, 1) });
+    choose("neverAsked", 1);
+    expect(rows().map(({ id }) => id)).toEqual(["source-item-word-1"]);
+
+    // It stays as long as it is chosen, so the list doesn't jump.
+    await act(() => recordMarks([word], "unmark", new Date()));
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    expect(neverAsked(0)?.getAttribute("aria-checked")).toBe("true");
+    choose("all", 3);
+    expect(neverAsked(0)).toBeNull();
   });
 });
 
@@ -486,7 +480,7 @@ describe("live changes (SRC-35)", () => {
     expect(rows().map(({ id }) => id)).toEqual(["0", "2", "3"].map((n) => `source-item-word-${n}`));
     choose("known", 1);
     expect(rows().map(({ textContent }) => textContent)).toEqual([
-      expect.stringContaining(m.states.known),
+      expect.stringContaining(m.states.neverAsked),
     ]);
 
     await act(() =>

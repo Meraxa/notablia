@@ -327,13 +327,18 @@ function VocabularyItems() {
       kind="list"
       text=""
       state="all"
-      counts={{ ...vocabulary.counts, all: vocabulary.rows.length }}
+      counts={{
+        ...vocabulary.counts,
+        neverAsked: vocabulary.neverAsked,
+        all: vocabulary.rows.length,
+      }}
       rows={vocabulary.rows}
       limit={50}
       onText={noop}
       onState={noop}
       onOpen={noop}
       onMore={noop}
+      onSelect={noop}
     />
   );
 }

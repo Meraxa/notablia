@@ -397,8 +397,19 @@ export const en = {
     title: "Items",
     filter: "Filter",
     state: "Learning state",
-    states: { all: "All", notStarted: "Not started", learning: "Learning", known: "Known" },
-    stateCount: (label: string, count: number) => `${label} (${count.toLocaleString("en")})`,
+    states: {
+      all: "All",
+      notStarted: "Not started",
+      learning: "Learning",
+      known: "Known",
+      neverAsked: "Never asked",
+    },
+    count: number,
+    /** A choice's name for screen readers: "Not started (12)". */
+    stateCount: (label: string, count: number) => `${label} (${number(count)})`,
+    /** SRC-41, SRC-43 */
+    select: (selected: number) =>
+      selected === 0 ? "Select" : `Select (${number(selected)} selected)`,
     quote: "Quote",
     reference: "Reference",
     unsupported: "This version of notablia can't show this source's items yet.",
@@ -411,6 +422,31 @@ export const en = {
     nextKey: "→",
     position: (number: number, total: number) =>
       `${number.toLocaleString("en")} of ${total.toLocaleString("en")}`,
+  },
+  // Several items at once (docs/architecture/sources.md, "Select several items").
+  selectItems: {
+    title: "Select items",
+    selectAll: (count: number) => `Select all ${number(count)}`,
+    clear: "Clear selection",
+    selected: (count: number) => `${number(count)} selected`,
+    /** SRC-43 */
+    hidden: (count: number) =>
+      count === 1
+        ? "1 selected item doesn't match your filter."
+        : `${number(count)} selected items don't match your filter.`,
+    more: "More actions",
+    saving: (count: number) => `Saving ${items(count)}…`,
+    /** What an action did (SRC-46); a single item is named instead. */
+    done: {
+      mark: (count: number) => `You won't be asked ${items(count)} again.`,
+      unmark: (count: number) => `${items(count)} are learned again.`,
+      reset: (count: number) => `${items(count)} are new again.`,
+    },
+    doneWith: {
+      mark: (name: string) => `You won't be asked “${name}” again.`,
+      unmark: (name: string) => `“${name}” is learned again.`,
+      reset: (name: string) => `“${name}” is new again.`,
+    },
   },
   // The source panel (docs/architecture/sources.md, "The source panel").
   source: {

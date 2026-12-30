@@ -179,7 +179,9 @@ describe("SRC-28 to SRC-35: the source list", () => {
       policy: "resurface",
       daysAgo: 1,
     });
-    expect(browseRows([quote], new Map()).rows).toEqual([{ item: quote, state: null }]);
+    expect(browseRows([quote], new Map()).rows).toEqual([
+      { item: quote, state: null, marked: false, startable: false },
+    ]);
   });
 
   it("steps from a changed item that leaves the state, and from its new position when reordered", async () => {

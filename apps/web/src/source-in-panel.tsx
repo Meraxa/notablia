@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ItemActions } from "@/components/item-actions";
 import {
+  SELECT_ITEMS_BUTTON,
   SOURCE_ITEMS_HEADING,
   SourceItemsCard,
   sourceItemRowId,
@@ -27,6 +28,7 @@ import {
   SEARCH_PAGE,
   statusOf,
 } from "@/lib/search";
+import { NOTHING, type Selection } from "@/lib/selection";
 import { clipOf, usePlaying, useSoundPlayer } from "@/lib/sound";
 import {
   type BrowseState,
@@ -43,22 +45,30 @@ import { syncAfterAnswer, syncEventsNow } from "@/lib/sync";
 import { usePainted, useSourcePanel } from "@/lib/use-device-data";
 import { SourceScreen } from "@/screens/source";
 import { SourceItemScreen } from "@/screens/source-item";
+import { SelectInPanel } from "@/select-in-panel";
 
 const NO_ITEMS: readonly ItemRow[] = [];
 
 type SourceInPanelProps = ComponentProps<typeof SourceScreen> & {
   account: string;
-  showingItem: boolean;
+  /** The source itself, one of its items (SRC-36) or **Select items** (SRC-41). */
+  showing: "source" | "item" | "select";
   onOpenItem: () => void;
-  onBackFromItem: () => void;
+  onOpenSelect: () => void;
+  /** Back from an item or from selecting. */
+  onBackToList: () => void;
+  /** Each source's selected items, kept while the app is open (SRC-43). */
+  selections: Map<string, Selection>;
 };
 
-/** Keeps the list and its opener across the two panel contents (SRC-34, SRC-36). */
+/** Keeps the list and its opener across the panel contents (SRC-34, SRC-36, SRC-41). */
 export function SourceInPanel({
   account,
-  showingItem,
+  showing,
   onOpenItem,
-  onBackFromItem,
+  onOpenSelect,
+  onBackToList,
+  selections,
   ...props
 }: SourceInPanelProps) {
   const { source } = props;
@@ -107,22 +117,44 @@ export function SourceInPanel({
     () => (data ? filterSourceRows(data.rows, identity, text, chosenState) : []),
     [data, identity, text, chosenState],
   );
+  const toMemorize = useMemo(() => data?.rows.filter(({ state }) => state !== null) ?? [], [data]);
+  const selectable = useMemo(() => matches.filter(({ state }) => state !== null), [matches]);
+  const [selected, setSelected] = useState(selections.get(feedId) ?? NOTHING);
+  function select(next: Selection) {
+    selections.set(feedId, next);
+    setSelected(next);
+  }
+  // Items the source no longer holds to memorize have dropped out (SRC-43).
+  const selectedCount = useMemo(
+    () =>
+      selected.size === 0
+        ? 0
+        : toMemorize.filter(({ item: { itemId } }) => selected.has(itemId)).length,
+    [selected, toMemorize],
+  );
   const [itemId, setItemId] = useState<string | null>(null);
-  const item = showingItem
-    ? listable.items.find((candidate) => candidate.itemId === itemId)
-    : undefined;
+  const item =
+    showing === "item"
+      ? listable.items.find((candidate) => candidate.itemId === itemId)
+      : undefined;
   const opener = useRef<Opener | null>(null);
   const historyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    if (!showingItem || !item) clearTimeout(historyTimer.current);
-    if (showingItem && items && !item) onBackFromItem();
-  }, [showingItem, items, item, onBackFromItem]);
+    if (!item) clearTimeout(historyTimer.current);
+    if (showing === "item" && items && !item) onBackToList();
+    if (showing === "select" && data && !data.hasStates) onBackToList();
+  }, [showing, items, item, data, onBackToList]);
   useEffect(() => () => clearTimeout(historyTimer.current), []);
 
+  /** Remembers what opens other content, for **Back** to return to. */
+  function leaveFrom(id: string) {
+    const button = document.getElementById(id);
+    opener.current = { id, top: button?.closest("[role=dialog]")?.scrollTop ?? 0 };
+  }
+
   function openItem(next: ItemRow) {
-    const button = document.getElementById(sourceItemRowId(next.itemId));
-    opener.current = { id: next.itemId, top: button?.closest("[role=dialog]")?.scrollTop ?? 0 };
+    leaveFrom(sourceItemRowId(next.itemId));
     void recordOpened(next, new Date());
     setItemId(next.itemId);
     onOpenItem();
@@ -147,7 +179,36 @@ export function SourceInPanel({
         total={total}
         onPrevious={previous && (() => step(previous))}
         onNext={next && (() => step(next))}
-        onBack={onBackFromItem}
+        onBack={onBackToList}
+      />
+    );
+  }
+  const controls = {
+    text,
+    limit,
+    onText: (value: string) => {
+      setText(value);
+      setLimit(SEARCH_PAGE);
+    },
+    onState: (value: BrowseState) => {
+      setState(value);
+      setLimit(SEARCH_PAGE);
+    },
+    onMore: () => setLimit((previous) => previous + SEARCH_PAGE),
+  };
+  if (showing === "select" && data?.hasStates && progress) {
+    return (
+      <SelectInPanel
+        {...controls}
+        source={title}
+        state={chosenState}
+        counts={{ ...data.counts, neverAsked: data.neverAsked, all: data.memorized }}
+        rows={toMemorize}
+        matches={selectable}
+        learned={progress}
+        selected={selected}
+        onSelect={select}
+        onBack={onBackToList}
       />
     );
   }
@@ -160,22 +221,25 @@ export function SourceInPanel({
       items={
         data && listable.items.length > 0 ? (
           <SourceItemsCard
+            {...controls}
             kind="list"
-            text={text}
             state={chosenState}
-            counts={data.hasStates ? { ...data.counts, all: data.rows.length } : null}
+            counts={
+              data.hasStates
+                ? { ...data.counts, neverAsked: data.neverAsked, all: data.rows.length }
+                : null
+            }
             rows={matches}
-            limit={limit}
-            onText={(value) => {
-              setText(value);
-              setLimit(SEARCH_PAGE);
-            }}
-            onState={(value) => {
-              setState(value);
-              setLimit(SEARCH_PAGE);
-            }}
             onOpen={openItem}
-            onMore={() => setLimit((previous) => previous + SEARCH_PAGE)}
+            selected={selectedCount}
+            onSelect={
+              data.hasStates
+                ? () => {
+                    leaveFrom(SELECT_ITEMS_BUTTON);
+                    onOpenSelect();
+                  }
+                : undefined
+            }
           />
         ) : listable.unsupported ? (
           <SourceItemsCard kind="unsupported" />
@@ -185,7 +249,7 @@ export function SourceInPanel({
   );
 }
 
-/** The row an item was opened from, and how far the panel was scrolled. */
+/** The row or button that opened other content, and how far the panel was scrolled. */
 type Opener = { id: string; top: number };
 
 /** The source's screen, which opens at the row **Back** returns to (SRC-36). */
@@ -199,7 +263,7 @@ function SourceWithItems({
     if (!panel || !opener.current) return;
     const { id, top } = opener.current;
     panel.scrollTop = top;
-    const row = document.getElementById(sourceItemRowId(id));
+    const row = document.getElementById(id);
     const focus = row ?? document.getElementById(SOURCE_ITEMS_HEADING) ?? panel.querySelector("h1");
     focus?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: "nearest" });

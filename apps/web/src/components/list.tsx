@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
 
 /** A list of rows divided by lines, such as common feeds in Add something to learn. */
@@ -15,6 +16,37 @@ export function ListRow({ title, detail }: { title: string; detail: string }) {
       <span className="text-foreground wrap-anywhere">{title}</span>
       <span className="shrink-0 text-muted">{detail}</span>
     </li>
+  );
+}
+
+/** What a row says about something to learn: its name in the content font, and a line below it. */
+function RowText({
+  title,
+  titleLang,
+  content,
+  description,
+}: {
+  title: string;
+  titleLang?: string | undefined;
+  content: boolean;
+  description?: ReactNode;
+}) {
+  const name = (
+    <span
+      className={cn("wrap-anywhere", content && "line-clamp-2 font-content font-semibold")}
+      lang={titleLang}
+    >
+      {title}
+    </span>
+  );
+  if (!description) return name;
+  return (
+    <span className="grid gap-1">
+      {name}
+      <span className={cn("text-sm text-muted", content && "line-clamp-2 wrap-anywhere")}>
+        {description}
+      </span>
+    </span>
   );
 }
 
@@ -45,33 +77,49 @@ export function ListRowButton({
   disabled?: boolean;
   onSelect: () => void;
 }) {
-  const name = (
-    <span
-      className={cn("wrap-anywhere", content && "line-clamp-2 font-content font-semibold")}
-      lang={titleLang}
-    >
-      {title}
-    </span>
-  );
   return (
     <li className="py-1 first:pt-0 last:pb-0">
       <Button id={id} variant="row" disabled={disabled} onClick={onSelect}>
-        {description ? (
-          <span className="grid gap-1">
-            {name}
-            <span className={cn("text-sm text-muted", content && "line-clamp-2 wrap-anywhere")}>
-              {description}
-            </span>
-          </span>
-        ) : (
-          name
-        )}
+        <RowText title={title} titleLang={titleLang} content={content} description={description} />
         {detail && <span className="ml-auto shrink-0 text-muted">{detail}</span>}
         <ChevronRight
           aria-hidden="true"
           className={detail ? "size-5 shrink-0 text-muted" : "ml-auto size-5 shrink-0 text-muted"}
         />
       </Button>
+    </li>
+  );
+}
+
+/**
+ * A row of a `List` of things to learn that can be selected (SRC-42): what a
+ * `ListRowButton` with `content` says, all one checkbox.
+ */
+export function ListRowCheckbox({
+  id,
+  title,
+  titleLang,
+  description,
+  detail,
+  checked,
+  busy,
+  onToggle,
+}: {
+  id?: string;
+  title: string;
+  titleLang?: string;
+  description?: ReactNode;
+  detail: string;
+  checked: boolean;
+  busy?: boolean;
+  onToggle: (shift: boolean) => void;
+}) {
+  return (
+    <li className="py-1 first:pt-0 last:pb-0">
+      <Checkbox id={id} checked={checked} busy={busy ?? false} onToggle={onToggle}>
+        <RowText title={title} titleLang={titleLang} content description={description} />
+        <span className="ml-auto shrink-0 text-muted">{detail}</span>
+      </Checkbox>
     </li>
   );
 }

@@ -1,5 +1,4 @@
-import type { ItemStates } from "@notablia/scheduler";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Card } from "@/components/card";
 import { Heading } from "@/components/heading";
 import { List, ListRowButton } from "@/components/list";
@@ -10,14 +9,64 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { headline, vocabContent } from "@/kinds";
 import type { ItemRow } from "@/lib/db";
 import { wordsOf } from "@/lib/search";
-import type { BrowseRow, BrowseState } from "@/lib/source-items";
+import type { BrowseCounts, BrowseRow, BrowseState } from "@/lib/source-items";
 import { messages } from "@/messages/en";
 
 export const SOURCE_ITEMS_HEADING = "source-items-heading";
+export const SELECT_ITEMS_BUTTON = "source-items-select";
 export const sourceItemRowId = (id: string) => `source-item-${id}`;
 
 const m = messages.sourceItems;
-const STATES = ["all", "notStarted", "learning", "known"] as const;
+const STATES = ["all", "notStarted", "learning", "known", "neverAsked"] as const;
+
+type ListControlsProps = {
+  text: string;
+  state: BrowseState;
+  /** Null without items to memorize: then there is no choice (SRC-31). */
+  counts: BrowseCounts | null;
+  onText: (text: string) => void;
+  onState: (state: BrowseState) => void;
+};
+
+/** **Filter** and the state choice, the same to read a source and to select items in it (SRC-41). */
+export function ListControls({ text, state, counts, onText, onState }: ListControlsProps) {
+  return (
+    <>
+      <TextField
+        label={m.filter}
+        value={text}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => onText(event.currentTarget.value)}
+      />
+      {counts && (
+        <SegmentedControl
+          label={m.state}
+          // Only once there is something the user set aside, or while they look at it.
+          options={STATES.filter(
+            (value) => value !== "neverAsked" || counts.neverAsked > 0 || state === "neverAsked",
+          ).map((value) => ({
+            value,
+            label: m.states[value],
+            count: {
+              text: m.count(counts[value]),
+              name: m.stateCount(m.states[value], counts[value]),
+            },
+          }))}
+          value={state}
+          onValueChange={onState}
+        />
+      )}
+    </>
+  );
+}
+
+/** What stands at the end of a row (SRC-29). */
+export function rowDetail({ item, state, marked }: BrowseRow): string {
+  if (marked) return m.states.neverAsked;
+  if (state) return m.states[state];
+  return item.policy === "resurface" ? m.quote : m.reference;
+}
 
 type SourceItemsCardProps =
   | { kind: "unsupported" }
@@ -25,17 +74,21 @@ type SourceItemsCardProps =
       kind: "list";
       text: string;
       state: BrowseState;
-      counts: (ItemStates & { all: number }) | null;
+      counts: BrowseCounts | null;
       rows: readonly BrowseRow[];
       limit: number;
       onText: (text: string) => void;
       onState: (state: BrowseState) => void;
       onMore: () => void;
       onOpen: (item: ItemRow) => void;
+      /** Opens the list for selecting; undefined without items to memorize (SRC-41). */
+      onSelect?: (() => void) | undefined;
+      /** How many items are selected already (SRC-43). */
+      selected?: number;
     };
 
 /** How many rows match, or what helps when none does (SRC-32). */
-function matchText(rows: number, text: string, state: BrowseState): string {
+export function matchText(rows: number, text: string, state: BrowseState): string {
   if (rows > 0) return messages.search.count(rows);
   if (state === "all") return m.none;
   return wordsOf(text).length > 0 ? m.noneInState : m.emptyState;
@@ -45,14 +98,15 @@ function matchText(rows: number, text: string, state: BrowseState): string {
  * The count above the rows (SRC-32). Its live region is empty until the count
  * changes: one that appears together with its text could be read out over the
  * heading or the row that takes the focus. From then on it speaks for the
- * visible text, so screen readers never find the count twice.
+ * visible text, so screen readers never find the count twice. Beside it stands
+ * what can be done with the matches.
  */
-function MatchCount({ text }: { text: string }) {
+export function MatchCount({ text, children }: { text: string; children?: ReactNode }) {
   const [initial, setInitial] = useState<string | null>(text);
   if (initial !== null && initial !== text) setInitial(null);
   const changed = initial !== text;
   return (
-    <div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div aria-hidden={changed}>
         <Text tone="muted" size="sm">
           {text}
@@ -61,6 +115,7 @@ function MatchCount({ text }: { text: string }) {
       <p role="status" className="sr-only">
         {changed && text}
       </p>
+      {children}
     </div>
   );
 }
@@ -98,7 +153,6 @@ export function SourceItemsCard(props: SourceItemsCardProps) {
     }
   });
 
-  const counts = props.kind === "list" ? props.counts : null;
   return (
     <div ref={card}>
       <Card>
@@ -107,28 +161,18 @@ export function SourceItemsCard(props: SourceItemsCardProps) {
           <Text tone="muted">{m.unsupported}</Text>
         ) : (
           <>
-            <TextField
-              label={m.filter}
-              value={props.text}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => props.onText(event.currentTarget.value)}
-            />
-            {counts && (
-              <SegmentedControl
-                label={m.state}
-                options={STATES.map((value) => ({
-                  value,
-                  label: m.stateCount(m.states[value], counts[value]),
-                }))}
-                value={props.state}
-                onValueChange={props.onState}
-              />
-            )}
-            <MatchCount text={matchText(props.rows.length, props.text, props.state)} />
+            <ListControls {...props} />
+            <MatchCount text={matchText(props.rows.length, props.text, props.state)}>
+              {props.onSelect && (
+                <Button id={SELECT_ITEMS_BUTTON} onClick={props.onSelect}>
+                  {m.select(props.selected ?? 0)}
+                </Button>
+              )}
+            </MatchCount>
             {props.rows.length > 0 && (
               <List>
-                {props.rows.slice(0, props.limit).map(({ item, state }) => {
+                {props.rows.slice(0, props.limit).map((row) => {
+                  const { item } = row;
                   const title = headline(item);
                   if (title === null) return null;
                   const word = vocabContent(item);
@@ -144,13 +188,7 @@ export function SourceItemsCard(props: SourceItemsCardProps) {
                           <span lang={word.translationLanguage}>{word.translation}</span>
                         ),
                       })}
-                      detail={
-                        state
-                          ? m.states[state]
-                          : item.policy === "resurface"
-                            ? m.quote
-                            : m.reference
-                      }
+                      detail={rowDetail(row)}
                       onSelect={() => props.onOpen(item)}
                     />
                   );
