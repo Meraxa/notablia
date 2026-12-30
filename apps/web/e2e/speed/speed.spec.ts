@@ -143,6 +143,8 @@ test(`DEV-16: ${WORDS} words, ${EVENTS} ratings and ${MARKS} marks`, async ({ pa
   }
   await page.getByRole("button", { name: m.endSession }).click();
   await painted(page, [LEARN]);
+  // The home page takes the focus when it is back, before the search field does.
+  await page.waitForTimeout(3000);
 
   const field = searchField(page);
   await field.click();
