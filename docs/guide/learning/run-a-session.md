@@ -62,8 +62,9 @@ Mark them instead:
 
 Quotes can't be marked, and the action isn't offered in lessons.
 
-To learn a marked word or item again, look it up in [Search](../content/reference-items.md).
+To learn a marked word or item again, look it up in [Search](../content/reference-items.md) or open it in its source's list.
 Its status says "Never asked again", and **Learn again** brings it back with the schedule it had, or as new.
+In the list you can also mark many items at once, or take many back ([Browse the items of a source](../sources/browse-items.md#mark-many-items-at-once)).
 
 ## When the session ends
 

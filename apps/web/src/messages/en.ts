@@ -12,6 +12,10 @@ const reviews = (count: number) => (count === 1 ? "1 review" : `${number(count)}
 /** "1 item", "12 items". */
 const items = (count: number) => (count === 1 ? "1 item" : `${number(count)} items`);
 
+/** "1 item loses its schedule", "18 items lose their schedule" (SCH-33, SRC-48). */
+const losesSchedule = (count: number) =>
+  `${items(count)} ${count === 1 ? "loses its" : "lose their"} schedule`;
+
 /** "10 min", "3 h", "4 d", "2 mo", "1.5 y" (SCH-2). */
 const interval = ({ amount, unit }: Interval) => `${amount} ${unit}`;
 
@@ -393,8 +397,23 @@ export const en = {
     title: "Items",
     filter: "Filter",
     state: "Learning state",
-    states: { all: "All", notStarted: "Not started", learning: "Learning", known: "Known" },
-    stateCount: (label: string, count: number) => `${label} (${count.toLocaleString("en")})`,
+    states: {
+      all: "All",
+      notStarted: "Not started",
+      learning: "Learning",
+      known: "Known",
+      neverAsked: "Never asked again",
+    },
+    count: number,
+    /** A choice's name for screen readers: "Not started (12)". */
+    stateCount: (label: string, count: number) => `${label} (${number(count)})`,
+    /** The count under **Known**, when some of them are marked (SRC-32). */
+    known: (count: number, marked: number) =>
+      count === 1
+        ? "1 item, never asked again"
+        : `${items(count)}, ${marked === count ? "all" : number(marked)} of them never asked again`,
+    /** After "Select items" on the button that opens it (SRC-43). */
+    selectCount: (selected: number) => `(${number(selected)} selected)`,
     quote: "Quote",
     reference: "Reference",
     unsupported: "This version of notablia can't show this source's items yet.",
@@ -407,6 +426,31 @@ export const en = {
     nextKey: "→",
     position: (number: number, total: number) =>
       `${number.toLocaleString("en")} of ${total.toLocaleString("en")}`,
+  },
+  // Several items at once (docs/architecture/sources.md, "Select several items").
+  selectItems: {
+    title: "Select items",
+    selectAll: (count: number) => `Select all ${number(count)}`,
+    clear: "Clear selection",
+    selected: (count: number) => `${number(count)} selected`,
+    /** SRC-43 */
+    hidden: (count: number) =>
+      count === 1
+        ? "1 selected item doesn't match your filter. It's changed too."
+        : `${number(count)} selected items don't match your filter. They're changed too.`,
+    more: "More actions",
+    saving: (count: number) => `Saving ${items(count)}…`,
+    /** What an action did (SRC-46); a single item is named instead. */
+    done: {
+      mark: (count: number) => `You won't be asked ${items(count)} again.`,
+      unmark: (count: number) => `${items(count)} are learned again.`,
+      reset: (count: number) => `${items(count)} are new again.`,
+    },
+    doneWith: {
+      mark: (name: string) => `You won't be asked “${name}” again.`,
+      unmark: (name: string) => `“${name}” is learned again.`,
+      reset: (name: string) => `“${name}” is new again.`,
+    },
   },
   // The source panel (docs/architecture/sources.md, "The source panel").
   source: {
@@ -920,6 +964,61 @@ export const en = {
     },
     openLesson: "Open lesson",
     learnAgain: "Learn again",
+  },
+  // Starting over (docs/architecture/scheduling.md, "Start over").
+  startOver: {
+    action: "Start over",
+    /** SCH-33 */
+    title: ({ name, items: count }: { name: string | null; items: number }) =>
+      `Start over with ${name === null ? items(count) : `“${name}”`}?`,
+    /** What happens to how many, and what is lost, each part only when it applies. */
+    text: (loss: { name: string | null; items: number; schedules: number; marks: number }) => {
+      const { name, items: all, schedules, marks } = loss;
+      const some = (count: number) => (count === all ? `all ${number(all)}` : number(count));
+      const lost = [
+        schedules > 0 &&
+          (name !== null
+            ? "it loses its schedule"
+            : `${some(schedules)} ${schedules === 1 ? "loses its" : "lose their"} schedule`),
+        marks > 0 &&
+          `${name !== null ? "it's" : `${some(marks)} ${marks === 1 ? "is" : "are"}`} no longer marked Never ask again`,
+      ]
+        .filter(Boolean)
+        .join(", and ");
+      return [
+        name !== null ? "It's new again." : `All ${number(all)} are new again.`,
+        lost && `${lost.charAt(0).toUpperCase()}${lost.slice(1)}.`,
+        "This can't be undone.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    },
+    /** SRC-48 */
+    source: {
+      title: (title: string) => `Start over with ${title}?`,
+      text: ({
+        schedules,
+        lessons,
+        marks,
+      }: {
+        schedules: number;
+        lessons: number;
+        marks: number;
+      }) =>
+        [
+          schedules > 0 &&
+            `${losesSchedule(schedules)} and ${schedules === 1 ? "is" : "are"} new again.`,
+          lessons > 0 &&
+            `${lessons === 1 ? "1 finished lesson is" : `${number(lessons)} finished lessons are`} unfinished again, so you start from the first one.`,
+          marks > 0 &&
+            `${items(marks)} you marked Never ask again ${marks === 1 ? "stays as it is" : "stay as they are"}.`,
+          "This can't be undone.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      busy: "Starting over…",
+      done: (title: string) => `You start over with ${title}.`,
+    },
   },
   // Progress on the home page (docs/architecture/statistics.md).
   statistics: {

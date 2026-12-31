@@ -1,7 +1,7 @@
 ---
 type: Explanation
 title: Scheduling
-description: How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, how a session is put together, and how an item is set aside as never asked again.
+description: How FSRS schedules memorize items, how quotes resurface, what a rating does, when a learning day starts, how a session is put together, how an item is set aside as never asked again, and how it starts over.
 status: draft
 tags: [architecture, scheduling, fsrs, sessions]
 ---
@@ -120,9 +120,11 @@ The owner learns 6,000 English words and knows many of them, such as the numbers
 | SCH-26 | A marked skill never comes up in a session, in **Your cards**, in the forecast or among extra new items (SCH-6 to SCH-10, SCH-19 to SCH-22, VOC-3, VOC-4, STAT-8), whatever its card says, and its item counts as **known** (STAT-10), also when it was never rated. |
 | SCH-27 | A marked item never uses up **New items per day** (SCH-7) or an extra batch (SCH-22): the first rating of a marked skill is no introduction, whenever it was rated, so an item rated today and marked afterwards gives its introduction back to the day, and to its batch. A session that is running plans its day again after a mark, and its new items become the plan's, so that the next new item takes the marked one's place. It reads the day's ratings again (DEV-17) and uses the cards it keeps current as it stores ratings. Items, settings and quotes stay those it read when it started (DEV-7). In a session of one source, a batch counts the new items rated in it: one marked after it was rated gives its place back. |
 | SCH-28 | The next card comes at once, and the focus goes to its main control as after any answer. Below the card, a line says what happened, with the item's name in its language: You won't be asked “seven” again. It has **Undo** and stays until the next card is answered; screen readers announce it. A line below the window scrolls into view, unless that would hide the card's main control or the start of a card higher than the window. **Undo** brings the marked card back as the current one, turned over if it was and without a typed answer, and records the taking back (SCH-30). After several marks in a row, **Undo** goes back through them one by one, and the line names the one it takes back next. When the session is done instead, the done screen comes without the line, and **Learn again** in Search takes the item back (SCH-31). |
-| SCH-29 | The key is **Ctrl+Enter**, and on a Mac also **Cmd+Enter**, which the button shows there. It works on every card that has the action, also while a text field has the focus. It does nothing while a link has the focus, on a quote, in a lesson, or while an answer is being stored. |
+| SCH-29 | The key is **Ctrl+Enter**, and on a Mac also **Cmd+Enter**, which the button shows there. It works on every card that has the action, also while a text field has the focus, and for a selection of items (SRC-45). It does nothing while a link has the focus, on a quote, in a lesson, or while an answer is being stored. |
 | SCH-30 | A skill is **marked** when the last of its mark and unmark events, in the order of SYNC-6, is a mark. Marks are no review events and don't enter a card's replay (SCH-16): a rating of a marked card, made on a device that hasn't fetched the mark or by an app that doesn't know it, counts like any other rating and leaves the mark. **Taking an item back** records an **unmark event** for each of its skills, in one transaction: the item goes on with the schedule it had, or is new when it had none; an overdue card is due. A new mark or taking back always counts: when the device's clock is behind the last of the item's mark and unmark events, which came from a device whose clock is ahead, it gets the time just after that one. Pausing, removing and adding a source again keep marks like the other events (SRC-21, SRC-23, SRC-24); removing a hosted source deletes them with those events (HOST-14). |
-| SCH-31 | An opened item in Search shows "Never asked again" as its status, instead of the lines of SEARCH-13, with **Learn again**. It works offline and takes the item back (SCH-30); then the status shows the item's schedule again, takes the focus and is announced, and the button goes. |
+| SCH-31 | An opened item to memorize in Search has **Never ask again** below its status or, when it is marked, **Learn again**, and "Never asked again" as its status instead of the lines of SEARCH-13. They act at once for every skill of the item (SCH-30), work offline, and each takes back the other. Then the status shows the new state, takes the focus and is announced. The source's panel offers the same, and **Start over** too (SRC-40). |
+
+In the list of a source, one opened item or many selected ones are marked and taken back by the same rules (SRC-40, SRC-45).
 
 **Mark events:** marking an item and taking it back are events of their own, like a reset (UPD-11): one per skill of the item, with its own ID (UUIDv7), the skill, the item's revision, when it happened, and the device's offset from UTC (DEV-13).
 Their kind is `mark` or `unmark`, they have neither a rating nor a feedback, and their shown and answered times are both that moment ([Data model](./data-model.md#learning_events)).
@@ -141,12 +143,34 @@ Keeping the mark in events of its own leaves that replay as it is, on every devi
 A session makes the plan again from the items and cards it read at the start (DEV-7), keeping those cards current as it stores ratings. It reads the day's ratings again, keeping earlier ratings it already read, since no download changes them while the session runs (SYNC-7).
 A rating given back to the day is one the user made on a word they then said they knew, so it says nothing about how much new material the day held.
 
+**Why Search has no Start over (SCH-31):** its question would open over the results, which are open over the page already.
+Whoever looks a word up and sees that they know it wants to say just that; starting over is done where the source is looked after.
+
 **Why Ctrl+Enter (SCH-29):** on a card to type, every letter, digit and punctuation mark belongs to the field, so no single character can be the key.
 Escape closes panels and results (HOME-4, SEARCH-15), and NVDA leaves focus mode on it when it entered focus mode by itself, so screen reader users would lose the card's keys.
 NVDA's and JAWS's key lists bind no chord of Ctrl with Enter; Firefox opens a focused link in a new tab on Ctrl+Enter, which is why the key does nothing on a link.
 A chord with a modifier is no single-character shortcut (WCAG 2.1, 2.1.4), and Enter is the key the session already uses for **Check** and **Continue**, so the chord reads as Enter for the whole item.
 
 **Why Cmd+Enter on a Mac (SCH-29):** there, Control+Return is the system's own shortcut for the context menu, so the page may never get it.
+
+### Start over
+
+Starting over makes an item new again, as if it had never been learned.
+It is offered for one item (SRC-40), for a selection (SRC-45), for a whole source (SRC-47) and with an update that changes an item a lot (UPD-10).
+
+| ID | Rule |
+| --- | --- |
+| SCH-32 | Starting over an item records the reset events of UPD-11 and takes away its mark if it has one; only a whole source leaves marked items alone (SRC-49). The item then has no card: it is **not started** (STAT-10), says "New, not learned yet" and comes among the new items in feed order (SCH-6), or waits for its lesson while that isn't finished (CRS-4). Its next first rating counts towards **New items per day** (SCH-7), and what was introduced earlier that day still counts too. An item can be started over when it has a card for at least one of its skills, or a mark. Quotes and reference items can't: they have no schedule. |
+| SCH-33 | Starting over from the list asks first. For one item: "Start over with “thorough”?", for several "Start over with 23 items?", with the number of those that change. The text says what happens to all of them and what is lost, each part only when it applies: "All 23 are new again. 18 lose their schedule, and 7 are no longer marked Never ask again. This can't be undone." For one item: "It's new again. It loses its schedule, and it's no longer marked Never ask again. This can't be undone." The buttons are **Start over** and **Cancel**, which has the focus. |
+| SCH-34 | A session or a lesson that runs while something starts over, on another device or in another window, keeps its cards (DEV-7, SYNC-7). What was answered before the reset no longer counts for the card, and what is answered after it does, in the order of SYNC-6. So a rating of a skill that has a reset event stores the card replayed from the events (SCH-16), not the one the session had. A lesson finished after the start over is finished (CRS-20). |
+
+**Why a question and not Undo (SCH-33):** a mark has an opposite event, and a reset has none.
+An event that takes a reset back would be a new kind for the backend and for every device, and it would have to say what counts when the item was rated in between.
+Starting over is also rare, unlike marking, so a question doesn't stand in the way of hundreds of words.
+**Update** needs no question of its own: its switches show what starts over (UPD-10).
+
+**Why the introductions of the day stay (SCH-32):** the day's limit is about how much new material a day holds, and that material was there.
+Whoever wants more on the day they start over takes extra new items (SCH-21).
 
 ### Review events
 
@@ -195,7 +219,8 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 - Unit tests of the app check the extra offer at zero and at the used-up limit, with 1, fewer than 10, and at least 10 eligible items, and with none. They check that a learning card due within 20 minutes takes precedence, a later one doesn't, and the label uses the source's sort (SCH-21).
 - Tests check that a batch spans rounds without growing, that leaving drops its unused part, that mixed learning doesn't take it over, and that another batch needs a new choice (SCH-18, SCH-22). A test checks the two counts on the done screen when learning cards in this source are due in 5 to 10 minutes and another source has due cards (SCH-23). Stories show the one-source done screen with more in that source, an extra offer, or just its next review or nothing, with and without cards left in other sources.
 - Unit tests in `packages/scheduler` check, with a fixed clock, that a marked skill is left out of the mixed plan, **Your cards**, a session of one source, the extra offer and the forecast, and counts as known with and without a card (SCH-26); that a marked skill's first rating is no introduction, also when it came before the mark, and that a session's new items become the plan's again after a mark, with a batch (SCH-27); and that the mark follows the last of its events with ratings and a reset between them, in every order the events can arrive in (SCH-30).
-- Unit tests of the app check the mark events a word writes, one per direction in one transaction; that a marked card doesn't count as a card of the session and that **End session** keeps it (SCH-25); the line, **Undo** and where the focus goes (SCH-28); the key on each kind of card, with a focused field, with a focused link and while an answer is stored (SCH-29); that a session reads the day's ratings again after a mark and nothing else (SCH-27); and the status and **Learn again** in Search, with its focus (SCH-31). Stories show a card with **Never ask again** before and after the answer, the line with **Undo**, and a search result with "Never asked again".
+- Unit tests of the app check the mark events a word writes, one per direction in one transaction; that a marked card doesn't count as a card of the session and that **End session** keeps it (SCH-25); the line, **Undo** and where the focus goes (SCH-28); the key on each kind of card, with a focused field, with a focused link and while an answer is stored (SCH-29); that a session reads the day's ratings again after a mark and nothing else (SCH-27); and **Never ask again** and **Learn again** in Search, with the status and its focus, and that a quote, a reference item and a lesson have neither (SCH-31). Stories show a card with **Never ask again** before and after the answer, the line with **Undo**, and a search result with "Never asked again".
+- Unit tests in `packages/scheduler` check that an item started over is new, on a day on which it was introduced before, and that ratings from before and after a reset give the same card in every order they arrive in (SCH-32, SCH-34). Unit tests of the app check the question's texts for one and several items (SCH-33), and that a session that was running in another window stores the replayed card (SCH-34).
 - An end-to-end test marks words with the key in a session, undoes one, finds the next new word in the marked one's place, also for a word rated before it was marked, and none of them in **Your cards** or the learning count in **Library**, then takes one back in Search and finds it due (SCH-25 to SCH-31). Another runs two browser contexts as the same user: one marks a word offline while the other rates it offline, and both end up with the word marked, its rating in the history and the same new-item count (SCH-30, SYNC-6).
 - End-to-end tests run a whole first session with a common feed without lessons, Learning science basics, rating every card and giving feedback on every quote, and a session that reaches its size and goes on with **Keep going**. The sample feed is a course, so its items wait for its lessons (CRS-4).
 - An end-to-end test starts from **Your cards** and from a source's panel while offline, uses an extra batch, and checks that only regular ratings and feedback reach the account after sync and that **Today** reflects them (SCH-24).
@@ -220,6 +245,8 @@ Ordering by random numbers scaled by the weights is a weighted draw without repl
 | A time limit per session ("5 minutes") | It cuts cards off in the middle or makes the user hurry; a number of cards is as quick to finish and shows how far it is. |
 | Scheduling quotes with FSRS | A quote isn't recalled, so there is no rating to schedule from, and FSRS would bring back the same quotes in the same rhythm. |
 | A strict rotation of quotes | Every quote would come back in the same order; the vision asks for a few random ones a day. |
+| **Undo** after starting over | A reset has no opposite event. See SCH-33. |
+| Deleting the events of an item that starts over | The log only grows (DEV-3), and the statistics of past days would change. |
 | A toggle event for the mark | Two devices that both mark an item would undo the mark; with two kinds the later event counts (SYNC-6). |
 | An event per item | The log, the backend's check and the replay are keyed by skill (KIND-7, SCH-16); an item isn't a skill. |
 | Deleting the card instead of marking | The log only grows (DEV-3), and the schedule should come back with the item. |

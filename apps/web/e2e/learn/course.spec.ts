@@ -84,7 +84,7 @@ function lessonRow(page: Page, number: number, title: string) {
   return page.getByRole("button", { name: messages.lessons.row(number, title) });
 }
 
-test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18, HOME-7, HOME-13: a course's first lesson is finished and comes back in sessions, the second is left, and the first is read again", async ({
+test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18, CRS-20, HOME-7, HOME-13, SRC-47 to SRC-49: a course's first lesson is finished and comes back in sessions, the second is left, the first is read again, and the course is started over", async ({
   page,
 }) => {
   await previewAs(page, SAMPLE.url, sample);
@@ -220,4 +220,44 @@ test("CRS-2, CRS-4, CRS-5, CRS-7 to CRS-11, CRS-14, CRS-16 to CRS-18, HOME-7, HO
   await page.getByRole("button", { name: messages.lessons.continue, exact: true }).click();
   await expect(page.getByText(m.which(2, lessons.length), { exact: true })).toBeVisible();
   await expectSteps(page, 0, second.steps.length);
+
+  // Started over, the course begins with its first lesson again (SRC-47 to
+  // SRC-49, CRS-20); its concepts and its quote wait for it (CRS-4).
+  await page.getByRole("button", { name: m.leave }).click();
+  await leave.getByRole("button", { name: m.leaveDialog.leave }).click();
+  const panel = page.getByRole("dialog", { name: SAMPLE.title, exact: true });
+  await panel.getByRole("button", { name: messages.startOver.action, exact: true }).click();
+  const question = page.getByRole("alertdialog", {
+    name: messages.startOver.source.title(SAMPLE.title),
+  });
+  await expect(question).toContainText(
+    messages.startOver.source.text({ schedules: 2, lessons: 1, marks: 0 }),
+  );
+  await expectAccessible(page);
+  await question.getByRole("button", { name: messages.startOver.action }).click();
+  await expect(panel.getByText(messages.startOver.source.done(SAMPLE.title))).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 1, name: SAMPLE.title })).toBeFocused();
+  await expect(panel.getByText(messages.lessons.progress(0, lessons.length))).toBeVisible();
+  await expect(panel.getByRole("button", { name: messages.startOver.action })).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await accountEvents(page))
+        .filter(({ kind }) => kind === "reset")
+        .map(({ skill_id }) => skill_id.slice(skill_id.indexOf("/") + 1))
+        .sort(),
+    )
+    .toEqual(["retrieval-practice/recall", "spaced-repetition/recall", `${first.id}/study`].sort());
+
+  await panel.getByRole("button", { name: messages.lessons.start, exact: true }).click();
+  await expectSteps(page, 0, first.steps.length);
+  await page.getByRole("button", { name: m.continue }).click();
+  await rate(page, "Spaced repetition", "3");
+  await page.getByRole("button", { name: m.continue }).click();
+  await rate(page, "Retrieval practice", "3");
+  await page.getByRole("button", { name: m.continue }).click();
+  await page.getByRole("button", { name: messages.session.feedback.fine }).click();
+  await expect(page.getByRole("heading", { name: m.finished })).toBeVisible();
+  await expect(page.getByText(m.joined(3))).toBeVisible();
+  await page.getByRole("button", { name: m.done }).click();
+  await expect(panel.getByText(messages.lessons.progress(1, lessons.length))).toBeVisible();
 });

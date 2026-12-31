@@ -1,7 +1,7 @@
 // Only the comparison: the package's index also loads the feed check, whose
 // schema compiler needs eval, which the app's CSP forbids (APP-9).
 import { compareVersions, isBigChange, type VersionItem } from "@notablia/feed/compare";
-import { isItemMarked, markedSkills } from "@notablia/scheduler";
+import { isItemMarked } from "@notablia/scheduler";
 import {
   headline,
   isMarkdownField,
@@ -20,6 +20,7 @@ import { backend } from "./backend";
 import { type DeviceDb, deviceDb, type ItemRow } from "./db";
 import { recordResets } from "./device-data";
 import { allItems, dataApi, type SourcesApi, syncSources } from "./downloads";
+import { readMarked } from "./marks";
 import { syncEventsNow } from "./sync";
 import { versionItem } from "./updates";
 
@@ -279,11 +280,11 @@ export async function loadChanges(
 ): Promise<SourceChanges | null> {
   const source = await db.sources.get(feedId);
   if (!source?.update) return null;
-  const [accepted, newest, cardIds, marks] = await Promise.all([
+  const [accepted, newest, cardIds, marked] = await Promise.all([
     db.items.where("feedId").equals(feedId).toArray(),
     allItems(api, feedId, source.update.versionId),
     db.cards.toCollection().primaryKeys(),
-    db.markEvents.where("skillId").startsWith(`${feedId}/`).toArray(),
+    readMarked(db),
   ]);
   return describeChanges(
     feedId,
@@ -292,7 +293,7 @@ export async function loadChanges(
     accepted,
     newest,
     new Set(cardIds),
-    markedSkills(marks),
+    marked,
   );
 }
 
@@ -369,7 +370,7 @@ export async function acceptUpdate(
   if (accepted) {
     const resets = changes.changed
       .filter((item) => item.canStartOver && startOver.has(item.itemId))
-      .flatMap(({ skillIds, revision }) => skillIds.map((skillId) => ({ skillId, revision })));
+      .map(({ skillIds, revision }) => ({ skills: skillIds, revision }));
     if (resets.length > 0) {
       await recordResets(resets, now, db);
       // The resets go up at once, like a run of answers (SYNC-8).

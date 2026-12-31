@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Card } from "@/components/card";
 import { ExternalLink } from "@/components/external-link";
 import { Heading } from "@/components/heading";
@@ -8,6 +8,7 @@ import { PauseDialog } from "@/components/pause-dialog";
 import { RemoveDialog } from "@/components/remove-dialog";
 import { Screen } from "@/components/screen";
 import { SourceCredits } from "@/components/source-credits";
+import { StartOverDialog } from "@/components/start-over-dialog";
 import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { FAILURE_SHOWS_AFTER_MS } from "@/lib/failures";
 import type { SourceLearning } from "@/lib/session";
 import { FEED_FILE_TYPES, homepageHost, type PauseLength } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
+import type { SourceLoss } from "@/lib/start-over";
 import type { SourceFiles } from "@/lib/use-source-files";
 import { messages } from "@/messages/en";
 
@@ -49,6 +51,14 @@ type SourceScreenProps = {
   onPause: (length: PauseLength) => void;
   onResume: () => void;
   onRemove: () => void;
+  /** **Start over**, when something was learned in it (SRC-47); null otherwise. */
+  startOver?: {
+    /** What is lost, counted when the user asks for it. */
+    loss: () => SourceLoss;
+    onStartOver: () => void;
+    /** It is being stored. */
+    busy: boolean;
+  } | null;
   /** The source's lessons, when it is a course (CRS-17). */
   course?: DeviceCourse | null;
   onOpenLesson?: (itemId: string) => void;
@@ -113,6 +123,7 @@ export function SourceScreen({
   onPause,
   onResume,
   onRemove,
+  startOver = null,
   course = null,
   onOpenLesson = () => {},
   onUpdateFromFile = () => {},
@@ -127,6 +138,8 @@ export function SourceScreen({
     learning?.kind === "extra" ? learn.extra(learning.count, source.sort === "vocabulary") : null;
   const [pausing, setPausing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [asking, setAsking] = useState<SourceLoss | null>(null);
+  const noticeId = useId();
   if (loadingLearning) {
     return (
       <Screen title={source.title} onBack={onBack}>
@@ -160,8 +173,8 @@ export function SourceScreen({
     if (!busy) action();
   };
   return (
-    <Screen title={source.title} onBack={onBack}>
-      {notice && <Notice>{notice}</Notice>}
+    <Screen title={source.title} onBack={onBack} describedBy={notice ? noticeId : undefined}>
+      {notice && <Notice id={noticeId}>{notice}</Notice>}
       {course && (
         <LessonsCard
           lessons={course.lessons}
@@ -328,6 +341,18 @@ export function SourceScreen({
               {m.pause}
             </Button>
           )}
+          {startOver && (
+            // It changes the progress and not the source, so it works offline (SRC-25, SRC-47).
+            <Button
+              className="flex-1"
+              aria-disabled={busy || startOver.busy || undefined}
+              onClick={whenFree(() => {
+                if (!startOver.busy) setAsking(startOver.loss());
+              })}
+            >
+              {startOver.busy ? messages.startOver.source.busy : messages.startOver.action}
+            </Button>
+          )}
           <Button
             className="flex-1"
             disabled={offline}
@@ -344,6 +369,15 @@ export function SourceScreen({
 
       {items}
 
+      {startOver && asking && (
+        <StartOverDialog
+          open
+          onOpenChange={() => setAsking(null)}
+          title={messages.startOver.source.title(source.title)}
+          text={messages.startOver.source.text(asking)}
+          onStartOver={startOver.onStartOver}
+        />
+      )}
       <PauseDialog
         open={pausing}
         onOpenChange={setPausing}

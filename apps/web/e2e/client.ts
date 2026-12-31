@@ -21,6 +21,8 @@ export type TestUser =
   | "E2E_SYNC"
   | "E2E_MARKS"
   | "E2E_MARK_WORDS"
+  | "E2E_SELECT"
+  | "E2E_SELECT_KEYS"
   | "E2E_UPDATES"
   | "E2E_CHECK"
   | "E2E_CONTENT"

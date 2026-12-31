@@ -12,7 +12,7 @@ export const buttonVariants = cva(
           "border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong",
         secondary: "border-line-strong bg-surface-raised text-foreground hover:bg-accent-soft",
         // An icon without visible text, such as Back or Account in a screen's header; give it an aria-label.
-        icon: "size-11 border-transparent bg-transparent px-0 text-foreground hover:bg-accent-soft",
+        icon: "size-11 shrink-0 border-transparent bg-transparent px-0 text-foreground hover:bg-accent-soft",
         // A way out that shouldn't draw the eye, such as "Can't listen now" below a card's main action.
         quiet: "border-transparent bg-transparent text-muted hover:bg-accent-soft",
         // A whole row of a list that opens something, such as a common feed's preview.

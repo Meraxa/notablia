@@ -8,11 +8,24 @@ type SegmentedControlProps<T extends string> = {
   label: string;
   /** Shows the name above the choices, like a form field's label, such as "Expires in" (MCP-2). */
   showLabel?: boolean;
-  options: readonly { value: T; label: string }[];
+  options: readonly {
+    value: T;
+    label: string;
+    /** How many there are of it, below the label, with a `name` that says both (SRC-31). */
+    count?: { text: string; name: string };
+  }[];
   value: T;
   onValueChange: (value: T) => void;
   className?: string;
 };
+
+/** An option's label, with its count below it. */
+const Choice = ({ label, count }: { label: string; count: string | undefined }) => (
+  <>
+    {label}
+    {count !== undefined && <span className="block">{count}</span>}
+  </>
+);
 
 /**
  * One choice out of a few, side by side, such as Search's policy filter
@@ -45,12 +58,15 @@ export function SegmentedControl<T extends string>({
         <RadioGroup.Item
           key={option.value}
           value={option.value}
+          aria-label={option.count?.name}
           className="grid min-h-11 min-w-11 flex-auto cursor-pointer place-items-center rounded-sm px-1 text-sm text-muted transition-colors duration-fast ease-standard hover:bg-accent-soft aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-foreground"
         >
-          <span className="col-start-1 row-start-1">{option.label}</span>
+          <span className="col-start-1 row-start-1">
+            <Choice label={option.label} count={option.count?.text} />
+          </span>
           {/* Holds the bold label's width while the label isn't bold. */}
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
-            {option.label}
+            <Choice label={option.label} count={option.count?.text} />
           </span>
         </RadioGroup.Item>
       ))}

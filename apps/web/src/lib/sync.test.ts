@@ -21,6 +21,7 @@ import {
   unsavedReviews,
 } from "./device-data";
 import * as downloads from "./downloads";
+import { readMarked } from "./marks";
 import {
   type AccountEvent,
   AFTER_ANSWER_MS,
@@ -146,8 +147,8 @@ describe("SCH-30, SYNC-15: syncing decisions", () => {
     await rateHere(at(0));
     const db = deviceDb();
     const card = await db.cards.get(SKILL);
-    await recordMarks([SKILL], "mark", "sha256:a", at(1));
-    await recordMarks([SKILL], "unmark", "sha256:a", at(2));
+    await recordMarks([{ skills: [SKILL], revision: "sha256:a" }], "mark", at(1));
+    await recordMarks([{ skills: [SKILL], revision: "sha256:a" }], "unmark", at(2));
     expect(await unsavedReviewCount()).toBe(3);
     await uploadEvents(account, db);
     expect(account.events.map(({ kind, rating, feedback }) => [kind, rating, feedback])).toEqual([
@@ -208,6 +209,40 @@ describe("SYNC-1: uploading", () => {
     expect(account.saves.map((ids) => ids.length)).toEqual([UPLOAD_BATCH, 20]);
     expect(await unsavedReviewCount()).toBe(0);
   });
+
+  it("sends 12,500 events of one step in 25 requests, from one read of the device (SYNC-17)", async () => {
+    const words = Array.from({ length: 6250 }, (_, i) => ({
+      skills: [`f/w${i}/understand`, `f/w${i}/produce`],
+      revision: "sha256:a",
+    }));
+    await recordMarks(words, "mark", at(0));
+    const reads = vi.spyOn(deviceDb().markEvents, "where");
+    const requests: string[][] = [];
+    let later: ReviewEvent | undefined;
+    const api: EventsApi = {
+      fetch: async () => [],
+      save: async (events) => {
+        if (requests.length === 3) throw new Error("offline");
+        requests.push(events.map((event) => event.id));
+      },
+    };
+    await expect(uploadEvents(api)).rejects.toThrow("offline");
+    // The rest waits, and nothing that is saved goes up again.
+    expect(await unsavedReviewCount()).toBe(12_500 - 3 * UPLOAD_BATCH);
+
+    reads.mockClear();
+    api.save = async (events) => {
+      later ??= await rateHere(at(1));
+      requests.push(events.map((event) => event.id));
+    };
+    await uploadEvents(api);
+    expect(requests).toHaveLength(26);
+    expect(new Set(requests.flat()).size).toBe(12_501);
+    expect(requests.at(-1)).toEqual([later?.id]);
+    // Those set aside, what waits, what was made meanwhile, and that nothing is left.
+    expect(reads).toHaveBeenCalledTimes(4);
+    expect(await unsavedReviewCount()).toBe(0);
+  }, 60_000);
 
   it("keeps an event made while a batch is on its way for the next batch", async () => {
     const account = new Account();
@@ -328,7 +363,7 @@ describe("SYNC-13: events the backend can't read", () => {
   });
 
   it("sets an event of any kind aside, goes on to fetch, and isn't a failed sync", async () => {
-    const [reset] = await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(1));
+    const [reset] = await recordResets([{ skills: [SKILL], revision: "sha256:new" }], at(1));
     const account = new StrictAccount(new Set([reset?.id ?? ""]));
     account.add(ratedElsewhere(at(2), 3, "f/b/recall"));
     await syncEvents(account);
@@ -786,7 +821,7 @@ describe.each(LOADED)("UPD-11: resets of skills %s", (_, loaded) => {
   it("uploads a reset like the other events, in the order the events were made", async () => {
     const account = new Account();
     const rating = await rateHere(at(1));
-    const [reset] = await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(2));
+    const [reset] = await recordResets([{ skills: [SKILL], revision: "sha256:new" }], at(2));
     await uploadEvents(account);
     expect(account.events.map((event) => [event.id, event.kind])).toEqual([
       [rating.id, "review"],
@@ -804,7 +839,7 @@ describe.each(LOADED)("UPD-11: resets of skills %s", (_, loaded) => {
   });
 
   it("counts an unsaved reset as an unsaved review (DEV-4)", async () => {
-    await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(1));
+    await recordResets([{ skills: [SKILL], revision: "sha256:new" }], at(1));
     expect(await unsavedReviewCount()).toBe(1);
   });
 
@@ -828,11 +863,65 @@ describe.each(LOADED)("UPD-11: resets of skills %s", (_, loaded) => {
   it("rebuilds a card from the ratings after the last reset, wherever they were made", async () => {
     const account = new Account();
     await rateHere(at(1), 1);
-    await recordResets([{ skillId: SKILL, revision: "sha256:new" }], at(2));
+    await recordResets([{ skills: [SKILL], revision: "sha256:new" }], at(2));
     account.add(ratedElsewhere(at(3), 4));
     await fetchEvents(account);
     const after = (await deviceDb().reviews.toArray()).filter((event) => event.ratedAt > at(2));
     expect(await deviceDb().cards.get(SKILL)).toEqual(replay(scheduler, SKILL, after));
+  });
+});
+
+describe("SCH-30, SCH-32, SYNC-6: one device marks a word, the other starts over with it", () => {
+  const skills = ["f/w/understand", "f/w/produce"];
+  const item = { skills, revision: "sha256:a" };
+  const elsewhere = (kind: string, when: Date) =>
+    skills.map((skill) => ({ ...ratedElsewhere(when, 3, skill), kind, rating: null }));
+  const state = async () => ({
+    cards: await deviceDb().cards.toArray(),
+    marked: [...(await readMarked(deviceDb()))].sort(),
+  });
+
+  /** What both devices end up with, each offline until its own action is done. */
+  async function bothDevices(markedAt: Date, startedOverAt: Date) {
+    const ends = [];
+    for (const own of ["mark", "reset"]) {
+      await clearAccountData();
+      await markLoaded();
+      const account = new Account();
+      for (const skill of skills) account.add(ratedElsewhere(at(0), 3, skill));
+      await fetchEvents(account);
+      expect(await deviceDb().cards.count()).toBe(2);
+      if (own === "mark") await recordMarks([item], "mark", markedAt);
+      else await recordResets([item], startedOverAt);
+      const [kind, when] = own === "mark" ? ["reset", startedOverAt] : ["mark", markedAt];
+      for (const event of elsewhere(kind as string, when as Date)) account.add(event);
+      await syncEvents(account);
+      ends.push(await state());
+    }
+    return ends;
+  }
+
+  it.each([
+    ["marked first", 1, 2],
+    ["started over first", 2, 1],
+  ])("%s: both have the mark, and no schedule under it", async (_, marked, startedOver) => {
+    const ends = await bothDevices(at(marked), at(startedOver));
+    expect(ends[0]).toEqual({
+      cards: [],
+      marked: [...skills].sort(),
+    });
+    expect(ends[1]).toEqual(ends[0]);
+  });
+
+  it("drops a card without reading its history when the reset came after its last rating", async () => {
+    await markLoaded();
+    await rateHere(at(1), 3, skills[0]);
+    const history = vi.spyOn(deviceDb().reviews, "where");
+    const account = new Account();
+    for (const event of elsewhere("reset", at(2))) account.add(event);
+    await fetchEvents(account);
+    expect(await deviceDb().cards.count()).toBe(0);
+    expect(history).not.toHaveBeenCalled();
   });
 });
 

@@ -12,8 +12,9 @@ import { acceptUpdate, describeChanges } from "./changes";
 import { gatingLessons } from "./courses";
 import { closeDeviceDb, deviceDb, type ItemRow, SOURCE_DEFAULTS, skillId } from "./db";
 import { clearAccountData, recordMarks, recordReview } from "./device-data";
+import { markItems } from "./item-actions";
 import { finishLesson, openLesson, rateStep } from "./lesson";
-import { learnAgain, readProgress, statusOf } from "./search";
+import { readProgress, statusOf } from "./search";
 import { checkAnswer, markShown, openSession, rateShown, showNext } from "./session";
 import { readStart } from "./start";
 import { pendingUpdate } from "./updates";
@@ -112,7 +113,7 @@ describe("VOC-32: marking both directions and taking them back", () => {
     await addWords([before]);
     await rate(first("a"), now);
     const skills = skillsOf(before);
-    await recordMarks(skills, "mark", before.revision, now);
+    await recordMarks([{ skills: skills, revision: before.revision }], "mark", now);
     const marks = new Set(skills);
     const cards = new Set([first("a")]);
     expect(pendingUpdate("v2", [before], [after], cards, marks).big).toBe(0);
@@ -149,14 +150,18 @@ describe("VOC-32: marking both directions and taking them back", () => {
     expect((await deviceDb().markEvents.toArray()).map(({ skillId }) => skillId).sort()).toEqual(
       [first("second"), second("second")].sort(),
     );
-    await recordMarks([first("waiting"), second("waiting")], "mark", "sha256:waiting", tomorrow);
+    await recordMarks(
+      [{ skills: [first("waiting"), second("waiting")], revision: "sha256:waiting" }],
+      "mark",
+      tomorrow,
+    );
     const marked = await start(tomorrow);
     expect(marked.newToday).toBe(0);
     expect(marked.forecast.reduce((count, day) => count + day.count, 0)).toBe(0);
     expect(marked.sources[0]?.states?.known).toBe(2);
 
     const after = new Date(tomorrow.getTime() + 1000);
-    await learnAgain(word("waiting", 1), after);
+    await markItems([word("waiting", 1)], "unmark", after);
     expect((await start(after)).newToday).toBe(0);
     const dayAfter = new Date("2026-12-30T10:00:00Z");
     expect((await start(dayAfter)).newToday).toBe(1);

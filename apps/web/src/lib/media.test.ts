@@ -124,7 +124,7 @@ describe("MEDIA-14: which sounds come first", () => {
     await rate("a", 100, "understand", RATINGS.again);
     for (const n of [0, 1, 100]) {
       const skills = ["understand", "produce"].map((skill) => skillId("a", `w${n}`, skill));
-      await recordMarks(skills, "mark", "sha256:r", now);
+      await recordMarks([{ skills: skills, revision: "sha256:r" }], "mark", now);
     }
     const { load, asked } = server();
     await downloadMedia(deviceDb(), clock, load, mobile);

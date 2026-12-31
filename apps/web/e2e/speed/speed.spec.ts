@@ -4,7 +4,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { openAccountPanel, ratingButton, searchField, sectionLink } from "../home";
-import { BUILDS, EVENTS, MARKS, serveAccount, WORDS } from "./account";
+import { BUILDS, EVENTS, MARKS, RESETS, serveAccount, WORDS } from "./account";
 
 const SLOWDOWN = 4;
 const TIMES = 15;
@@ -82,7 +82,7 @@ const has = (page: Page, name: string) =>
 
 for (const [name, url] of Object.entries(BUILDS)) {
   if (!url) continue;
-  test(`DEV-16, ${name} build: ${WORDS} words, ${EVENTS} ratings and ${MARKS} marks`, async ({
+  test(`DEV-16, ${name} build: ${WORDS} words, ${EVENTS} ratings, ${MARKS} marks and ${RESETS} resets`, async ({
     page,
     context,
   }) => {

@@ -150,19 +150,20 @@ it("SCH-30: a decision counts, also when the one before came from a clock that i
   const ahead = new Date("2026-12-06T10:30:00Z");
   const now = new Date("2026-12-06T10:00:00Z");
   const marked = async () => [...markedSkills(await db.markEvents.toArray())].sort();
-  await recordMarks(skills, "mark", "sha256:r", ahead);
-  const back = await recordMarks(skills, "unmark", "sha256:r", now);
+  await recordMarks([{ skills: skills, revision: "sha256:r" }], "mark", ahead);
+  const back = await recordMarks([{ skills: skills, revision: "sha256:r" }], "unmark", now);
   expect(back.map(({ markedAt }) => markedAt.getTime() - ahead.getTime())).toEqual([1, 1]);
   expect(await marked()).toEqual([]);
-  await recordMarks(skills, "mark", "sha256:r", now);
+  await recordMarks([{ skills: skills, revision: "sha256:r" }], "mark", now);
   expect(await marked()).toEqual([...skills].sort());
-  await recordResets(
-    skills.map((skillId) => ({ skillId, revision: "sha256:new" })),
-    now,
-  );
+  await recordResets([{ skills, revision: "sha256:new" }], now);
   expect(await marked()).toEqual([]);
   // Another item keeps the device's time.
-  const [other] = await recordMarks(["f1/b/recall"], "mark", "sha256:r", now);
+  const [other] = await recordMarks(
+    [{ skills: ["f1/b/recall"], revision: "sha256:r" }],
+    "mark",
+    now,
+  );
   expect(other?.markedAt).toEqual(now);
 });
 
@@ -174,10 +175,12 @@ it("DEV-15, DEV-20: a failed write rolls back both directions of the word", asyn
     if (row.skillId === skills[1]) throw new DOMException("", "QuotaExceededError");
   };
   db.markEvents.hook("creating", failSecond);
-  await expect(recordMarks(skills, "mark", "sha256:r", at)).rejects.toThrow();
+  await expect(
+    recordMarks([{ skills: skills, revision: "sha256:r" }], "mark", at),
+  ).rejects.toThrow();
   expect(await db.markEvents.count()).toBe(0);
   db.markEvents.hook("creating").unsubscribe(failSecond);
-  await recordMarks(skills, "mark", "sha256:r", at);
+  await recordMarks([{ skills: skills, revision: "sha256:r" }], "mark", at);
   expect(await unsavedReviewCount()).toBe(2);
 });
 
@@ -198,7 +201,7 @@ describe("UPD-11: starting skills over", () => {
     const card = scheduler.rate(scheduler.newCard("f1/a/recall", at), 3, at);
     await deviceDb().cards.put(card);
     const events = await recordResets(
-      [{ skillId: "f1/a/recall", revision: "sha256:new" }],
+      [{ skills: ["f1/a/recall"], revision: "sha256:new" }],
       new Date("2026-12-12T09:00:00Z"),
     );
     expect(events).toEqual([

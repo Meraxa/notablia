@@ -3,12 +3,12 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type ResultView, SearchBox, type SearchList } from "@/components/search-box";
 import { filesOf, headline, type ShownContent, shownContent } from "@/kinds";
 import { deviceDb, type HistoryRow } from "@/lib/db";
+import { markItems } from "@/lib/item-actions";
 import { statusLines } from "@/lib/item-status-text";
 import { usePicture } from "@/lib/pictures";
 import {
   browse,
   type ItemStatus,
-  learnAgain,
   type PolicyFilter,
   readHistory,
   readProgress,
@@ -138,6 +138,7 @@ export function SearchInBar({
           if (!view) return [];
           const status = statusOf(entry.item, progress, now, timeZone);
           const { feedId, itemId } = entry.item;
+          const marked = "marked" in status;
           return [
             {
               key: entry.key,
@@ -146,14 +147,17 @@ export function SearchInBar({
               status: statusLines(status, entry.item),
               url: entry.item.url,
               onOpenLesson:
-                !("marked" in status) && status.policy === "study" && opens(status)
+                !marked && status.policy === "study" && opens(status)
                   ? () => onOpenLesson(feedId, itemId)
                   : null,
-              onLearnAgain:
-                "marked" in status
-                  ? async () => {
-                      await learnAgain(entry.item, new Date());
-                      syncAfterAnswer();
+              marking:
+                marked || entry.item.policy === "memorize"
+                  ? {
+                      marked,
+                      onMark: async (kind) => {
+                        await markItems([entry.item], kind, new Date());
+                        syncAfterAnswer();
+                      },
                     }
                   : null,
               onPlay: view.content.kind === "vocab" ? play(view.content.word) : null,

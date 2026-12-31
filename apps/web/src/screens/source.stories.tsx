@@ -54,6 +54,7 @@ function story(
     learning?: SourceLearning;
     loadingLearning?: boolean;
     showItems?: boolean;
+    startOver?: "ready" | "busy";
   } = {},
 ) {
   return () => (
@@ -76,6 +77,15 @@ function story(
         onPause={noop}
         onResume={noop}
         onRemove={noop}
+        startOver={
+          extra.startOver
+            ? {
+                loss: () => ({ schedules: 306, lessons: 0, marks: 40 }),
+                onStartOver: noop,
+                busy: extra.startOver === "busy",
+              }
+            : null
+        }
         course={extra.course ?? null}
         onOpenLesson={noop}
         onUpdateFromFile={noop}
@@ -111,6 +121,18 @@ export const UpdatesAutomatically = story({
   autoUpdate: true,
   lastUpdate: { at: new Date("2026-12-12T08:00:00Z"), added: 3, changed: 2, removed: 1 },
 });
+
+/** Something was learned in it: Start over (SRC-47). */
+export const CanStartOver = story(
+  {},
+  { learning: { kind: "ready", count: 6 }, startOver: "ready" },
+);
+
+/** Offline, starting over still works, and nothing else does (SRC-25). */
+export const CanStartOverOffline = story({}, { offline: true, startOver: "ready" });
+
+/** Thousands of items take a few seconds (SRC-48). */
+export const StartingOver = story({}, { startOver: "busy" });
 
 /** Paused for a week (SRC-20). */
 export const Paused = story(
@@ -327,13 +349,18 @@ function VocabularyItems() {
       kind="list"
       text=""
       state="all"
-      counts={{ ...vocabulary.counts, all: vocabulary.rows.length }}
+      counts={{
+        ...vocabulary.counts,
+        neverAsked: vocabulary.neverAsked,
+        all: vocabulary.rows.length,
+      }}
       rows={vocabulary.rows}
       limit={50}
       onText={noop}
       onState={noop}
       onOpen={noop}
       onMore={noop}
+      onSelect={noop}
     />
   );
 }

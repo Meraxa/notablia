@@ -159,6 +159,25 @@ describe("STAT-7: the history", () => {
   });
 });
 
+describe("STAT-15: a start over doesn't change past days", () => {
+  it("counts the same recalls and the same history, and no recall for the first rating after it", () => {
+    const reviews = [
+      review("a", daysAgo(9)),
+      review("a", daysAgo(6), again),
+      review("b", daysAgo(6)),
+      review("b", daysAgo(2)),
+    ];
+    const resets = ["a", "b"].map((skill) => reset(skill, later(now, -2 * MIN)));
+    const before = { recalls: recallsOf(reviews), history: historyOf(reviews) };
+    expect(before.recalls).toEqual({ total: 2, remembered: 1 });
+    expect({ recalls: recallsOf(reviews, resets), history: historyOf(reviews) }).toEqual(before);
+    // Learned again today: a card in the history, but nothing it could remember.
+    const today = [...reviews, review("a", later(now, -MIN))];
+    expect(recallsOf(today, resets)).toEqual(before.recalls);
+    expect(historyOf(today)).toHaveLength(before.history.length + 1);
+  });
+});
+
 describe("STAT-8: the forecast", () => {
   it("puts cards on their learning day around a clock change", () => {
     const before = at("2026-10-20T10:00:00Z");

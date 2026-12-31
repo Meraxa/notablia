@@ -1,16 +1,11 @@
-import {
-  type Card,
-  isItemMarked,
-  markedSkills,
-  quotesForToday,
-  type StudyEvent,
-} from "@notablia/scheduler";
+import { type Card, isItemMarked, quotesForToday, type StudyEvent } from "@notablia/scheduler";
 import { filesOf, skillsOf, type UsedFiles } from "@/kinds";
 import { backend } from "./backend";
 import { savesData } from "./connection";
-import { gatedOn, nextLessonItems } from "./courses";
+import { gatedOn, nextLessonItems, readLessonEvents } from "./courses";
 import { currentStart, type DeviceDb, deviceDb, type ItemRow, type SourceRow } from "./db";
 import { storedAccount } from "./device-data";
+import { readMarked } from "./marks";
 import {
   deleteAllFiles,
   deleteFiles,
@@ -173,11 +168,11 @@ async function plan(db: DeviceDb, account: string, now: Date, unavailable: Reado
 
   const rest = missing(used);
   if (rest.length === 0) return { unused, soon: [], rest };
-  const [cards, studies, events, marks, settings] = await Promise.all([
+  const [cards, { studies }, events, marked, settings] = await Promise.all([
     db.cards.toArray(),
-    db.studyEvents.toArray(),
+    readLessonEvents(db),
     db.resurfaceEvents.toArray(),
-    db.markEvents.toArray(),
+    readMarked(db),
     readSettings(db),
   ]);
   // Drawn from all sources, as the session does (RES-1).
@@ -189,7 +184,7 @@ async function plan(db: DeviceDb, account: string, now: Date, unavailable: Reado
     timeZone: deviceTimeZone(),
     perDay: settings["quotes-per-day"],
   });
-  const soon = itemsSoon(hosted, inOrder, cards, studies, left, markedSkills(marks), now);
+  const soon = itemsSoon(hosted, inOrder, cards, studies, left, marked, now);
   return { unused, soon: missing(allFiles(soon)), rest };
 }
 

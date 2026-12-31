@@ -99,12 +99,14 @@ The status line depends on what the item is:
 An item a lesson practises says "Comes with the lesson How a card comes back" until you finish that lesson.
 A word you marked shows "Never asked again" once, for both directions.
 
-**Learn again** brings the item back with the schedule it had, or as new; one that is overdue is due now.
-It works offline.
+Below the status of an item you memorize stands **Never ask again**. If you see that you know the item, select it, and it never comes up in your sessions again ([Run a session](../learning/run-a-session.md#never-ask-again)).
+For a marked item, **Learn again** stands there instead. It brings the item back with the schedule it had, or as new; one that is overdue is due now.
+Both work offline.
 
 ![A marked item in Search with the Never asked again status and Learn again button](./images/search-marked.png)
 
-Looking up an item changes nothing about when it comes back; only **Learn again** does.
+Looking up an item changes nothing about when it comes back; only **Never ask again** and **Learn again** do.
+To start over with an item, open it in its source's list ([Browse the items of a source](../sources/browse-items.md#read-an-item)).
 
 ## When nothing matches
 

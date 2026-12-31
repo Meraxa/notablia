@@ -1,15 +1,18 @@
 // Browsing a source in its panel: what is read, where the focus goes, the search
 // history and live changes (docs/architecture/sources.md, SRC-28 to SRC-39).
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEARCH_RESULT_STATUS } from "./components/search-result";
+import { matchText } from "./components/source-items-card";
 import { skillsOf } from "./kinds";
-import { deviceDb, type ItemRow, SOURCE_DEFAULTS } from "./lib/db";
+import { deviceDb, type ItemRow } from "./lib/db";
 import { clearAccountData, recordMarks } from "./lib/device-data";
 import { readHistory } from "./lib/search";
+import { browseRows } from "./lib/source-items";
 import { ALL_BROWSE_KINDS, BROWSE_FIXTURE, rated, wordRow } from "./lib/source-items.sample";
 import { eventsApi, markLoaded, syncEventsNow } from "./lib/sync";
 import { messages } from "./messages/en";
-import { SignedInApp } from "./signed-in-app";
+import { openPanel, words } from "./source-in-panel.sample";
 
 const { feedId, title } = BROWSE_FIXTURE;
 const m = messages.sourceItems;
@@ -30,36 +33,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-const words = (count: number) => Array.from({ length: count }, (_, i) => wordRow(i));
-
-async function openPanel(items: readonly ItemRow[]) {
-  const db = deviceDb();
-  await db.sources.put({
-    ...BROWSE_FIXTURE,
-    url: null,
-    author: null,
-    homepage: null,
-    description: null,
-    license: null,
-    credits: null,
-    itemCount: items.length,
-    addedAt: new Date(),
-    ...SOURCE_DEFAULTS,
-    origin: "repository",
-  });
-  await db.items.bulkPut([...items]);
-  render(
-    <SignedInApp
-      user={{ id: "u1", name: "You", email: "you@example.com" }}
-      onSignOut={() => {}}
-      onInstall={null}
-    />,
-  );
-  const library = await screen.findByRole("region", { name: messages.home.sections.library });
-  fireEvent.click(within(library).getByRole("button", { name: new RegExp(title) }));
-  return await screen.findByRole("dialog", { name: title });
-}
 
 const rows = () => [...document.querySelectorAll<HTMLElement>("button[id^=source-item-]")];
 const row = (itemId: string) => document.getElementById(`source-item-${itemId}`) as HTMLElement;
@@ -169,6 +142,30 @@ describe("the list and what Back restores", () => {
   });
 });
 
+describe("the choice Never asked again (SRC-31)", () => {
+  const neverAsked = (count: number) =>
+    screen.queryByRole("radio", { name: m.stateCount(m.states.neverAsked, count) });
+
+  it("shows the marked items, which stay a part of Known, and goes with the last one", async () => {
+    await openPanel(words(3));
+    await items();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    const word = { skills: skillsOf(wordRow(1)), revision: "word-1" };
+    await act(() => recordMarks([word], "mark", new Date()));
+    await waitFor(() => expect(neverAsked(1)).not.toBeNull());
+    screen.getByRole("radio", { name: m.stateCount(m.states.known, 1) });
+    choose("neverAsked", 1);
+    expect(rows().map(({ id }) => id)).toEqual(["source-item-word-1"]);
+
+    // It stays as long as it is chosen, so the list doesn't jump.
+    await act(() => recordMarks([word], "unmark", new Date()));
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    expect(neverAsked(0)?.getAttribute("aria-checked")).toBe("true");
+    choose("all", 3);
+    expect(neverAsked(0)).toBeNull();
+  });
+});
+
 describe("the count above the rows (SRC-32)", () => {
   const status = () => screen.getByRole("status").textContent;
 
@@ -192,6 +189,25 @@ describe("the count above the rows (SRC-32)", () => {
     expect(status()).toBe(messages.search.count(3));
   });
 
+  it("says under Known how many of the matches are marked", async () => {
+    await openPanel(words(5));
+    await items();
+    const marked = [1, 2].map((i) => ({ skills: skillsOf(wordRow(i)), revision: `word-${i}` }));
+    await act(() => recordMarks(marked, "mark", new Date()));
+    await screen.findByRole("radio", { name: m.stateCount(m.states.known, 2) });
+    choose("known", 2);
+    expect(status()).toBe("2 items, all of them never asked again");
+    fireEvent.change(filter(), { target: { value: "word 1" } });
+    expect(status()).toBe("1 item, never asked again");
+    choose("all", 5);
+    expect(status()).toBe(messages.search.count(1));
+
+    const { rows: read } = browseRows(words(306), new Map());
+    const known = read.map((row, i) => ({ ...row, state: "known" as const, marked: i < 40 }));
+    expect(matchText(known, "", "known")).toBe("306 items, 40 of them never asked again");
+    expect(matchText(known.slice(40), "", "known")).toBe("266 items");
+  });
+
   it("stays silent when Back returns to the list, until it changes again", async () => {
     await openPanel(words(3));
     await items();
@@ -206,6 +222,111 @@ describe("the count above the rows (SRC-32)", () => {
     expect(status()).toBe("");
     fireEvent.change(filter(), { target: { value: "" } });
     expect(status()).toBe(messages.search.count(3));
+  });
+});
+
+describe("what can be done with an opened item (SRC-40)", () => {
+  const button = (name: string) => screen.queryByRole("button", { name });
+  const { neverAskAgain, markUnsaved } = messages.session;
+  const { learnAgain, status } = messages.search;
+  const startOver = messages.startOver.action;
+  /** The status says this, and has the focus. */
+  const says = (text: string | RegExp) =>
+    waitFor(() => {
+      expect(document.activeElement?.id).toBe(SEARCH_RESULT_STATUS);
+      expect(document.activeElement?.textContent).toMatch(text);
+    });
+
+  it("marks a word in both directions, takes it back, and stays with it when it leaves the list", async () => {
+    await openPanel(words(3));
+    await items();
+    choose("notStarted", 3);
+    openRow("word-1");
+    await place(2, 3);
+    await waitFor(() => expect(button(neverAskAgain)).not.toBeNull());
+    // Nothing to start over from yet.
+    expect(button(startOver)).toBeNull();
+
+    fireEvent.click(button(neverAskAgain) as HTMLElement);
+    await says(status.marked);
+    expect((await deviceDb().marked.toArray()).map(({ skillId }) => skillId).sort()).toEqual(
+      [...skillsOf(wordRow(1))].sort(),
+    );
+    expect(button(neverAskAgain)).toBeNull();
+    expect(button(startOver)).not.toBeNull();
+    await place(2, 3);
+
+    // The second click of a double one changes nothing.
+    fireEvent.click(button(learnAgain) as HTMLElement, { detail: 2 });
+    expect(await deviceDb().marked.count()).toBe(2);
+    fireEvent.click(button(learnAgain) as HTMLElement);
+    await says(new RegExp(status.new));
+    expect(await deviceDb().marked.count()).toBe(0);
+    expect(button(startOver)).toBeNull();
+  });
+
+  it("starts over only after the question, which says what is lost", async () => {
+    const skills = skillsOf(wordRow(1));
+    await deviceDb().cards.bulkPut([await rated(skills[0] ?? "")]);
+    await recordMarks([{ skills, revision: "word-1" }], "mark", new Date());
+    await openPanel(words(3));
+    await items();
+    openRow("word-1");
+    await place(2, 3);
+    fireEvent.click(await screen.findByRole("button", { name: startOver }));
+    const question = await screen.findByRole("alertdialog", {
+      name: "Start over with “word 1”?",
+      description:
+        "It's new again. It loses its schedule, and it's no longer marked Never ask again. This can't be undone.",
+    });
+    const cancel = within(question).getByRole("button", { name: messages.dialog.cancel });
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await deviceDb().resetEvents.count()).toBe(0);
+
+    fireEvent.click(button(startOver) as HTMLElement);
+    const again = await screen.findByRole("alertdialog");
+    fireEvent.click(within(again).getByRole("button", { name: startOver }));
+    await says(new RegExp(status.new));
+    expect(await deviceDb().cards.count()).toBe(0);
+    expect(await deviceDb().marked.count()).toBe(0);
+    expect(button(startOver)).toBeNull();
+    back();
+    await items();
+    screen.getByRole("radio", { name: m.stateCount(m.states.notStarted, 3) });
+  });
+
+  it("says when a change can't be stored, and leaves the item as it was", async () => {
+    await openPanel(words(3));
+    await items();
+    openRow("word-1");
+    await place(2, 3);
+    vi.spyOn(deviceDb().markEvents, "bulkAdd").mockRejectedValueOnce(new Error("full"));
+    fireEvent.click(await screen.findByRole("button", { name: neverAskAgain }));
+    await screen.findByText(markUnsaved);
+    expect(await deviceDb().marked.count()).toBe(0);
+    fireEvent.click(button(neverAskAgain) as HTMLElement);
+    await says(status.marked);
+    expect(screen.queryByText(markUnsaved)).toBeNull();
+  });
+
+  it("offers nothing for a quote or a reference item", async () => {
+    await openPanel(ALL_BROWSE_KINDS);
+    await items();
+    for (const [itemId, number] of [
+      ["quote", 2],
+      ["list", 5],
+    ] as const) {
+      openRow(itemId);
+      await place(number, 7);
+      await waitFor(() =>
+        expect(document.getElementById(SEARCH_RESULT_STATUS)?.textContent).not.toBe(""),
+      );
+      for (const name of [neverAskAgain, learnAgain, startOver]) expect(button(name)).toBeNull();
+      back();
+      await items();
+    }
   });
 });
 
@@ -374,8 +495,7 @@ describe("live changes (SRC-35)", () => {
     await act(() => syncEventsNow());
     await screen.findByText(messages.search.status.marked);
     expect(document.activeElement).toBe(await heading("word 1"));
-    // Taking it back is Search's (SCH-31).
-    expect(screen.queryByRole("button", { name: messages.search.learnAgain })).toBeNull();
+    screen.getByRole("button", { name: messages.search.learnAgain });
     fireEvent.click(screen.getByRole("button", { name: m.next }));
     await place(2, 3);
 
@@ -384,10 +504,12 @@ describe("live changes (SRC-35)", () => {
     expect(rows().map(({ id }) => id)).toEqual(["0", "2", "3"].map((n) => `source-item-word-${n}`));
     choose("known", 1);
     expect(rows().map(({ textContent }) => textContent)).toEqual([
-      expect.stringContaining(m.states.known),
+      expect.stringContaining(m.states.neverAsked),
     ]);
 
-    await act(() => recordMarks(skillsOf(wordRow(1)), "unmark", "word-1", new Date()));
+    await act(() =>
+      recordMarks([{ skills: skillsOf(wordRow(1)), revision: "word-1" }], "unmark", new Date()),
+    );
     await waitFor(() => expect(rows()).toHaveLength(0));
     choose("notStarted", 4);
     expect(rows()).toHaveLength(4);

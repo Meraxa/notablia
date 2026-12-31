@@ -27,6 +27,7 @@ import { useOnline } from "@/lib/online";
 import { usePicture } from "@/lib/pictures";
 import { progressFile } from "@/lib/progress";
 import { useSectionInView } from "@/lib/section-in-view";
+import type { Selection } from "@/lib/selection";
 import type { SourceSessionRequest } from "@/lib/session";
 import { saveSetting } from "@/lib/settings";
 import {
@@ -44,7 +45,8 @@ import {
   subscribe,
 } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
-import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
+import { startSourceOver } from "@/lib/start-over";
+import { loadAccount, saveBeforeSignOut, syncAfterAnswer, syncLine } from "@/lib/sync";
 import { useAccessTokens } from "@/lib/use-access-tokens";
 import {
   useLoaded,
@@ -78,6 +80,7 @@ type ScreenName =
   | "lesson"
   | "source"
   | "source-item"
+  | "source-select"
   | "updates"
   | "changes"
   | "create-token"
@@ -99,6 +102,12 @@ function failureMessage(failure: PreviewFailure): string {
 
 /** What fills the window instead of opening over the page (CRS-7). */
 const FULL: ReadonlySet<ScreenName> = new Set(["session", "lesson"]);
+
+/** What a source's panel shows instead of the source (SRC-36, SRC-41). */
+const SHOWING: Partial<Record<ScreenName, "item" | "select">> = {
+  "source-item": "item",
+  "source-select": "select",
+};
 
 /**
  * The signed-in app (ACC-6, docs/architecture/home.md): the home page under
@@ -155,7 +164,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // The next lesson's picture follows once it is on the device (CRS-14).
   const picture = usePicture((!full && data?.course?.next?.picture) || null) ?? null;
   // Below the fold, and read once everything above it shows (HOME-16).
-  const statistics = useStatistics(fresh && !full);
+  const statistics = useStatistics(fresh && !full, screens.depth > 0);
   const sections: readonly BarSection[] = !data?.sources.length
     ? []
     : statistics
@@ -165,6 +174,8 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // Kept while Search is closed, until the app closes (SEARCH-15).
   const search = useRef<SearchState>(INITIAL_SEARCH);
   const [searching, setSearching] = useState(false);
+  // Kept while the panel is closed, until the app closes or the user signs out (SRC-43).
+  const selections = useRef(new Map<string, Selection>());
 
   const [url, setUrl] = useState("");
   const [checking, setChecking] = useState(false);
@@ -233,12 +244,14 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   }
 
   function openSession(request?: SourceSessionRequest) {
+    clearSaid();
     nextRound(request);
     open("session");
   }
 
   /** Opens a lesson, which fills the window, from the page, a course's panel or Search (CRS-7). */
   function openLesson(feedId: string, itemId: string) {
+    clearSaid();
     setLesson({ feedId, itemId });
     setSearching(false);
     open("lesson");
@@ -253,9 +266,32 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
 
   function openSource(feedId: string) {
     setSourceId(feedId);
+    clearSaid();
+    open("source");
+  }
+
+  /** Drops what the source's panel said last: the next action starts, and has something newer to say. */
+  function clearSaid() {
     setChangeError(null);
     setExportError(null);
-    open("source");
+    setUpdatesNotice(null);
+  }
+
+  /**
+   * Starts over with a source (SRC-47), and says so or why it didn't work
+   * (SRC-48). Resolves to whether it succeeded.
+   */
+  async function startOverWith({ feedId, title }: StartSource): Promise<boolean> {
+    clearSaid();
+    try {
+      await startSourceOver(feedId, new Date());
+    } catch {
+      setChangeError(messages.session.markUnsaved);
+      return false;
+    }
+    setUpdatesNotice(messages.startOver.source.done(title));
+    syncAfterAnswer();
+    return true;
   }
 
   /**
@@ -264,7 +300,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
    */
   async function changeSource(change: () => Promise<void>): Promise<boolean> {
     setChanging(true);
-    setChangeError(null);
+    clearSaid();
     try {
       await change();
     } catch {
@@ -326,6 +362,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     changes?: SourceChanges,
     chosen?: ReadonlySet<string>,
   ): Promise<boolean> {
+    clearSaid();
     try {
       const loaded = changes ?? (await loadChanges(feedId));
       if (loaded) await acceptUpdate(loaded, chosen ?? startOverByDefault(loaded));
@@ -439,8 +476,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     const id = dropRequest();
     const still = screens.still();
     setChanging(true);
-    setChangeError(null);
-    setUpdatesNotice(null);
+    clearSaid();
     const result = await previewFile(file, source.feedId);
     if (result.ok) {
       await syncSources().catch(() => {
@@ -463,7 +499,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   /** Saves a source's accepted copy as a file (HOST-11). */
   async function exportSource(source: StartSource) {
     setExporting(true);
-    setExportError(null);
+    clearSaid();
     try {
       saveFile(await sourceFile(source.feedId, source.versionId));
     } catch {
@@ -568,7 +604,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   // with the next read (SRC-25, HOST-20).
   const gone =
     data !== undefined &&
-    (((screens.screen === "source" || screens.screen === "source-item") &&
+    (((screens.screen === "source" || SHOWING[screens.screen] !== undefined) &&
       !data.sources.some(({ feedId }) => feedId === sourceId)) ||
       (screens.screen === "new-source" &&
         !data.waiting.some(({ feedId }) => feedId === waitingId)));
@@ -714,16 +750,26 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
           />
         );
       case "source":
-      case "source-item": {
+      case "source-item":
+      case "source-select": {
         const source = data?.sources.find((candidate) => candidate.feedId === sourceId);
         if (!source) return null;
         return (
           <SourceInPanel
             key={source.feedId}
             account={user.id}
-            showingItem={screens.screen === "source-item"}
-            onOpenItem={() => open("source-item")}
-            onBackFromItem={screens.back}
+            showing={SHOWING[screens.screen] ?? "source"}
+            onOpenItem={() => {
+              clearSaid();
+              open("source-item");
+            }}
+            onOpenSelect={() => {
+              clearSaid();
+              open("source-select");
+            }}
+            onStartOver={() => startOverWith(source)}
+            onBackToList={screens.back}
+            selections={selections.current}
             source={source}
             now={new Date()}
             offline={!online}

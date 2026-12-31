@@ -7,9 +7,11 @@ import {
   introducedToday,
   lessonStates,
   rateAndRecord,
+  recordReset,
   recordStudy,
   replay,
   type StudyEvent,
+  studiesSinceResets,
 } from "../src/index.ts";
 import { at, scheduler, TZ } from "./helpers.ts";
 
@@ -178,6 +180,62 @@ describe("CRS-5, CRS-6: a lesson's answers", () => {
     });
     const rebuilt = replay(scheduler, "how/a/recall", [second.event, first.event]);
     expect(rebuilt).toEqual(second.card);
+  });
+});
+
+describe("CRS-20: starting over with a course", () => {
+  const reset = (n: number, resetAt: string) =>
+    recordReset({
+      skillId: `how/lessons/${n}/study`,
+      revision: "sha256:r1",
+      resetAt: at(resetAt),
+      utcOffset: 60,
+    });
+  const finished = [study(1, "2026-12-14T09:00", "sha256:old"), study(2, "2026-12-14T09:10")];
+  const over = [reset(1, "2026-12-15T09:00"), reset(2, "2026-12-15T09:00")];
+
+  it("makes finished and updated lessons unfinished, and gates their items again", () => {
+    expect(lessonStates(course, finished)).toEqual(["updated", "finished", "next"]);
+    const studies = studiesSinceResets(finished, over);
+    expect(lessonStates(course, studies)).toEqual(["next", "locked", "locked"]);
+    expect(courseProgress(course, studies)).toEqual({ finished: 0, total: 3, next: 0 });
+    expect(gatedSkills(course, studies)).toEqual(gatedSkills(course, []));
+  });
+
+  it("counts a lesson finished after it, wherever it stands, in every order of arrival", () => {
+    const later = study(2, "2026-12-15T10:00");
+    for (const studies of [
+      [...finished, later],
+      [later, ...finished],
+    ]) {
+      for (const resets of [over, [...over].reverse(), [...over, reset(2, "2026-12-13T09:00")]]) {
+        const counted = studiesSinceResets(studies, resets);
+        expect(counted).toEqual([later]);
+        expect(lessonStates(course, counted)).toEqual(["next", "finished", "locked"]);
+      }
+    }
+  });
+
+  it("leaves a lesson finished that the reset didn't name", () => {
+    expect(studiesSinceResets(finished, [reset(2, "2026-12-15T09:00")])).toEqual([finished[0]]);
+  });
+
+  it("shows the course started over last in Today (CRS-14)", () => {
+    const user = (feedId: string, lessons: CourseLesson[]) => ({
+      feedId,
+      addedAt: at("2026-12-01T10:00"),
+      paused: false,
+      lessons,
+    });
+    const art = user("hokusai", [
+      { ...lesson(1), skillId: "hokusai/lessons/1/study" },
+      { ...lesson(2), skillId: "hokusai/lessons/2/study" },
+    ]);
+    const other = study(1, "2026-12-14T12:00", "sha256:r1", "hokusai");
+    const studies = [...finished, other];
+    const courses = [user("how", course), art];
+    expect(courseForToday(courses, studies)?.feedId).toBe("hokusai");
+    expect(courseForToday(courses, studiesSinceResets(studies, over), over)?.feedId).toBe("how");
   });
 });
 

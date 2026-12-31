@@ -13,8 +13,8 @@ import {
 } from "@notablia/scheduler";
 import { firstSkillOf, type ItemImage, lessonContent, schedules } from "@/kinds";
 import { type DeviceDb, deviceDb, studySkill, utcOffset } from "./db";
+import { rebuildCards } from "./device-data";
 import { type SessionItem, sessionItem } from "./session";
-import { rebuildCard } from "./sync";
 
 // A lesson on the device: its steps one at a time, answers kept in memory
 // until it is finished, then recorded together (CRS-5 to CRS-11).
@@ -213,9 +213,8 @@ export async function finishLesson(
     await db.reviews.bulkAdd(reviews.map((event) => ({ ...event, unsaved: 1 as const })));
     await db.resurfaceEvents.bulkAdd(feedback.map((event) => ({ ...event, unsaved: 1 as const })));
     await db.studyEvents.add({ ...study, unsaved: 1 });
-    for (const skillId of new Set(reviews.map((event) => event.skillId))) {
-      await rebuildCard(run.scheduler, skillId, db);
-    }
+    const rated = new Set(reviews.map((event) => event.skillId));
+    await rebuildCards(run.scheduler, [...rated], db);
   });
   return new Set([...reviews, ...feedback].map((event) => event.skillId)).size;
 }

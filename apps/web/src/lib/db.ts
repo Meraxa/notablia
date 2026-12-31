@@ -8,6 +8,7 @@ import type {
   StudyEvent,
 } from "@notablia/scheduler";
 import { Dexie, type EntityTable, type Table } from "dexie";
+import { lastDecisions } from "./marks";
 
 // The local database (docs/architecture/device-data.md, "The local database").
 
@@ -232,6 +233,9 @@ export interface SeenHintRow {
   hint: "speech";
 }
 
+/** The last decision on a skill, computed from `markEvents` (DEV-20); only `marks.ts` writes either. */
+export type MarkedRow = Pick<MarkEvent, "skillId" | "kind" | "markedAt" | "id">;
+
 /** An item opened in Search (SEARCH-12). */
 export interface HistoryRow {
   feedId: string;
@@ -248,6 +252,8 @@ export type DeviceDb = Dexie & {
   resetEvents: EntityTable<ResetRow, "id">;
   studyEvents: EntityTable<StudyRow, "id">;
   markEvents: EntityTable<MarkRow, "id">;
+  marked: EntityTable<MarkedRow, "skillId">;
+  takenBack: EntityTable<MarkedRow, "skillId">;
   cards: EntityTable<Card, "cardId">;
   settings: EntityTable<SettingRow, "name">;
   // The items last opened in Search (SEARCH-12), keyed by [feedId, itemId].
@@ -413,6 +419,14 @@ function open(): DeviceDb {
     .stores({ markEvents: "id, skillId, markedAt, unsaved" })
     .upgrade(async (tx) => {
       await tx.table("sync").update("events", { fetched: 0 });
+    });
+  // Version 19: the last decision on each skill, so nothing reads all mark events (DEV-17, DEV-20).
+  db.version(19)
+    .stores({ marked: "skillId", takenBack: "skillId" })
+    .upgrade(async (tx) => {
+      const last = lastDecisions(await tx.table("markEvents").toArray());
+      await tx.table("marked").bulkAdd(last.filter(({ kind }) => kind === "mark"));
+      await tx.table("takenBack").bulkAdd(last.filter(({ kind }) => kind === "unmark"));
     });
   return db;
 }

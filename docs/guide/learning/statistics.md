@@ -59,6 +59,7 @@ Under **Remembered**, a bar shows how far you are with the items you memorize ac
 
 A word counts as one item, and is known once it is known in both directions or marked **Never ask again** ([Vocabulary](../content/vocabulary.md)).
 A known item that you forget goes back to learning.
+An item you start over is **Not started** again; the cards of your past days stay in **Last 30 days**.
 Quotes and reference items aren't counted, because there is nothing to recall.
 For a course, its card in **Library** also shows how many lessons you've finished (see [Work through a course](./courses.md)).
 

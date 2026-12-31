@@ -30,6 +30,7 @@ Dexie's schema versions upgrade it when the app changes.
 | `reviews` | The review log (SCH-15): every rating, never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | review ID |
 | `resetEvents` | Every reset of a skill (UPD-11), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
 | `markEvents` | Every mark of a skill and every taking back (SCH-25, SCH-30), never changed or deleted, marked while the backend hasn't confirmed it (SYNC-1) | event ID |
+| `marked`, `takenBack` | The last mark or taking back of each skill that has one, in `marked` when it is a mark and in `takenBack` otherwise (SCH-30). Like `cards`, they are computed from the events, `markEvents` | skill ID |
 | `searchHistory` | The 10 items last opened in Search or in the list of a source, with when (SEARCH-12, SRC-38); never sent to the account | feed ID and item ID |
 | `removedSources` | The hosted sources removed on the account, whose cards and events the device deletes at every read of the subscriptions (HOST-14) | feed ID |
 | `cards` | Each skill's current FSRS state (SCH-16) | skill ID |
@@ -48,7 +49,7 @@ Dexie's schema versions upgrade it when the app changes.
 | DEV-3 | The `reviews`, `resurfaceEvents`, `resetEvents`, `studyEvents` and `markEvents` tables only grow. No rating, feedback, reset, finished lesson or mark is changed or deleted, except by signing out (ACC-10) or with a removed source from a file (HOST-14). Only its mark as not yet saved changes (SYNC-1). |
 | DEV-4 | A review, a feedback on a quote, a reset or a mark counts as not saved to the account until the backend has confirmed it (SYNC-1). The sync line in the account menu (SYNC-11) and the sign-out warning (ACC-11) count these. |
 
-| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A mark or a taking back that can't be stored leaves everything as it was and says "This change couldn't be saved on this device. Check that it has free space, and try again." (SCH-25, SCH-31). The focus stays on **Never ask again** or **Undo** when it was there, so that trying again doesn't rate the card. A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
+| DEV-15 | When the device can't store an answer, for example because it is full, the card stays, nothing counts, and the card says "This answer couldn't be saved on this device. Check that it has free space, and answer again." A mark or a taking back that can't be stored leaves everything as it was and says "This change couldn't be saved on this device. Check that it has free space, and try again." (SCH-25, SCH-31, SRC-40), and so does an action on a selection or a start over (SRC-46, SRC-48). The focus stays on **Never ask again** or **Undo** when it was there, so that trying again doesn't rate the card. A lesson that can't be stored stays open at its last step and says "This lesson couldn't be saved on this device. Check that it has free space, and try again." When a full disk made the browser close the local database, the next try opens it again. |
 
 ### Getting items onto the device
 
@@ -74,9 +75,9 @@ Waiting for the backend at every start would also make every start as slow as th
 
 | ID | Rule |
 | --- | --- |
-| DEV-16 | The app stays fast with 6,250 words, which make up to 12,500 cards, and 50,000 ratings. **Today**, session start and the next card after a mark meet the times below with 2,500 mark events as well. |
-| DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read the day's ratings and the earlier ratings needed to tell when a skill was introduced and which direction is next (VOC-4). Earlier ratings of fully marked items aren't needed for either. Feedback on quotes, resets and finished lessons are read whole. Marks are also read whole, but can be many: marking 1,000 words in succession records 2,000 events. A running session keeps its marks and the earlier ratings it already read, rather than reading them again between cards (SCH-27). |
-| DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute. |
+| DEV-16 | The app stays fast with 6,250 words, which make up to 12,500 cards, and 50,000 ratings. All times below hold with 12,500 mark events and 12,500 reset events as well, which is every word marked once and started over once. |
+| DEV-17 | **Today** and the start of a session never read the whole log of ratings. They read the day's ratings and the earlier ratings needed to tell when a skill was introduced and which direction is next (VOC-4). Earlier ratings of fully marked items aren't needed for either. Feedback on quotes, finished lessons and the resets of lessons are read whole. Marks and the resets of items can be as many as the cards: of the marks, they read only which skills are marked (`marked`, DEV-20), and resets only for the skills whose ratings they read. A running session keeps the marks and the earlier ratings it already read, rather than reading them again between cards (SCH-27). |
+| DEV-18 | **Progress** reads the whole log after **Today** and **Library** show (HOME-16), and again when events arrive or a new learning day starts, not every minute and not when events are only noted as saved. While the panel is open, it waits until the panel is closed. |
 | DEV-19 | On the first load of a device (SYNC-9), the events are stored page by page, and the cards are computed once from all of them at the end. A load that is interrupted goes on with the next page and computes the cards at its end. |
 
 | What | At most |
@@ -88,6 +89,9 @@ Waiting for the backend at every start would also make every start as slow as th
 | Opening a source panel, until its existing content shows (SRC-34) | No slower than opening the panel without the list |
 | Opening a source panel, until the first item rows show (SRC-34) | 1 second |
 | A letter typed in its filter, until the matching rows show (SRC-34) | 100 ms, including the first keystroke |
+| A row of **Select items**, or **Select all** with 6,250 words, until it shows (SRC-42, SRC-44) | 100 ms |
+| **Never ask again**, **Learn again**, **Undo** or **Start over** for 6,250 words, until the list shows it (SRC-46, SRC-47) | 5 seconds |
+| 12,500 marks or resets going up, or arriving from another device, without the time on the network (SYNC-17, SYNC-6) | 10 seconds |
 | **Progress** | 2 seconds |
 | The first load of a device, without the time on the network | 20 seconds |
 | The progress file (PROG-1) | 5 seconds |
@@ -97,6 +101,8 @@ Up to 100 ms feels immediate, and up to a second doesn't interrupt a thought.
 
 **Why DEV-17:** reading 50,000 events out of IndexedDB takes longer than everything else Today does.
 What Today needs from them is only which skills were started or answered today, and which first direction was started first.
+
+The same holds for marks: 12,500 of them take a quarter of a second to read on a slow laptop, which **Today** doesn't have, and their skill IDs alone a tenth of that.
 
 For the same reason, a read of the subscriptions that brings nothing new writes nothing: a write would make the open sections and panels read their data again.
 
@@ -110,7 +116,14 @@ Everything that records learning is stored so that it can sync.
 | DEV-12 | Learning progress is recorded in a log that only grows: ratings (SCH-15), quote feedback (RES-6), resets (UPD-11), finished lessons (CRS-9) and marks with their taking back (SCH-25, SCH-30). Starting a session doesn't write an event (SCH-24). Each event has its own ID (UUIDv7). What the device knows about progress, such as the cards, is built from the events and can be rebuilt from them (SCH-16). |
 | DEV-13 | An event records when it happened by the device's clock, and the device's offset from UTC at that moment, so every device puts it on the same learning day (SCH-4). |
 | DEV-14 | Settings are not events. Each setting records when it was last changed. When two devices disagree, the most recent change of each setting wins. |
-| DEV-20 | A mark writes a mark event for every skill of the item, and a taking back an unmark event for each, in one transaction before the next card shows (SCH-25, SCH-30). A skill is marked when the last of its mark and unmark events in the order of SYNC-6 is a mark. The device computes that from `markEvents` whenever it plans a day, opens Search or counts, as it does for resets, and stores nothing of it. |
+| DEV-20 | A mark writes a mark event for every skill of the item, and a taking back an unmark event for each, in one transaction before the next card shows (SCH-25, SCH-30). A skill is marked when the last of its mark and unmark events in the order of SYNC-6 is a mark. The device keeps that last event of each skill in `marked` or `takenBack`, changed in the same transaction as `markEvents`, whether the user marks, a sync or a first load brings marks (SYNC-6, SYNC-9), or a removed source takes its events along (HOST-14). |
+| DEV-21 | One action on many items is one step: marking, taking back, starting over (SRC-45) and starting over with a source (SRC-47) write all their events, and what `cards`, `marked` and `takenBack` keep of them, in one transaction. It is stored completely or not at all, also when the disk is full (DEV-15) or the app closes in the middle. There is no limit of its own: a source holds at most 10,000 items (FEED-3). |
+
+**Why `marked` and `takenBack` (DEV-20):** a table of the marked skills alone is read by its keys, in a few hundredths of a second.
+And with the last event of each skill at hand, neither a new mark nor a merge has to read the earlier ones.
+
+**Why one transaction and no parts (DEV-21):** on a laptop slowed down 4 times, storing marks for 6,250 words takes about one and a half seconds, and starting over with them, all marked before, about four.
+Parts would need a note of what is still to do, and a way to go on after a restart, to save time that nobody waits for.
 
 **Why events:** two devices that learned offline can't conflict ([Sync](./sync.md)).
 
@@ -120,6 +133,7 @@ Everything that records learning is stored so that it can sync.
 
 - Unit tests with `fake-indexeddb` check the rating transaction (DEV-2), the review log (DEV-3), the unsaved count (DEV-4), the download (DEV-5 to DEV-7) and the start without a backend (DEV-9 to DEV-11).
 - Unit tests with `fake-indexeddb` check that a mark and a taking back write one event per skill of the item in one transaction, and that the mark follows the last of its events, whatever order they arrived in (DEV-20). A test checks that a session reads the day's ratings again after a mark, and no items, cards, settings or quotes (DEV-7, SCH-27).
+- Unit tests with `fake-indexeddb` check that an action on 6,250 words writes everything, and nothing at all when one write in it fails (DEV-21); that `marked` and `takenBack` agree with `markEvents` after a mark, a taking back, a start over, a merge in any order, a first load and a removed source, and that the upgrade of the database fills it (DEV-20); and that Today and a session read no mark events, and no resets of skills without a rating (DEV-17).
 - An end-to-end test against the local stack subscribes to a feed and runs the app's download, which reads the user's subscriptions and items through the Data API in pages of 1,000 rows (DEV-5).
 - End-to-end tests against a production build that reaches the local stack sign in, add a common feed without lessons, go offline, restart the app and run a session (DEV-1, DEV-9). Another one adds a second source from outside the app during a session, and checks that the download arrives and the session goes on with its own cards (DEV-7).
 - Unit tests check that an answer the device can't store keeps the card (DEV-15), which events Today and a session read (DEV-17), and that an interrupted first load ends with the same cards as one in one go (DEV-19).

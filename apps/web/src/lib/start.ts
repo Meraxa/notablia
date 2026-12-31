@@ -8,17 +8,18 @@ import {
   introducedToday,
   itemStates,
   learningDay,
-  markedSkills,
   type NewItem,
   type NextReview,
   nextReview,
   quotesForToday,
+  type ResetEvent,
   type ReviewEvent,
   skillsToPlanWith,
   today,
 } from "@notablia/scheduler";
 import { quoteContent, schedules, skillsOf } from "@/kinds";
-import { coursesOf, type DeviceCourse, gatedOn, todayCourse } from "./courses";
+import { ofSkills } from "./bulk";
+import { coursesOf, type DeviceCourse, gatedOn, readLessonEvents, todayCourse } from "./courses";
 import {
   type DeviceDb,
   deviceDb,
@@ -31,6 +32,7 @@ import {
   type WaitingSourceRow,
 } from "./db";
 import { countBySource, type SourceSort, sortOf } from "./library";
+import { readMarked } from "./marks";
 import { readSettings } from "./settings";
 
 // What Today, Lessons and Library show, read from the local database (SCH-8, HOME-13, DEV-9).
@@ -275,6 +277,18 @@ export async function readDayEvents(
 }
 
 /**
+ * The resets the plan of a day needs: those of the skills whose ratings it
+ * reads. Without a rating, a reset changes nothing, and there can be as many
+ * as cards (DEV-17).
+ */
+export async function readResetsOf(
+  events: readonly ReviewEvent[],
+  db: DeviceDb = deviceDb(),
+): Promise<ResetEvent[]> {
+  return ofSkills(db.resetEvents, new Set(events.map((event) => event.skillId)));
+}
+
+/**
  * Today's counts (SCH-8) with the user's settings (SET-3) and today's quotes
  * (RES-1 to RES-8), whose draw the account's ID seeds (RES-5). Paused
  * sources count for nothing (SRC-21).
@@ -285,23 +299,23 @@ export async function readStart(
   timeZone: string = deviceTimeZone(),
   db: DeviceDb = deviceDb(),
 ): Promise<StartData> {
-  const [sources, items, cards, feedback, resets, studies, settings, waiting, marks] =
+  const [sources, items, cards, feedback, lessonEvents, settings, waiting, marked] =
     await Promise.all([
       db.sources.orderBy("addedAt").toArray(),
       db.items.toArray(),
       db.cards.toArray(),
       db.resurfaceEvents.toArray(),
-      db.resetEvents.toArray(),
-      db.studyEvents.toArray(),
+      readLessonEvents(db),
       readSettings(db),
       db.waitingSources.toArray(),
-      db.markEvents.toArray(),
+      readMarked(db),
     ]);
-  const marked = markedSkills(marks);
+  const { studies } = lessonEvents;
   const active = activeSources(sources, now);
   const gated = gatedOn(sources, items, studies);
   const newItems = newItemsOf(active, items, cards, gated);
   const events = await readDayEvents(newItems, now, timeZone, db, marked);
+  const resets = await readResetsOf(events, db);
   const quotes = quotesOf(active, items, gated);
   const left = quotesForToday({
     quotes,
@@ -339,7 +353,7 @@ export async function readStart(
     ),
     waiting: waiting.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
     courses,
-    course: todayCourse(sources, items, studies, now),
+    course: todayCourse(sources, items, lessonEvents, now),
     newUsedUp: introducedToday(events, now, timeZone, resets, marked) >= settings["new-per-day"],
     forecast: forecast({ cards: scheduled, marked, now, timeZone }),
     answeredToday:

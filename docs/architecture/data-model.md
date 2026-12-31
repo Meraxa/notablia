@@ -150,7 +150,7 @@ Signed-in users execute it. It runs with its owner's rights and writes only the 
 
 ### `learning_events`
 
-A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedback on a quote (RES-6), every reset of a skill (UPD-11) and every mark of a skill and its taking back (SCH-25, SCH-30), from every device.
+A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedback on a quote (RES-6), every reset of an item's or a lesson's skill (UPD-11, CRS-20) and every mark of a skill and its taking back (SCH-25, SCH-30), from every device.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ A user's learning events ([Sync](./sync.md)): every rating (SCH-15), every feedb
 | `number` | `bigint` | 1, 2, 3, … per user, in the order the backend stored the events (SYNC-3) |
 | `id` | `uuid` | The event's ID from the device (UUIDv7); unique per user (SYNC-2) |
 | `kind` | `text` | `review`, `resurface`, `reset`, `study` (CRS-9), `mark` or `unmark` (SCH-25) |
-| `skill_id` | `text` | The skill (SCH-15) or quote (RES-6): `<feed ID>/<item ID>/<skill>` (KIND-7), at most 198 characters |
+| `skill_id` | `text` | The skill (SCH-15), quote (RES-6) or lesson (CRS-9): `<feed ID>/<item ID>/<skill>` (KIND-7), at most 198 characters |
 | `revision` | `text` | The item's revision when it was answered, `sha256:…` (FEED-6) |
 | `rating` | `smallint` | 1 to 4 for a review (Again to Easy); empty otherwise |
 | `feedback` | `text` | `less`, `fine` or `more` for a feedback; empty otherwise |

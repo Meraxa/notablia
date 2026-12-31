@@ -1,12 +1,14 @@
 import {
   type Card,
   type MarkEvent,
-  markedSkills,
   type ResetEvent,
   type ReviewEvent,
   recordMark,
   recordReset,
+  replay,
+  type Scheduler,
 } from "@notablia/scheduler";
+import { deleteRows, ofSkills } from "./bulk";
 import {
   closeDeviceDb,
   type DeviceDb,
@@ -16,6 +18,7 @@ import {
   utcOffset,
   WAITING,
 } from "./db";
+import { addMarks, readDecisions, readMarked } from "./marks";
 import { PENDING_SIGN_OUT_KEY } from "./pending-sign-out";
 
 // The account's data on this device (ACC-8, ACC-10, ACC-11, DEV-2 to DEV-4, DEV-9).
@@ -118,61 +121,126 @@ export async function recordReview(
   });
 }
 
+/** An item, or a lesson, as events name it: its skills, and the revision the user learns from. */
+export interface Recorded {
+  skills: readonly string[];
+  revision: string;
+}
+
 /**
- * Writes an item's decisions together; a failed write leaves every skill as it
- * was (DEV-20). They always count: one that the clock puts before the latest
- * of these skills, which a device whose clock is ahead can make, gets the time
- * just after it (SCH-30).
+ * Marks items or takes them back, all in one step: a failed write leaves every
+ * one as it was (DEV-20, DEV-21). Each decision counts: one that the clock puts
+ * before the latest of its item's, which a device whose clock is ahead can
+ * make, gets the time just after it (SCH-30).
  */
 export async function recordMarks(
-  skills: readonly string[],
+  items: readonly Recorded[],
   kind: MarkEvent["kind"],
-  revision: string,
   at: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<MarkEvent[]> {
-  // A single bulkAdd outside a transaction can partially succeed.
-  return db.transaction("rw", db.markEvents, async () => {
-    const earlier = await db.markEvents.where("skillId").anyOf(skills).toArray();
-    const latest = Math.max(...earlier.map((event) => event.markedAt.getTime()));
-    const markedAt = new Date(Math.max(at.getTime(), latest + 1));
-    const events = skills.map((skillId) =>
-      recordMark({ skillId, kind, revision, markedAt, utcOffset: utcOffset(at) }),
+  return db.transaction("rw", db.markEvents, db.marked, db.takenBack, async () => {
+    const decided = await readDecisions(
+      items.flatMap(({ skills }) => skills),
+      db,
     );
-    await db.markEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING })));
+    const offset = utcOffset(at);
+    const events = items.flatMap(({ skills, revision }) => {
+      const last = Math.max(...skills.map((id) => decided.get(id)?.markedAt.getTime() ?? 0));
+      const markedAt = new Date(Math.max(at.getTime(), last + 1));
+      return skills.map((skillId) =>
+        recordMark({ skillId, kind, revision, markedAt, utcOffset: offset }),
+      );
+    });
+    await addMarks(
+      events.map((event) => ({ ...event, unsaved: WAITING })),
+      db,
+      decided,
+    );
     return events;
   });
 }
 
 /**
- * Starts skills over (UPD-11): records a reset event for each, with the
- * item's new revision, and deletes its card, in one transaction, so the skill
- * is new again. Earlier events stay (DEV-3). Resolves to the events.
+ * Starts items over (UPD-11, SCH-32), or lessons (CRS-20), all in one step
+ * (DEV-21): records a reset event for each skill, takes marks back, and
+ * deletes the cards, so every skill is new again. Earlier events stay (DEV-3).
+ * Resolves to the events.
  */
 export async function recordResets(
-  skills: readonly { skillId: string; revision: string }[],
+  items: readonly Recorded[],
   at: Date,
   db: DeviceDb = deviceDb(),
 ): Promise<ResetEvent[]> {
-  const events = skills.map(({ skillId, revision }) =>
-    recordReset({ skillId, revision, resetAt: at, utcOffset: utcOffset(at) }),
+  const offset = utcOffset(at);
+  const events = items.flatMap(({ skills, revision }) =>
+    skills.map((skillId) => recordReset({ skillId, revision, resetAt: at, utcOffset: offset })),
   );
-  await db.transaction("rw", db.resetEvents, db.cards, db.markEvents, async () => {
-    const marked = markedSkills(
-      await db.markEvents
-        .where("skillId")
-        .anyOf(skills.map(({ skillId }) => skillId))
-        .toArray(),
-    );
-    // Reset a marked item by first taking its marks back (UPD-11).
-    for (const { skillId, revision } of skills) {
-      if (marked.has(skillId)) await recordMarks([skillId], "unmark", revision, at, db);
-    }
-    // Not saved to the account until the backend confirms it (SYNC-1).
-    await db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: 1 as const })));
-    await db.cards.bulkDelete(events.map((event) => event.skillId));
-  });
+  const skillIds = events.map((event) => event.skillId);
+  await db.transaction(
+    "rw",
+    db.resetEvents,
+    db.cards,
+    db.markEvents,
+    db.marked,
+    db.takenBack,
+    async () => {
+      const marked = await readMarked(db);
+      const back = items.flatMap(({ skills, revision }) => {
+        const own = skills.filter((skillId) => marked.has(skillId));
+        return own.length > 0 ? [{ skills: own, revision }] : [];
+      });
+      // Handed over at once, so the database stores the first ones while the
+      // others are made: with thousands of items, that saves a second.
+      await Promise.all([
+        // Not saved to the account until the backend confirms it (SYNC-1).
+        db.resetEvents.bulkAdd(events.map((event) => ({ ...event, unsaved: WAITING }))),
+        deleteRows(db.cards, skillIds),
+        back.length > 0 && recordMarks(back, "unmark", at, db),
+      ]);
+    },
+  );
   return events;
+}
+
+/** Groups events by their skill. */
+export function bySkill<T extends { skillId: string }>(events: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const event of events) {
+    const own = grouped.get(event.skillId);
+    if (own) own.push(event);
+    else grouped.set(event.skillId, [event]);
+  }
+  return grouped;
+}
+
+/**
+ * Rebuilds the cards of skills from the device's log (SCH-16), after their
+ * last resets (UPD-11): stored, or deleted when the skill is new again.
+ * Resolves to the cards there are.
+ */
+export async function rebuildCards(
+  scheduler: Scheduler,
+  skillIds: readonly string[],
+  db: DeviceDb = deviceDb(),
+): Promise<Card[]> {
+  if (skillIds.length === 0) return [];
+  const [reviews, resets] = await Promise.all([
+    ofSkills(db.reviews, skillIds),
+    ofSkills(db.resetEvents, skillIds),
+  ]);
+  const reviewsOf = bySkill(reviews);
+  const resetsOf = bySkill(resets);
+  const gone: string[] = [];
+  const cards = skillIds.flatMap((skillId) => {
+    const own = reviewsOf.get(skillId) ?? [];
+    const card = replay(scheduler, skillId, own, resetsOf.get(skillId));
+    if (!card) gone.push(skillId);
+    return card ?? [];
+  });
+  await db.cards.bulkPut(cards);
+  await db.cards.bulkDelete(gone);
+  return cards;
 }
 
 /** What isn't saved to the account (DEV-4): feedback, resets and finished lessons count as reviews too. */

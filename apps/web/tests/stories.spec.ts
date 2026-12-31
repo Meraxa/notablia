@@ -88,6 +88,68 @@ test("screens--source-item--word-with-media · HOME-19, SRC-37: Next stays besid
   expect(await top(page.getByText("12 of 384"))).toBeLessThan(previous);
 });
 
+for (const width of [320, WIDTH]) {
+  for (const story of ["mixed", "not-stored"]) {
+    test(`screens--select-items--${story} · ${width} · DS-10: the top line covers nothing that has the focus`, async ({
+      page,
+    }) => {
+      await openStory(page, `screens--select-items--${story}`, "light", width);
+      const header = page.locator("header");
+      const rows = page.getByRole("checkbox");
+      await rows.last().focus();
+      for (let i = (await rows.count()) - 1; i >= 0; i--) {
+        const focused = rows.nth(i);
+        await expect(focused).toBeFocused();
+        const line = await header.boundingBox();
+        const top = (await focused.boundingBox())?.y ?? 0;
+        expect(top, `row ${i}`).toBeGreaterThanOrEqual((line?.y ?? 0) + (line?.height ?? 0));
+        await page.keyboard.press("Shift+Tab");
+      }
+    });
+  }
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`screens--select-items--nothing · ${reducedMotion} · SRC-45, DS-14: selecting the first item moves no row`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    for (const width of [320, 480, 700, 1024, WIDTH]) {
+      await openStory(page, "screens--select-items--nothing", "light", width);
+      const row = page.getByRole("checkbox", { name: "word 7" });
+      const top = async () => (await row.boundingBox())?.y;
+      await row.scrollIntoViewIfNeeded();
+      const before = await top();
+      await row.click();
+      await expect(page.getByText("1 selected")).toBeVisible();
+      expect(await top(), `at ${width} pixels`).toBe(before);
+    }
+  });
+}
+
+test("components--source-items--large-numbers · SRC-31: five choices stand side by side", async ({
+  page,
+}) => {
+  for (const width of [1024, WIDTH]) {
+    await openStory(page, "components--source-items--large-numbers", "light", width);
+    const radios = page.getByRole("radio");
+    await expect(radios).toHaveCount(5);
+    const tops = await radios.evaluateAll((all) =>
+      all.map((radio) => radio.getBoundingClientRect().top),
+    );
+    expect(new Set(tops).size, `rows at ${width} pixels`).toBe(1);
+  }
+});
+
+test("screens--select-items--mixed · DS-13: More actions keeps its size at 320 pixels", async ({
+  page,
+}) => {
+  await openStory(page, "screens--select-items--mixed", "light", 320);
+  const box = await page.getByRole("button", { name: "More actions" }).boundingBox();
+  expect(box?.width).toBe(MIN_TARGET);
+  expect(box?.height).toBe(MIN_TARGET);
+});
+
 /** The focused control: one, with a visible focus ring (DS-12) and big enough to touch (DS-13). */
 async function expectUsable(page: Page, reach: string) {
   const focused = page.locator(":focus");

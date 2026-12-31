@@ -1,7 +1,7 @@
 // Courses: study events (CRS-9), lessons in order (CRS-2, CRS-3, CRS-12),
 // the items lessons gate (CRS-4, CRS-13) and the course Today shows (CRS-14).
 // docs/architecture/courses.md
-import { uuidv7 } from "./events.ts";
+import { compareMoments, type ResetEvent, uuidv7 } from "./events.ts";
 
 /** A finished lesson (CRS-9). It has no card: it is only recorded. */
 export interface StudyEvent {
@@ -33,6 +33,28 @@ export interface CourseLesson {
 
 /** Where a lesson stands for the user (CRS-2, CRS-12). */
 export type LessonState = "finished" | "updated" | "next" | "locked";
+
+/**
+ * The study events that count (CRS-20): those after their lesson's last reset,
+ * in the order of SYNC-6. The functions below take only these.
+ */
+export function studiesSinceResets(
+  studies: readonly StudyEvent[],
+  resets: readonly ResetEvent[],
+): readonly StudyEvent[] {
+  if (resets.length === 0) return studies;
+  const last = new Map<string, ResetEvent>();
+  for (const reset of resets) {
+    const seen = last.get(reset.skillId);
+    if (!seen || compareMoments(reset.resetAt, reset.id, seen.resetAt, seen.id) > 0) {
+      last.set(reset.skillId, reset);
+    }
+  }
+  return studies.filter((study) => {
+    const reset = last.get(study.skillId);
+    return !reset || compareMoments(study.studiedAt, study.id, reset.resetAt, reset.id) > 0;
+  });
+}
 
 /** Each lesson's newest study event, by skill. */
 function newestStudies(studies: readonly StudyEvent[]): Map<string, StudyEvent> {
@@ -121,21 +143,21 @@ export interface UserCourse {
 
 /**
  * The course Today shows (CRS-14): of the courses with a next lesson and not
- * paused, the one with the newest study event, or, before any, the one added
+ * paused, the one studied or started over last, or, before any, the one added
  * most recently. Null when there is none.
  */
 export function courseForToday<T extends UserCourse>(
   courses: readonly T[],
   studies: readonly StudyEvent[],
+  resets: readonly ResetEvent[] = [],
 ): T | null {
-  const newest = newestStudies(studies);
+  const newest = new Map<string, number>();
+  const add = (skillId: string, at: Date) =>
+    newest.set(skillId, Math.max(newest.get(skillId) ?? -Infinity, at.getTime()));
+  for (const { skillId, studiedAt } of studies) add(skillId, studiedAt);
+  for (const { skillId, resetAt } of resets) add(skillId, resetAt);
   const lastStudied = (course: T) =>
-    Math.max(
-      -Infinity,
-      ...course.lessons.map(
-        (lesson) => newest.get(lesson.skillId)?.studiedAt.getTime() ?? -Infinity,
-      ),
-    );
+    Math.max(-Infinity, ...course.lessons.map((lesson) => newest.get(lesson.skillId) ?? -Infinity));
   const open = courses.filter(
     (course) => !course.paused && courseProgress(course.lessons, studies).next !== null,
   );
