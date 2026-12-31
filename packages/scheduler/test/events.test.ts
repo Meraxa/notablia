@@ -43,6 +43,12 @@ describe("SCH-15: review events", () => {
     expect([...ids].sort()).toEqual(ids);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it("makes valid ones for a clock set before 1970", () => {
+    expect(uuidv7(new Date("1968-12-31T10:00:00Z"))).toMatch(
+      /^0{8}-0{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
 });
 
 describe("SCH-30: replay and decisions converge independently", () => {

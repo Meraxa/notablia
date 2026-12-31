@@ -99,7 +99,8 @@ export function isAfter(event: ReviewEvent, reset: ResetEvent): boolean {
 export function uuidv7(now: Date = new Date()): string {
   // The platform's random UUID, with the time and version 7 in front: made in
   // one call, since starting over makes thousands of them (DEV-21).
-  const time = now.getTime().toString(16).padStart(12, "0");
+  // A clock set before 1970 has no such time; its events still need a valid ID.
+  const time = Math.max(0, now.getTime()).toString(16).padStart(12, "0");
   return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`;
 }
 
