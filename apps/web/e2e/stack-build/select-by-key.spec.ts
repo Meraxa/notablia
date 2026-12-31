@@ -3,7 +3,7 @@
 // are checked").
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
-import { librarySource, openAdd, openSource, startLearning } from "../home";
+import { librarySource, openAdd, openSource, selectName, startLearning } from "../home";
 import { readStore } from "./device";
 import { signInBuild } from "./sign-in";
 
@@ -59,7 +59,7 @@ test("SRC-42 to SRC-46, DEV-21: with the keyboard alone, 23 words are marked and
   await librarySource(page, title).focus();
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeVisible();
-  await tabTo(page, button(page, list.select(0)));
+  await tabTo(page, button(page, selectName(0)));
   await page.keyboard.press("Enter");
   await expect(panel(page).getByRole("heading", { name: m.title })).toBeFocused();
   await tabTo(page, filter(page));
@@ -83,7 +83,7 @@ test("SRC-42 to SRC-46, DEV-21: with the keyboard alone, 23 words are marked and
   // The page goes away in the middle of storing all of them.
   await context.setOffline(true);
   await openSource(page, title);
-  await button(page, list.select(23)).click();
+  await button(page, selectName(23)).click();
   await filter(page).fill("");
   await button(page, m.selectAll(1523)).click();
   await says(page, m.selected(1523));
@@ -102,5 +102,5 @@ test("SRC-42 to SRC-46, DEV-21: with the keyboard alone, 23 words are marked and
   expect(await readStore(again, "markEvents")).toHaveLength(46 + marked);
   // The selection lived in the page (SRC-43).
   await openSource(again, title);
-  await expect(button(again, list.select(0))).toBeVisible();
+  await expect(button(again, selectName(0))).toBeVisible();
 });

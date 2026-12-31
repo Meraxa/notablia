@@ -88,8 +88,11 @@ type SourceItemsCardProps =
     };
 
 /** How many rows match, or what helps when none does (SRC-32). */
-export function matchText(rows: number, text: string, state: BrowseState): string {
-  if (rows > 0) return messages.search.count(rows);
+export function matchText(rows: readonly BrowseRow[], text: string, state: BrowseState): string {
+  if (rows.length > 0) {
+    const marked = state === "known" ? rows.filter((row) => row.marked).length : 0;
+    return marked > 0 ? m.known(rows.length, marked) : messages.search.count(rows.length);
+  }
   if (state === "all") return m.none;
   return wordsOf(text).length > 0 ? m.noneInState : m.emptyState;
 }
@@ -106,7 +109,7 @@ export function MatchCount({ text, children }: { text: string; children?: ReactN
   if (initial !== null && initial !== text) setInitial(null);
   const changed = initial !== text;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
       <div aria-hidden={changed}>
         <Text tone="muted" size="sm">
           {text}
@@ -162,10 +165,18 @@ export function SourceItemsCard(props: SourceItemsCardProps) {
         ) : (
           <>
             <ListControls {...props} />
-            <MatchCount text={matchText(props.rows.length, props.text, props.state)}>
+            <MatchCount text={matchText(props.rows, props.text, props.state)}>
               {props.onSelect && (
-                <Button id={SELECT_ITEMS_BUTTON} onClick={props.onSelect}>
-                  {m.select(props.selected ?? 0)}
+                <Button id={SELECT_ITEMS_BUTTON} className="lg:shrink-0" onClick={props.onSelect}>
+                  <span>
+                    {messages.selectItems.title}{" "}
+                    {props.selected ? (
+                      // A narrow window has no room for it beside the count.
+                      <span className="sr-only lg:not-sr-only">
+                        {m.selectCount(props.selected)}
+                      </span>
+                    ) : null}
+                  </span>
                 </Button>
               )}
             </MatchCount>

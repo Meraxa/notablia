@@ -118,6 +118,8 @@
 /*
  * DS-14: with reduced motion requested, animations and transitions stop.
  * Unlayered, so it wins over every Tailwind class without !important.
+ * An animation still ends, which a closing menu may wait for. A transition of any
+ * length would show each change of every element one frame late, also of its size.
  */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -125,6 +127,6 @@
   ::after {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    transition-duration: 0s;
   }
 }

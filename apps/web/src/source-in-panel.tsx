@@ -41,22 +41,23 @@ import {
   sourceItems,
 } from "@/lib/source-items";
 import { deviceTimeZone } from "@/lib/start";
-import { canStartSourceOver, sourceLoss, startSourceOver } from "@/lib/start-over";
+import { canStartSourceOver, sourceLoss } from "@/lib/start-over";
 import { syncAfterAnswer } from "@/lib/sync";
 import { usePainted, useSourcePanel } from "@/lib/use-device-data";
-import { messages } from "@/messages/en";
 import { SourceScreen } from "@/screens/source";
 import { SourceItemScreen } from "@/screens/source-item";
 import { SelectInPanel } from "@/select-in-panel";
 
 const NO_ITEMS: readonly ItemRow[] = [];
 
-type SourceInPanelProps = ComponentProps<typeof SourceScreen> & {
+type SourceInPanelProps = Omit<ComponentProps<typeof SourceScreen>, "startOver"> & {
   account: string;
   /** The source itself, one of its items (SRC-36) or **Select items** (SRC-41). */
   showing: "source" | "item" | "select";
   onOpenItem: () => void;
   onOpenSelect: () => void;
+  /** Starts over with the source; resolves to whether it succeeded (SRC-47). */
+  onStartOver: () => Promise<boolean>;
   /** Back from an item or from selecting. */
   onBackToList: () => void;
   /** Each source's selected items, kept while the app is open (SRC-43). */
@@ -69,6 +70,7 @@ export function SourceInPanel({
   showing,
   onOpenItem,
   onOpenSelect,
+  onStartOver,
   onBackToList,
   selections,
   ...props
@@ -138,29 +140,23 @@ export function SourceInPanel({
     if (!canStartSourceOver(own, learned, finished)) return null;
     return () => sourceLoss(own, learned, finished);
   }, [device, feedId, finished]);
-  const [startOver, setStartOver] = useState<"busy" | "done" | "failed" | null>(null);
+  const [startingOver, setStartingOver] = useState(false);
   async function startAll() {
-    setStartOver("busy");
-    try {
-      await startSourceOver(feedId, new Date());
-      toTop.current = true;
-      setStartOver("done");
-      syncAfterAnswer();
-    } catch {
-      setStartOver("failed");
-    }
+    setStartingOver(true);
+    toTop.current = await onStartOver();
+    setStartingOver(false);
   }
   // The panel shows its top, where a course now starts (SRC-48), unless the
   // user has gone on to something else meanwhile.
   const toTop = useRef(false);
   useEffect(() => {
-    if (startOver !== "done" || !toTop.current) return;
+    if (startingOver || !toTop.current) return;
     toTop.current = false;
     if (showing !== "source") return;
     const panel = document.querySelector<HTMLElement>("[role=dialog]");
     if (panel) panel.scrollTop = 0;
     panel?.querySelector<HTMLElement>("h1")?.focus();
-  }, [startOver, showing]);
+  }, [startingOver, showing]);
   // Items the source no longer holds to memorize have dropped out (SRC-43).
   const selectedCount = useMemo(
     () =>
@@ -252,14 +248,12 @@ export function SourceInPanel({
   return (
     <SourceWithItems
       {...props}
-      notice={startOver === "done" ? messages.startOver.source.done(title) : props.notice}
-      error={startOver === "failed" ? messages.session.markUnsaved : props.error}
       startOver={
-        startable || startOver === "busy"
+        startable || startingOver
           ? {
               loss: startable ?? (() => ({ schedules: 0, lessons: 0, marks: 0 })),
               onStartOver: () => void startAll(),
-              busy: startOver === "busy",
+              busy: startingOver,
             }
           : null
       }

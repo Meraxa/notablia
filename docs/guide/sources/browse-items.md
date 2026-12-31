@@ -17,7 +17,7 @@ To see what's in one source and which items you know already, open its list. The
 
 The list starts with 50 items. **Show more** adds the next 50. Each row shows the item's name or the beginning of a quote. A word also shows its translation.
 
-At the end of the row, items you memorize are marked **Not started**, **Learning** or **Known**, just as they're counted on the source's card in **Library** ([Statistics](../learning/statistics.md)). Items you marked **Never ask again** say **Never asked**, and count as **Known**. A row marked **Quote** or **Reference** has no learning state.
+At the end of the row, items you memorize are marked **Not started**, **Learning** or **Known**, just as they're counted on the source's card in **Library** ([Statistics](../learning/statistics.md)). Items you marked **Never ask again** say **Never asked again**, and count as **Known**. A row marked **Quote** or **Reference** has no learning state.
 A course's lessons stay in the **Lessons** card at the top ([Work through a course](../learning/courses.md)).
 
 ## Narrow the list
@@ -25,7 +25,7 @@ A course's lessons stay in the **Lessons** card at the top ([Work through a cour
 Type a few words in **Filter**. The list updates as you type without changing the order.
 It matches [as Search does](../content/reference-items.md#what-a-search-finds): each word you type matches the start of a word. Capital letters and accents don't matter.
 
-Choose **Not started**, **Learning** or **Known** to see just those items. Their numbers are the source's totals. Once you've marked an item **Never ask again**, there's also **Never asked**, which shows just those; they're part of **Known**. The number above the rows shows how many match both the text and the state you chose.
+Choose **Not started**, **Learning** or **Known** to see just those items. Their numbers are the source's totals. Once you've marked an item **Never ask again**, there's also **Never asked again**, which shows just those. They're part of **Known**. The number above the rows shows how many match both the text and the state you chose. Under **Known**, it also says how many of them are never asked again.
 Choose **All** to include quotes and reference items again. A source with nothing to memorize, such as a book of quotes, has no state choice.
 
 ![The vocabulary source's Items list with Filter, learning-state counts and each word's translation](./images/browse-source-items.png)
@@ -53,7 +53,7 @@ Looking at an item doesn't change when it comes back. Items you open also appear
 
 You probably know many words of a long list already. Mark them here instead of waiting until each one comes up:
 
-1. Above the rows, choose **Select**. The panel now shows only the items you memorize, each with a box.
+1. Above the rows, choose **Select items**. The panel now shows only the items you memorize, each with a box.
 2. Narrow the list: choose **Not started**, or type "one" in **Filter**.
 3. Select the rows you know. To select a range, select its first row, then hold Shift and select its last one. **Select all 312** takes everything that matches, also rows that aren't shown yet.
 4. Type the next word, such as "two", and go on. What you selected stays selected.
@@ -65,19 +65,19 @@ The top of the panel then says "You won't be asked 23 items again." Select **Und
 
 To go through a long list, choose **Not started**, select the words you know among the first 50, and mark them. They leave the list, and the next ones move up.
 
-**More actions** next to it has what else fits your selection:
+**More actions** (the three dots) next to it has what else fits your selection:
 
-- **Learn again** takes back the mark of the items that have one. Choose **Never asked** first to see all of them.
-- **Start over** makes the items you've learned or marked new again. notablia asks first and says how many lose their schedule. This can't be undone.
+- **Learn again** takes back the mark of the items that have one. Choose **Never asked again** first to see all of them.
+- **Start over** makes the items you've learned or marked new again. notablia asks first and says how many lose their schedule or their mark. This can't be undone.
 
-If your filter hides some of the selected items, a line above the rows says how many. They're changed too. **Clear selection** starts from nothing.
-Going back or closing the panel doesn't lose your selection: **Select** then shows how many items are selected. It's kept until you use it, clear it or reload the app.
+If your filter hides some of the selected items, a line above the rows says how many. An action changes them too. **Clear selection** starts from nothing.
+Going back or closing the panel doesn't lose your selection: **Select items** then shows how many items are selected. It's kept until you use it, clear it or reload the app.
 
 To start over with everything in a source, see [Pause or remove a source](./pause-or-remove.md#start-over-with-a-source).
 
 ## With the keyboard
 
-- Use Tab to reach **Filter**, the state choice, **Select**, the rows and **Show more**. In the state choice use the arrow keys; on a row press Enter or Space to open it.
+- Use Tab to reach **Filter**, the state choice, **Select items**, the rows and **Show more**. In the state choice use the arrow keys; on a row press Enter or Space to open it.
 - When the item's heading or a step button has focus, press Left or Right to step to another item. To scroll the content, use the usual scrolling keys.
 - While you select items, Space selects a row, and Shift+Space every row since the last one. Ctrl+Enter, on a Mac Cmd+Enter, does what the button at the top says: **Never ask again** or **Learn again**.
 - Screen readers announce the match count when it changes and the name and place of each item you open.

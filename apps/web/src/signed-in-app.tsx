@@ -45,7 +45,8 @@ import {
   subscribe,
 } from "@/lib/sources";
 import type { StartSource } from "@/lib/start";
-import { loadAccount, saveBeforeSignOut, syncLine } from "@/lib/sync";
+import { startSourceOver } from "@/lib/start-over";
+import { loadAccount, saveBeforeSignOut, syncAfterAnswer, syncLine } from "@/lib/sync";
 import { useAccessTokens } from "@/lib/use-access-tokens";
 import {
   useLoaded,
@@ -243,12 +244,14 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   }
 
   function openSession(request?: SourceSessionRequest) {
+    clearSaid();
     nextRound(request);
     open("session");
   }
 
   /** Opens a lesson, which fills the window, from the page, a course's panel or Search (CRS-7). */
   function openLesson(feedId: string, itemId: string) {
+    clearSaid();
     setLesson({ feedId, itemId });
     setSearching(false);
     open("lesson");
@@ -263,9 +266,32 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
 
   function openSource(feedId: string) {
     setSourceId(feedId);
+    clearSaid();
+    open("source");
+  }
+
+  /** Drops what the source's panel said last: the next action starts, and has something newer to say. */
+  function clearSaid() {
     setChangeError(null);
     setExportError(null);
-    open("source");
+    setUpdatesNotice(null);
+  }
+
+  /**
+   * Starts over with a source (SRC-47), and says so or why it didn't work
+   * (SRC-48). Resolves to whether it succeeded.
+   */
+  async function startOverWith({ feedId, title }: StartSource): Promise<boolean> {
+    clearSaid();
+    try {
+      await startSourceOver(feedId, new Date());
+    } catch {
+      setChangeError(messages.session.markUnsaved);
+      return false;
+    }
+    setUpdatesNotice(messages.startOver.source.done(title));
+    syncAfterAnswer();
+    return true;
   }
 
   /**
@@ -274,7 +300,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
    */
   async function changeSource(change: () => Promise<void>): Promise<boolean> {
     setChanging(true);
-    setChangeError(null);
+    clearSaid();
     try {
       await change();
     } catch {
@@ -336,6 +362,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     changes?: SourceChanges,
     chosen?: ReadonlySet<string>,
   ): Promise<boolean> {
+    clearSaid();
     try {
       const loaded = changes ?? (await loadChanges(feedId));
       if (loaded) await acceptUpdate(loaded, chosen ?? startOverByDefault(loaded));
@@ -449,8 +476,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
     const id = dropRequest();
     const still = screens.still();
     setChanging(true);
-    setChangeError(null);
-    setUpdatesNotice(null);
+    clearSaid();
     const result = await previewFile(file, source.feedId);
     if (result.ok) {
       await syncSources().catch(() => {
@@ -473,7 +499,7 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
   /** Saves a source's accepted copy as a file (HOST-11). */
   async function exportSource(source: StartSource) {
     setExporting(true);
-    setExportError(null);
+    clearSaid();
     try {
       saveFile(await sourceFile(source.feedId, source.versionId));
     } catch {
@@ -733,8 +759,15 @@ export function SignedInApp({ user, onSignOut, onInstall }: SignedInAppProps) {
             key={source.feedId}
             account={user.id}
             showing={SHOWING[screens.screen] ?? "source"}
-            onOpenItem={() => open("source-item")}
-            onOpenSelect={() => open("source-select")}
+            onOpenItem={() => {
+              clearSaid();
+              open("source-item");
+            }}
+            onOpenSelect={() => {
+              clearSaid();
+              open("source-select");
+            }}
+            onStartOver={() => startOverWith(source)}
             onBackToList={screens.back}
             selections={selections.current}
             source={source}

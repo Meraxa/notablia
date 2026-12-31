@@ -9,7 +9,7 @@ import { readHistory } from "./lib/search";
 import { ALL_BROWSE_KINDS, BROWSE_FIXTURE, rated, wordRow } from "./lib/source-items.sample";
 import { eventsApi, markLoaded } from "./lib/sync";
 import { messages } from "./messages/en";
-import { openFromLibrary, openPanel, words } from "./source-in-panel.sample";
+import { openFromLibrary, openPanel, selectName, words } from "./source-in-panel.sample";
 
 const { feedId } = BROWSE_FIXTURE;
 const list = messages.sourceItems;
@@ -64,17 +64,17 @@ const mark = (...positions: number[]) =>
 
 async function openSelect(items = words(8)) {
   await openPanel(items);
-  fireEvent.click(await screen.findByRole("button", { name: list.select(0) }));
+  fireEvent.click(await screen.findByRole("button", { name: selectName(0) }));
   await screen.findByRole("dialog", { name: m.title });
 }
 
 describe("the list to select in (SRC-41, SRC-42)", () => {
   it("shows only the items to memorize, with the filter and the state of the list", async () => {
     await openPanel(ALL_BROWSE_KINDS);
-    await screen.findByRole("button", { name: list.select(0) });
+    await screen.findByRole("button", { name: selectName(0) });
     choose("notStarted", 3);
     type("thorough");
-    click(list.select(0));
+    click(selectName(0));
     await screen.findByRole("dialog", { name: m.title });
     expect(filter().value).toBe("thorough");
     expect(rows()).toHaveLength(1);
@@ -89,14 +89,14 @@ describe("the list to select in (SRC-41, SRC-42)", () => {
     choose("notStarted", 3);
     click(messages.nav.back);
     await screen.findByRole("heading", { name: list.title });
-    expect(document.activeElement).toBe(button(list.select(0)));
+    expect(document.activeElement).toBe(button(selectName(0)));
     screen.getByRole("radio", { name: list.stateCount(list.states.notStarted, 3), checked: true });
   });
 
   it("isn't offered for a source with only quotes", async () => {
     await openPanel(ALL_BROWSE_KINDS.filter(({ kind }) => kind === "quote"));
     await screen.findByRole("heading", { name: list.title });
-    expect(screen.queryByRole("button", { name: list.select(0) })).toBeNull();
+    expect(screen.queryByRole("button", { name: selectName(0) })).toBeNull();
   });
 
   it("selects rows and ranges, across Show more and a new filter, and opens nothing", async () => {
@@ -141,7 +141,7 @@ describe("the selection (SRC-43, SRC-44)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await openFromLibrary();
-    fireEvent.click(await screen.findByRole("button", { name: list.select(2) }));
+    fireEvent.click(await screen.findByRole("button", { name: selectName(2) }));
     await screen.findByRole("dialog", { name: m.title });
     expect(checked()).toEqual(["1", "2"]);
     button(m.clear).focus();
@@ -203,6 +203,27 @@ describe("what is done with a selection (SRC-45, SRC-46)", () => {
     await waitFor(() => expect(checked()).toEqual(["1", "2"]));
   });
 
+  it("ignores the second click of a double one, which lands on what took the button's place", async () => {
+    await mark(3);
+    await openSelect();
+    const second = (name: string) => fireEvent.click(button(name), { detail: 2 });
+    fireEvent.click(row(1));
+    click(neverAskAgain);
+    await says(m.doneWith.mark("word 1"));
+    second(undo);
+    expect(await marked()).toEqual(["1", "3"]);
+    click(undo);
+    await says(m.selected(1));
+    await waitFor(() => button(neverAskAgain));
+    second(neverAskAgain);
+    expect(await marked()).toEqual(["3"]);
+    click(m.clear);
+    fireEvent.click(row(3));
+    await waitFor(() => button(learnAgain));
+    second(learnAgain);
+    expect(await marked()).toEqual(["3"]);
+  });
+
   it("undoes only what it changed: a word marked before stays marked", async () => {
     await mark(1);
     await openSelect();
@@ -250,7 +271,7 @@ describe("what is done with a selection (SRC-45, SRC-46)", () => {
     const question = await screen.findByRole("alertdialog", {
       name: "Start over with 2 items?",
       description:
-        "1 item loses its schedule. 1 item is no longer marked Never ask again. This can't be undone.",
+        "All 2 are new again. 1 loses its schedule, and 1 is no longer marked Never ask again. This can't be undone.",
     });
     fireEvent.click(within(question).getByRole("button", { name: startOver }));
     await says(m.done.reset(2));
@@ -297,6 +318,6 @@ describe("what is done with a selection (SRC-45, SRC-46)", () => {
     await waitFor(async () => expect(await marked()).toEqual(["1"]));
     // The action is done, so nothing is selected any more.
     await openFromLibrary();
-    await screen.findByRole("button", { name: list.select(0) });
+    await screen.findByRole("button", { name: selectName(0) });
   });
 });

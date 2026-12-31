@@ -8,6 +8,10 @@ export default { title: "Components / Source items" };
 
 const items = listableItems(ALL_BROWSE_KINDS).items;
 const noop = () => {};
+const LARGE = browseRows(
+  Array.from({ length: 6250 }, (_, i) => wordRow(i)),
+  new Map(),
+).rows.map((row, i) => ({ ...row, state: "known" as const, marked: i % 5 === 1 }));
 
 function Story({
   state,
@@ -85,6 +89,25 @@ export const Learning = () => <Story state="learning" />;
 export const Known = () => <Story state="known" />;
 /** An item is marked: a fifth choice, and its row says so (SRC-29, SRC-31). */
 export const WithMarked = () => <Story state="known" marked />;
+/** The largest source (FEED-3): five choices and the longest count still fit (SRC-31, SRC-32). */
+export const LargeNumbers = () => (
+  <div className="max-w-lg">
+    <SourceItemsCard
+      kind="list"
+      text=""
+      state="known"
+      counts={{ all: 10_000, notStarted: 1500, learning: 2250, known: 6250, neverAsked: 1250 }}
+      rows={LARGE}
+      limit={3}
+      onText={noop}
+      onState={noop}
+      onMore={noop}
+      onOpen={noop}
+      onSelect={noop}
+      selected={1250}
+    />
+  </div>
+);
 export const NeverAsked = () => <Story state="neverAsked" marked />;
 /** Some items are still selected (SRC-43). */
 export const WithSelection = () => <Story state="all" many selected={23} />;

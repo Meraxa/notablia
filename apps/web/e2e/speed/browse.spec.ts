@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
-import { librarySource, startLearning } from "../home";
+import { librarySource, selectName, startLearning } from "../home";
 import { BUILDS, keepBrowseMedia, LEARNED, SPEED_SOURCE, serveAccount, WORDS } from "./account";
 
 const SAMPLES = 15;
@@ -170,7 +170,7 @@ async function openSelect(page: Page, context: BrowserContext) {
   await page.bringToFront();
   await librarySource(page, SPEED_SOURCE).click();
   const panel = page.getByRole("dialog");
-  await panel.getByRole("button", { name: m.select(0) }).click();
+  await panel.getByRole("button", { name: selectName(0) }).click();
   await expect(panel.locator("#select-item-word-0")).toBeVisible();
   return panel;
 }

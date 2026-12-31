@@ -19,6 +19,9 @@ export function ListRow({ title, detail }: { title: string; detail: string }) {
   );
 }
 
+/** The detail of something to learn: in a narrow window it wraps, so the name keeps its room (HOME-19). */
+const CONTENT_DETAIL = "ml-auto max-w-28 shrink-0 text-right text-muted lg:max-w-none";
+
 /** What a row says about something to learn: its name in the content font, and a line below it. */
 function RowText({
   title,
@@ -81,7 +84,9 @@ export function ListRowButton({
     <li className="py-1 first:pt-0 last:pb-0">
       <Button id={id} variant="row" disabled={disabled} onClick={onSelect}>
         <RowText title={title} titleLang={titleLang} content={content} description={description} />
-        {detail && <span className="ml-auto shrink-0 text-muted">{detail}</span>}
+        {detail && (
+          <span className={content ? CONTENT_DETAIL : "ml-auto shrink-0 text-muted"}>{detail}</span>
+        )}
         <ChevronRight
           aria-hidden="true"
           className={detail ? "size-5 shrink-0 text-muted" : "ml-auto size-5 shrink-0 text-muted"}
@@ -115,10 +120,10 @@ export function ListRowCheckbox({
   onToggle: (shift: boolean) => void;
 }) {
   return (
-    <li className="py-1 first:pt-0 last:pb-0">
+    <li className="grid py-1 first:pt-0 last:pb-0">
       <Checkbox id={id} checked={checked} busy={busy ?? false} onToggle={onToggle}>
         <RowText title={title} titleLang={titleLang} content description={description} />
-        <span className="ml-auto shrink-0 text-muted">{detail}</span>
+        <span className={CONTENT_DETAIL}>{detail}</span>
       </Checkbox>
     </li>
   );

@@ -5,6 +5,7 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from "react";
 import { Heading } from "@/components/heading";
@@ -37,13 +38,37 @@ export function useFocusOnOpen(page: RefObject<HTMLElement | null>) {
   }, [page]);
 }
 
+/**
+ * Keeps what takes the focus in the panel below its top line, which can be of
+ * any height, such as with a selection's actions in a narrow window (WCAG 2.4.11).
+ */
+function useRoomForFocus(header: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const line = header.current;
+    const panel = line?.closest<HTMLElement>("[role=dialog]");
+    if (!line || !panel) return;
+    const observer = new ResizeObserver(() => {
+      // With room for the focus ring.
+      panel.style.scrollPaddingTop = `${line.offsetHeight + 8}px`;
+    });
+    observer.observe(line);
+    return () => {
+      observer.disconnect();
+      panel.style.scrollPaddingTop = "";
+    };
+  }, [header]);
+}
+
 type ScreenProps = {
   title: string;
   /** **Back**, for what opened from another content of the panel (HOME-4). */
   onBack?: (() => void) | undefined;
   /** The ID of a notice that says what just happened, read with the title when it takes the focus. */
   describedBy?: string | undefined;
-  /** What stands in the top line, which stays in view, such as a selection's actions (SRC-45). */
+  /**
+   * What stands in the top line, which stays in view, such as a selection's text and actions
+   * (SRC-45). Its parts stand side by side; those with `order-last` on a line below.
+   */
   bar?: ReactNode;
   /** The bar says something in the title's place, which then only names the panel. */
   titleHidden?: boolean;
@@ -64,8 +89,10 @@ export function Screen({
   children,
 }: ScreenProps) {
   const frame = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLElement>(null);
   const panel = usePanel();
   useFocusOnOpen(frame);
+  useRoomForFocus(header);
   const heading = (
     <Heading level={1} variant="display" hidden={titleHidden} describedBy={describedBy}>
       {title}
@@ -75,9 +102,10 @@ export function Screen({
     <div ref={frame} className="mx-auto grid w-full max-w-lg content-start gap-4">
       {/* A little wider than the cards, so their shadows don't show beside it when they scroll behind it. */}
       <header
+        ref={header}
         className={cn(
           "sticky top-0 z-10 -mx-1 flex min-h-20 items-center gap-2 bg-background px-1",
-          bar && "flex-wrap py-2 lg:flex-nowrap",
+          bar && "flex-wrap py-2",
         )}
       >
         {onBack && (
@@ -85,20 +113,10 @@ export function Screen({
             <ArrowLeft aria-hidden="true" className="size-6" />
           </Button>
         )}
-        <div className={cn("flex-1", titleHidden && "lg:flex-none")}>
+        <div className={titleHidden ? "contents" : "flex-1"}>
           {panel ? panel.title(heading) : heading}
         </div>
-        {/* In a narrow window on a line of its own, below the buttons that leave (HOME-19). */}
-        {bar && (
-          <div
-            className={cn(
-              "order-last basis-full lg:order-none",
-              titleHidden ? "lg:flex-1 lg:basis-0" : "lg:basis-auto",
-            )}
-          >
-            {bar}
-          </div>
-        )}
+        {bar}
         {panel && (
           <Button variant="icon" aria-label={messages.nav.close} onClick={panel.onClose}>
             <X aria-hidden="true" className="size-6" />

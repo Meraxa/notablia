@@ -4,6 +4,12 @@ import { BROWSE_FIXTURE, wordRow } from "./lib/source-items.sample";
 import { messages } from "./messages/en";
 import { SignedInApp } from "./signed-in-app";
 
+/** The name of the button that opens **Select items**, with how many are selected (SRC-43). */
+export const selectName = (selected: number) =>
+  [messages.selectItems.title, selected > 0 && messages.sourceItems.selectCount(selected)]
+    .filter(Boolean)
+    .join(" ");
+
 /** The sample source's first words, for tests of its panel. */
 export const words = (count: number) => Array.from({ length: count }, (_, i) => wordRow(i));
 

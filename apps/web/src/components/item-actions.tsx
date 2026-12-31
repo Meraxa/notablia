@@ -58,7 +58,10 @@ export function ItemActions({ status, marked, onMark, startOver = null }: ItemAc
         <Button
           className="grow"
           aria-disabled={busy || undefined}
-          onClick={() => void act(() => onMark(marked ? "unmark" : "mark"))}
+          // Its opposite takes its place: a double click would take it back.
+          onClick={(event) => {
+            if (event.detail <= 1) void act(() => onMark(marked ? "unmark" : "mark"));
+          }}
         >
           {marked ? messages.search.learnAgain : messages.session.neverAskAgain}
         </Button>

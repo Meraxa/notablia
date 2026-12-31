@@ -402,14 +402,18 @@ export const en = {
       notStarted: "Not started",
       learning: "Learning",
       known: "Known",
-      neverAsked: "Never asked",
+      neverAsked: "Never asked again",
     },
     count: number,
     /** A choice's name for screen readers: "Not started (12)". */
     stateCount: (label: string, count: number) => `${label} (${number(count)})`,
-    /** SRC-41, SRC-43 */
-    select: (selected: number) =>
-      selected === 0 ? "Select" : `Select (${number(selected)} selected)`,
+    /** The count under **Known**, when some of them are marked (SRC-32). */
+    known: (count: number, marked: number) =>
+      count === 1
+        ? "1 item, never asked again"
+        : `${items(count)}, ${marked === count ? "all" : number(marked)} of them never asked again`,
+    /** After "Select items" on the button that opens it (SRC-43). */
+    selectCount: (selected: number) => `(${number(selected)} selected)`,
     quote: "Quote",
     reference: "Reference",
     unsupported: "This version of notablia can't show this source's items yet.",
@@ -432,8 +436,8 @@ export const en = {
     /** SRC-43 */
     hidden: (count: number) =>
       count === 1
-        ? "1 selected item doesn't match your filter."
-        : `${number(count)} selected items don't match your filter.`,
+        ? "1 selected item doesn't match your filter. It's changed too."
+        : `${number(count)} selected items don't match your filter. They're changed too.`,
     more: "More actions",
     saving: (count: number) => `Saving ${items(count)}…`,
     /** What an action did (SRC-46); a single item is named instead. */
@@ -967,19 +971,28 @@ export const en = {
     /** SCH-33 */
     title: ({ name, items: count }: { name: string | null; items: number }) =>
       `Start over with ${name === null ? items(count) : `“${name}”`}?`,
-    /** What is lost, each part only when it applies. */
-    text: ({ name, schedules, marks }: { name: string | null; schedules: number; marks: number }) =>
-      [
+    /** What happens to how many, and what is lost, each part only when it applies. */
+    text: (loss: { name: string | null; items: number; schedules: number; marks: number }) => {
+      const { name, items: all, schedules, marks } = loss;
+      const some = (count: number) => (count === all ? `all ${number(all)}` : number(count));
+      const lost = [
         schedules > 0 &&
-          (name === null ? `${losesSchedule(schedules)}.` : "It loses its schedule."),
+          (name !== null
+            ? "it loses its schedule"
+            : `${some(schedules)} ${schedules === 1 ? "loses its" : "lose their"} schedule`),
         marks > 0 &&
-          (name === null
-            ? `${items(marks)} ${marks === 1 ? "is" : "are"} no longer marked Never ask again.`
-            : "It's no longer marked Never ask again."),
+          `${name !== null ? "it's" : `${some(marks)} ${marks === 1 ? "is" : "are"}`} no longer marked Never ask again`,
+      ]
+        .filter(Boolean)
+        .join(", and ");
+      return [
+        name !== null ? "It's new again." : `All ${number(all)} are new again.`,
+        lost && `${lost.charAt(0).toUpperCase()}${lost.slice(1)}.`,
         "This can't be undone.",
       ]
         .filter(Boolean)
-        .join(" "),
+        .join(" ");
+    },
     /** SRC-48 */
     source: {
       title: (title: string) => `Start over with ${title}?`,

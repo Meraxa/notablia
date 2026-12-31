@@ -3,10 +3,12 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_RESULT_STATUS } from "./components/search-result";
+import { matchText } from "./components/source-items-card";
 import { skillsOf } from "./kinds";
 import { deviceDb, type ItemRow } from "./lib/db";
 import { clearAccountData, recordMarks } from "./lib/device-data";
 import { readHistory } from "./lib/search";
+import { browseRows } from "./lib/source-items";
 import { ALL_BROWSE_KINDS, BROWSE_FIXTURE, rated, wordRow } from "./lib/source-items.sample";
 import { eventsApi, markLoaded, syncEventsNow } from "./lib/sync";
 import { messages } from "./messages/en";
@@ -140,7 +142,7 @@ describe("the list and what Back restores", () => {
   });
 });
 
-describe("the choice Never asked (SRC-31)", () => {
+describe("the choice Never asked again (SRC-31)", () => {
   const neverAsked = (count: number) =>
     screen.queryByRole("radio", { name: m.stateCount(m.states.neverAsked, count) });
 
@@ -185,6 +187,25 @@ describe("the count above the rows (SRC-32)", () => {
     }
     choose("all", 3);
     expect(status()).toBe(messages.search.count(3));
+  });
+
+  it("says under Known how many of the matches are marked", async () => {
+    await openPanel(words(5));
+    await items();
+    const marked = [1, 2].map((i) => ({ skills: skillsOf(wordRow(i)), revision: `word-${i}` }));
+    await act(() => recordMarks(marked, "mark", new Date()));
+    await screen.findByRole("radio", { name: m.stateCount(m.states.known, 2) });
+    choose("known", 2);
+    expect(status()).toBe("2 items, all of them never asked again");
+    fireEvent.change(filter(), { target: { value: "word 1" } });
+    expect(status()).toBe("1 item, never asked again");
+    choose("all", 5);
+    expect(status()).toBe(messages.search.count(1));
+
+    const { rows: read } = browseRows(words(306), new Map());
+    const known = read.map((row, i) => ({ ...row, state: "known" as const, marked: i < 40 }));
+    expect(matchText(known, "", "known")).toBe("306 items, 40 of them never asked again");
+    expect(matchText(known.slice(40), "", "known")).toBe("266 items");
   });
 
   it("stays silent when Back returns to the list, until it changes again", async () => {
@@ -235,6 +256,9 @@ describe("what can be done with an opened item (SRC-40)", () => {
     expect(button(startOver)).not.toBeNull();
     await place(2, 3);
 
+    // The second click of a double one changes nothing.
+    fireEvent.click(button(learnAgain) as HTMLElement, { detail: 2 });
+    expect(await deviceDb().marked.count()).toBe(2);
     fireEvent.click(button(learnAgain) as HTMLElement);
     await says(new RegExp(status.new));
     expect(await deviceDb().marked.count()).toBe(0);
@@ -253,7 +277,7 @@ describe("what can be done with an opened item (SRC-40)", () => {
     const question = await screen.findByRole("alertdialog", {
       name: "Start over with “word 1”?",
       description:
-        "It loses its schedule. It's no longer marked Never ask again. This can't be undone.",
+        "It's new again. It loses its schedule, and it's no longer marked Never ask again. This can't be undone.",
     });
     const cancel = within(question).getByRole("button", { name: messages.dialog.cancel });
     expect(document.activeElement).toBe(cancel);

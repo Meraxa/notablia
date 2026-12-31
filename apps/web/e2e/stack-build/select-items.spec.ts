@@ -3,7 +3,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "../../src/messages/en";
 import { expectAccessible } from "../accessible";
-import { accountPopover, openAccountMenu, openSource } from "../home";
+import { accountPopover, openAccountMenu, openSource, selectName } from "../home";
 import { giveSource, removeSource } from "./days";
 import { cardsOnDevice, device, learnSome, readStore, readyOffline } from "./device";
 import { signInBuild } from "./sign-in";
@@ -62,16 +62,26 @@ test("SRC-41 to SRC-46, SCH-32, SYNC-17: words are filtered, marked, undone and 
     await learnSome(page, 1, "4");
 
     await openSource(page, TITLE);
-    await button(page, list.select(0)).click();
+    await button(page, selectName(0)).click();
     for (const word of ["one", "two", "three"]) await pick(page, word);
     await says(page, m.selected(3));
     await expect(panel(page).getByText(m.hidden(2))).toBeVisible();
     await expectAccessible(page);
     const mark = panel(page).getByRole("button", { name: messages.session.neverAskAgain });
-    await mark.click();
+    // A double click, whose second click lands on what took the button's place.
+    const undo = button(page, messages.session.undo);
+    const place = await mark.boundingBox();
+    if (!place) throw new Error("The button isn't on the page");
+    await page.mouse.move(place.x + place.width - 20, place.y + place.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(undo).toBeVisible();
+    expect(await undo.evaluate((element) => element.matches(":hover"))).toBe(true);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
     await says(page, m.done.mark(3));
     expect(await readStore(page, "marked")).toHaveLength(6);
-    await button(page, messages.session.undo).click();
+    await undo.click();
     await says(page, m.selected(3));
     expect(await readStore(page, "marked")).toHaveLength(0);
     await mark.click();
@@ -83,7 +93,7 @@ test("SRC-41 to SRC-46, SCH-32, SYNC-17: words are filtered, marked, undone and 
     await page.getByRole("button", { name: messages.startOver.action, exact: true }).click();
     const question = page.getByRole("alertdialog", { name: "Start over with “one”?" });
     await expect(question).toContainText(
-      messages.startOver.text({ name: "one", schedules: 1, marks: 1 }),
+      messages.startOver.text({ name: "one", items: 1, schedules: 1, marks: 1 }),
     );
     await question.getByRole("button", { name: messages.startOver.action }).click();
     await says(page, m.doneWith.reset("one"));

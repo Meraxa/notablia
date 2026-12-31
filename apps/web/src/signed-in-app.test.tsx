@@ -2158,6 +2158,49 @@ describe("a course's lessons (CRS-7 to CRS-10, CRS-17)", () => {
     ).toBe(true);
   });
 
+  it("what a start over said goes when another action starts, and gives way to newer news (SRC-48)", async () => {
+    await withCourse();
+    await deviceDb().studyEvents.add(
+      recordStudy({
+        ...{ skillId: "c/one/study", revision: "sha256:one" },
+        ...{ studiedAt: new Date(Date.now() - 60_000), utcOffset: 60 },
+      }),
+    );
+    renderApp();
+    const library = await screen.findByRole("region", { name: messages.home.sections.library });
+    fireEvent.click(within(library).getByRole("button", { name: /How notablia works/ }));
+    const startOver = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: messages.startOver.action }));
+      const question = await screen.findByRole("alertdialog");
+      fireEvent.click(within(question).getByRole("button", { name: messages.startOver.action }));
+    };
+    const pause = async () => {
+      fireEvent.click(button(messages.source.pause));
+      const lengths = await screen.findByRole("alertdialog");
+      fireEvent.click(
+        within(lengths).getByRole("button", { name: messages.source.pauseDialog.week }),
+      );
+    };
+    // A start over that fails, then a pause that fails: only the newer one shows.
+    const { bulkDelete } = deviceDb().cards;
+    const failing = vi.spyOn(deviceDb().cards, "bulkDelete").mockRejectedValueOnce(new Error());
+    await startOver();
+    await screen.findByText(messages.session.markUnsaved);
+    failing.mockImplementation(bulkDelete);
+    vi.mocked(setPause).mockRejectedValueOnce(new Error("offline"));
+    await pause();
+    await screen.findByText(messages.source.failed);
+    expect(screen.queryByText(messages.session.markUnsaved)).toBeNull();
+    // Starting over drops the older failure, and a pause drops what it said.
+    await startOver();
+    await screen.findByText(messages.startOver.source.done("How notablia works"));
+    expect(screen.queryByText(messages.source.failed)).toBeNull();
+    await pause();
+    await waitFor(() =>
+      expect(screen.queryByText(messages.startOver.source.done("How notablia works"))).toBeNull(),
+    );
+  });
+
   it("stays open when the device can't store it, and is finished with the next try (DEV-15)", async () => {
     await withCourse();
     await openCourse();

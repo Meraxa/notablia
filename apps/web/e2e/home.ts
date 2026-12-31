@@ -20,6 +20,12 @@ export async function openSource(page: Page, title: string) {
   await expect(page.getByRole("dialog", { name: title, exact: true })).toBeVisible();
 }
 
+/** The name of the button that opens **Select items**, with how many are selected (SRC-43). */
+export const selectName = (selected: number) =>
+  selected === 0
+    ? messages.selectItems.title
+    : `${messages.selectItems.title} ${messages.sourceItems.selectCount(selected)}`;
+
 export async function openAdd(page: Page) {
   await page.getByRole("button", { name: messages.home.add, exact: true }).click();
   await expect(page.getByRole("dialog", { name: messages.addSource.title })).toBeVisible();

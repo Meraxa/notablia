@@ -88,10 +88,22 @@ export function SelectItemsCard({
   return (
     <Card>
       <ListControls text={text} state={state} counts={counts} onText={onText} onState={onState} />
-      <MatchCount text={matchText(rows.length, text, state)}>
-        <div className="flex flex-wrap gap-2">
-          {selected.size > 0 && (
-            <Button variant="quiet" aria-disabled={busy || undefined} onClick={onClear}>
+      <MatchCount text={matchText(rows, text, state)}>
+        <div className="flex flex-wrap gap-2 lg:shrink-0">
+          {selected.size > 0 ? (
+            <Button
+              key="clear"
+              variant="quiet"
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (!busy) onClear();
+              }}
+            >
+              {m.clear}
+            </Button>
+          ) : (
+            // Holds its room, so that selecting the first item moves no row.
+            <Button key="room" variant="quiet" className="invisible" disabled aria-hidden="true">
               {m.clear}
             </Button>
           )}
@@ -107,11 +119,13 @@ export function SelectItemsCard({
           )}
         </div>
       </MatchCount>
-      {hidden > 0 && (
-        <Text tone="muted" size="sm">
-          {m.hidden(hidden)}
-        </Text>
-      )}
+      <div role="status" className={hidden > 0 ? undefined : "sr-only"}>
+        {hidden > 0 && (
+          <Text tone="muted" size="sm">
+            {m.hidden(hidden)}
+          </Text>
+        )}
+      </div>
       {rows.length > 0 && (
         <List>
           {rows.slice(0, limit).map((row) => (

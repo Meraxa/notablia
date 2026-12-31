@@ -16,8 +16,9 @@ type CheckboxProps = {
 };
 
 /**
- * A checkbox as wide as the row it stands in: the box and what it chooses are
- * one target, looking like a `row` button. Space changes it; Enter does not.
+ * A checkbox as wide as the grid row it stands in: the box and what it chooses are
+ * one target, looking like a `row` button, tinted while it is checked. Space
+ * changes it; Enter does not.
  */
 export function Checkbox({ id, checked, onToggle, busy = false, children }: CheckboxProps) {
   return (
@@ -28,8 +29,12 @@ export function Checkbox({ id, checked, onToggle, busy = false, children }: Chec
       onClick={(event) => {
         if (!busy) onToggle(event.shiftKey);
       }}
-      // A click with Shift would otherwise mark the text between the two rows.
-      className={cn(buttonVariants({ variant: "row" }), "group select-none gap-3")}
+      // select-none: a click with Shift would otherwise mark the text between the two rows.
+      // w-auto: its tint reaches as far beyond the text on the right as on the left.
+      className={cn(
+        buttonVariants({ variant: "row" }),
+        "group w-auto select-none gap-3 aria-checked:bg-accent-soft",
+      )}
     >
       <span
         aria-hidden="true"

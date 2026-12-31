@@ -93,8 +93,20 @@ describe("SRC-48, SCH-33: the questions", () => {
     expect(source.text({ schedules: 1, lessons: 0, marks: 0 })).toBe(
       "1 item loses its schedule and is new again. This can't be undone.",
     );
-    expect(text({ name: null, schedules: 18, marks: 7 })).toBe(
-      "18 items lose their schedule. 7 items are no longer marked Never ask again. This can't be undone.",
+    expect(text({ name: null, items: 23, schedules: 18, marks: 7 })).toBe(
+      "All 23 are new again. 18 lose their schedule, and 7 are no longer marked Never ask again. This can't be undone.",
+    );
+    expect(text({ name: null, items: 2, schedules: 1, marks: 2 })).toBe(
+      "All 2 are new again. 1 loses its schedule, and all 2 are no longer marked Never ask again. This can't be undone.",
+    );
+    expect(text({ name: null, items: 23, schedules: 23, marks: 0 })).toBe(
+      "All 23 are new again. All 23 lose their schedule. This can't be undone.",
+    );
+    expect(text({ name: "one", items: 1, schedules: 1, marks: 0 })).toBe(
+      "It's new again. It loses its schedule. This can't be undone.",
+    );
+    expect(text({ name: "one", items: 1, schedules: 0, marks: 1 })).toBe(
+      "It's new again. It's no longer marked Never ask again. This can't be undone.",
     );
   });
 

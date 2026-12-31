@@ -32,6 +32,7 @@ import {
   searchField,
   searchResult,
   sectionLink,
+  selectName,
   signOutItem,
   startLearning,
   tokenUsedToday,
@@ -777,7 +778,7 @@ test("words heard and said, uploaded by a repository", async ({ context, page })
   await question.getByRole("button", { name: messages.dialog.cancel }).click();
 
   // "Mark many items at once": some words selected, with what can be done.
-  await panel.getByRole("button", { name: items.select(0), exact: true }).click();
+  await panel.getByRole("button", { name: selectName(0), exact: true }).click();
   const boxes = panel.getByRole("checkbox");
   await boxes.nth(0).click();
   await boxes.nth(2).click();
