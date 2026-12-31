@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "0.4.10",
-    "@astrojs/starlight": "0.43.2",
+    "@astrojs/starlight": "0.43.4",
     "astro": "7.4.14",
     "astro-mermaid": "2.2.2",
     "fflate": "0.8.4",
